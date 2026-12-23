@@ -100,7 +100,7 @@ public sealed class Sql92ParserTests
 		var query = Selected("SELECT DISTINCT a, t.* FROM u AS t WHERE a > 1");
 
 		Assert.Equal(SetQuantifier.Distinct, query.Quantifier);
-		Assert.Equal(2, query.Columns.Length);
+		Assert.Equal(2, query.Columns.Count);
 
 		var all = Assert.IsType<SelectColumn.QualifiedAll>(query.Columns[1]);
 

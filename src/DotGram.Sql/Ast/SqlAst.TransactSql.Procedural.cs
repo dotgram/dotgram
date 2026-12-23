@@ -136,7 +136,7 @@ public abstract record VariableDeclaration : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -177,7 +177,7 @@ public abstract record AtomicOption : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

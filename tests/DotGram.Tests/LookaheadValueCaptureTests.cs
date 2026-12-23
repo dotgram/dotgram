@@ -154,7 +154,7 @@ public sealed class LookaheadValueCaptureTests
 		"static string Text(global::System.ReadOnlySpan<char> text) { return text.ToString(); } " +
 		"static string Text(global::System.ReadOnlySpan<byte> text) { return global::System.Text.Encoding.ASCII.GetString(text.ToArray()); }";
 
-	static void Same(System.Reflection.Assembly assembly, string method, string input, object expected, bool buffered)
+	internal static void Same(System.Reflection.Assembly assembly, string method, string input, object expected, bool buffered)
 	{
 		var match = EmittedCode.Match(assembly, "Grammar", method, input);
 

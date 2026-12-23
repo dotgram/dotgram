@@ -17,6 +17,7 @@ namespace DotGram.Sql.Tests;
 /// Run alone: the tests set a class's limits, which are the process's, and a test beside them would read them.
 /// </remarks>
 [Collection(typeof(PostgreSqlLimitsTests.Alone))]
+[Trait("Stack", "small")]
 public sealed class SqlParserApiLimitsTests
 {
 	/// <summary>

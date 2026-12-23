@@ -41,6 +41,9 @@ static class SqlVariants
 	/// <summary>The SQL-92 parser T-SQL includes.</summary>
 	public const string Sql92 = "Sql92";
 
+	/// <summary>The PostgreSQL parser, less the located reading.</summary>
+	public const string PostgreSql = "PostgreSql";
+
 	/// <summary>
 	/// The SQL-92 grammar with every bracket read once and classified after (a fixture under
 	/// <c>Fixtures/ReadOnce/Cover</c>): the rewrite that needs no memo, kept to be measured against
@@ -79,26 +82,30 @@ static class SqlVariants
 	/// <param name="immediate">Whether the host names the immediate carrier rather than the tape.</param>
 	/// <param name="keeps">Whether the memo of successes is written (<c>DOTGRAM_NO_SUCCESS_MEMO</c> where not).</param>
 	/// <param name="located">Whether a located reading is compiled beside the plain one, as a nested type <c>Located</c>.</param>
-	public static Type Parser(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps = true, bool located = false)
+	/// <param name="units">The budget of the memo of units, where the variant remembers where its units failed (GramCompilerOptions.MemoUnitBudget); null for none.</param>
+	/// <param name="measured">Whether the variant tells a hook how much work each reading made (GramCompilerOptions.MeasureUnitWork).</param>
+	/// <param name="looking">Whether the variant remembers what its rules read inside a look apart (GramCompilerOptions.MemoiseWhileLooking).</param>
+	public static Type Parser(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps = true, bool located = false, int? units = null, bool measured = false, bool looking = false)
 	{
 		// Lazy, so that two classes asking for one variant at once compile it once: a factory handed to GetOrAdd may run twice.
 		return Compiled.GetOrAdd(
-			(grammar, follow, memo, counts, immediate, keeps, located),
-			static key => new Lazy<Type>(() => Compile(key.Grammar, key.Follow, key.Memo, key.Counts, key.Immediate, key.Keeps, key.Located), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+			(grammar, follow, memo, counts, immediate, keeps, located, units, measured, looking),
+			static key => new Lazy<Type>(() => Compile(key.Grammar, key.Follow, key.Memo, key.Counts, key.Immediate, key.Keeps, key.Located, key.Units, key.Measured, key.Looking), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
 	}
 
 	/// <summary>The size of what a variant compiled to: the generated C# in characters and the assembly in bytes.</summary>
 	public static readonly ConcurrentDictionary<Type, (long SourceChars, long AssemblyBytes)> Sizes = new();
 
-	static readonly ConcurrentDictionary<(string Grammar, string Follow, bool Memo, bool Counts, bool Immediate, bool Keeps, bool Located), Lazy<Type>> Compiled = new();
+	static readonly ConcurrentDictionary<(string Grammar, string Follow, bool Memo, bool Counts, bool Immediate, bool Keeps, bool Located, int? Units, bool Measured, bool Looking), Lazy<Type>> Compiled = new();
 
-	static Type Compile(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps, bool located)
+	static Type Compile(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps, bool located, int? units, bool measured, bool looking)
 	{
 		var (directory, file, className, helpers) = grammar switch
 		{
 			TransactSql => ("TransactSql", "TransactSql.gram", "TransactSqlParser", ""),
 			Standard    => ("Standard", "SqlStandard.gram", "SqlStandardParser", ""),
 			Sql92       => ("Standard", "SqlStandard92.gram", "Sql92Parser", ""),
+			PostgreSql  => ("PostgreSql", "PostgreSql.gram", "PostgreSqlParser", ""),
 			Sql92Cover  => (Fixture(Path.Combine("ReadOnce", "Cover")), "SqlStandard92.gram", "Sql92Parser", CoverNodes),
 			Sql92Split  => (Fixture(Path.Combine("ReadOnce", "Split")), "SqlStandard92.gram", "Sql92Parser", CoverNodes),
 			_           => throw new ArgumentOutOfRangeException(nameof(grammar)),
@@ -106,7 +113,7 @@ static class SqlVariants
 
 		// A namespace of its own for every way of compiling, so that two variants loaded into one
 		// process never share a name.
-		var ns   = "DotGram.Sql." + (immediate ? "Immediate" : "Tape") + (keeps ? "" : "Unkept") + (located ? "Located" : "") + "." + grammar;
+		var ns   = "DotGram.Sql." + (immediate ? "Immediate" : "Tape") + (keeps ? "" : "Unkept") + (located ? "Located" : "") + (units is { } budget ? "Units" + budget : "") + (measured ? "Measured" : "") + (looking ? "Looking" : "") + "." + grammar;
 		var name = ns + "." + className;
 		var host = Host
 			.Replace("NAMESPACE", ns)
@@ -116,10 +123,10 @@ static class SqlVariants
 			.Replace("LOCATED", located ? "\t[GramParserVariant(\"Located\", LocationType = typeof(global::DotGram.Sql.ISqlLocatable))]\n" : "")
 			.Replace("HELPERS", helpers);
 
-		return Compile(host, directory, file, name, follow, memo, counts, keeps);
+		return Compile(host, directory, file, name, follow, memo, counts, keeps, units, measured, looking);
 	}
 
-	static Type Compile(string host, string directory, string file, string name, string follow, bool memo, bool counts, bool keeps)
+	static Type Compile(string host, string directory, string file, string name, string follow, bool memo, bool counts, bool keeps, int? units, bool measured, bool looking)
 	{
 		string[] symbols = [.. counts ? ["DOTGRAM_COUNTS"] : Array.Empty<string>(), .. memo ? Array.Empty<string>() : ["DOTGRAM_NO_MEMO"], .. keeps ? Array.Empty<string>() : ["DOTGRAM_NO_SUCCESS_MEMO"]];
 
@@ -144,7 +151,7 @@ static class SqlVariants
 
 		CSharpGeneratorDriver
 			.Create(
-				[new GramGenerator().AsSourceGenerator()],
+				[new GramGenerator { MemoUnitBudget = units, MeasureUnitWork = measured, MemoiseWhileLooking = looking }.AsSourceGenerator()],
 				additionalTexts: [new InMemoryFile(path, File.ReadAllText(path))],
 				parseOptions: parse,
 				optionsProvider: new Options(follow))
@@ -160,6 +167,9 @@ static class SqlVariants
 
 		if (counts)
 			Assert.Contains(output.SyntaxTrees, one => one.ToString().Contains("CountEntered_", StringComparison.Ordinal));
+
+		// Or the units did not reach the generator: with none asked for, nothing of them is written.
+		Assert.Equal(units is not null || measured, output.SyntaxTrees.Any(one => one.ToString().Contains("ways.UnitsBegin(", StringComparison.Ordinal)));
 
 		using var stream = new MemoryStream();
 
@@ -177,7 +187,7 @@ static class SqlVariants
 			Directory.CreateDirectory(dump);
 
 			foreach (var one in output.SyntaxTrees.Skip(1))
-				File.WriteAllText(Path.Combine(dump, name + (memo ? "" : ".nomemo") + (counts ? ".counts" : "") + "." + Path.GetFileName(one.FilePath)), one.ToString());
+				File.WriteAllText(Path.Combine(dump, name + (memo ? "" : ".nomemo") + (counts ? ".counts" : "") + (units is null ? "" : ".units") + "." + Path.GetFileName(one.FilePath)), one.ToString());
 		}
 
 		Sizes[loaded] = (output.SyntaxTrees.Skip(1).Sum(static one => (long)one.Length), stream.Length);

@@ -34,9 +34,9 @@ public sealed class CachedQueryTests(Databases databases)
 
 		const string text = "from orders order by id";
 
-		void Check(QlModel<Shop> model, string tag, bool asObject, LinqToDB.Data.DataConnection db)
+		void Check(QueryModel<Shop> model, string tag, bool asObject, LinqToDB.Data.DataConnection db)
 		{
-			var rows = model.QueryJsonRow(Shop.Of(db, 1), text, format: asObject ? QlJsonFormat.Object : QlJsonFormat.Array).ToList();
+			var rows = model.QueryJsonRow(Shop.Of(db, 1), text, format: asObject ? QueryJsonFormat.Object : QueryJsonFormat.Array).ToList();
 
 			Assert.Equal(mine.Select(o => JsonQueryTests.ExpectedFormatted(o, tag, asObject)), rows);
 		}

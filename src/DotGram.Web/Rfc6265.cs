@@ -25,7 +25,7 @@ namespace DotGram.Web;
 /// <param name="Name">The cookie-name, whitespace trimmed; never empty.</param>
 /// <param name="Value">The cookie-value, whitespace trimmed, quotes and all.</param>
 /// <param name="Attributes">Each cookie-av's name and value, whitespace trimmed, in order.</param>
-public sealed record SetCookie(string Name, string Value, IReadOnlyList<SetCookie.Attribute> Attributes)
+public sealed record SetCookie(string Name, string Value, SetCookie.Attribute[] Attributes)
 {
 	/// <summary>A cookie-av: its name and its value, empty where there was no <c>=</c> or nothing after it.</summary>
 	/// <param name="Name">The text before the first <c>=</c>, whitespace trimmed, case as written.</param>
@@ -165,12 +165,12 @@ public sealed record SetCookie(string Name, string Value, IReadOnlyList<SetCooki
 		if (other is null ||
 			!string.Equals(Name, other.Name, StringComparison.Ordinal) ||
 			!string.Equals(Value, other.Value, StringComparison.Ordinal) ||
-			Attributes.Count != other.Attributes.Count)
+			Attributes.Length != other.Attributes.Length)
 		{
 			return false;
 		}
 
-		for (var index = 0; index < Attributes.Count; index++)
+		for (var index = 0; index < Attributes.Length; index++)
 			if (!string.Equals(Attributes[index].Name, other.Attributes[index].Name, StringComparison.OrdinalIgnoreCase) ||
 				!string.Equals(Attributes[index].Value, other.Attributes[index].Value, StringComparison.Ordinal))
 			{

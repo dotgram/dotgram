@@ -17,13 +17,13 @@ providers are not tested.
 A model says what may be named. It is built once and is immutable and thread-safe.
 
 ```csharp
-var builder = new QlModelBuilder<AppDb>();
+var builder = new QueryModelBuilder<AppDb>();
 
 builder.Entity("orders", db => db.Orders.Where(o => o.TenantId == db.TenantId))
     .Column("id",      o => o.Id)
     .Column("status",  o => o.Status)
     .Column("total",   o => o.Total)
-    .Column("margin",  o => o.Margin, QlUse.Filter);
+    .Column("margin",  o => o.Margin, QueryUse.Filter);
 
 var model = builder.Build();
 ```
@@ -33,12 +33,12 @@ var model = builder.Build();
 | `Entity(db => db.Orders)` | an entity named after the context member; any other body needs a name |
 | `Entity("orders", db => …)` | an entity under a name; the function is its source, called with the context on every query |
 | `Column(o => o.Total)` / `Column("total", o => o.Total)` | a field: a member the provider maps, under its own name or the one given; a value type, a `string` or a `byte[]` — a navigation or a collection is refused |
-| `Column(…, QlUse.Filter)` | where the field may be named; null means `Select \| Filter \| Sort` |
+| `Column(…, QueryUse.Filter)` | where the field may be named; null means `Select \| Filter \| Sort` |
 | `Format<T>(Func<T, string?>)` | how values of `T` are printed in JSON (below) |
 | `Like((s, p) => …)` | what `x like p` means: the provider's own LIKE (below); without it `like` is refused |
-| `Build(QlOptions?)` | the model, with its bounds |
+| `Build(QueryOptions?)` | the model, with its bounds |
 
-**`QlUse`** says where a field may be named: `Select` in what a query returns, `Filter` in a value
+**`QueryUse`** says where a field may be named: `Select` in what a query returns, `Filter` in a value
 a `where` tests, `Sort` in a value an `order by` sorts — directly or through a `let` or a `select`
 column. `Filter` and `Sort` disclose a value without `Select`, by comparisons against chosen values
 and by order; a field nobody may learn is not declared at all. A field named where its use does
@@ -61,7 +61,7 @@ after it.
 Each call reads and binds the text (the binding is kept, by the exact text, for the next call),
 checks the values, calls the sources with the context and builds a new tree. Nothing runs until
 the host enumerates what is returned. A text or a value the language refuses throws
-`QlException`; `ToJsonAsync` returns it through its task, and `QlException.Error.ToJson()` is the
+`QueryException`; `ToJsonAsync` returns it through its task, and `QueryException.Error.ToJson()` is the
 JSON document of the refusal.
 
 ## The language
@@ -116,7 +116,7 @@ select id, status, net
   `decimal` is `0m`, `1e-400` against a `double` is 0, `9007199254740993` against a `double` is 2^53,
   and `qty == 1.0` compares integers. Taking the other side's type is the language's own rule — C#
   would refuse `decimalField == 1.5` (CS0019) — since the language has no suffixes. Only a number past
-  the range of its type overflows (`QlErrorCode.Overflow`): `1e30` against a `decimal`, `1e400`, and an
+  the range of its type overflows (`QueryErrorCode.Overflow`): `1e30` against a `decimal`, `1e400`, and an
   integer past `long` that meets no `decimal` or `double`, which C# would make a `ulong` and the language
   refuses.
 - **Operators**, at C#'s precedence: `*` `/` `%`, `+` `-`, the comparisons `==` `!=` `<` `<=` `>`
@@ -165,7 +165,7 @@ and `x like p` becomes that lambda's body with `x` and `p` in place of its param
 body under `!`). The wildcards (`%`, `_`, and SQL Server's `[…]`), the escape character, case,
 accents and collation, and what a null does under `not like`, are the provider's and the database's;
 the language reads nothing in the pattern. A model without `Like` refuses the operator with
-`QlErrorCode.Type`. A pattern is a string like any other: `MaxStringLength` bounds its length, and
+`QueryErrorCode.Type`. A pattern is a string like any other: `MaxStringLength` bounds its length, and
 nothing bounds the wildcards in it: a leading `%` reads every row, as `Contains` does.
 
 The escape is the one the host's lambda names. A backslash is the usual one — without an `ESCAPE` SQLite
@@ -181,9 +181,9 @@ patterns.
 ## Values
 
 Parameters are passed by name, without the `@`, in a dictionary; names ignore case, and two values
-whose names differ only in case are refused with `QlErrorCode.Parameter`. A value is converted to the
+whose names differ only in case are refused with `QueryErrorCode.Parameter`. A value is converted to the
 parameter's type — the type of what it is compared with — as C# converts it implicitly, without
-culture, or refused with `QlErrorCode.Parameter`; what C# converts only explicitly, the host converts
+culture, or refused with `QueryErrorCode.Parameter`; what C# converts only explicitly, the host converts
 before passing it:
 
 | Parameter | Takes |
@@ -212,7 +212,7 @@ so is a parameter no place types, as in `where @a == @b`.
 ## Types outside the language
 
 A member of a type that is not one of the nine — an enum, `DateOnly`, `byte[]`, a NodaTime type —
-is a field like any other, reported as `QlType.Other`. It is compared with a
+is a field like any other, reported as `QueryValueType.Other`. It is compared with a
 field or a parameter of the same type (the operators its type has), tested with `in` and
 `is null`, sorted, and taken by `Count`, `Min` and `Max`. `QueryData` returns it as itself.
 Whether the provider can translate what the text does with it is the provider's to say.
@@ -220,7 +220,7 @@ Whether the provider can translate what the text does with it is the provider's 
 ## JSON
 
 `QueryJsonRow` writes each row as an array in column order or as an object keyed by column name
-(`QlJsonFormat`):
+(`QueryJsonFormat`):
 
 ```json
 [1,"Ann \"A\" Lee",1250.50,"2026-11-01T09:30:00.0000000"]
@@ -246,7 +246,7 @@ Where `MaxRows` left rows out, `truncated` says so:
 {"status":"started","columns":["id"],"rows":[[1],[2],…],"count":1000,"truncated":true,"result":"completed"}
 ```
 
-A refused text or value is a document of its own, `QlError.ToJson()`:
+A refused text or value is a document of its own, `QueryError.ToJson()`:
 
 ```json
 {"status":"error","error":{"code":"UnknownName","message":"Unknown name `totl`.","position":21}}
@@ -266,9 +266,9 @@ A refused text or value is a document of its own, `QlError.ToJson()`:
 - `warnings`, after `columns`, only where the text has any:
   ``"warnings":[{"code":"UnusedName","message":"`x` is never used.","position":19}]``. A warning is a
   hint, not a status.
-- `error.code` is the name of the `QlErrorCode`. `position` is the zero-based offset in the text, in
+- `error.code` is the name of the `QueryErrorCode`. `position` is the zero-based offset in the text, in
   UTF-16 code units as JavaScript counts them, and is left out where there is none. One more code is
-  kept for JSON, `Failed`: a failure of the provider after the rows started, which no `QlException`
+  kept for JSON, `Failed`: a failure of the provider after the rows started, which no `QueryException`
   carries.
 - The provider's own exceptions — a timeout, a lost connection, a format that threw — are not
   written: `ToJsonAsync` passes them on, and their text, which may name tables or show SQL, never
@@ -285,7 +285,7 @@ its `result` is always `"completed"`.
 {"status":"started","columns":[{"name":"id","type":"Int","nullable":false},{"name":"total","type":"Decimal","nullable":true}],"parameters":[{"name":"low","type":"Decimal","nullable":true,"list":false}],"result":"completed"}
 ```
 
-A `type` is the name of the `QlType`, and `warnings` follow the parameters, before `result`, where
+A `type` is the name of the `QueryValueType`, and `warnings` follow the parameters, before `result`, where
 there are any.
 
 Values are written the same way everywhere:
@@ -319,7 +319,7 @@ document in memory.
 
 ## Bounds
 
-`QlOptions` bounds the cost a text can choose. The bounds on the text — its length, nesting, depth,
+`QueryOptions` bounds the cost a text can choose. The bounds on the text — its length, nesting, depth,
 operands, lists and columns — are counted on the text as written, before anything is looked up.
 `MaxNodes` counts it once more as it expands: a name counts at every use, as the size of what it
 names.
@@ -343,14 +343,14 @@ command timeout and cancellation are the host's.
 
 ## Errors
 
-`QlException.Error` has a `Code`, a `Message` for whoever wrote the text, and a `Position` in it.
+`QueryException.Error` has a `Code`, a `Message` for whoever wrote the text, and a `Position` in it.
 
 | Code | When |
 | --- | --- |
 | `Syntax` | the text is not a query |
 | `UnknownName` | a name the model does not have, or a field where it may not be named |
 | `Type` | a value of the wrong type where it stands, an operator its type does not have |
-| `Limit` | a bound of `QlOptions` |
+| `Limit` | a bound of `QueryOptions` |
 | `Parameter` | a value missing, of a type that does not convert, or too large |
 | `DivisionByZero`, `Overflow` | arithmetic of literals and parameters, computed before the query runs; `Overflow` also for a number past the range of its type |
 

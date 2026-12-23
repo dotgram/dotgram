@@ -29,7 +29,10 @@ public sealed partial class CaseFoldAttackTests
 	/// </summary>
 	const string Unpaired = "sS\u017FkK\u212A\u03C3\u03C2\u03A3\u01C5\u01C6\u01C4\u00DF\u1E9EiI\u0131\u0130\u00B5\u03BC\u039Ca";
 
-	static void Fuzz(int seed, string alphabet)
+	/// <summary>How many grammars a seed compiles and reads.</summary>
+	const int Grammars = 25;
+
+	static void Fuzz(int seed, string alphabet, int grammars = Grammars)
 	{
 		var random   = new Random(seed * 104729);
 		// Inputs draw from a stream of their own, so the grammars a seed makes do not depend on how
@@ -38,7 +41,7 @@ public sealed partial class CaseFoldAttackTests
 		var compiled = 0;
 		var failures = new List<string>();
 
-		while (compiled < 25 && failures.Count < 20)
+		while (compiled < grammars && failures.Count < 20)
 		{
 			var literals = new List<string>();
 			var grammar  = Generate(random, alphabet, literals);

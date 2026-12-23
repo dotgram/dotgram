@@ -45,7 +45,7 @@ the notation for people: the [language guide](https://dotgram.github.io/dotgram/
 `<AdditionalFiles Include="Name.gram" />`. Then [start here](https://dotgram.github.io/dotgram/#start-here): five
 runnable examples, from a pattern instead of a regular expression to a stream of records.
 
-*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
+*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0. In 0.5.0 a plain `parse` stops getting the `TextReader` and line-sequence overloads it gets today: a reading form is generated only where the grammar asks for it (`stream`, `BufferedText`).*
 
 ## From a regex to the SQL standard
 
@@ -131,6 +131,7 @@ read past: [Feeds](docs/feeds.md). JSON, FIX, SQL, URIs: a [ready-made parser](#
 - **Streaming where the generator proves it**: a `TextReader` overload only where the parse can let input go (`GRAM5001`); memory follows the longest record.
 - **A large grammar costs build time** on every cold build; the CLI pays it once ([below](#big-grammars-fast-builds-fast-starts)).
 - **When a `=>` runs depends on the carrier**: by default as it is read, readings given up included ([the contract](docs/syntax.md#what-a-construction-can-count-on)).
+- **A refused input can cost more than its length** where a grammar reads one text in two ways: the build names the shapes it can see (`GRAM4052`, `GRAM4054`), and [the guide](docs/guide/language/18-fast-grammars.md) shows how to write each.
 - **A generated parser limits nothing by default** — record size, nesting depth, time: see [Untrusted input](docs/untrusted-input.md).
 
 ## In Visual Studio

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 using DotGram.Grammar;
@@ -285,6 +286,15 @@ public sealed class StandingRecursionOrderTests
 		   select (direct, tape, buffered),
 	];
 
+	/// <summary>
+	/// The readings a test reads of a case: all of them, or at push depth those that hold every pair of the three choices
+	/// (<see cref="TestDepth"/>), drawn for the test and the case.
+	/// </summary>
+	static IReadOnlyList<(bool Direct, bool Tape, bool Buffered)> ReadingsFor(string key = "", [CallerMemberName] string test = "")
+	{
+		return TestDepth.Cells($"{nameof(StandingRecursionOrderTests)}.{test}/{key}", Readings, static one => [one.Direct, one.Tape, one.Buffered]);
+	}
+
 	public static TheoryData<string, string> Grammars()
 	{
 		var grammars = new TheoryData<string, string>();
@@ -309,7 +319,7 @@ public sealed class StandingRecursionOrderTests
 		var rows   = Rows.Where(row => row.Family == family && row.Grammar == name).ToArray();
 		var wrong  = new List<string>();
 
-		foreach (var (direct, tape, buffered) in Readings)
+		foreach (var (direct, tape, buffered) in ReadingsFor($"{family}/{name}"))
 		{
 			var reading = $"{(direct ? "direct" : "engine")}/{(tape ? "tape" : "immediate")}/{(buffered ? "view" : "span")}";
 			var read    = Build(marked, direct, tape, buffered, lexical: false, out _);
@@ -647,7 +657,7 @@ public sealed class StandingRecursionOrderTests
 
 		var wrong = new List<string>();
 
-		foreach (var (direct, tape, buffered) in Readings)
+		foreach (var (direct, tape, buffered) in ReadingsFor(name))
 		{
 			var reading = $"{(direct ? "direct" : "engine")}/{(tape ? "tape" : "immediate")}/{(buffered ? "view" : "span")}";
 			var read    = Build(marked, direct, tape, buffered, lexical: false, out var told);
@@ -831,7 +841,7 @@ public sealed class StandingRecursionOrderTests
 			Num = ['0'..'9']+
 			""".ReplaceLineEndings("\n");
 
-		foreach (var (direct, tape, buffered) in Readings)
+		foreach (var (direct, tape, buffered) in ReadingsFor(input))
 		{
 			var reading = $"{(direct ? "direct" : "engine")}/{(tape ? "tape" : "immediate")}/{(buffered ? "view" : "span")}";
 
@@ -856,7 +866,7 @@ public sealed class StandingRecursionOrderTests
 		var input = "1" + string.Concat(Enumerable.Repeat("+1" + string.Concat(Enumerable.Repeat("*1", factors)), terms));
 		var wrong = new List<string>();
 
-		foreach (var (direct, tape, buffered) in Readings)
+		foreach (var (direct, tape, buffered) in ReadingsFor(grammar))
 		{
 			var read   = Build(grammar, direct, tape, buffered, lexical: false, out _);
 			var answer = Answer(read, input, typeof(string));
@@ -946,7 +956,7 @@ public sealed class StandingRecursionOrderTests
 			result.Diagnostics,
 			static one => one.Id == "GRAM5021" && one.Message.Contains("'T', which calls into it, reads a 'when'", StringComparison.Ordinal));
 
-		foreach (var (direct, tape, buffered) in Readings)
+		foreach (var (direct, tape, buffered) in ReadingsFor())
 			Assert.Equal("ok@7 2|+1+1", Answer(Build(grammar, direct, tape, buffered, lexical: false, out _), "1+1+1+1", typeof(string)));
 	}
 
@@ -976,7 +986,7 @@ public sealed class StandingRecursionOrderTests
 
 		foreach (var lexical in new[] { false, true })
 			foreach (var memo in new[] { true, false })
-				foreach (var (direct, tape, buffered) in Readings)
+				foreach (var (direct, tape, buffered) in ReadingsFor(input))
 				{
 					var source  = lexical ? Lexical(grammar) : grammar;
 					var options = Options(direct, tape, buffered, lexical);
@@ -1017,7 +1027,7 @@ public sealed class StandingRecursionOrderTests
 		var marked = Grammar("count", "end");
 		var counts = new List<string>();
 
-		foreach (var (direct, tape, buffered) in Readings)
+		foreach (var (direct, tape, buffered) in ReadingsFor(input))
 		{
 			var read    = Build(marked, direct, tape, buffered, lexical: false, out _);
 			var written = Unchecked(() => Build(marked, direct, tape, buffered, lexical: false, out _));

@@ -919,6 +919,134 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
+	/// Every capture of braces around a call of a rule that builds a value, or around a positive lookahead, taken inside
+	/// them: <c>q: { X }</c> is <c>{ q: X }</c>, <c>q: { ?=Y }</c> is <c>{ q: ?=Y }</c>, and <c>q: ?={ X }</c> is
+	/// <c>q: ?=X</c>.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <c>{ X }</c> has the same matches and value as <c>X</c> (§3.2), and so a capture of it holds what a capture of
+	/// <c>X</c> would. A capture holds a rule's value where it stands right at the call (<see cref="CaptureLayout.ValuedCall"/>),
+	/// and outside the braces it held the text the call matched: a <c>=&gt;</c> that handed it on as the rule's type did not
+	/// compile. Inside, it stands on the same span and is written when the call succeeds, as it was, and the braces still
+	/// commit to that reading. A binding between them is passed through the same way, as lowering passes a capture into one.
+	/// </para>
+	/// <para>
+	/// A positive lookahead is committed to the first reading it finds (what it leaves behind is dropped when it succeeds),
+	/// so braces right inside one add nothing, and a captured lookahead at braces is the captured lookahead at the call that
+	/// holds the call's value (§3.4, §3.5). Braces around a positive lookahead, whatever it looks at, are taken inside for
+	/// the same reason as at a call: a captured lookahead holds what it saw, while the braces around it match no text, so a
+	/// capture of them held empty text. A negative lookahead sees nothing it can hand on, and its capture is empty text
+	/// either way: it is left as written.
+	/// </para>
+	/// <para>
+	/// Here, once each rule's value is decided and before anything reads the captures, because what is entered is decided
+	/// by whether the call builds a value: a capture of braces around any other text is text either way and is left as
+	/// written.
+	/// </para>
+	/// </remarks>
+	void CaptureInsideBraces()
+	{
+		foreach (var rule in _rules.ToList())
+		{
+			if (!_bodies.TryGetValue(rule, out var body))
+				continue;
+
+			var braced  = new List<Node.Capture>();
+			var pending = new Stack<Node>([body]);
+
+			// Through what Replaced rebuilds, and not into a lookahead: a capture inside one is refused in every rule
+			// (GRAM4006), and is left to be.
+			while (pending.Count > 0)
+			{
+				var node = pending.Pop();
+
+				if (node is Node.Capture capture && Valued(capture.Body, braced: false))
+					braced.Add(capture);
+
+				if (node is Node.Sequence or Node.Choice or Node.Repeat or Node.Counted or Node.Capture or Node.Atomic or
+					Node.Marked or Node.Construct or Node.Bind)
+					foreach (var child in node.Children)
+						pending.Push(child);
+			}
+
+			if (braced.Count == 0)
+				continue;
+
+			foreach (var capture in braced)
+				body = Replaced(body, capture, Inside(capture, capture.Body));
+
+			_bodies[rule] = body;
+		}
+
+		// Whether the node is a call of a rule that builds a value, or any positive lookahead, under braces and bindings with
+		// braces somewhere on the way; or a positive lookahead at braces around such a call.
+		bool Valued(Node node, bool braced)
+		{
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Valued(node, braced));
+
+			return node switch
+			{
+				Node.Call(var called, _)       => braced && BuildsValue(called),
+				Node.Atomic(var body)          => Valued(body, braced: true),
+				Node.Bind(_, var body, _)      => Valued(body, braced),
+				Node.Lookahead(true, var seen) => braced ||
+					seen is Node.Atomic && Unbraced(seen) is Node.Call(var called, _) && BuildsValue(called),
+				_                              => false,
+			};
+		}
+
+		// The capture taken inside every wrapper that keeps the value, each node rebuilt carrying its facts: the wrappers'
+		// to their copies, the capture's to the capture inside.
+		Node Inside(Node.Capture capture, Node node)
+		{
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Inside(capture, node));
+
+			Node rebuilt;
+
+			switch (node)
+			{
+				case Node.Atomic atomic:
+					rebuilt = atomic with { Body = Inside(capture, atomic.Body) };
+					break;
+
+				case Node.Bind bind:
+					rebuilt = bind with { Body = Inside(capture, bind.Body) };
+					break;
+
+				case Node.Lookahead(true, Node.Atomic(var seen)) lookahead:
+					rebuilt = Captured(lookahead with { Body = Unbraced(seen) });
+					Carry(node, ((Node.Capture)rebuilt).Body);
+
+					return rebuilt;
+
+				default:
+					return Captured(node);
+			}
+
+			Carry(node, rebuilt);
+
+			return rebuilt;
+
+			Node Captured(Node held)
+			{
+				var inside = capture with { Body = held };
+
+				Carry(capture, inside);
+
+				return inside;
+			}
+		}
+
+		static Node Unbraced(Node node)
+		{
+			return node is Node.Atomic(var body) ? Unbraced(body) : node;
+		}
+	}
+
+	/// <summary>
 	/// A rule of another type with each alternative given its value: the one call of the type, made a capture and handed back;
 	/// for a step, the value so far; else the construction the names fill.
 	/// </summary>

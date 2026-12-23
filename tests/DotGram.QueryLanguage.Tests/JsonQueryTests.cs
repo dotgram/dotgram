@@ -18,11 +18,11 @@ namespace DotGram.QueryLanguage.Tests;
 [Collection(nameof(Databases))]
 public sealed class JsonQueryTests(Databases databases)
 {
-	static readonly QlModel<Shop> Model = Shop.Model();
+	static readonly QueryModel<Shop> Model = Shop.Model();
 
-	static readonly QlModel<Crm> Customers = Crm.Model();
+	static readonly QueryModel<Crm> Customers = Crm.Model();
 
-	List<string> Run(string provider, string text, object? values = null, QlJsonFormat format = QlJsonFormat.Array, QlModel<Shop>? model = null)
+	List<string> Run(string provider, string text, object? values = null, QueryJsonFormat format = QueryJsonFormat.Array, QueryModel<Shop>? model = null)
 	{
 		return [.. (model ?? Model).QueryJsonRow(Shop.Of(databases.Get(provider), 1), text, Rows.Values(values), format)];
 	}
@@ -72,7 +72,7 @@ public sealed class JsonQueryTests(Databases databases)
 	public void TheExamplesByteForByte(string place)
 	{
 		Assert.Equal(Expected(place, ArrayRows),  Customers.QueryJsonRow(CrmOf(place), CustomersText).ToList());
-		Assert.Equal(Expected(place, ObjectRows), Customers.QueryJsonRow(CrmOf(place), CustomersText, format: QlJsonFormat.Object).ToList());
+		Assert.Equal(Expected(place, ObjectRows), Customers.QueryJsonRow(CrmOf(place), CustomersText, format: QueryJsonFormat.Object).ToList());
 	}
 
 	[Theory]
@@ -80,7 +80,7 @@ public sealed class JsonQueryTests(Databases databases)
 	public async Task TheDocumentsOfTheExamples(string place)
 	{
 		var array    = await Customers.ToJsonAsync(CrmOf(place), CustomersText, cancellationToken: TestContext.Current.CancellationToken);
-		var objects  = await Customers.ToJsonAsync(CrmOf(place), CustomersText, format: QlJsonFormat.Object, cancellationToken: TestContext.Current.CancellationToken);
+		var objects  = await Customers.ToJsonAsync(CrmOf(place), CustomersText, format: QueryJsonFormat.Object, cancellationToken: TestContext.Current.CancellationToken);
 
 		const string head = "{\"status\":\"started\",\"columns\":[\"id\",\"name\",\"total\",\"created\"],\"rows\":[";
 		const string tail = "],\"count\":3,\"truncated\":false,\"result\":\"completed\"}";
@@ -104,7 +104,7 @@ public sealed class JsonQueryTests(Databases databases)
 		const string empty = "{\"status\":\"started\",\"columns\":[\"id\",\"name\"],\"rows\":[],\"count\":0,\"truncated\":false,\"result\":\"completed\"}";
 
 		Assert.Equal(empty, await Customers.ToJsonAsync(CrmOf(place), none, cancellationToken: TestContext.Current.CancellationToken));
-		Assert.Equal(empty, await Customers.ToJsonAsync(CrmOf(place), none, format: QlJsonFormat.Object, cancellationToken: TestContext.Current.CancellationToken));
+		Assert.Equal(empty, await Customers.ToJsonAsync(CrmOf(place), none, format: QueryJsonFormat.Object, cancellationToken: TestContext.Current.CancellationToken));
 		Assert.Empty(Customers.QueryJsonRow(CrmOf(place), none));
 	}
 
@@ -112,13 +112,13 @@ public sealed class JsonQueryTests(Databases databases)
 	public async Task ARefusedTextFailsTheTask()
 	{
 		var task  = Customers.ToJsonAsync(CrmOf("Memory"), "from customers where nothing > 1", cancellationToken: TestContext.Current.CancellationToken);
-		var error = await Assert.ThrowsAsync<QlException>(() => task);
+		var error = await Assert.ThrowsAsync<QueryException>(() => task);
 
-		Assert.Equal(QlErrorCode.UnknownName, error.Error.Code);
+		Assert.Equal(QueryErrorCode.UnknownName, error.Error.Code);
 
 		var missing = Customers.ToJsonAsync(CrmOf("Memory"), "from customers where id > @n", cancellationToken: TestContext.Current.CancellationToken);
 
-		Assert.Equal(QlErrorCode.Parameter, (await Assert.ThrowsAsync<QlException>(() => missing)).Error.Code);
+		Assert.Equal(QueryErrorCode.Parameter, (await Assert.ThrowsAsync<QueryException>(() => missing)).Error.Code);
 	}
 
 	[Theory]
@@ -135,7 +135,7 @@ public sealed class JsonQueryTests(Databases databases)
 	[Fact]
 	public void TheFormatIsAnArrayOrAnObject()
 	{
-		Assert.Throws<ArgumentOutOfRangeException>(() => Customers.QueryJsonRow(CrmOf("Memory"), CustomersText, format: (QlJsonFormat)2));
+		Assert.Throws<ArgumentOutOfRangeException>(() => Customers.QueryJsonRow(CrmOf("Memory"), CustomersText, format: (QueryJsonFormat)2));
 	}
 
 	// ── Every kind as the provider reads it ──
@@ -191,7 +191,7 @@ public sealed class JsonQueryTests(Databases databases)
 		}
 	}
 
-	void SameAsData(string provider, string text, object? values = null, QlModel<Shop>? model = null)
+	void SameAsData(string provider, string text, object? values = null, QueryModel<Shop>? model = null)
 	{
 		var data = Rows.Run(model ?? Model, databases.Get(provider), text, values);
 		var json = Run(provider, text, values, model: model);
@@ -278,23 +278,23 @@ public sealed class JsonQueryTests(Databases databases)
 		SameAsData(provider, "from orders where qty > 0 select Count(*) as c, Count(priority) as p, Sum(qty) as s, Avg(qty) as a, Avg(total) as t, Min(status) as mn, Max(created) as mx, Min(stamp) as st, Max(big) as b");
 
 		Assert.Equal(["[0,null,null,null]"], Run(provider, "from orders where id > 1000 select Count(*) as c, Sum(qty) as s, Avg(qty) as a, Max(day) as d"));
-		Assert.Equal(["{\"c\":0,\"s\":null}"], Run(provider, "from orders where id > 1000 select Count(*) as c, Sum(qty) as s", format: QlJsonFormat.Object));
+		Assert.Equal(["{\"c\":0,\"s\":null}"], Run(provider, "from orders where id > 1000 select Count(*) as c, Sum(qty) as s", format: QueryJsonFormat.Object));
 	}
 
 	[Theory]
 	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
 	public void AnObjectIsNamedByTheColumns(string provider)
 	{
-		var rows = Run(provider, "from orders where id < 3 order by id select id, status as state, Score, day", format: QlJsonFormat.Object);
+		var rows = Run(provider, "from orders where id < 3 order by id select id, status as state, Score, day", format: QueryJsonFormat.Object);
 
 		Assert.Equal(["{\"id\":1,\"state\":\"paid\",\"Score\":0.25,\"day\":\"01/02/2026\"}", "{\"id\":2,\"state\":\"new\",\"Score\":0.5,\"day\":\"01/03/2026\"}"], rows);
 	}
 
 	// ── Formats ──
 
-	internal static QlModel<Shop> Formatted(string tag)
+	internal static QueryModel<Shop> Formatted(string tag)
 	{
-		var builder = new QlModelBuilder<Shop>();
+		var builder = new QueryModelBuilder<Shop>();
 
 		builder.Format<DateTime>(d => tag + d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
 			.Format<byte[]>(b => Convert.ToBase64String(b))
@@ -342,14 +342,14 @@ public sealed class JsonQueryTests(Databases databases)
 		var mine  = Shop.Rows().Where(o => o.TenantId == 1).OrderBy(o => o.Id).ToArray();
 
 		Assert.Equal(mine.Select(o => ExpectedFormatted(o, "A:", false)), Run(provider, "from orders order by id", model: model));
-		Assert.Equal(mine.Select(o => ExpectedFormatted(o, "A:", true)),  Run(provider, "from orders order by id", format: QlJsonFormat.Object, model: model));
+		Assert.Equal(mine.Select(o => ExpectedFormatted(o, "A:", true)),  Run(provider, "from orders order by id", format: QueryJsonFormat.Object, model: model));
 	}
 
 	[Theory]
 	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
 	public void ARowAfterAFormatFailedIsWhole(string provider)
 	{
-		var builder = new QlModelBuilder<Shop>();
+		var builder = new QueryModelBuilder<Shop>();
 
 		builder.Format<DateTime>(d => d.Day == 5 ? throw new InvalidOperationException("the host's format failed") : "ok");
 		builder.Entity("orders", s => s.AllOrders.Where(o => o.TenantId == s.Tenant)).Column("id", o => o.Id).Column("created", o => o.Created);

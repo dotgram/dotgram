@@ -14,7 +14,7 @@ namespace DotGram.QueryLanguage.Tests;
 [Collection(nameof(Databases))]
 public sealed class ValuesThatReadNoRowTests(Databases databases)
 {
-	static readonly QlModel<Shop> Model = Shop.Model();
+	static readonly QueryModel<Shop> Model = Shop.Model();
 
 	static readonly Order[] Mine = [.. Shop.Rows().Where(o => o.TenantId == 1)];
 
@@ -75,11 +75,11 @@ public sealed class ValuesThatReadNoRowTests(Databases databases)
 	{
 		var aggregates = Model.Describe("from orders select Sum(1) as s, Avg(2) as a, Max('x') as m");
 
-		Assert.Equal([(QlType.Int, true), (QlType.Double, true), (QlType.String, true)], aggregates.Columns.Select(c => (c.Type, c.IsNullable)));
+		Assert.Equal([(QueryValueType.Int, true), (QueryValueType.Double, true), (QueryValueType.String, true)], aggregates.Columns.Select(c => (c.Type, c.IsNullable)));
 
 		var members = Model.Describe("from orders select 'ABC'.ToLower() as l, 'abc'.Length as n");
 
-		Assert.Equal([(QlType.String, false), (QlType.Int, false)], members.Columns.Select(c => (c.Type, c.IsNullable)));
+		Assert.Equal([(QueryValueType.String, false), (QueryValueType.Int, false)], members.Columns.Select(c => (c.Type, c.IsNullable)));
 	}
 
 	/// <summary>A parameter has the type of what it meets; a member or an aggregate of it meets nothing, so its type stays unknown.</summary>
@@ -89,9 +89,9 @@ public sealed class ValuesThatReadNoRowTests(Databases databases)
 	[InlineData("from orders select Count(null) as c", 25)]
 	public void AValueWithoutATypeIsStillATypeError(string text, int position)
 	{
-		var error = Assert.Throws<QlException>(() => Model.Describe(text)).Error;
+		var error = Assert.Throws<QueryException>(() => Model.Describe(text)).Error;
 
-		Assert.Equal((QlErrorCode.Type, (int?)position), (error.Code, error.Position));
+		Assert.Equal((QueryErrorCode.Type, (int?)position), (error.Code, error.Position));
 	}
 
 	// ── Tree shape ──────────────────────────────────────────────────────────

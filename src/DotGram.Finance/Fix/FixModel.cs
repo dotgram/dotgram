@@ -33,12 +33,12 @@ static class FixFramings
 /// <summary>A malformed message, identified by its zero-based character offset.</summary>
 public sealed class FixParseError
 {
-	internal FixParseError(int position, int? tag, string? messageType, string reason)
+	internal FixParseError(int position, int? tag, string? messageType, string message)
 	{
 		Position = position;
 		Tag = tag;
 		MessageType = messageType;
-		Reason = reason;
+		Message = message;
 	}
 
 	/// <summary>
@@ -56,12 +56,12 @@ public sealed class FixParseError
 	/// <summary>
 	/// What is wrong, in English.
 	/// </summary>
-	public string Reason { get; }
+	public string Message { get; }
 	/// <summary>
-	/// Formats the message type, tag, offset and reason on one line.
+	/// Formats the message type, tag, offset and message on one line.
 	/// </summary>
 	public override string ToString()
 	{
-		return $"FIX {MessageType ?? "?"}, tag {((int?)Tag)?.ToString(CultureInfo.InvariantCulture) ?? "?"}, offset {Position}: {Reason}";
+		return $"FIX {MessageType ?? "?"}, tag {((int?)Tag)?.ToString(CultureInfo.InvariantCulture) ?? "?"}, offset {Position}: {Message}";
 	}
 }

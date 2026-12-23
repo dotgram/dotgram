@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 using DotGram.Examples.Feeds;
+using DotGram.Examples.Languages;
 using DotGram.ExpressionLanguage;
 using DotGram.Finance.Fix;
 using DotGram.Finance.Fix.Fix44;
@@ -200,6 +201,11 @@ internal static class RefusalLadders
 			return "8=FIX.4.4" + soh + "9=" + body.Length + soh + body + "10=";
 		}, static t => FixParser.TryParseMessage(t, out _, out _, null));
 		yield return R("FixMessages.TryParse", "one value never terminated", "characters", 4096, n => "8=FIX.4.4" + soh + "9=5" + soh + "35=3" + soh + "58=" + new string('a', n), static t => FixParser.TryParseMessage(t, out _, out _, null));
+
+		// ── the notation, written in itself: a C# guard is read by two of the alternatives of its rule, which ended in the same place and doubled every refusal below them ──
+		yield return R("GramGrammar.TryParseFile", "C# guards in a sequence, then a bad tail", "guards", 4096, n => "R = 'a'" + Copies(" & when @(x)", n) + " & )", static t => GramGrammar.TryParseFile(t).IsSuccess);
+		yield return R("GramGrammar.TryParseFile", "C# guards with a message, then a bad tail", "guards", 4096, n => "R = 'a'" + Copies(" & when @(x) on fail \"m\"", n) + " & )", static t => GramGrammar.TryParseFile(t).IsSuccess);
+		yield return R("GramGrammar.TryParseFile", "conditions joined by and, then a bad tail", "conditions", 4096, n => "R = 'a' & when @(x)" + Copies(" and @(x)", n) + " and )", static t => GramGrammar.TryParseFile(t).IsSuccess);
 
 		// ── the feeds ──
 		yield return R("FeedReader", "records, then a cut record", "records", 4096, n => "H|2026-08-13|ACME\n" + Copies("R|AAPL|100|2026-08-12\n", n) + "R|AAPL|100|", static t => FeedAccepts(t));

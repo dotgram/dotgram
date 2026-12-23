@@ -471,6 +471,7 @@ public sealed class ReentryTests
 	/// one carried over, its rule's record crossing with it — the reading enters what it enters on a stack that never
 	/// runs low.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData("T = '(' & T | @Still & T | 'x'", "")]
 	[InlineData("T = S & 'b'\nS = '(' & S | @Still & S | 'x'", "b")]

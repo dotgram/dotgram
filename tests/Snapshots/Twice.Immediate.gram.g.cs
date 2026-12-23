@@ -1797,24 +1797,7 @@ namespace DotGram.Snapshots
 						// change what every later failure says.
 						if (expected.Length > 1)
 						{
-							var unique = new string[expected.Length];
-							var kept   = 0;
-
-							for (var i = 0; i < expected.Length; i++)
-							{
-								var seen = false;
-
-								for (var j = 0; j < kept; j++)
-									if (string.Equals(
-											unique[j], expected[i], global::System.StringComparison.Ordinal))
-									{
-										seen = true;
-										break;
-									}
-
-								if (!seen)
-									unique[kept++] = expected[i];
-							}
+							var unique = Distinct_DotGram(expected, out var kept);
 
 							if (kept < expected.Length)
 							{
@@ -1934,6 +1917,76 @@ namespace DotGram.Snapshots
 					return Error;
 				}
 			}
+
+			static string[] Distinct_DotGram(string[] expected, out int kept)
+			{
+				var unique = new string[expected.Length];
+
+				kept = 0;
+
+				if (expected.Length <= 16)
+				{
+					for (var i = 0; i < expected.Length; i++)
+					{
+						if (expected[i] == "\u0001")
+							continue;
+
+						var seen = false;
+
+						for (var j = 0; j < kept; j++)
+						{
+							#if DOTGRAM_COUNTS
+							DistinctSteps_DotGram++;
+							#endif
+
+							if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
+							{
+								seen = true;
+								break;
+							}
+						}
+
+						if (!seen)
+							unique[kept++] = expected[i];
+					}
+
+					return unique;
+				}
+
+				var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
+
+				// Emptied at the start as well as at the end: a refusal interrupted between the two (an
+				// out-of-memory while the set grew) would leave strings that every later refusal here would leave out.
+				known.Clear();
+
+				for (var i = 0; i < expected.Length; i++)
+				{
+					#if DOTGRAM_COUNTS
+					DistinctSteps_DotGram++;
+					#endif
+
+					if (expected[i] != "\u0001" && known.Add(expected[i]))
+						unique[kept++] = expected[i];
+				}
+
+				// Emptied so that the set keeps none of the strings. The room it grew to is kept for the next refusal,
+				// bounded by the distinct items of the largest list this thread has refused with; past a few thousand it is let go.
+				known.Clear();
+
+				if (kept > 4096)
+					Known_DotGram = null;
+
+				return unique;
+			}
+
+			[global::System.ThreadStatic]
+			static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
+
+			#if DOTGRAM_COUNTS
+
+			internal static long DistinctSteps_DotGram = 0;
+
+			#endif
 
 			static string[]? Unguarded_DotGram(string[]? expected)
 			{
@@ -2221,8 +2274,7 @@ namespace DotGram.Snapshots
 			/// </summary>
 			/// <remarks>
 			/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
-			/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-			/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+			/// running keeps the limits it began with and one begun later reads the new ones.
 			/// </remarks>
 			/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 			public static ParserLimits Limits
@@ -2246,36 +2298,18 @@ namespace DotGram.Snapshots
 			public sealed class ParserLimits
 			{
 				/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-				public static ParserLimits Default { get; } = new ParserLimits(2147483647, 0);
+				public static ParserLimits Default { get; } = new ParserLimits(0);
 
-				ParserLimits(int maxBufferedInputLength, int maxExtraStacks)
+				ParserLimits(int maxExtraStacks)
 				{
-					MaxBufferedInputLength = maxBufferedInputLength;
-					MaxExtraStacks         = maxExtraStacks;
+					MaxExtraStacks = maxExtraStacks;
 				}
-
-				/// <summary>
-				/// The most input a buffered parse may hold at once, in characters or bytes, where the call
-				/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
-				/// <c>int.MaxValue</c> is no limit.
-				/// </summary>
-				public int MaxBufferedInputLength { get; }
 
 				/// <summary>
 				/// How many stacks one parse may take beyond the one it began on, on deep nesting; past that
 				/// many it throws <c>InsufficientExecutionStackException</c>. Zero is no limit.
 				/// </summary>
 				public int MaxExtraStacks { get; }
-
-				/// <summary>These limits with <see cref="MaxBufferedInputLength"/> changed.</summary>
-				/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
-				public ParserLimits WithMaxBufferedInputLength(int value)
-				{
-					if (value <= 0)
-						throw new global::System.ArgumentOutOfRangeException(nameof(value));
-
-					return new ParserLimits(value, MaxExtraStacks);
-				}
 
 				/// <summary>These limits with <see cref="MaxExtraStacks"/> changed.</summary>
 				/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
@@ -2284,7 +2318,7 @@ namespace DotGram.Snapshots
 					if (value < 0)
 						throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-					return new ParserLimits(MaxBufferedInputLength, value);
+					return new ParserLimits(value);
 				}
 			}
 

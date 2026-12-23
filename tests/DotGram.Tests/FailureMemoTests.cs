@@ -298,6 +298,7 @@ public sealed class FailureMemoTests
 	/// meets the bit at the bottom after the reading has come back. Refused the same way, at the same
 	/// place, with the same message, with the memo and without it.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData("+")]
 	[InlineData("a")]

@@ -82,6 +82,7 @@ public sealed class WebParsersTests
 	/// JSON nested past what one extra stack holds is read where nothing limits the stacks, and refused with
 	/// <see cref="InsufficientExecutionStackException"/> where the limits allow one.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void Json_nested_past_the_limit_is_refused()
 	{

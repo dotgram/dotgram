@@ -10,7 +10,7 @@ using Ast = DotGram.Sql.Ast;
 namespace DotGram.Sql.Tests;
 
 /// <summary>
-/// <see cref="Ast.TransactSqlWriter"/>: the tree back as SQL.
+/// <see cref="TransactSqlWriter"/>: the tree back as SQL.
 /// </summary>
 /// <remarks>
 /// Two claims, and the second is the one that matters. The first is that a handful of shapes
@@ -40,7 +40,7 @@ public sealed class TransactSqlWriterTextTests
 	[InlineData("- (a * b)", "-(a * b)")]
 	public void A_bracket_is_written_where_precedence_needs_it(string input, string printed)
 	{
-		Assert.Equal(printed, Ast.TransactSqlWriter.Write(TransactSqlParser.ParseExpression(input)));
+		Assert.Equal(printed, TransactSqlWriter.Write(TransactSqlParser.ParseExpression(input)));
 	}
 
 	/// <summary>A default's <c>WITH VALUES</c> comes back after the column it is for.</summary>
@@ -54,7 +54,7 @@ public sealed class TransactSqlWriterTextTests
 		var match = TransactSqlParser.TryParseStatement(input);
 
 		Assert.True(match.IsSuccess, input);
-		Assert.Equal(input, Ast.TransactSqlWriter.Write(match.Value!));
+		Assert.Equal(input, TransactSqlWriter.Write(match.Value!));
 	}
 
 	/// <summary>A procedure called by its number comes back with it.</summary>
@@ -67,7 +67,7 @@ public sealed class TransactSqlWriterTextTests
 		var match = TransactSqlParser.TryParseStatement(input);
 
 		Assert.True(match.IsSuccess, input);
-		Assert.Equal(input, Ast.TransactSqlWriter.Write(match.Value!));
+		Assert.Equal(input, TransactSqlWriter.Write(match.Value!));
 	}
 
 	/// <summary>The word before an insert's target comes back as it was written.</summary>
@@ -85,7 +85,7 @@ public sealed class TransactSqlWriterTextTests
 		var match = TransactSqlParser.TryParseStatement(input);
 
 		Assert.True(match.IsSuccess, input);
-		Assert.Equal(input, Ast.TransactSqlWriter.Write(match.Value!));
+		Assert.Equal(input, TransactSqlWriter.Write(match.Value!));
 	}
 
 	/// <summary>
@@ -97,7 +97,7 @@ public sealed class TransactSqlWriterTextTests
 	[InlineData("INSERT INTO t SELECT * FROM (DELETE t3 OUTPUT deleted.c1) AS ao (x) WHERE x = 1")]
 	public void A_statement_read_as_a_table_comes_back_one(string input)
 	{
-		var printed = Ast.TransactSqlWriter.Write(TransactSqlParser.TryParseStatement(input).Value);
+		var printed = TransactSqlWriter.Write(TransactSqlParser.TryParseStatement(input).Value);
 
 		Assert.DoesNotContain(";)", printed);
 		Assert.True(TransactSqlParser.TryParseStatement(printed).IsSuccess, printed);
@@ -116,7 +116,7 @@ public sealed class TransactSqlWriterTextTests
 	[InlineData("a IS NOT NULL", "a IS NOT NULL")]
 	public void And_where_a_condition_needs_it(string input, string printed)
 	{
-		Assert.Equal("SELECT 1 WHERE " + printed, Ast.TransactSqlWriter.Write(TransactSqlParser.ParseStatement("SELECT 1 WHERE " + input)));
+		Assert.Equal("SELECT 1 WHERE " + printed, TransactSqlWriter.Write(TransactSqlParser.ParseStatement("SELECT 1 WHERE " + input)));
 	}
 
 	/// <summary>The calls whose syntax is their own, and not an argument list.</summary>
@@ -134,7 +134,7 @@ public sealed class TransactSqlWriterTextTests
 	[InlineData("CASE WHEN a > 1 THEN 2 ELSE 3 END", "CASE WHEN a > 1 THEN 2 ELSE 3 END")]
 	public void A_call_with_a_syntax_of_its_own_comes_back_in_it(string input, string printed)
 	{
-		Assert.Equal(printed, Ast.TransactSqlWriter.Write(TransactSqlParser.ParseExpression(input)));
+		Assert.Equal(printed, TransactSqlWriter.Write(TransactSqlParser.ParseExpression(input)));
 	}
 
 	/// <summary>And the statements the tree holds whole.</summary>
@@ -206,7 +206,7 @@ public sealed class TransactSqlWriterTextTests
 	[InlineData("SET ERRLVL 1", "SET ERRLVL 1")]
 	public void A_statement_comes_back_as_what_it_said(string input, string printed)
 	{
-		Assert.Equal(printed, Ast.TransactSqlWriter.Write(Read(input)));
+		Assert.Equal(printed, TransactSqlWriter.Write(Read(input)));
 	}
 
 	/// <summary>
@@ -256,8 +256,8 @@ public sealed class TransactSqlWriterTextTests
 	[InlineData("SETUSER @u WITH NORESET")]
 	public void What_the_writer_prints_reads_back_the_same(string input)
 	{
-		var once  = Ast.TransactSqlWriter.Write(Read(input));
-		var twice = Ast.TransactSqlWriter.Write(Read(once));
+		var once  = TransactSqlWriter.Write(Read(input));
+		var twice = TransactSqlWriter.Write(Read(once));
 
 		Assert.Equal(once, twice);
 	}
@@ -287,7 +287,7 @@ public sealed class TransactSqlWriterTextTests
 
 		// And the reading that was not asked for locations keeps none, which is the whole
 		// point of there being two.
-		Assert.False(TransactSqlParser.ParseStatement(input).Span.Known);
+		Assert.False(TransactSqlParser.ParseStatement(input).Span.IsKnown);
 
 		Assert.Equal(input, Cut(input, read.Span));
 		Assert.Equal(input, Cut(input, query.Span));

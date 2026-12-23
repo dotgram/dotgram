@@ -32,7 +32,7 @@ public sealed class Rfc6902Tests
 		{
 			var records = ((JsonValue.Array)Suite(file)).Items;
 
-			for (var index = 0; index < records.Count; index++)
+			for (var index = 0; index < records.Length; index++)
 				if (Member(records[index], "patch") is not null)
 					data.Add(file, index);
 		}
@@ -178,13 +178,93 @@ public sealed class Rfc6902Tests
 		Assert.False(JsonPatch.Parse("""[{ "op": "test", "path": "/a", "value": 1 }]""").TryApply(document, out _, out _));
 	}
 
+	/// <summary>
+	/// What a patch puts in is a copy: written into in one result, it changes neither the patch nor another result.
+	/// </summary>
+	[Fact]
+	public void What_a_patch_puts_in_is_a_copy()
+	{
+		const string text = """[{ "op": "add", "path": "/tags", "value": ["a", "b"] }, { "op": "replace", "path": "/x", "value": { "y": [1] } }, { "op": "copy", "from": "/keep", "path": "/again" }]""";
+
+		var patch    = JsonPatch.Parse(text);
+		var document = Both.Json("""{ "keep": [1, 2], "x": 0 }""");
+		var one      = (JsonValue.Object)patch.Apply(document);
+		var two      = patch.Apply(document);
+
+		((JsonValue.Array)Member(one, "tags")!).Items[0] = new JsonValue.String("changed");
+		((JsonValue.Object)Member(one, "x")!).Members[0] = new("changed", JsonValue.Null.Instance);
+		((JsonValue.Array)Member(one, "again")!).Items[0] = new JsonValue.String("changed");
+
+		Assert.Equal(JsonPatch.Parse(text), patch);
+		Assert.Equal(Both.Json("""{ "keep": [1, 2], "x": 0 }"""), document);
+		Assert.Equal(Both.Json("""{ "keep": [1, 2], "x": { "y": [1] }, "tags": ["a", "b"], "again": [1, 2] }"""), two);
+	}
+
+	/// <summary>
+	/// What the patch did not touch is the document's own, shared: written into in the result, it changes the
+	/// document. <see cref="JsonValue.DeepClone"/> makes a result that shares nothing.
+	/// </summary>
 	[Fact]
 	public void What_the_patch_did_not_touch_is_shared()
 	{
 		var document = (JsonValue.Object)Both.Json("""{ "kept": [1, 2, 3], "changed": { "x": 1 } }""");
-		var result   = (JsonValue.Object)JsonPatch.Parse("""[{ "op": "add", "path": "/changed/y", "value": 2 }]""").Apply(document);
+		var patch    = JsonPatch.Parse("""[{ "op": "add", "path": "/changed/y", "value": 2 }]""");
+		var result   = (JsonValue.Object)patch.Apply(document);
 
 		Assert.Same(document.Members[0].Value, result.Members[0].Value);
+
+		((JsonValue.Array)result.Members[0].Value).Items[0] = new JsonValue.String("changed");
+
+		Assert.Equal(Both.Json("""{ "kept": ["changed", 2, 3], "changed": { "x": 1 } }"""), document);
+
+		var own = (JsonValue.Object)patch.Apply(document).DeepClone();
+
+		((JsonValue.Array)own.Members[0].Value).Items[1] = new JsonValue.String("changed");
+
+		Assert.Equal(Both.Json("""{ "kept": ["changed", 2, 3], "changed": { "x": 1 } }"""), document);
+	}
+
+	/// <summary>A deep clone shares no object or array with what it was cloned from, and a string or number is itself.</summary>
+	[Fact]
+	public void A_deep_clone_shares_nothing_that_can_be_written()
+	{
+		var value = Both.Json("""{ "a": [1, { "b": ["c"] }], "d": "e" }""");
+		var clone = (JsonValue.Object)value.DeepClone();
+
+		Assert.Equal(value, clone);
+
+		((JsonValue.Array)((JsonValue.Object)((JsonValue.Array)clone.Members[0].Value).Items[1]).Members[0].Value).Items[0] = JsonValue.Null.Instance;
+		clone.Members[1] = new("d", new JsonValue.String("f"));
+
+		Assert.Equal(Both.Json("""{ "a": [1, { "b": ["c"] }], "d": "e" }"""), value);
+
+		var text = new JsonValue.String("x");
+
+		Assert.Same(text, text.DeepClone());
+	}
+
+	/// <summary>A value deeper than a stack of calls holds is cloned all the same: the clone keeps a stack of its own.</summary>
+	[Fact]
+	public void A_deep_value_is_cloned()
+	{
+		const int depth = 200_000;
+
+		var value = JsonValue.Parse(new string('[', depth) + new string(']', depth));
+		var clone = value.DeepClone();
+		var at    = (JsonValue.Array)clone;
+		var was   = (JsonValue.Array)value;
+		var steps = 0;
+
+		while (at.Items.Length > 0)
+		{
+			Assert.NotSame(was, at);
+
+			at  = (JsonValue.Array)at.Items[0];
+			was = (JsonValue.Array)was.Items[0];
+			steps++;
+		}
+
+		Assert.Equal(depth - 1, steps);
 	}
 
 	// ── §4.6 ─────────────────────────────────────────────────────────────────────

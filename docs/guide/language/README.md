@@ -25,6 +25,7 @@ generates outside a build is [`cli.md`](../../cli.md).
 | 15 | [Context and state](15-context-and-state.md) | `context`, `state`, `with state`, indentation before a layout layer |
 | 16 | [Host options](16-host-options.md) | `Carrier`, buffered input, `[GramParserVariant]`, `[GramInclude]` |
 | 17 | [Quick reference](17-reference.md) | every sign and word on one page |
+| 18 | [Writing grammars that stay fast](18-fast-grammars.md) | braces, lists, operators, keywords and hooks written so that a refused input is read once; the diagnostics that name each shape |
 
 ## Every example runs
 

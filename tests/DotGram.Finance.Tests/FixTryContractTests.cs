@@ -98,14 +98,14 @@ public sealed class FixTryContractTests
 		{
 			Assert.False(FixParser.TryBuildMessage(source, fields, out var message, out var error, context));
 			Assert.Null(message);
-			Assert.NotEmpty(error.Reason);
+			Assert.NotEmpty(error.Message);
 			Assert.Throws<FormatException>(() => FixParser.BuildMessage(source, fields, context));
 
 			var octets = Encoding.Latin1.GetBytes(source);
 
 			Assert.False(FixParser.TryBuildMessage(new ReadOnlyMemory<byte>(octets), fields, out message, out error, context));
 			Assert.Null(message);
-			Assert.NotEmpty(error.Reason);
+			Assert.NotEmpty(error.Message);
 			Assert.Throws<FormatException>(() => FixParser.BuildMessage(octets, fields, context));
 		}
 
@@ -158,7 +158,7 @@ public sealed class FixTryContractTests
 		}
 
 		if (!FixParser.TryParseMessage("8=FIX.4.4\u0001", out parsed, out error))
-			Assert.NotEmpty(error.Reason);
+			Assert.NotEmpty(error.Message);
 		else
 			Assert.Fail(parsed.MessageType);
 

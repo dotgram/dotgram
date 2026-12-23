@@ -3412,24 +3412,7 @@ namespace DotGram.Snapshots
 					// change what every later failure says.
 					if (expected.Length > 1)
 					{
-						var unique = new string[expected.Length];
-						var kept   = 0;
-
-						for (var i = 0; i < expected.Length; i++)
-						{
-							var seen = false;
-
-							for (var j = 0; j < kept; j++)
-								if (string.Equals(
-										unique[j], expected[i], global::System.StringComparison.Ordinal))
-								{
-									seen = true;
-									break;
-								}
-
-							if (!seen)
-								unique[kept++] = expected[i];
-						}
+						var unique = Distinct_DotGram(expected, out var kept);
 
 						if (kept < expected.Length)
 						{
@@ -3549,6 +3532,76 @@ namespace DotGram.Snapshots
 				return Error;
 			}
 		}
+
+		static string[] Distinct_DotGram(string[] expected, out int kept)
+		{
+			var unique = new string[expected.Length];
+
+			kept = 0;
+
+			if (expected.Length <= 16)
+			{
+				for (var i = 0; i < expected.Length; i++)
+				{
+					if (expected[i] == "\u0001")
+						continue;
+
+					var seen = false;
+
+					for (var j = 0; j < kept; j++)
+					{
+						#if DOTGRAM_COUNTS
+						DistinctSteps_DotGram++;
+						#endif
+
+						if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
+						{
+							seen = true;
+							break;
+						}
+					}
+
+					if (!seen)
+						unique[kept++] = expected[i];
+				}
+
+				return unique;
+			}
+
+			var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
+
+			// Emptied at the start as well as at the end: a refusal interrupted between the two (an
+			// out-of-memory while the set grew) would leave strings that every later refusal here would leave out.
+			known.Clear();
+
+			for (var i = 0; i < expected.Length; i++)
+			{
+				#if DOTGRAM_COUNTS
+				DistinctSteps_DotGram++;
+				#endif
+
+				if (expected[i] != "\u0001" && known.Add(expected[i]))
+					unique[kept++] = expected[i];
+			}
+
+			// Emptied so that the set keeps none of the strings. The room it grew to is kept for the next refusal,
+			// bounded by the distinct items of the largest list this thread has refused with; past a few thousand it is let go.
+			known.Clear();
+
+			if (kept > 4096)
+				Known_DotGram = null;
+
+			return unique;
+		}
+
+		[global::System.ThreadStatic]
+		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
+
+		#if DOTGRAM_COUNTS
+
+		internal static long DistinctSteps_DotGram = 0;
+
+		#endif
 
 		static string[]? Unguarded_DotGram(string[]? expected)
 		{

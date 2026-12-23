@@ -57,7 +57,7 @@ internal sealed class SpellingAttribute : Attribute;
 
 // Text is the identifier as written, its quotes included. UnicodeEscape is `U&"a" UESCAPE '!'`'s character.
 public sealed record Identifier(string Text, IdentifierStyle Style = IdentifierStyle.Regular, char? UnicodeEscape = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -66,6 +66,38 @@ public sealed record Identifier(string Text, IdentifierStyle Style = IdentifierS
 // T-SQL: SELECT Clause (Transact-SQL). `String` and `NationalString`: a column alias written as a string, 'x' or N'x',
 // whose text is the string's content with its doubled quotes undone.
 public enum IdentifierStyle { Regular, Delimited, UnicodeDelimited, Bracketed, String, NationalString }
+
+// T-SQL: SQL Server Utilities Statements - GO. `GO` is the client tool's and not the language's, so the batch holds the line
+// that ended it as written rather than as a statement.
+/// <summary>
+/// What a client sends the server in one call: the statements of one batch of a script, and
+/// the <c>GO</c> line that ended it — <c>GO</c>, or <c>GO 5</c> for a batch sent five times —
+/// or null where nothing did, which is the last batch of a file.
+/// </summary>
+/// <remarks>
+/// Not a statement and not a node: a script is a client's idea, and the server never sees the
+/// line a batch ends at. So it is a record of its own, holding the
+/// statements, and it is what <c>TryParseScript</c> hands back a list of. Only T-SQL has the
+/// <c>GO</c> line: a script of another dialect is one batch with no <c>GO</c>.
+/// <para>
+/// Two batches are equal when their statements and their <c>GO</c> lines are: <see cref="Source"/>
+/// says where a batch was read from, as a node's span does, and takes no part in equality either,
+/// so two readings of one script give equal batches.
+/// </para>
+/// </remarks>
+/// <param name="Statements">The batch's statements, in order.</param>
+/// <param name="Go">The <c>GO</c> line that ended the batch, as written; null where nothing did.</param>
+public sealed record Batch(SqlList<Statement> Statements, string? Go = null)
+{
+	/// <summary>Where the batch was read from, held where the record's equality does not look.</summary>
+	SqlUncompared<ScriptBatch> _source;
+
+	/// <summary>
+	/// The batch as the script was cut: its text, how many times it is sent, and the way back from
+	/// a position in it to where that was written. Null for a batch made by hand.
+	/// </summary>
+	public ScriptBatch? Source { get => _source.Value; init => _source = new(value); }
+}
 
 /// <summary>
 /// A statement: one of the records nested in this one, such as <see cref="Select"/>, <see cref="Insert"/>,
@@ -81,7 +113,7 @@ public abstract partial record Statement : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -539,7 +571,7 @@ public abstract partial record Query : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -729,7 +761,7 @@ public abstract partial record SelectColumn : ISqlNode, ISqlLocatable
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -773,7 +805,7 @@ public sealed record SetOperation(SetOperator Operator, Query Query) : ISqlNode
 	SqlLocation _location;
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -785,13 +817,13 @@ public sealed record SetOperation(SetOperator Operator, Query Query) : ISqlNode
 }
 
 public sealed partial record WithClause(bool Recursive, SqlList<CommonTableExpression> Items) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record CommonTableExpression(Identifier Name, SqlList<Identifier> Columns, Query Query, SearchClause? Search = null, CycleClause? Cycle = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -802,7 +834,7 @@ public sealed record CommonTableExpression(Identifier Name, SqlList<Identifier> 
 
 // BNF: <search clause>, <recursive search order>, <sequence column>.
 public sealed record SearchClause(SearchOrder Order, SqlList<Identifier> Columns, Identifier SequenceColumn) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -811,37 +843,37 @@ public enum SearchOrder { DepthFirst, BreadthFirst }
 
 // BNF: <cycle clause>, <cycle column list>, <cycle mark column>, <cycle mark option>, <path column>.
 public sealed record CycleClause(SqlList<Identifier> Columns, Identifier MarkColumn, Expression? MarkValue, Expression? NonCycleMarkValue, Identifier PathColumn) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record FromClause(SqlList<TableSource> Sources) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record IntoClause(SqlList<Expression> Targets) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed partial record GroupByClause(SetQuantifier? Quantifier, SqlList<GroupingElement> Items) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record WindowClause(SqlList<WindowDefinition> Windows) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record OrderByClause(SqlList<SortItem> Items) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -860,7 +892,7 @@ public sealed record Limit : ISqlNode
 	SqlLocation _location;
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -938,7 +970,7 @@ public enum FetchPosition { First, Next }
 /// </summary>
 /// <param name="Of">The tables named after <c>OF</c>: names of one part in the standard, qualified names in PostgreSQL, which reads <c>FOR UPDATE OF s.t</c> and refuses it later.</param>
 public sealed record LockingClause(LockingMode Mode, SqlList<QualifiedName> Of) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -950,13 +982,13 @@ public enum LockingMode { ReadOnly, Update, NoKeyUpdate, Share, KeyShare }
 /// <summary>PostgreSQL: The Locking Clause. What a locking clause does about a row another transaction holds.</summary>
 public enum LockWait { NoWait, SkipLocked }
 public sealed record CorrespondingClause(bool By, SqlList<Identifier> Columns) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record SortItem(Expression Key, SortDirection? Direction = null, NullOrdering? NullOrdering = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -977,7 +1009,7 @@ public abstract partial record TableSource : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1099,7 +1131,7 @@ public abstract record JoinSpecification : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1112,13 +1144,13 @@ public abstract record JoinSpecification : ISqlNode
 	public sealed record Using(SqlList<Identifier> Columns, Identifier? Correlation = null) : JoinSpecification;
 }
 public sealed record Alias(Identifier Name, SqlList<Identifier>? Columns = null, bool AsKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword = new(AsKeyword);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed partial record SampleClause(SampleMethod Method, Expression Percentage, Expression? Repeat = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1140,7 +1172,7 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1516,7 +1548,7 @@ public enum RegexPositionStartOrAfter { Start, After }
 // BNF: <listagg overflow clause>: `ON OVERFLOW ERROR`, or `ON OVERFLOW TRUNCATE [filler] WITH|WITHOUT COUNT`.
 // BNF: <descriptor column specification>.
 public sealed record DescriptorColumn(Identifier Name, DataType? Type = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1526,7 +1558,7 @@ public sealed record DescriptorColumn(Identifier Name, DataType? Type = null) : 
 public enum RowMarkerKind { BeginPartition, BeginFrame, CurrentRow, FrameRow, EndFrame, EndPartition }
 
 public sealed record ListaggOverflow(bool Truncate, Expression? Filler = null, bool? WithCount = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1654,52 +1686,52 @@ public enum DateTimeLiteralKind { Date, Time, Timestamp }
 // BNF: <simple when clause>, <searched when clause>. A simple one's <when operand list> is `WHEN 1, 2`; a
 // searched one has a single condition.
 public sealed record CaseWhen(SqlList<Expression> When, Expression Then) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed partial record Argument(Expression Value, Identifier? Name = null, bool NamedAssignment = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record FilterClause(Expression Condition) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record WithinGroupClause(OrderByClause OrderBy) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-public abstract record WindowReference : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected WindowReference() { } public sealed record NameRef(Identifier Name) : WindowReference; public sealed record Specification(WindowSpecification Value) : WindowReference; }
+public abstract record WindowReference : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected WindowReference() { } public sealed record NameRef(Identifier Name) : WindowReference; public sealed record Specification(WindowSpecification Value) : WindowReference; }
 public sealed record WindowSpecification(Identifier? Existing, SqlList<Expression> PartitionBy, OrderByClause? OrderBy, WindowFrame? Frame) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record WindowDefinition(Identifier Name, WindowSpecification Specification) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record WindowFrame(WindowFrameUnit Unit, WindowFrameExtent Extent, WindowFrameExclusion? Exclusion, RowPatternClause? Pattern) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum WindowFrameUnit { Rows, Range, Groups }
-public abstract record WindowFrameExtent : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected WindowFrameExtent() { } public sealed record Single(WindowFrameBound Bound) : WindowFrameExtent; public sealed record Between(WindowFrameBound From, WindowFrameBound To) : WindowFrameExtent; }
+public abstract record WindowFrameExtent : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected WindowFrameExtent() { } public sealed record Single(WindowFrameBound Bound) : WindowFrameExtent; public sealed record Between(WindowFrameBound From, WindowFrameBound To) : WindowFrameExtent; }
 public sealed record WindowFrameBound(WindowBoundKind Kind, Expression? Offset = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1707,15 +1739,15 @@ public sealed record WindowFrameBound(WindowBoundKind Kind, Expression? Offset =
 public enum WindowBoundKind { UnboundedPreceding, Preceding, CurrentRow, Following, UnboundedFollowing }
 public enum WindowFrameExclusion { CurrentRow, Group, Ties, NoOthers }
 
-public abstract record InSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected InSource() { } public sealed record Subquery(Query Query) : InSource; public sealed record Values(SqlList<Expression> Items) : InSource; }
+public abstract record InSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected InSource() { } public sealed record Subquery(Query Query) : InSource; public sealed record Values(SqlList<Expression> Items) : InSource; }
 public sealed record TypeTest(QualifiedName TypeName, bool Only) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-public abstract record PeriodValue : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected PeriodValue() { } public sealed record Reference(QualifiedName Name) : PeriodValue; public sealed record Range(Expression Start, Expression End) : PeriodValue; }
-public abstract record PeriodRight : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected PeriodRight() { } public sealed record Period(PeriodValue Value) : PeriodRight; public sealed record Point(Expression Value) : PeriodRight; }
+public abstract record PeriodValue : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected PeriodValue() { } public sealed record Reference(QualifiedName Name) : PeriodValue; public sealed record Range(Expression Start, Expression End) : PeriodValue; }
+public abstract record PeriodRight : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected PeriodRight() { } public sealed record Period(PeriodValue Value) : PeriodRight; public sealed record Point(Expression Value) : PeriodRight; }
 public enum PeriodOperator { Overlaps, Equals, Contains, Precedes, Succeeds, ImmediatelyPrecedes, ImmediatelySucceeds }
 
 /// <summary>BNF: <c>&lt;data type&gt;</c> and all predefined/row/reference/collection/user-defined type rules.</summary>
@@ -1723,7 +1755,7 @@ public abstract partial record DataType : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1875,13 +1907,13 @@ public enum TimeZoneMode { With, Without }
 public enum LengthUnit { Characters, Octets }
 public readonly record struct LargeObjectSize(long Value, char? Multiplier);
 public sealed record FieldDefinition(Identifier Name, DataType Type) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record IntervalQualifier(DateTimeField Start, int? LeadingPrecision = null, DateTimeField? End = null, int? FractionalPrecision = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1893,7 +1925,7 @@ public abstract partial record TableContents : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1912,7 +1944,7 @@ public abstract partial record TableElement : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1929,7 +1961,7 @@ public abstract partial record TableElement : ISqlNode
 	public sealed partial record ColumnOptions(Identifier Name, ColumnOptionList Options) : TableElement;
 }
 public sealed partial record ColumnDefinition(Identifier Name, DataType? Type, ColumnGeneration? Generation, SqlList<Constraint> Constraints, CollationName? Collation) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1938,7 +1970,7 @@ public abstract partial record ColumnGeneration : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1955,7 +1987,7 @@ public abstract partial record ColumnGeneration : ISqlNode
 }
 public enum IdentityGeneration { Always, ByDefault }
 public sealed partial record ColumnOptionList(QualifiedName? Scope, Expression? Default, SqlList<Constraint> Constraints) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1973,7 +2005,7 @@ public abstract partial record Constraint : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -1992,7 +2024,7 @@ public abstract partial record Constraint : ISqlNode
 public enum UniqueKind { Unique, PrimaryKey, UniqueValue }
 public enum NullDistinctness { Distinct, NotDistinct }
 public sealed partial record ReferencesSpecification(QualifiedName Table, SqlList<Identifier> Columns, Identifier? Period, MatchType? Match, ReferentialAction? OnUpdate, ReferentialAction? OnDelete, bool DeleteRuleFirst = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool DeleteRuleFirst { get => _deleteRuleFirst.Value; init => _deleteRuleFirst = new(value); } SqlSpelling<bool> _deleteRuleFirst = new(DeleteRuleFirst);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2001,7 +2033,7 @@ public enum MatchType { Full, Partial, Simple }
 public enum ReferentialAction { Cascade, SetNull, SetDefault, Restrict, NoAction }
 // DeferrableFirst: `DEFERRABLE INITIALLY DEFERRED` rather than `INITIALLY DEFERRED DEFERRABLE`.
 public sealed record ConstraintCharacteristics(ConstraintTiming? Timing, bool? Deferrable, bool? Enforced, bool DeferrableFirst = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool DeferrableFirst { get => _deferrableFirst.Value; init => _deferrableFirst = new(value); } SqlSpelling<bool> _deferrableFirst = new(DeferrableFirst);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2012,7 +2044,7 @@ public abstract partial record AlterTableAction : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2053,7 +2085,7 @@ public abstract partial record AlterColumnAction : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2075,7 +2107,7 @@ public abstract partial record AlterColumnAction : ISqlNode
 	public sealed record DropExpression : AlterColumnAction;
 }
 public sealed record PeriodDefinition(PeriodKind Kind, Identifier? ApplicationName, Identifier BeginColumn, Identifier EndColumn) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2092,7 +2124,7 @@ public abstract partial record GroupingElement : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2113,7 +2145,7 @@ public abstract record RowPattern : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2133,32 +2165,32 @@ public abstract record RowPattern : ISqlNode
 	public sealed record Permute(SqlList<RowPattern> Items) : RowPattern;
 }
 public sealed record RowPatternQuantifier(RowPatternQuantifierKind Kind, int? Min = null, int? Max = null, bool Reluctant = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum RowPatternQuantifierKind { ZeroOrMore, OneOrMore, ZeroOrOne, Range, Exact }
 public sealed record RowPatternClause(SqlList<Expression> PartitionBy, OrderByClause? OrderBy, SqlList<RowPatternMeasure> Measures, RowsPerMatch? RowsPerMatch, RowPatternSkip? AfterMatch, RowPatternInitial? Initial, RowPattern? Pattern, SqlList<RowPatternSubset> Subsets, SqlList<RowPatternDefinition> Definitions) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record RowPatternMeasure(Expression Expression, Identifier Name) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record RowPatternSubset(Identifier Name, SqlList<Identifier> Variables) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record RowPatternDefinition(Identifier Variable, Expression Condition) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2166,7 +2198,7 @@ public sealed record RowPatternDefinition(Identifier Variable, Expression Condit
 public enum RowsPerMatch { One, All, AllShowEmpty, AllOmitEmpty, AllWithUnmatched }
 public enum RowPatternInitial { Initial, Seek }
 public sealed record RowPatternSkip(RowPatternSkipKind Kind, Identifier? Variable = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2178,7 +2210,7 @@ public abstract record JsonPathExpression : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2203,7 +2235,7 @@ public abstract record JsonPathAccessor : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2224,7 +2256,7 @@ public abstract record JsonPathAccessor : ISqlNode
 	public sealed record Method(JsonMethod Value) : JsonPathAccessor;
 }
 public sealed record JsonSubscript(JsonPathExpression From, JsonPathExpression? To = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2233,7 +2265,7 @@ public abstract record JsonPathPredicate : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2266,14 +2298,14 @@ public enum JsonPathComparisonOperator { Equal, NotEqual, Less, Greater, LessOrE
 /// </summary>
 public enum JsonPathComparisonOperatorSpelling { LessGreater, Exclamation }
 public sealed record JsonMethod(JsonMethodKind Kind, int? Precision = null, int? Scale = null, string? DateTimeTemplate = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum JsonMethodKind { Type, Size, Double, Ceiling, Floor, Abs, DateTime, KeyValue, BigInt, Boolean, Date, Decimal, Integer, Number, String, Time, TimeTz, Timestamp, TimestampTz }
 public sealed record JsonPath(JsonPathMode Mode, JsonPathExpression Expression) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2285,25 +2317,25 @@ public enum JsonPathMode { Strict, Lax }
 // (`JSON_VALUE (@j, @p)`), and its one-argument `JSON_QUERY (x)` has none, the one place Path is null.
 // ContextFormat is the context item's `FORMAT JSON`.
 public sealed record JsonApiCommon(Expression Context, Expression? Path, Identifier? PathName, SqlList<JsonArgument> Passing, JsonInputClause? ContextFormat = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record JsonArgument(Expression Value, Identifier Name, JsonInputClause? Format = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record JsonInputClause(JsonRepresentation Representation) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record JsonRepresentation(JsonEncoding? Encoding = null, string? ImplementationDefined = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2320,7 +2352,7 @@ public enum JsonKeyUniqueness { WithUniqueKeys, WithoutUniqueKeys }
 public enum JsonKeyUniquenessSpelling { Keys, KeysOmitted }
 public enum JsonExistsErrorBehavior { True, False, Unknown, Error }
 public sealed record JsonTableDefinition(JsonApiCommon Common, SqlList<JsonTableColumn> Columns, JsonTablePlan? Plan, JsonTableErrorBehavior? OnError, bool Primitive = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2329,7 +2361,7 @@ public abstract record JsonTableColumn : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2357,7 +2389,7 @@ public abstract record JsonTablePlan : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2381,7 +2413,7 @@ public abstract record JsonTablePlan : ISqlNode
 public enum JsonTableDefaultInnerOuter { Inner, Outer }
 public enum JsonTableDefaultUnionCross { Union, Cross }
 public enum JsonTableErrorBehavior { Error, Empty }
-public abstract record JsonValueBehavior : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected JsonValueBehavior() { } public sealed record Error : JsonValueBehavior; public sealed record Null : JsonValueBehavior; public sealed record Default(Expression Value) : JsonValueBehavior; }
+public abstract record JsonValueBehavior : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected JsonValueBehavior() { } public sealed record Error : JsonValueBehavior; public sealed record Null : JsonValueBehavior; public sealed record Default(Expression Value) : JsonValueBehavior; }
 /// <summary>
 /// <c>WITHOUT [ARRAY]</c> and <c>WITH [CONDITIONAL | UNCONDITIONAL] [ARRAY]</c>, one member each whether <c>ARRAY</c> is written or
 /// not (<see cref="JsonWrapperBehaviorSpelling"/>). <c>WITH</c> alone, which means <c>WITH UNCONDITIONAL</c>, is a member of its own
@@ -2396,7 +2428,7 @@ public enum JsonQueryBehavior { Error, Null, EmptyArray, EmptyObject }
 
 // BNF: <JSON output clause>: `RETURNING t FORMAT JSON ENCODING UTF8`.
 public sealed record JsonOutput(DataType Type, JsonRepresentation? Format = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2404,7 +2436,7 @@ public sealed record JsonOutput(DataType Type, JsonRepresentation? Format = null
 
 // BNF: <JSON query quotes behavior>: `KEEP QUOTES ON SCALAR STRING`.
 public sealed record JsonQuotes(JsonQuotesBehavior Behavior, bool OnScalarString) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool OnScalarString { get => _onScalarString.Value; init => _onScalarString = new(value); } SqlSpelling<bool> _onScalarString = new(OnScalarString);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2412,7 +2444,7 @@ public sealed record JsonQuotes(JsonQuotesBehavior Behavior, bool OnScalarString
 
 // BNF: <JSON name and value>: `KEY k VALUE v`, `k VALUE v` or `k : v`, with the value's format.
 public sealed record JsonMember(Expression Key, Expression Value, JsonMemberSyntax Syntax, JsonInputClause? Format = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public JsonMemberSyntax Syntax { get => _syntax.Value; init => _syntax = new(value); } SqlSpelling<JsonMemberSyntax> _syntax = new(Syntax);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2421,7 +2453,7 @@ public enum JsonMemberSyntax { KeyValue, Value, Colon }
 
 // BNF: <JSON value expression> in an array constructor or aggregate, with its format.
 public sealed record JsonElement(Expression Value, JsonInputClause? Format = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2435,7 +2467,7 @@ public abstract partial record InsertSource : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2449,7 +2481,7 @@ public abstract partial record InsertSource : ISqlNode
 	public sealed record DefaultValues : InsertSource;
 }
 public sealed record RowValue(SqlList<Expression> Items, bool RowKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool RowKeyword { get => _rowKeyword.Value; init => _rowKeyword = new(value); } SqlSpelling<bool> _rowKeyword = new(RowKeyword);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2464,7 +2496,7 @@ public abstract partial record ReturningClause : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2483,7 +2515,7 @@ public abstract partial record MergeClause : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2496,16 +2528,16 @@ public abstract partial record MergeClause : ISqlNode
 	public sealed record Matched(MergeMatchedAction Action) : MergeClause;
 	public sealed partial record NotMatched(MergeInsertAction Action) : MergeClause;
 }
-public abstract partial record MergeMatchedAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected MergeMatchedAction() { } public sealed record Update(SqlList<Assignment> Assignments) : MergeMatchedAction; public sealed record Delete : MergeMatchedAction; }
+public abstract partial record MergeMatchedAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected MergeMatchedAction() { } public sealed record Update(SqlList<Assignment> Assignments) : MergeMatchedAction; public sealed record Delete : MergeMatchedAction; }
 public sealed partial record MergeInsertAction(SqlList<Identifier> Columns, OverrideKind? Override, SqlList<Expression> Values) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 // BNF: <set clause>, <multiple column assignment>. Parenthesized where the targets were written in brackets: `(a) = (1)` is not `a = (1)`.
 public sealed partial record Assignment(SqlList<AssignmentTarget> Targets, Expression Value, bool Parenthesized = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2513,13 +2545,13 @@ public sealed partial record Assignment(SqlList<AssignmentTarget> Targets, Expre
 
 // BNF: <set target>, <update target>, <mutated set clause>. Trigraphs are `??(` and `??)` around the index.
 public sealed record AssignmentTarget(QualifiedName Name, Expression? Index = null, SqlList<Identifier>? MutationPath = null, bool Trigraphs = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Trigraphs { get => _trigraphs.Value; init => _trigraphs = new(value); } SqlSpelling<bool> _trigraphs = new(Trigraphs);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record PeriodPortion(Identifier Name, Expression From, Expression To) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2549,7 +2581,7 @@ public enum IdentityRestart { Continue, Restart }
 /// </para>
 /// <para>
 /// It stores no span of its own: <see cref="Span"/> runs from its first part's start to its last
-/// part's end where both are known, and is unknown otherwise, and <see cref="Locate"/> keeps nothing.
+/// part's end where both are known, and is unknown otherwise, and <see cref="ISqlSpan.Locate"/> keeps nothing.
 /// Equality is its parts', which leave where they were written out of theirs.
 /// </para>
 /// </remarks>
@@ -2581,7 +2613,7 @@ public readonly record struct QualifiedName : ISqlNode
 			throw new ArgumentException("A name has a part at least.", nameof(parts));
 
 		_first = parts[0];
-		_rest  = parts.Length > 1 ? parts.AsSpan().Slice(1).ToArray() : null;
+		_rest  = parts.Count > 1 ? parts.AsSpan().Slice(1).ToArray() : null;
 	}
 
 	internal static QualifiedName Of(params Identifier[] parts)
@@ -2646,12 +2678,12 @@ public readonly record struct QualifiedName : ISqlNode
 
 			var first = _first.Span;
 
-			if (_rest is null || !first.Known)
+			if (_rest is null || !first.IsKnown)
 				return first;
 
 			var last = _rest[_rest.Length - 1].Span;
 
-			if (!last.Known || last.End < first.At)
+			if (!last.IsKnown || last.End < first.At)
 				return default;
 
 			return new SqlSpan(first.At, last.End - first.At);
@@ -2659,7 +2691,7 @@ public readonly record struct QualifiedName : ISqlNode
 	}
 
 	/// <summary>Keeps nothing: the span is the parts'.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 	}
 
@@ -2712,25 +2744,25 @@ public readonly record struct QualifiedName : ISqlNode
 	}
 }
 public sealed record CharacterSetName(QualifiedName Name) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record CollationName(QualifiedName Name) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record AuthorizationIdentifier(Identifier Name) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record PathSpecification(SqlList<QualifiedName> Schemas) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2741,7 +2773,7 @@ public abstract partial record SystemTimeSpecification : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2760,7 +2792,7 @@ public abstract record AlterDomainAction : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2780,7 +2812,7 @@ public abstract record ViewSpecification : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2792,27 +2824,27 @@ public abstract record ViewSpecification : ISqlNode
 	public sealed record Regular(SqlList<Identifier> Columns) : ViewSpecification;
 	public sealed record Referenceable(QualifiedName TypeName, QualifiedName? Under, SqlList<ViewElement> Elements) : ViewSpecification;
 }
-public abstract record ViewElement : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ViewElement() { } public sealed record SelfReference(Identifier Name, ReferenceGeneration? Generation) : ViewElement; public sealed record ColumnOption(Identifier Name, QualifiedName Scope) : ViewElement; }
+public abstract record ViewElement : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ViewElement() { } public sealed record SelfReference(Identifier Name, ReferenceGeneration? Generation) : ViewElement; public sealed record ColumnOption(Identifier Name, QualifiedName Scope) : ViewElement; }
 public enum CheckOption { Cascaded, Local, Unqualified }
 
 // --- Triggers ---------------------------------------------------------------
 public enum TriggerTime { Before, After, InsteadOf }
 public sealed record TriggerEvent(TriggerEventKind Kind, SqlList<Identifier> Columns) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum TriggerEventKind { Insert, Delete, Update }
 public sealed record TransitionReference(TransitionKind Kind, Identifier Name, bool RowKeyword = false, bool AsKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword = new(AsKeyword); [Spelling] public bool RowKeyword { get => _rowKeyword.Value; init => _rowKeyword = new(value); } SqlSpelling<bool> _rowKeyword = new(RowKeyword);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum TransitionKind { OldRow, NewRow, OldTable, NewTable }
 public sealed record TriggerAction(TriggerGranularity? Granularity, Expression? When, SqlList<Statement> Statements, bool AtomicBlock = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2821,14 +2853,14 @@ public enum TriggerGranularity { Row, Statement }
 
 // --- UDT/routines/transforms ------------------------------------------------
 public sealed record UserDefinedTypeDefinition(QualifiedName Name, QualifiedName? Under, TypeRepresentation? Representation, SqlList<UserTypeOption> Options, SqlList<MethodSpecification> Methods) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-public abstract record TypeRepresentation : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TypeRepresentation() { } public sealed record Type(DataType Value) : TypeRepresentation; public sealed record Members(SqlList<AttributeDefinition> Attributes) : TypeRepresentation; /* T-SQL: CREATE TYPE (Transact-SQL). `CREATE TYPE t AS TABLE (...)`, which the standard has no representation for. */ public sealed record Table(SqlList<TableElement> Elements) : TypeRepresentation; }
+public abstract record TypeRepresentation : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TypeRepresentation() { } public sealed record Type(DataType Value) : TypeRepresentation; public sealed record Members(SqlList<AttributeDefinition> Attributes) : TypeRepresentation; /* T-SQL: CREATE TYPE (Transact-SQL). `CREATE TYPE t AS TABLE (...)`, which the standard has no representation for. */ public sealed record Table(SqlList<TableElement> Elements) : TypeRepresentation; }
 public sealed record AttributeDefinition(Identifier Name, DataType Type, Expression? Default, CollationName? Collation) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2837,7 +2869,7 @@ public abstract record UserTypeOption : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2851,18 +2883,18 @@ public abstract record UserTypeOption : ISqlNode
 	public sealed record Reference(UserTypeReference Representation) : UserTypeOption;
 	public sealed record Cast(UserTypeCastKind Kind, Identifier FunctionName) : UserTypeOption;
 }
-public abstract record UserTypeReference : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected UserTypeReference() { } public sealed record Using(DataType Type) : UserTypeReference; public sealed record FromAttributes(SqlList<Identifier> Attributes) : UserTypeReference; public sealed record SystemGenerated : UserTypeReference; }
+public abstract record UserTypeReference : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected UserTypeReference() { } public sealed record Using(DataType Type) : UserTypeReference; public sealed record FromAttributes(SqlList<Identifier> Attributes) : UserTypeReference; public sealed record SystemGenerated : UserTypeReference; }
 public enum UserTypeCastKind { ToRef, ToType, ToDistinct, ToSource }
-public abstract record AlterTypeAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected AlterTypeAction() { } public sealed record AddAttribute(AttributeDefinition Attribute) : AlterTypeAction; public sealed record DropAttribute(Identifier Name) : AlterTypeAction; public sealed record AddMethod(MethodSpecification Method, bool Overriding) : AlterTypeAction; public sealed record DropMethod(MethodDesignator Method) : AlterTypeAction; }
+public abstract record AlterTypeAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected AlterTypeAction() { } public sealed record AddAttribute(AttributeDefinition Attribute) : AlterTypeAction; public sealed record DropAttribute(Identifier Name) : AlterTypeAction; public sealed record AddMethod(MethodSpecification Method, bool Overriding) : AlterTypeAction; public sealed record DropMethod(MethodDesignator Method) : AlterTypeAction; }
 public sealed record MethodSpecification(MethodModifier? Modifier, Identifier Name, SqlList<ParameterDefinition> Parameters, ReturnsDefinition Returns, QualifiedName? SpecificName, bool SelfAsResult, bool SelfAsLocator, SqlList<RoutineCharacteristic> Characteristics, bool Overriding = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum MethodModifier { Instance, Static, Constructor }
 public sealed record MethodDesignator(MethodModifier? Modifier, Identifier Name, SqlList<DataType> ParameterTypes) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2870,7 +2902,7 @@ public sealed record MethodDesignator(MethodModifier? Modifier, Identifier Name,
 
 // BNF: <schema procedure>, <schema function>, <method specification designator>. StaticDispatch is <dispatch clause>.
 public sealed partial record RoutineDefinition(RoutineKind Kind, QualifiedName Name, SqlList<ParameterDefinition> Parameters, ReturnsDefinition? Returns, SqlList<RoutineCharacteristic> Characteristics, RoutineBody Body, MethodModifier? MethodModifier = null, QualifiedName? ForType = null, bool StaticDispatch = false, bool SpecificMethod = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2882,7 +2914,7 @@ public enum RoutineKind { Routine, Procedure, Function, Method, Aggregate }
 // T-SQL: CREATE PROCEDURE, CREATE FUNCTION (Transact-SQL). `ReadOnly`, `Varying` and `Nullable` are T-SQL's;
 // its `OUTPUT` is `ParameterMode.Out` and needs nothing of its own.
 public sealed partial record ParameterDefinition(ParameterMode? Mode, Identifier? Name, DataType Type, bool Result, Expression? Default, bool Locator = false, bool ReadOnly = false, bool Varying = false, bool? Nullable = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2895,7 +2927,7 @@ public sealed partial record ReturnsDefinition(DataType? Type, SqlList<FieldDefi
 	SqlLocation _location;
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2909,7 +2941,7 @@ public abstract record RoutineCharacteristic : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2937,7 +2969,7 @@ public abstract partial record RoutineBody : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2956,7 +2988,7 @@ public enum SqlSecurity { Invoker, Definer }
 public enum ExternalSecurity { Definer, Invoker, ImplementationDefined }
 // PrivateParameters is null where no `PRIVATE` was written; PrivateDataKeyword is `PRIVATE DATA`.
 public sealed record PolymorphicTableFunctionBody(SqlList<ParameterDefinition>? PrivateParameters, RoutineDesignator? Describe, RoutineDesignator? Start, RoutineDesignator Fulfill, RoutineDesignator? Finish, bool PrivateDataKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool PrivateDataKeyword { get => _privateDataKeyword.Value; init => _privateDataKeyword = new(value); } SqlSpelling<bool> _privateDataKeyword = new(PrivateDataKeyword);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2964,7 +2996,7 @@ public sealed record PolymorphicTableFunctionBody(SqlList<ParameterDefinition>? 
 // Parameters is null where no brackets were written. The standard's and T-SQL's designators name the types alone, each a
 // parameter with no mode and no name; PostgreSQL's function_with_argtypes may say a mode and a name beside the type.
 public sealed record RoutineDesignator(RoutineKind Kind, QualifiedName Name, SqlList<ParameterDefinition>? Parameters = null, QualifiedName? ForType = null, bool SpecificKeyword = false, MethodModifier? MethodModifier = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -2972,54 +3004,54 @@ public sealed record RoutineDesignator(RoutineKind Kind, QualifiedName Name, Sql
 public enum AlterRoutineBehavior { Restrict }
 
 public sealed record TranslationSource(QualifiedName? Existing, RoutineDesignator? Routine) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record OrderingDefinition(OrderingForm Form, OrderingCategory Category) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum OrderingForm { EqualsOnly, Full }
-public abstract record OrderingCategory : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected OrderingCategory() { } public sealed record Relative(RoutineDesignator Function) : OrderingCategory; public sealed record Map(RoutineDesignator Function) : OrderingCategory; public sealed record State(QualifiedName? SpecificName) : OrderingCategory; }
+public abstract record OrderingCategory : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected OrderingCategory() { } public sealed record Relative(RoutineDesignator Function) : OrderingCategory; public sealed record Map(RoutineDesignator Function) : OrderingCategory; public sealed record State(QualifiedName? SpecificName) : OrderingCategory; }
 public sealed record TransformGroup(Identifier Name, SqlList<TransformElement> Elements) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record TransformElement(TransformDirection Direction, RoutineDesignator Function) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum TransformDirection { ToSql, FromSql }
 public sealed record TransformAlterGroup(Identifier Name, SqlList<TransformAlterAction> Actions) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record TransformAlterAction(bool Add, SqlList<TransformElement> Elements, SqlList<TransformDirection> DropKinds, DropBehavior? Behavior) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-public abstract record TransformDropTarget : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TransformDropTarget() { } public sealed record All : TransformDropTarget; public sealed record Group(Identifier Name) : TransformDropTarget; }
+public abstract record TransformDropTarget : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TransformDropTarget() { } public sealed record All : TransformDropTarget; public sealed record Group(Identifier Name) : TransformDropTarget; }
 public sealed record TransformGroupSpecification(Identifier? SingleGroup, SqlList<TransformGroupForType> Groups) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 // BNF: <group specification>, a transform group for a type.
 public sealed record TransformGroupForType(Identifier Group, QualifiedName Type) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3030,7 +3062,7 @@ public abstract partial record SequenceOption : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3053,7 +3085,7 @@ public abstract record GrantBody : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3073,7 +3105,7 @@ public abstract record RevokeBody : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3099,7 +3131,7 @@ public abstract record RevokeBody : ISqlNode
 // for ALL PRIVILEGES and `EXEC` for EXECUTE. It has no text on any other kind, and the writer refuses
 // it there.
 public sealed record Privilege(PrivilegeKind Kind, SqlList<Identifier> Columns, SqlList<RoutineDesignator> Methods, bool Abbreviated = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Abbreviated { get => _abbreviated.Value; init => _abbreviated = new(value); } SqlSpelling<bool> _abbreviated = new(Abbreviated);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3111,7 +3143,7 @@ public abstract record PrivilegeObject : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3139,7 +3171,7 @@ public abstract record PrivilegeObject : ISqlNode
 public enum PrivilegeObjectKind { Table, Domain, Collation, CharacterSet, Translation, Type, Sequence, Routine }
 // T-SQL: GRANT (Transact-SQL). `Null` is the `NULL` the engine reads anywhere among the principals of GRANT,
 // DENY and REVOKE (and refuses after AS), which the standard has no word for.
-public abstract record Grantee : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected Grantee() { } public sealed record Public : Grantee; public sealed record Identifier(AuthorizationIdentifier Value) : Grantee; public sealed record Null : Grantee; }
+public abstract record Grantee : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected Grantee() { } public sealed record Public : Grantee; public sealed record Identifier(AuthorizationIdentifier Value) : Grantee; public sealed record Null : Grantee; }
 public enum Grantor { CurrentUser, CurrentRole }
 public enum RevokeOption { GrantOptionFor, HierarchyOptionFor }
 
@@ -3147,7 +3179,7 @@ public enum RevokeOption { GrantOptionFor, HierarchyOptionFor }
 // BNF: <cursor name> (a <local qualified name>, `MODULE.c`), <extended cursor name>, and a dynamic cursor's <scope option>.
 // Name is null where the cursor is named by an extended name alone, `GLOBAL :c`.
 public sealed record CursorReference(QualifiedName? Name, Expression? ExtendedName = null, bool Ptf = false, bool Global = false, bool Local = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3167,7 +3199,7 @@ public sealed partial record CursorProperties(CursorSensitivity? Sensitivity, Cu
 	[Spelling] public bool ForwardOnly { get => _forwardOnly.Value; init => _forwardOnly = new(value); }
 	SqlSpelling<bool> _forwardOnly;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3180,17 +3212,17 @@ public enum CursorReturnability { WithReturn, WithoutReturn }
 // and the cursor's `FOR UPDATE` was written first, which the engine reads either way round. It is a flag
 // about two children of this node — the Select whose OPTION it is, and the updatability beside it — and not
 // about a sibling's text, which is why it is allowed to live here.
-public abstract record CursorSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorSource() { } public sealed record Query(Statement.Select Select, UpdatabilityClause? Updatability, bool UpdatabilityBeforeOptions = false) : CursorSource { [Spelling] public bool UpdatabilityBeforeOptions { get => _updatabilityBeforeOptions.Value; init => _updatabilityBeforeOptions = new(value); } SqlSpelling<bool> _updatabilityBeforeOptions = new(UpdatabilityBeforeOptions); } public sealed record Prepared(StatementReference Statement) : CursorSource; }
+public abstract record CursorSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorSource() { } public sealed record Query(Statement.Select Select, UpdatabilityClause? Updatability, bool UpdatabilityBeforeOptions = false) : CursorSource { [Spelling] public bool UpdatabilityBeforeOptions { get => _updatabilityBeforeOptions.Value; init => _updatabilityBeforeOptions = new(value); } SqlSpelling<bool> _updatabilityBeforeOptions = new(UpdatabilityBeforeOptions); } public sealed record Prepared(StatementReference Statement) : CursorSource; }
 // T-SQL: DECLARE CURSOR (Transact-SQL). `Underscored` is `READ_ONLY`, which the ISO form of that page
 // publishes where the standard and T-SQL's `SET @c = CURSOR` write `READ ONLY`.
 public sealed record UpdatabilityClause(bool ReadOnly, SqlList<Identifier> UpdateColumns, bool Underscored = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Underscored { get => _underscored.Value; init => _underscored = new(value); } SqlSpelling<bool> _underscored = new(Underscored);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed partial record FetchOrientation(FetchOrientationKind Kind, Expression? Offset = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3198,57 +3230,57 @@ public sealed partial record FetchOrientation(FetchOrientationKind Kind, Express
 // PostgreSQL: FETCH. `Forward` and `Backward` are PostgreSQL's, a count or ALL after them; the bare words are `Next` and
 // `Prior` spelled so (`FetchOrientation.KindSpelling`).
 public enum FetchOrientationKind { Next, Prior, First, Last, Absolute, Relative, Forward, Backward }
-public abstract record CursorAllocationSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorAllocationSource() { } public sealed record Prepared(StatementReference Statement) : CursorAllocationSource; public sealed record Routine(RoutineDesignator Designator) : CursorAllocationSource; }
+public abstract record CursorAllocationSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorAllocationSource() { } public sealed record Prepared(StatementReference Statement) : CursorAllocationSource; public sealed record Routine(RoutineDesignator Designator) : CursorAllocationSource; }
 public sealed record StatementReference(Identifier? Name, Expression? ExtendedName = null, bool Global = false, bool Local = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record DescriptorReference(Identifier? Name, Expression? ExtendedName = null, bool Ptf = false, bool Global = false, bool Local = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-public abstract record DescriptorGet : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorGet() { } public sealed record Header(SqlList<DescriptorRead> Items) : DescriptorGet; public sealed record Value(Expression Index, SqlList<DescriptorRead> Items) : DescriptorGet; }
-public abstract record DescriptorSet : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorSet() { } public sealed record Header(SqlList<DescriptorWrite> Items) : DescriptorSet; public sealed record Value(Expression Index, SqlList<DescriptorWrite> Items) : DescriptorSet; }
+public abstract record DescriptorGet : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorGet() { } public sealed record Header(SqlList<DescriptorRead> Items) : DescriptorGet; public sealed record Value(Expression Index, SqlList<DescriptorRead> Items) : DescriptorGet; }
+public abstract record DescriptorSet : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorSet() { } public sealed record Header(SqlList<DescriptorWrite> Items) : DescriptorSet; public sealed record Value(Expression Index, SqlList<DescriptorWrite> Items) : DescriptorSet; }
 public sealed record DescriptorRead(Expression Target, DescriptorItem Item) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record DescriptorWrite(DescriptorItem Item, Expression Value) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum DescriptorItem { Count, KeyType, DynamicFunction, DynamicFunctionCode, TopLevelCount, Cardinality, CharacterSetCatalog, CharacterSetName, CharacterSetSchema, CollationCatalog, CollationName, CollationSchema, Data, DatetimeIntervalCode, DatetimeIntervalPrecision, Degree, Indicator, KeyMember, Length, Level, Name, Nullable, NullOrdering, OctetLength, ParameterMode, ParameterOrdinalPosition, ParameterSpecificCatalog, ParameterSpecificName, ParameterSpecificSchema, Precision, ReturnedCardinality, ReturnedLength, ReturnedOctetLength, Scale, ScopeCatalog, ScopeName, ScopeSchema, SortDirection, Type, Unnamed, UserDefinedTypeCatalog, UserDefinedTypeName, UserDefinedTypeSchema, UserDefinedTypeCode }
-public abstract record DescriptorCopy : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorCopy() { } public sealed record Whole(DescriptorReference Source, DescriptorReference Target) : DescriptorCopy; public sealed record Item(DescriptorReference Source, Expression SourceIndex, SqlList<DescriptorCopyOption> Options, DescriptorReference Target, Expression TargetIndex) : DescriptorCopy; }
+public abstract record DescriptorCopy : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorCopy() { } public sealed record Whole(DescriptorReference Source, DescriptorReference Target) : DescriptorCopy; public sealed record Item(DescriptorReference Source, Expression SourceIndex, SqlList<DescriptorCopyOption> Options, DescriptorReference Target, Expression TargetIndex) : DescriptorCopy; }
 public enum DescriptorCopyOption { Name, Type, Data }
-public abstract record DescribeBody : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeBody() { } public sealed record Input(StatementReference Statement, DescriptorReference Descriptor, bool? WithNesting, bool SqlKeyword = false) : DescribeBody { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); } public sealed record Output(DescribeObject Object, DescriptorReference Descriptor, bool? WithNesting, bool OutputKeyword, bool SqlKeyword = false) : DescribeBody { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); [Spelling] public bool OutputKeyword { get => _outputKeyword.Value; init => _outputKeyword = new(value); } SqlSpelling<bool> _outputKeyword = new(OutputKeyword); } }
-public abstract record DescribeObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeObject() { } public sealed record Statement(StatementReference Value) : DescribeObject; public sealed record Cursor(CursorReference Value) : DescribeObject; }
-public abstract record DynamicArguments : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DynamicArguments() { } public sealed record Values(SqlList<Expression> Items) : DynamicArguments; public sealed record Descriptor(DescriptorReference Value, bool SqlKeyword) : DynamicArguments { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); } }
+public abstract record DescribeBody : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeBody() { } public sealed record Input(StatementReference Statement, DescriptorReference Descriptor, bool? WithNesting, bool SqlKeyword = false) : DescribeBody { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); } public sealed record Output(DescribeObject Object, DescriptorReference Descriptor, bool? WithNesting, bool OutputKeyword, bool SqlKeyword = false) : DescribeBody { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); [Spelling] public bool OutputKeyword { get => _outputKeyword.Value; init => _outputKeyword = new(value); } SqlSpelling<bool> _outputKeyword = new(OutputKeyword); } }
+public abstract record DescribeObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeObject() { } public sealed record Statement(StatementReference Value) : DescribeObject; public sealed record Cursor(CursorReference Value) : DescribeObject; }
+public abstract record DynamicArguments : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DynamicArguments() { } public sealed record Values(SqlList<Expression> Items) : DynamicArguments; public sealed record Descriptor(DescriptorReference Value, bool SqlKeyword) : DynamicArguments { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); } }
 
 // --- Transactions/connections ---------------------------------------------
-public abstract partial record TransactionMode : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TransactionMode() { } public sealed record Isolation(IsolationLevel Level) : TransactionMode; public sealed record Access(TransactionAccess Mode) : TransactionMode; public sealed record DiagnosticsSize(Expression Size) : TransactionMode; }
+public abstract partial record TransactionMode : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TransactionMode() { } public sealed record Isolation(IsolationLevel Level) : TransactionMode; public sealed record Access(TransactionAccess Mode) : TransactionMode; public sealed record DiagnosticsSize(Expression Size) : TransactionMode; }
 // T-SQL: SET TRANSACTION ISOLATION LEVEL (Transact-SQL). `Snapshot` is T-SQL's.
 public enum IsolationLevel { ReadUncommitted, ReadCommitted, RepeatableRead, Serializable, Snapshot }
 public enum TransactionAccess { ReadOnly, ReadWrite }
-public abstract record ConstraintTarget : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConstraintTarget() { } public sealed record All : ConstraintTarget; public sealed record Names(SqlList<QualifiedName> Values) : ConstraintTarget; }
+public abstract record ConstraintTarget : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConstraintTarget() { } public sealed record All : ConstraintTarget; public sealed record Names(SqlList<QualifiedName> Values) : ConstraintTarget; }
 public enum ChainMode { Chain, NoChain }
 public sealed record ConnectionTarget(Expression? Server, Expression? Name, Expression? User, bool Default) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-public abstract record ConnectionObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConnectionObject() { } public sealed record Default : ConnectionObject; public sealed record Named(Expression Name) : ConnectionObject; }
-public abstract record DisconnectObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DisconnectObject() { } public sealed record Connection(ConnectionObject Value) : DisconnectObject; public sealed record All : DisconnectObject; public sealed record Current : DisconnectObject; }
+public abstract record ConnectionObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConnectionObject() { } public sealed record Default : ConnectionObject; public sealed record Named(Expression Name) : ConnectionObject; }
+public abstract record DisconnectObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DisconnectObject() { } public sealed record Connection(ConnectionObject Value) : DisconnectObject; public sealed record All : DisconnectObject; public sealed record Current : DisconnectObject; }
 public sealed record TransformGroupCharacteristic(bool DefaultGroup, QualifiedName? ForType, Expression Value) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3261,7 +3293,7 @@ public abstract record DiagnosticsInformation : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3277,13 +3309,13 @@ public abstract record DiagnosticsInformation : ISqlNode
 	public sealed record All(Expression Target, AllInformationQualifier? Qualifier, Expression? ConditionNumber = null) : DiagnosticsInformation;
 }
 public sealed record StatementInformationItem(Expression Target, StatementInformationItemName Name) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public sealed record ConditionInformationItem(Expression Target, ConditionInformationItemName Name) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3293,9 +3325,9 @@ public enum StatementInformationItemName { Number, More, CommandFunction, Comman
 public enum ConditionInformationItemName { CatalogName, ClassOrigin, ColumnName, ConditionNumber, ConnectionName, ConstraintCatalog, ConstraintName, ConstraintSchema, CursorName, MessageLength, MessageOctetLength, MessageText, ParameterMode, ParameterName, ParameterOrdinalPosition, ReturnedSqlstate, RoutineCatalog, RoutineName, RoutineSchema, SchemaName, ServerName, SpecificName, SubclassOrigin, TableName, TriggerCatalog, TriggerName, TriggerSchema }
 
 // --- SQL conditions / WHENEVER ---------------------------------------------
-public abstract record SqlCondition : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected SqlCondition() { } public sealed record Major(SqlConditionMajor Value) : SqlCondition; public sealed record State(string ClassCode, string? SubclassCode) : SqlCondition; public sealed record Constraint(QualifiedName Name) : SqlCondition; }
+public abstract record SqlCondition : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected SqlCondition() { } public sealed record Major(SqlConditionMajor Value) : SqlCondition; public sealed record State(string ClassCode, string? SubclassCode) : SqlCondition; public sealed record Constraint(QualifiedName Name) : SqlCondition; }
 public enum SqlConditionMajor { Exception, Warning, NotFound }
-public abstract record ConditionAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConditionAction() { } public sealed record Continue : ConditionAction; public sealed record GoTo(string Target, bool TwoWordKeyword) : ConditionAction { [Spelling] public bool TwoWordKeyword { get => _twoWordKeyword.Value; init => _twoWordKeyword = new(value); } SqlSpelling<bool> _twoWordKeyword = new(TwoWordKeyword); } }
+public abstract record ConditionAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConditionAction() { } public sealed record Continue : ConditionAction; public sealed record GoTo(string Target, bool TwoWordKeyword) : ConditionAction { [Spelling] public bool TwoWordKeyword { get => _twoWordKeyword.Value; init => _twoWordKeyword = new(value); } SqlSpelling<bool> _twoWordKeyword = new(TwoWordKeyword); } }
 
 // --- Embedded SQL -----------------------------------------------------------
 /// <summary>BNF: embedded SQL host-program sections. Kept out of the core SQL families.</summary>
@@ -3303,7 +3335,7 @@ public abstract record EmbeddedSql : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3325,7 +3357,7 @@ public abstract record HostDeclaration : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3343,14 +3375,14 @@ public abstract record HostDeclaration : ISqlNode
 	public sealed record Pli(string Text) : HostDeclaration;
 }
 public sealed record EmbeddedAuthorization(QualifiedName? Schema, AuthorizationIdentifier? Authorization, EmbeddedStaticMode? StaticMode) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
 public enum EmbeddedStaticMode { StaticOnly, StaticAndDynamic }
 public sealed record ModuleCollation(CollationName Collation, SqlList<CharacterSetName> CharacterSets) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3365,7 +3397,7 @@ public sealed record SqlClientModule : ISqlNode
 	SqlLocation _location;
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3386,7 +3418,7 @@ public abstract record ModuleContent : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -3404,7 +3436,7 @@ public abstract record HostParameterDeclaration : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

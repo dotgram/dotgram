@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Emit;
@@ -36,6 +37,23 @@ sealed class GramGenerator : IIncrementalGenerator
 	{
 		return type.ToDisplayString().Replace('<', '_').Replace('>', '_') + (suffix is { Length: > 0 } ? "." + suffix : "");
 	}
+
+	/// <summary>
+	/// The budget past which the parsers of this generator remember where the units of their rules failed
+	/// (GramCompilerOptions.MemoUnitBudget); null, as every build has it, writes none of it. Set by the tests that
+	/// hold a parser with it to the parser without, on the generator they make: nothing of a build reaches it.
+	/// </summary>
+	internal int? MemoUnitBudget { get; init; }
+
+	/// <summary>Whether the parsers of this generator tell a hook how much work a reading made (GramCompilerOptions.MeasureUnitWork).</summary>
+	internal bool MeasureUnitWork { get; init; }
+
+	/// <summary>
+	/// Whether the parsers of this generator remember what their rules read inside a look apart
+	/// (GramCompilerOptions.MemoiseWhileLooking); off, as every build has it. Set by the tests that hold a parser
+	/// with it to the parser without, on the generator they make: nothing of a build reaches it.
+	/// </summary>
+	internal bool MemoiseWhileLooking { get; init; }
 
 	const string GramFileExtension = ".gram";
 
@@ -267,7 +285,8 @@ sealed class GramGenerator : IIncrementalGenerator
 		var attributes = context.CompilationProvider.Select(static (compilation, _) =>
 			(MaybeNullWhen: Sees(compilation, MaybeNullWhenAttribute), StringSyntax: Sees(compilation, StringSyntaxAttribute)));
 
-		var counting = context.ParseOptionsProvider.Combine(tracing).Combine(attributes).Select(static (both, _) =>
+		// The two the tests set on the generator itself are read here, so this one is not static.
+		var counting = context.ParseOptionsProvider.Combine(tracing).Combine(attributes).Select((both, _) =>
 		{
 			var (input, seen) = both;
 
@@ -284,6 +303,9 @@ sealed class GramGenerator : IIncrementalGenerator
 				Steps         =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
 				MaybeNullWhen =  seen.MaybeNullWhen,
 				StringSyntax  =  seen.StringSyntax,
+				UnitBudget    =  MemoUnitBudget,
+				MeasuresUnits =  MeasureUnitWork,
+				WhileLooking  =  MemoiseWhileLooking,
 			};
 		});
 
@@ -312,8 +334,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			Caching.On);
 
 		var compiled = answered.Combine(reporting).Combine(counting).Combine(positional).Combine(caching)
-			.Select(static (input, _) => CompileCached(
-				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right))
+			.Select(static (input, cancellationToken) => CompileCached(
+				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right, cancellationToken))
 			.WithTrackingName(CompiledStage);
 
 		// Each parser beside where its host is written. The lookup runs for every parser whenever
@@ -673,6 +695,15 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether the compilation sees <c>StringSyntaxAttribute</c> (GramCompilerOptions.StringSyntax).</summary>
 		public bool StringSyntax { get; init; }
+
+		/// <summary>The budget of the memo of units, or null where there is none (GramCompilerOptions.MemoUnitBudget).</summary>
+		public int? UnitBudget { get; init; }
+
+		/// <summary>Whether a reading's work is told to a hook (GramCompilerOptions.MeasureUnitWork).</summary>
+		public bool MeasuresUnits { get; init; }
+
+		/// <summary>Whether what a rule read inside a look is remembered apart (GramCompilerOptions.MemoiseWhileLooking).</summary>
+		public bool WhileLooking { get; init; }
 	}
 
 	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
@@ -708,11 +739,12 @@ sealed class GramGenerator : IIncrementalGenerator
 		Split,
 	}
 
-	static Parser CompileSafely(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional)
+	static Parser CompileSafely(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, CancellationToken cancellationToken)
 	{
 		try
 		{
-			var parser = Compile(grammar, reporting, counting, positional);
+			var parser = Compile(grammar, reporting, counting, positional, cancellationToken);
 
 			// A host whose alias was written with an old name, here or by a grammar it is built on, is told
 			// so (GRAM0012), and not that a name that alias reached does not resolve; every other report
@@ -933,18 +965,23 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <see cref="CompileSafely"/>, or the parser an earlier compilation in this process made of the
 	/// same input.
 	/// </summary>
-	static Parser CompileCached(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching)
+	/// <remarks>
+	/// A compile the token ends throws, and nothing is kept of it: what it would have made is not known.
+	/// </remarks>
+	static Parser CompileCached(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching,
+		CancellationToken cancellationToken)
 	{
 		// No text is a grammar that never got as far as the compile, which only hands its reports on.
 		if (caching == Caching.Off || grammar.Text is null)
-			return CompileSafely(grammar, reporting, counting, positional);
+			return CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		var key = new CompileKey(grammar, reporting, counting, positional, GeneratorBuild);
 
 		if (Compiled.TryGet(key, out var kept))
-			return caching == Caching.Verify ? Verified(key, kept) : kept;
+			return caching == Caching.Verify ? Verified(key, kept, cancellationToken) : kept;
 
-		var parser = CompileSafely(grammar, reporting, counting, positional);
+		var parser = CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		// A compile that failed inside is a defect, and is answered again next time rather than
 		// remembered: it may have been the moment and not the input.
@@ -958,9 +995,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// A kept parser held to a fresh compile of its own input: where the two differ, something the
 	/// compile reads is missing from <see cref="CompileKey"/>, and the build fails saying so.
 	/// </summary>
-	static Parser Verified(CompileKey key, Parser kept)
+	static Parser Verified(CompileKey key, Parser kept, CancellationToken cancellationToken)
 	{
-		var fresh = CompileSafely(key.Grammar, key.Reporting, key.Counting, key.Positional);
+		var fresh = CompileSafely(key.Grammar, key.Reporting, key.Counting, key.Positional, cancellationToken);
 
 		if (Recalled(fresh) == kept)
 			return kept with { Summary = Recalled(kept.Summary, "cached and verified") };
@@ -1656,7 +1693,8 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// Stage three: the grammar compiled against what the host answered. No compilation
 	/// reaches here, so it runs only when the grammar or one of the answers changed.
 	/// </summary>
-	static Parser Compile(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional)
+	static Parser Compile(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, CancellationToken cancellationToken)
 	{
 		if (grammar.Text is not { } text)
 			return new Parser(grammar.Host.Key, null, null, grammar.Reports);
@@ -1736,6 +1774,9 @@ sealed class GramGenerator : IIncrementalGenerator
 			CountRules         = counting.Counts,
 			MemoiseFailures    = counting.Memoises,
 			MemoiseSuccesses   = counting.Keeps,
+			MemoUnitBudget     = counting.UnitBudget,
+			MeasureUnitWork    = counting.MeasuresUnits,
+			MemoiseWhileLooking = counting.WhileLooking,
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,
@@ -1747,6 +1788,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			// Experimental and off unless the build asks (DotGramPositionalFollow).
 			PositionalFollow      = positional != Positional.Off,
 			PositionalFollowSplit = positional == Positional.Split,
+
+			CancellationToken = cancellationToken,
 		};
 
 		// What the reading's attribute says, mapped where the editor maps it too, so that it analyses a
@@ -2616,8 +2659,10 @@ sealed class GramGenerator : IIncrementalGenerator
 						: default;
 
 				// Null where the base is in a referenced assembly, which is what makes
-				// a diagnostic in its grammar have nowhere to point (docs/internal/next.md).
-				var at = Place.Of(attribute.ApplicationSyntaxReference is { } reference
+				// a diagnostic in its grammar have nowhere to point (docs/internal/next.md):
+				// another project's compilation handed over as a reference has syntax, but
+				// not this compilation's.
+				var at = Place.Of(include.Placed && attribute.ApplicationSyntaxReference is { } reference
 					? Microsoft.CodeAnalysis.Location.Create(reference.SyntaxTree, reference.Span)
 					: null);
 
@@ -2627,7 +2672,7 @@ sealed class GramGenerator : IIncrementalGenerator
 						ClassName: include.Type.ToDisplayString(),
 						Source:    include.Source,
 						Literal:   spelled == default ? null : spelled.Text,
-						Placed:    at is not null,
+						Placed:    include.Placed,
 						Portable:  include.Portable,
 						Imported:  Imported(include.Type, compilation)),
 					new Site.Base(at, spelled == default ? 0 : spelled.SpanStart)));

@@ -26,8 +26,7 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   `MyParser.Limits = MyParser.Limits.WithMaxExtraStacks(4)`. A parse reads it once, as it begins,
   so setting it while other threads parse is safe, and a call's own `maxBufferedInputLength` still wins
   ([§6.5](syntax.md#limits-at-run-time)). The packages say so in their own words:
-  `TransactSqlParser.Limits`, `SqlStandardParser.Limits`, `Sql92Parser.Limits` and `PostgreSqlParser.Limits`
-  in `DotGram.Sql`, each of which its `Located` reads too,
+  `SqlParserOptions.Limits` in `DotGram.Sql`, which a parser is made with and keeps,
   `ExpressionParser.Limits`, and `WebParsers.Limits` for every parser of `DotGram.Web`.
 - **What a streamed parse holds is what it cannot yet let go of.** Where the generator gives a reader
   overload, it has proved that the parse needs nothing a window has moved past: in a well-formed feed
@@ -93,8 +92,8 @@ Plainly, as of this version:
   long, or put a counting `TextReader` in front of the reader overload that refuses past a size.
 - **Set `Limits.MaxExtraStacks`** — or `MaxExtraStacks` on `[Gram]` for a grammar of your own — on a
   recursive grammar that faces input it did not write, so a nest past what any real input holds fails
-  rather than taking stacks for as long as there is memory. For the packages: `WebParsers.Limits`,
-  `TransactSqlParser.Limits` and the like, set once at start-up.
+  rather than taking stacks for as long as there is memory. For the packages: `WebParsers.Limits`, set once
+  at start-up, and the `SqlParserOptions.Limits` a SQL parser is made with.
 - **Treat every `GRAM4051`, `GRAM4052`, `GRAM4016`, `GRAM4054`, `GRAM5022` and `GRAM5023`** in a grammar that reads untrusted
   text as a defect to fix, not a warning to silence.
 - **Keep business checks out of the parser.** What it accepts is what is *written* correctly; whether

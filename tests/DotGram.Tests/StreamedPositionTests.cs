@@ -321,10 +321,17 @@ public sealed class StreamedPositionTests
 	{
 		var cases = new TheoryData<string, bool, CarrierKind>();
 
-		foreach (var (name, _, _, _, _) in Handed)
-			foreach (var direct in new[] { false, true })
-				foreach (var carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred, CarrierKind.Immediate })
-					cases.Add(name, direct, carrier);
+		(string Name, bool Direct, CarrierKind Carrier)[] all =
+		[
+			.. from handed in Handed
+			   from direct in new[] { false, true }
+			   from carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred, CarrierKind.Immediate }
+			   select (handed.Name, direct, carrier),
+		];
+
+		// At push depth, the cases that hold every pair of grammar, reading and carrier (TestDepth).
+		foreach (var (name, direct, carrier) in TestDepth.Cells(nameof(StreamedPositionTests) + "." + nameof(A_place_handed_to_the_hosts_code_is_a_place_in_the_input), all, static one => [one.Name, one.Direct, one.Carrier]))
+			cases.Add(name, direct, carrier);
 
 		return cases;
 	}

@@ -1,4 +1,10 @@
-﻿0.4.0
+﻿0.5.0 (unreleased)
+
+FIXED
+
+- A .dotgram.json in the output folder that lists a file with "name": null is refused as a manifest the tool did not write, with the message that says to delete it, as one with a name that is not a string already was; the tool crashed with NullReferenceException.
+
+0.4.0
 
 Since 0.3.0. A native executable of the tool, for a .gram, beside the .NET tool.
 

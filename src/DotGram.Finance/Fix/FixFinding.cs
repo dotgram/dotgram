@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 
@@ -77,23 +76,26 @@ public readonly record struct FixGroupStep(int CounterTag, int Index)
 /// </para>
 /// <para>
 /// Made by the package, or by a custom message or a consumer's own rules through
-/// <see cref="Missing"/> and <see cref="Of(FixRule, FixField, FixGroupStep[])"/>; a finding is never
-/// changed once made, and two are the same finding only if they are the same object.
+/// <see cref="Missing"/> and <see cref="Of(FixRule, FixField, FixGroupStep[])"/>; two are the same finding
+/// only if they are the same object.
+/// </para>
+/// <para>
+/// <see cref="Path"/> is the array itself, not a copy and not a read-only view: reading it is an
+/// array's read. The findings one Validate makes of one entry share one, so writing into it moves
+/// them all; nothing else does. <see cref="Missing"/> and <see cref="Of(FixRule, FixField, FixGroupStep[])"/>
+/// keep a copy of the path they are given, and Validate answers a copy of what reading found, so a
+/// write never reaches a caller's buffer, the message or a later Validate.
 /// </para>
 /// </remarks>
 public sealed class FixFinding
 {
-	// A read-only view of the steps, never the array itself, so that a caller cannot cast the path back to
-	// an array and move a finding, or the findings of one entry, which share it.
-	readonly ReadOnlyCollection<FixGroupStep>? _path;
-
-	FixFinding(FixRule rule, int tag, int position, FixField? field, ReadOnlyCollection<FixGroupStep>? path)
+	FixFinding(FixRule rule, int tag, int position, FixField? field, FixGroupStep[] path)
 	{
 		Rule     = rule;
 		Tag      = tag;
 		Position = position;
 		Field    = field;
-		_path    = path;
+		Path     = path;
 	}
 
 	/// <summary>Which rule found it.</summary>
@@ -109,14 +111,14 @@ public sealed class FixFinding
 	public FixField? Field    { get; }
 
 	/// <summary>The groups and entries the finding is in, outermost first; empty outside every group.</summary>
-	public IReadOnlyList<FixGroupStep> Path => (IReadOnlyList<FixGroupStep>?)_path ?? Array.Empty<FixGroupStep>();
+	public FixGroupStep[] Path { get; }
 
 	/// <summary>A required field that is absent: from the message, or from the entry the path names.</summary>
 	/// <param name="tag">The field's tag.</param>
 	/// <param name="path">The groups and entries it is missing from, outermost first; none for the message itself.</param>
 	public static FixFinding Missing(int tag, params FixGroupStep[] path)
 	{
-		return new FixFinding(FixRule.RequiredFieldMissing, tag, -1, null, Copy(path));
+		return new FixFinding(FixRule.RequiredFieldMissing, tag, -1, null, Copied(path));
 	}
 
 	/// <summary>A finding about a field the message has, said where the field is.</summary>
@@ -127,7 +129,7 @@ public sealed class FixFinding
 	{
 		if (field == null) throw new ArgumentNullException(nameof(field));
 
-		return new FixFinding(rule, field.Tag, field.Position, field, Copy(path));
+		return new FixFinding(rule, field.Tag, field.Position, field, Copied(path));
 	}
 
 	/// <summary>A finding about a tag with no field to point at.</summary>
@@ -136,19 +138,25 @@ public sealed class FixFinding
 	/// <param name="path">The groups and entries it is about, outermost first; none for the message itself.</param>
 	public static FixFinding Of(FixRule rule, int tag, params FixGroupStep[] path)
 	{
-		return new FixFinding(rule, tag, -1, null, Copy(path));
+		return new FixFinding(rule, tag, -1, null, Copied(path));
 	}
 
-	// The package's own: a path it made for this finding and does not change.
+	// The package's own: a path it made for this finding, or the one it shares between the findings of an entry.
 	internal static FixFinding At(FixRule rule, int tag, int position, FixField? field, FixGroupStep[]? path)
 	{
-		return new FixFinding(rule, tag, position, field, path is null ? null : new ReadOnlyCollection<FixGroupStep>(path));
+		return new FixFinding(rule, tag, position, field, path ?? []);
 	}
 
-	// The check's: a path it shares between the findings of one entry.
-	internal static FixFinding Shared(FixRule rule, int tag, int position, FixField? field, ReadOnlyCollection<FixGroupStep>? path)
+	// The same finding with a path of its own, for an answer that must not share the one the message keeps.
+	internal FixFinding Copy()
 	{
-		return new FixFinding(rule, tag, position, field, path);
+		return new FixFinding(Rule, Tag, Position, Field, Copied(Path));
+	}
+
+	// A caller's path, copied: the caller may fill the same array again for its next finding.
+	static FixGroupStep[] Copied(FixGroupStep[]? path)
+	{
+		return path is null || path.Length == 0 ? [] : (FixGroupStep[])path.Clone();
 	}
 
 	/// <summary>The finding as a line: where in the groups, which tag, where in the input, and what is wrong.</summary>
@@ -156,9 +164,9 @@ public sealed class FixFinding
 	{
 		var line = new StringBuilder();
 
-		if (_path is not null)
+		if (Path.Length > 0)
 		{
-			foreach (var step in _path)
+			foreach (var step in Path)
 				line.Append(line.Length == 0 ? "" : ".").Append(step.ToString());
 
 			line.Append(' ');
@@ -173,14 +181,5 @@ public sealed class FixFinding
 			line.Length--;
 
 		return line.Length == 0 ? Rule.ToString() : line.Append(": ").Append(Rule.ToString()).ToString();
-	}
-
-	// A caller's path is copied, so that what it does with its array afterwards does not move the finding.
-	static ReadOnlyCollection<FixGroupStep>? Copy(FixGroupStep[]? path)
-	{
-		if (path is null || path.Length == 0)
-			return null;
-
-		return new ReadOnlyCollection<FixGroupStep>((FixGroupStep[])path.Clone());
 	}
 }

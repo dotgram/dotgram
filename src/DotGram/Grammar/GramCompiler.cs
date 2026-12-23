@@ -64,7 +64,7 @@ static partial class GramCompiler
 	/// about its types by every stage below, and writes the parser.
 	/// </param>
 	/// <param name="grammarText">Contents of a <c>.gram</c> file.</param>
-	/// <param name="options">Compilation options.</param>
+	/// <param name="options">Compilation options, <see cref="GramCompilerOptions.CancellationToken"/> among them.</param>
 	internal static GramCompilation Compile(ITargetLanguage language, string grammarText, GramCompilerOptions options)
 	{
 		if (language is null)
@@ -76,23 +76,37 @@ static partial class GramCompiler
 		if (options is null)
 			throw new ArgumentNullException(nameof(options));
 
-		// Settled copies only where every machine of the file is a reader over a string: an engine, a
-		// machine over a buffer, from a position or over tokens records what a refusal expected from
-		// how each place was printed, and a copy can be printed another way. What cannot be read so is
-		// known before anything is compiled where the options say it; the rest is known from the plan,
-		// and where it is not all readers the grammar is compiled again as though there were no copies,
-		// so that the file is the one it would have been.
-		if (Settles(options))
+		// The token of a compile that runs inside another one on this thread is that compile's for as
+		// long as it runs, and the outer one's again after.
+		var ambient = Ambient.Current;
+		var outer   = ambient.Cancellation;
+
+		ambient.Cancellation = options.CancellationToken;
+
+		try
 		{
-			var settled = Compile(language, grammarText, options, settle: true, told: null, out var dropped);
+			// Settled copies only where every machine of the file is a reader over a string: an engine, a
+			// machine over a buffer, from a position or over tokens records what a refusal expected from
+			// how each place was printed, and a copy can be printed another way. What cannot be read so is
+			// known before anything is compiled where the options say it; the rest is known from the plan,
+			// and where it is not all readers the grammar is compiled again as though there were no copies,
+			// so that the file is the one it would have been.
+			if (Settles(options))
+			{
+				var settled = Compile(language, grammarText, options, settle: true, told: null, out var dropped);
 
-			if (dropped is null)
-				return settled;
+				if (dropped is null)
+					return settled;
 
-			return Compile(language, grammarText, options, settle: false, dropped, out _);
+				return Compile(language, grammarText, options, settle: false, dropped, out _);
+			}
+
+			return Compile(language, grammarText, options, settle: false, told: null, out _);
 		}
-
-		return Compile(language, grammarText, options, settle: false, told: null, out _);
+		finally
+		{
+			ambient.Cancellation = outer;
+		}
 	}
 
 	/// <summary>
@@ -127,8 +141,9 @@ static partial class GramCompiler
 	{
 		dropped = null;
 
-		var sources     = new List<GeneratedSource>();
-		var diagnostics = new List<GramDiagnostic>();
+		var sources      = new List<GeneratedSource>();
+		var diagnostics  = new List<GramDiagnostic>();
+		var cancellation = Ambient.Current.Cancellation;
 
 		// The pipeline, each stage its own type with its own contract so it can be
 		// exercised and diffed on its own:
@@ -152,6 +167,8 @@ static partial class GramCompiler
 
 		diagnostics.AddRange(parsed.Diagnostics);
 
+		cancellation.ThrowIfCancellationRequested();
+
 		// Past the author's text is what was spliced on: what the host included, and after
 		// that the standard library, which Read put there. Each is a root of its own.
 		var model = GrammarBinder.BindIn(
@@ -160,10 +177,14 @@ static partial class GramCompiler
 		if (trial is null)
 			options.Bound?.Invoke(model);
 
+		cancellation.ThrowIfCancellationRequested();
+
 		var graph = GrammarNormalizer.NormalizeIn(
 			model, language, options.PositionalFollow, options.PositionalFollowSplit, options.CollapseForwarders, settle,
 			options.NarrowBehindWords, commitClimbs: options.CommitClimbCalls && !options.Lexical,
 			seamStops: options.NarrowSeamStops);
+
+		cancellation.ThrowIfCancellationRequested();
 
 		// What the publications ask for alone says that some machine will not be a reader over a string.
 		var readersOnly = graph.Settled.Count > 0;
@@ -267,6 +288,8 @@ static partial class GramCompiler
 
 		var lexical = options.Lexical && !HasErrors(diagnostics) ? Cut(graph, diagnostics, language) : null;
 
+		cancellation.ThrowIfCancellationRequested();
+
 		// A rule that can come back to itself through a recognizer that does not move, said of the graph
 		// over characters: in a grammar cut in two its terminals are read over them by the tokenizer, and
 		// its syntactic half calls no recognizer (GRAM5004 keeps a cut from one).
@@ -303,6 +326,8 @@ static partial class GramCompiler
 		}
 
 		var shared = searched?.Found;
+
+		cancellation.ThrowIfCancellationRequested();
 
 		// And the one question that has a different answer on the other side of the cut:
 		// over characters an overlap between an optional and what follows it is settled by
@@ -787,6 +812,12 @@ static partial class GramCompiler
 
 	/// <summary>The immediate carrier, asked for by name, could not carry a machine of the grammar.</summary>
 	public const string CarrierRefused = "GRAM5007";
+
+	/// <summary>
+	/// A grammar left to choose has a machine the immediate carrier could not carry, which is on the
+	/// tape: information, naming what put it there.
+	/// </summary>
+	public const string CarrierFallback = "GRAM5024";
 
 	/// <summary>An explicitly requested buffered input form is not supported.</summary>
 	public const string BufferedUnsupported = "GRAM4026";

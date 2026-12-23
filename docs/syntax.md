@@ -513,6 +513,16 @@ while the value has type `@DateOnly`.
 A capture cannot take a type: a group and a call are allowed on its right
 (`value: (A & B)`, `y: Digits(4)`), and those are recognizers, not types.
 
+Braces (§3.2) have the same value as what they hold; they only commit. So a capture of
+braces holds what a capture of their content would, at any depth of braces. A capture of
+braces around a call of a rule that builds a value holds that value: `n: { Number }` holds
+`Number`'s value, as `n: Number` does. A capture of braces around a positive lookahead holds
+what the captured lookahead would (§3.4): `n: { ?=Number }` and `n: ?={ Number }` hold
+`Number`'s value, as `n: ?=Number` does, and `t: { ?=Text }`, at a rule whose value is its
+text, holds the text the lookahead saw, as `t: ?=Text` does. A captured `{ ?!X }` holds `""`,
+as `?!X` does. Braces around anything else are captured as the same thing without them
+would be: `t: { Number & none }`, a group of two parts, is the text it matched.
+
 **A capture may be called anything the grammar can spell, C#'s own words included.** A
 capture becomes a parameter of the method a `=>` compiles into, and one named `using`,
 `base` or `checked` is written there as C# writes such a name — `@using` — so that is how
@@ -3213,12 +3223,17 @@ public static ParserLimits Limits { get; set; }      // ParserLimits.Default unt
 public sealed class ParserLimits
 {
 	public static ParserLimits Default { get; }      // the values [Gram] wrote
-	public int MaxBufferedInputLength { get; }       // int.MaxValue is no limit
+	public int MaxBufferedInputLength { get; }       // int.MaxValue is no limit; buffered readings only
 	public int MaxExtraStacks { get; }               // 0 is no limit
-	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException
+	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException; buffered readings only
 	public ParserLimits WithMaxExtraStacks(int value);           // negative: ArgumentOutOfRangeException
 }
 ```
+
+`MaxBufferedInputLength` and `WithMaxBufferedInputLength` are declared only where a reading that
+shares the limits holds its input in a buffer — a `TextReader`, a `Stream` or a reader over
+segments. A class that reads only whole strings and arrays has nothing for that limit to bound, and
+its `ParserLimits` has `MaxExtraStacks` alone.
 
 ```csharp
 MyParser.Limits = MyParser.Limits.WithMaxExtraStacks(4);
@@ -3248,8 +3263,8 @@ called either, a member `Limits` or `ParserLimits` the author declares in the cl
 are declared in, and one declared in the class of a reading that reads the host's, which would
 stand between it and the host's, are `GRAM5018`.
 
-A library whose grammar classes are internal says so in its own words: the SQL parsers are
-public classes, and `TransactSqlParser.Limits` is theirs; `DotGram.Web` sets every one of its
+A library whose grammar classes are internal says so in its own words: `DotGram.Sql` takes the limits
+a parser reads with when the parser is made (`SqlParserOptions.Limits`), and `DotGram.Web` sets every one of its
 grammars at once through `WebParsers.Limits`, one setter at a time. Each grammar holds its own
 limits, so change them before parsing: while they change, the grammars of `DotGram.Web` may
 briefly see different values.
@@ -3366,8 +3381,10 @@ grammar is compiled into this one, wrapped in a namespace called what `Alias` sa
 what the class's `DefaultAlias` says, or the class's own name. Its rules are reached in
 full, `Sql92.Identifier`, and `using Sql92;` opens the namespace as `using` opens any
 other (§5). Written as many times as there are grammars to build on; what an included
-grammar includes comes along too, each grammar once however many paths lead to it, so
-a cycle ends rather than being reported.
+grammar includes comes along too, each grammar once in a compilation however many paths
+lead to it, so a cycle ends rather than being reported. A grammar of a referenced assembly
+brings its own copy of what it includes, inside it (below): two of them that include one
+grammar carry one copy each.
 
 An included grammar is a whole file, and it stays one. What it sees outward is what a
 compilation sees of its references and no more: the built-in rules, the standard
@@ -3405,7 +3422,13 @@ compiled — `[GramSource("…")]` — and an include across a project reference
 the type it already names. A class of a referenced assembly is always read from there: it is
 the grammar the assembly was compiled from, and a `.gram` file of the same name in this project
 is somebody else's — a fixture, a copy — and is not read in its place (`GRAM0017`, information,
-says so where the two differ). A class compiled in this project is read from its file, so that a
+says so where the two differ). What it carries is its grammar with what that grammar includes already
+spliced on, under the names it gave them, and its bases' with it, so what it includes comes along
+inside it: a library class `Pairs` that includes `Lexemes` as `L` gives its includer `Pairs.L.Number`,
+and the walk of the includer's includes does not go on into `Lexemes` to splice it a second time
+beside it; a host derived from a library class `Mid : Lexemes` reaches `Mid.Lexemes.Number`. That holds
+however the assembly is referenced, another project's compilation in an editor's solution included.
+A class compiled in this project is read from its file, so that a
 diagnostic points at something somebody can edit. It costs the size of the grammar, and it follows
 what the class already says: a host that is public, with every class around it, carries its
 grammar and one nobody outside can name does not, and `[Gram(ExportGrammar = …)]` says otherwise where that guess
@@ -3464,8 +3487,8 @@ attribute, and a `[GramParserVariant]` takes what it does not say from the `[Gra
 A reader holds what it has read until the constructions (§3.7) run, and the carrier is how:
 
 - **`Auto`** — the default: `Immediate` wherever that carrier can carry a machine, `Deferred`
-  for a machine it refuses (in silence; the carriers report says which). Where `Deferred` would
-  hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
+  for a machine it refuses (told as information, `GRAM5024`; the carriers report says which).
+  Where `Deferred` would hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
   warning, where it would be safer — constructions share `context` with a guard, a `switch`
   selector or a recognizer, so what is accepted and what is built can differ, or a refused
   input can rebuild a list on every turn given back, in memory quadratic in its length; and

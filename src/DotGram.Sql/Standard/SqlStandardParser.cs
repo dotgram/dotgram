@@ -35,7 +35,7 @@ namespace DotGram.Sql.Standard;
 /// direct and diagnostics statements.
 /// It builds the SQL:2023 tree of <c>SqlAst.cs</c> (docs/internal/design/sql-ast.md): names, literals,
 /// data types, expressions, queries, data change statements, schema definitions and the other
-/// statements above. <c>DotGram.Sql.Ast.SqlWriter</c> writes the tree back as SQL.
+/// statements above. <c>DotGram.Sql.SqlWriter</c> writes the tree back as SQL.
 /// </para>
 /// <para>
 /// <b>The towers are carried, not tried.</b> The BNF types its value expressions — numeric,
@@ -61,7 +61,7 @@ namespace DotGram.Sql.Standard;
 /// </para>
 /// </remarks>
 [Gram("SqlStandard.gram", Lexical = true, Carrier = GramCarrier.Immediate)]
-public abstract partial class SqlStandardParser
+internal abstract partial class SqlStandardParser
 {
 	// Every entry is static and nothing is made of the class, so nothing outside derives from it either.
 	SqlStandardParser()

@@ -2010,12 +2010,15 @@ static class FirstSets
 			waiting += Mix(index[rule]);
 		}
 
-		var kept      = Keep();
-		var steps     = 0L;
-		var nextKeep  = 1L;
+		var kept         = Keep();
+		var steps        = 0L;
+		var nextKeep     = 1L;
+		var cancellation = Ambient.Current.Cancellation;
 
 		while (pending.Count > 0)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var rule = pending.Dequeue();
 			queued.Remove(rule);
 			waiting -= Mix(index[rule]);

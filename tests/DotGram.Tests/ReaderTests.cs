@@ -226,6 +226,7 @@ public sealed class ReaderTests
 	/// it fire is a hundred thousand brackets and belongs in a benchmark rather than a
 	/// test (<c>--depth</c>).
 	/// </remarks>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void A_reading_that_runs_the_stack_low_goes_on_over_a_new_one()
 	{
@@ -275,6 +276,7 @@ public sealed class ReaderTests
 	/// <summary>
 	/// And stops where the limits say, which start as what the author said was enough (LimitsTests runs it).
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void A_reading_takes_no_more_stacks_than_it_was_allowed()
 	{
@@ -290,7 +292,7 @@ public sealed class ReaderTests
 
 		var written = Assert.Single(result.Sources).Text;
 
-		Assert.Contains("new ParserLimits(2147483647, 2)", written, StringComparison.Ordinal);
+		Assert.Contains("new ParserLimits(2)", written, StringComparison.Ordinal);
 		Assert.Contains("if (this.stacksLeft == 0)", written, StringComparison.Ordinal);
 	}
 
@@ -806,29 +808,29 @@ public sealed class ReaderTests
 			Written(grammar + Line + "parse Start", reader: true, lexical: false),
 			StringComparison.Ordinal);
 
-		foreach (var input in Inputs)
+		// At push depth three characters, half the inputs; the four are read every night.
+		var longest = TestDepth.Count($"{nameof(ReaderTests)}.{nameof(Every_input_reads_the_same_both_ways)}/{grammar}", 4, push: 3, "characters at most");
+
+		foreach (var input in Inputs(longest))
 			Characters(grammar, input);
 	}
 
-	/// <summary>Everything up to four characters of <c>a</c> and <c>b</c>, and a stray one.</summary>
-	static IEnumerable<string> Inputs
+	/// <summary>Everything up to <paramref name="longest"/> characters of <c>a</c> and <c>b</c>, and a stray one.</summary>
+	static IEnumerable<string> Inputs(int longest)
 	{
-		get
-		{
-			yield return "";
-			yield return "c";
+		yield return "";
+		yield return "c";
 
-			for (var length = 1; length <= 4; length++)
-				for (var n = 0; n < 1 << length; n++)
-				{
-					var one = new char[length];
+		for (var length = 1; length <= longest; length++)
+			for (var n = 0; n < 1 << length; n++)
+			{
+				var one = new char[length];
 
-					for (var at = 0; at < length; at++)
-						one[at] = (n >> at & 1) == 0 ? 'a' : 'b';
+				for (var at = 0; at < length; at++)
+					one[at] = (n >> at & 1) == 0 ? 'a' : 'b';
 
-					yield return new string(one);
-				}
-		}
+				yield return new string(one);
+			}
 	}
 
 	/// <summary>

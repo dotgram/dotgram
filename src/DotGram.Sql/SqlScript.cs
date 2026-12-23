@@ -5,7 +5,7 @@ namespace DotGram.Sql;
 
 // A client's script, as the client cuts it before anything reaches a server. Dialect-neutral: the
 // units come out as text, and a dialect's parser reads each one as the one call it is
-// (TransactSqlParser.TryParseSql(ScriptBatch)). The scanner that does the cutting is
+// (ISqlParser.TryParseSql(ScriptBatch)). The scanner that does the cutting is
 // SqlScriptReader.cs.
 
 /// <summary>
@@ -34,8 +34,8 @@ namespace DotGram.Sql;
 public sealed class SqlScript
 {
 	SqlScript(
-		IReadOnlyList<ScriptBatch> batches, IReadOnlyList<ScriptDirective> directives,
-		IReadOnlyList<ScriptDiagnostic> diagnostics, bool hasClientSyntax)
+		List<ScriptBatch> batches, List<ScriptDirective> directives,
+		List<ScriptDiagnostic> diagnostics, bool hasClientSyntax)
 	{
 		Batches         = batches;
 		Directives      = directives;
@@ -51,19 +51,19 @@ public sealed class SqlScript
 	/// comment is sent, and is. A batch ended by <c>GO 0</c> is here with a
 	/// <see cref="ScriptBatch.Count"/> of 0, though no tool sends it.
 	/// </remarks>
-	public IReadOnlyList<ScriptBatch> Batches { get; }
+	public List<ScriptBatch> Batches { get; }
 
 	/// <summary>
 	/// The commands written in the script, in reading order — <c>:setvar</c>, <c>:r</c>,
 	/// <c>:on error</c>, <c>exit</c> and the rest — each as written and none of them run.
 	/// </summary>
-	public IReadOnlyList<ScriptDirective> Directives { get; }
+	public List<ScriptDirective> Directives { get; }
 
 	/// <summary>
 	/// What the tool would have said while reading: an undefined variable, a file it could not
 	/// include, a line it cannot read.
 	/// </summary>
-	public IReadOnlyList<ScriptDiagnostic> Diagnostics { get; }
+	public List<ScriptDiagnostic> Diagnostics { get; }
 
 	/// <summary>
 	/// Whether anything in the text was the tool's rather than the server's: a separator line, a
@@ -88,7 +88,7 @@ public sealed class SqlScript
 	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
 	/// <exception cref="ArgumentException">
 	/// <paramref name="options"/> holds no profile, a null variable name or value, or a negative
-	/// <see cref="ScriptOptions.MaximumIncludes"/>; or <see cref="ScriptOptions.ResolveInclude"/>
+	/// <see cref="ScriptOptions.MaxIncludes"/>; or <see cref="ScriptOptions.ResolveInclude"/>
 	/// handed back a source with no text.
 	/// </exception>
 	/// <remarks>
@@ -105,9 +105,7 @@ public sealed class SqlScript
 
 		reader.Read(text);
 
-		return new SqlScript(
-			reader.Batches.AsReadOnly(), reader.Directives.AsReadOnly(), reader.Diagnostics.AsReadOnly(),
-			reader.SawClientSyntax);
+		return new SqlScript(reader.Batches, reader.Directives, reader.Diagnostics, reader.SawClientSyntax);
 	}
 }
 
@@ -258,7 +256,7 @@ public sealed class ScriptOptions
 	/// two more is read 2^n times, and twenty levels of that is a million files. The default is far
 	/// beyond any deployment script; <see cref="int.MaxValue"/> lifts it.
 	/// </remarks>
-	public int MaximumIncludes { get; init; } = 10_000;
+	public int MaxIncludes { get; init; } = 10_000;
 }
 
 /// <summary>

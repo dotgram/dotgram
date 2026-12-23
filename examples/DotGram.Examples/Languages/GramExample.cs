@@ -58,7 +58,9 @@ namespace DotGram.Examples.Languages;
 		Word         = [\p{L} | '_']
 		WordOrDigit  = [\p{L} | \p{Nd} | '_']
 
-		Identifier   = Word & WordOrDigit*
+		// Atomic, so that a name which something refuses after it is not given back a character at a
+		// time and read as two: `ab = 'b'` is one rule named `ab` and not `a` followed by `b = 'b'`.
+		Identifier   = { Word & WordOrDigit* }
 		Int          = ['0'..'9']+
 
 		Hex          = ['0'..'9' | 'a'..'f' | 'A'..'F']
@@ -203,9 +205,16 @@ namespace DotGram.Examples.Languages;
 	Guard : @GramExpr = "when" & g: GuardBody => @(g)
 
 	// A C# guard may say what its refusal says, as a rule may (§7.5): `on fail "…"` after it.
+	//
+	// No two alternatives read the same text to the same end. A lone `@(…)` used to be read as a
+	// test by the first alternative and again as a guard by the second, and a refusal after a
+	// run of k guards then walked 2^k of those pairs. Now the first refuses a test with `on fail`
+	// after it, the second is the one with the message, and the third takes what is no test
+	// and does not begin with `@(`: a name or a call.
 	GuardBody : @GramExpr
-		= test: AnyTest => @(test)
-		| value: Value & ("on" & "fail" & fail: String)? => @(new GramGuard(value, fail))
+		= test: AnyTest & ?!("on" & "fail")              => @(test)
+		| value: Value & "on" & "fail" & fail: String    => @(new GramGuard(value, fail))
+		| ?!"@(" & value: Value                          => @(new GramGuard(value))
 
 	// `and` binds tighter than `or`, as in C#, and brackets say the rest.
 	AnyTest : @GramExpr
@@ -228,7 +237,10 @@ namespace DotGram.Examples.Languages;
 			=> @(new GramCondition(left, negated is not null, right))
 
 	TestLeft  : @GramExpr = ?!'(' & ?!"@(" & p: Primary => @(p)
-	TestRight : @GramExpr = ?!"@(" & p: Primary         => @(p)
+	// `not` after `is` is the negation, as it is in the hand-written parser, and never the name on
+	// the right: without the second look, `A is not` was read as `A is (not)` once the optional
+	// `not` had been given back.
+	TestRight : @GramExpr = ?!"@(" & ?!"not" & p: Primary => @(p)
 
 	// `with` last, outermost of the three: `Number+ with (X = Y)` is `(Number+) with
 	// (X = Y)`, and the other reading needs parentheses.

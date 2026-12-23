@@ -94,8 +94,8 @@ sealed class SqlScriptReader
 		if (options.Profile is null)
 			throw new ArgumentException("ScriptOptions.Profile is null; it is a tool, sqlcmd unless said.", nameof(options));
 
-		if (options.MaximumIncludes < 0)
-			throw new ArgumentException("ScriptOptions.MaximumIncludes is negative.", nameof(options));
+		if (options.MaxIncludes < 0)
+			throw new ArgumentException("ScriptOptions.MaxIncludes is negative.", nameof(options));
 
 		_options    = options;
 		_separator  = options.Profile.Separator;
@@ -952,9 +952,9 @@ sealed class SqlScriptReader
 			return;
 		}
 
-		if (++_includes > _options.MaximumIncludes)
+		if (++_includes > _options.MaxIncludes)
 		{
-			Fatal($"'{path}': more than {_options.MaximumIncludes} files included (ScriptOptions.MaximumIncludes).", line);
+			Fatal($"'{path}': more than {_options.MaxIncludes} files included (ScriptOptions.MaxIncludes).", line);
 			return;
 		}
 

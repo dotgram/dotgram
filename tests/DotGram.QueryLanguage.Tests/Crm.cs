@@ -36,9 +36,9 @@ public sealed class Crm(IQueryable<Customer> customers)
 		return new Crm(db.GetTable<Customer>());
 	}
 
-	public static QlModel<Crm> Model(QlOptions? options = null)
+	public static QueryModel<Crm> Model(QueryOptions? options = null)
 	{
-		var builder = new QlModelBuilder<Crm>();
+		var builder = new QueryModelBuilder<Crm>();
 
 		builder.Entity(c => c.Customers)
 			.Column("id",      c => c.Id)

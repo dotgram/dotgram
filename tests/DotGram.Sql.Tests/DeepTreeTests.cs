@@ -52,7 +52,7 @@ public sealed class DeepTreeTests
 			Assert.True(TransactSqlParser.TryParseScript(text).IsSuccess, "the script reading refused it");
 			Assert.True(Sql92Parser.TryParseSelect(text + " FROM t").IsSuccess, "SQL-92 refused it");
 
-			return RoundTrip(text, TransactSqlParser.ParseStatement, Ast.TransactSqlWriter.Write);
+			return RoundTrip(text, TransactSqlParser.ParseStatement, TransactSqlWriter.Write);
 		});
 
 		Assert.Null(thrown);
@@ -88,7 +88,7 @@ public sealed class DeepTreeTests
 		Assert.Equal(large, small);
 
 		if (open == "(" && middle == "1")
-			Assert.All(small, static span => Assert.True(span.Known));
+			Assert.All(small, static span => Assert.True(span.IsKnown));
 
 		static List<SqlSpan> Spans(Ast.Expression root)
 		{
@@ -146,7 +146,7 @@ public sealed class DeepTreeTests
 
 			SqlWalker.Walk(root, node =>
 			{
-				if (node.Span.Known)
+				if (node.Span.IsKnown)
 					known++;
 
 				return true;
@@ -169,10 +169,10 @@ public sealed class DeepTreeTests
 
 		var (written, thrown) = OnStack(() =>
 		{
-			var transact = Ast.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(chain));
-			var located  = Ast.TransactSqlWriter.Write(TransactSqlParser.Located.ParseStatement(chain));
-			var standard = Ast.SqlWriter.Write(SqlStandardParser.ParseStatement(from));
-			var sql92    = Ast.SqlWriter.Write(Sql92Parser.ParseSelect(from));
+			var transact = TransactSqlWriter.Write(TransactSqlParser.ParseStatement(chain));
+			var located  = TransactSqlWriter.Write(TransactSqlParser.Located.ParseStatement(chain));
+			var standard = SqlWriter.Write(SqlStandardParser.ParseStatement(from));
+			var sql92    = SqlWriter.Write(Sql92Parser.ParseSelect(from));
 
 			Assert.Equal(chain, transact);
 			Assert.Equal(chain, located);
@@ -198,7 +198,7 @@ public sealed class DeepTreeTests
 	{
 		var text = Nested(prefix, open, middle, close, suffix, Depth);
 
-		var (written, thrown) = OnStack(() => RoundTrip(text, SqlStandardParser.ParseStatement, Ast.SqlWriter.Write));
+		var (written, thrown) = OnStack(() => RoundTrip(text, SqlStandardParser.ParseStatement, SqlWriter.Write));
 
 		Assert.True(thrown is null, $"{shape}: {thrown}");
 		Assert.NotEmpty(written);
@@ -221,14 +221,14 @@ public sealed class DeepTreeTests
 
 		var (written, thrown) = OnStack(() =>
 		{
-			var caught = Assert.Throws<NotSupportedException>(() => Ast.SqlWriter.Write(made));
+			var caught = Assert.Throws<NotSupportedException>(() => SqlWriter.Write(made));
 
 			Assert.Contains(nameof(Unwritable), caught.Message, StringComparison.Ordinal);
 
 			// Thrown again by the thread that handed the walk over, which is what says it crossed.
 			Assert.Contains("SqlStack", caught.StackTrace, StringComparison.Ordinal);
 
-			return Ast.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(deep));
+			return TransactSqlWriter.Write(TransactSqlParser.ParseStatement(deep));
 		});
 
 		Assert.Null(thrown);

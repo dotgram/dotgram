@@ -414,7 +414,7 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>
 	/// A construction that hands a capture back as the rule's value, held to the type the rule declares:
-	/// <c>Items : @string[] = items: { Item }* =&gt; @(items)</c> hands back text where an array is
+	/// <c>Items : @string[] = items: (Item &amp; ';')* =&gt; @(items)</c> hands back text where an array is
 	/// declared. Said on the construction rather than by the C# compiler in the generated file.
 	/// </summary>
 	/// <remarks>
@@ -442,7 +442,9 @@ sealed partial class GrammarNormalizer
 
 				var from = TypeOf(held);
 
-				if (CannotHold(type, from))
+				// A capture of a name that resolved to nothing holds nothing yet: what it would hold is
+				// unknown, and the name is told of already (GRAM3002).
+				if (CannotHold(type, from) && !NodeWalk.Reading(alternative, _recoveries).Any(IsUnresolved))
 					Report(
 						ConstructionTypeMismatch,
 						$"'{rule.Name}' is declared {type} and hands back '{name}', which holds {from}. Capture what " +

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 
 using DotGram.Grammar.Model;
 
@@ -42,6 +43,14 @@ sealed partial class Ambient
 	{
 		_current = ambient;
 	}
+
+	/// <summary>
+	/// What says the compilation under way is no longer wanted (<see cref="GramCompiler"/>): set for the
+	/// length of one compile and asked by the loops that can be long, the analyses of the graph and the
+	/// compilation of the machine rule by rule. Here and not handed down because those loops are many
+	/// calls deep, and a walk that moves to another thread takes it with it.
+	/// </summary>
+	public CancellationToken Cancellation;
 
 	/// <summary>What the question of the first sets being asked has left to spend (<c>FirstSets.Budget</c>).</summary>
 	public int FirstSetsBudget;

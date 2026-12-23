@@ -25,7 +25,7 @@ namespace DotGram.Benchmarks;
 /// </para>
 /// <para>
 /// The comparison is not against the original text. Each statement is printed by ScriptDom twice —
-/// once from ScriptDom's own reading and once from what this grammar read and <see cref="DotGram.Sql.Ast.TransactSqlWriter"/>
+/// once from ScriptDom's own reading and once from what this grammar read and <see cref="DotGram.Sql.TransactSqlWriter"/>
 /// wrote — and the two printings are held against each other. So formatting is not what is being
 /// measured; what the tree holds is.
 /// </para>
@@ -182,7 +182,7 @@ internal static class CorpusRoundTrip
 
 					try
 					{
-						printed = DotGram.Sql.Ast.TransactSqlWriter.Write(made);
+						printed = DotGram.Sql.TransactSqlWriter.Write(made);
 					}
 					catch (Exception failure)
 					{

@@ -527,7 +527,7 @@ Start : @int = (any* & eos)* => @(0)
 positional parse Start
 === GRAM4056
 Item : @string = 'a' => @("A")
-Items : @string[] = items: { Item }* => @(items)
+Items : @string[] = items: (Item & ';')* => @(items)
 parse Items
 === GRAM4060
 A = ?=($q: 'x') & 'y'
@@ -648,3 +648,7 @@ parse Start
 T = A & 'c'
 A = 'a' & when @(true) | @Still & A & 'b' | @Still & A & 'x'
 parse T
+=== GRAM5024
+X : @string = t: ['a'..'z'] => @(t)
+S : @string = a: X* & ';' & b: X* & eof => @(string.Concat(a) + string.Concat(b))
+parse S

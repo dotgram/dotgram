@@ -25,6 +25,7 @@ namespace DotGram.Sql.Tests;
 /// middle of a list — where a hash that skipped elements would collide — and the recursion to a tree
 /// deeper than any stack.
 /// </remarks>
+[Trait("Stack", "small")]
 public sealed class TreeEqualityTests
 {
 	/// <summary>
@@ -104,7 +105,7 @@ public sealed class TreeEqualityTests
 	}
 
 	/// <summary>
-	/// Every statement the corpus holds equals the reparse of what <see cref="Ast.TransactSqlWriter"/> wrote of
+	/// Every statement the corpus holds equals the reparse of what <see cref="TransactSqlWriter"/> wrote of
 	/// it: not merely the same text by some other printer's judgment (<c>CorpusRoundTripTests</c>,
 	/// held to ScriptDom's own), but the same tree TransactSqlParser itself reads back.
 	/// </summary>
@@ -138,7 +139,7 @@ public sealed class TreeEqualityTests
 
 					try
 					{
-						written = Ast.TransactSqlWriter.Write(statement);
+						written = TransactSqlWriter.Write(statement);
 					}
 					catch (Exception failure)
 					{
@@ -162,11 +163,11 @@ public sealed class TreeEqualityTests
 
 	/// <summary>
 	/// Every query the corpus holds that SQL-92 can read is the same tree after
-	/// <see cref="Ast.SqlWriter"/> writes it and <see cref="Sql92Parser"/> reads it back.
+	/// <see cref="SqlWriter"/> writes it and <see cref="Sql92Parser"/> reads it back.
 	/// </summary>
 	/// <remarks>
 	/// SQL-92 has no cutter of its own for somebody else's T-SQL: this asks what
-	/// <see cref="TransactSqlParser"/> already read and <see cref="Ast.TransactSqlWriter"/> already printed, in the
+	/// <see cref="TransactSqlParser"/> already read and <see cref="TransactSqlWriter"/> already printed, in the
 	/// walk above, which <see cref="Sql92Parser"/> happens to read as well — a query plain enough to be
 	/// both. The corpus is T-SQL, so most of it is not; what SQL-92 refuses here is a dialect
 	/// difference and not a defect, exactly as <c>Sql92ParserTests</c> already treats it.
@@ -196,7 +197,7 @@ public sealed class TreeEqualityTests
 
 					try
 					{
-						candidate = Ast.TransactSqlWriter.Write(statement);
+						candidate = TransactSqlWriter.Write(statement);
 					}
 					catch (Exception)
 					{
@@ -214,7 +215,7 @@ public sealed class TreeEqualityTests
 
 					try
 					{
-						written = Ast.SqlWriter.Write(firstRead.Value!);
+						written = SqlWriter.Write(firstRead.Value!);
 					}
 					catch (Exception failure)
 					{
@@ -238,7 +239,7 @@ public sealed class TreeEqualityTests
 
 	/// <summary>
 	/// Every query the corpus holds that SQL:2023 can read is the same tree after
-	/// <see cref="Ast.SqlWriter"/> writes it and <see cref="SqlStandardParser"/> reads it back.
+	/// <see cref="SqlWriter"/> writes it and <see cref="SqlStandardParser"/> reads it back.
 	/// </summary>
 	/// <remarks>
 	/// The same corpus of T-SQL, asked the same way as the SQL-92 test above: most of it is not
@@ -269,7 +270,7 @@ public sealed class TreeEqualityTests
 
 					try
 					{
-						candidate = Ast.TransactSqlWriter.Write(statement);
+						candidate = TransactSqlWriter.Write(statement);
 					}
 					catch (Exception)
 					{
@@ -287,7 +288,7 @@ public sealed class TreeEqualityTests
 
 					try
 					{
-						written = Ast.SqlWriter.Write(firstRead.Value!);
+						written = SqlWriter.Write(firstRead.Value!);
 					}
 					catch (Exception failure)
 					{
@@ -427,7 +428,7 @@ public sealed class TreeEqualityTests
 		source[0] = "z";
 
 		Assert.Equal(new[] { "a", "b", "c" }, list);
-		Assert.Equal(3, list.Length);
+		Assert.Equal(3, list.Count);
 		Assert.Equal("b", list[1]);
 		Assert.Equal("[a, b, c]", list.ToString());
 		Assert.Equal(new[] { "b", "c" }, list.AsSpan()[1..].ToArray());

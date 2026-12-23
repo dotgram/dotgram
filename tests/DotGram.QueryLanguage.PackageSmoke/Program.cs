@@ -43,11 +43,11 @@ using (var zip = ZipFile.OpenRead(package))
 }
 
 // A model, as a host declares one.
-var builder = new QlModelBuilder<Shop>();
+var builder = new QueryModelBuilder<Shop>();
 
-builder.Entity(db => db.Orders).Column(o => o.Id).Column("total", o => o.Total, QlUse.Select | QlUse.Filter);
+builder.Entity(db => db.Orders).Column(o => o.Id).Column("total", o => o.Total, QueryUse.Select | QueryUse.Filter);
 
-var model = builder.Build(QlOptions.Default with { MaxRows = 10 });
+var model = builder.Build(QueryOptions.Default with { MaxRows = 10 });
 
 if (model.Options.MaxRows != 10)
 	throw new Exception("The options were not kept.");
@@ -69,7 +69,7 @@ try
 
 	throw new Exception("An unknown name was accepted.");
 }
-catch (QlException e) when (e.Error.Code == QlErrorCode.UnknownName && e.Error.Position == 18)
+catch (QueryException e) when (e.Error.Code == QueryErrorCode.UnknownName && e.Error.Position == 18)
 {
 }
 

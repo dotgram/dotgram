@@ -42,10 +42,93 @@ public abstract record JsonValue
 		return read;
 	}
 
+	/// <summary>
+	/// This value as a tree of its own: every object and array in it a new one, the strings, numbers and literals,
+	/// which nothing can change, the same. Writing into the copy changes nothing this value holds, nor the other way.
+	/// </summary>
+	/// <remarks>
+	/// Named as System.Text.Json's <c>JsonNode.DeepClone</c> is. A string, number or literal answers itself; a value
+	/// of any depth is copied, walked with a stack of its own rather than the thread's. A value made to hold itself,
+	/// by writing an array or object into its own items or members, has no end and is no JSON value: this copy, like
+	/// equality and <c>ToString</c>, does not return from one.
+	/// </remarks>
+	public JsonValue DeepClone()
+	{
+		if (Shallow(this) is not { } root)
+			return this;
+
+		var pending = new Stack<JsonValue>();
+
+		pending.Push(root);
+
+		while (pending.Count > 0)
+		{
+			switch (pending.Pop())
+			{
+				case JsonValue.Array items:
+					for (var index = 0; index < items.Items.Length; index++)
+					{
+						if (Shallow(items.Items[index]) is { } copy)
+						{
+							items.Items[index] = copy;
+							pending.Push(copy);
+						}
+					}
+
+					break;
+
+				case JsonValue.Object members:
+					for (var index = 0; index < members.Members.Length; index++)
+					{
+						if (Shallow(members.Members[index].Value) is { } copy)
+						{
+							members.Members[index] = new(members.Members[index].Key, copy);
+							pending.Push(copy);
+						}
+					}
+
+					break;
+			}
+		}
+
+		return root;
+	}
+
+	/// <summary>
+	/// A new object or array holding what <paramref name="value"/> holds, the members themselves not yet copied; null
+	/// for a value with nothing in it that can change.
+	/// </summary>
+	static JsonValue? Shallow(JsonValue value)
+	{
+		switch (value)
+		{
+			case JsonValue.Array items:
+			{
+				var copy = new JsonValue[items.Items.Length];
+
+				System.Array.Copy(items.Items, copy, copy.Length);
+
+				return new JsonValue.Array(copy);
+			}
+
+			case JsonValue.Object members:
+			{
+				var copy = new KeyValuePair<string, JsonValue>[members.Members.Length];
+
+				System.Array.Copy(members.Members, copy, copy.Length);
+
+				return new JsonValue.Object(copy);
+			}
+
+			default:
+				return null;
+		}
+	}
+
 	/// <summary>§4: members in the order written, names as unescaped strings, duplicates kept.</summary>
 	/// <remarks>Equal to another with the same members in the same order, a name written twice counted twice.</remarks>
 	/// <param name="Members">Each name with its value, in the order written; a name written twice is there twice.</param>
-	public sealed record Object(IReadOnlyList<KeyValuePair<string, JsonValue>> Members) : JsonValue
+	public sealed record Object(KeyValuePair<string, JsonValue>[] Members) : JsonValue
 	{
 		/// <summary>
 		/// Whether the other object has the same members in the same order, a name written twice
@@ -66,7 +149,7 @@ public abstract record JsonValue
 	/// <summary>§5.</summary>
 	/// <remarks>Equal to another with equal elements in the same order.</remarks>
 	/// <param name="Items">The elements, in the order written.</param>
-	public sealed record Array(IReadOnlyList<JsonValue> Items) : JsonValue
+	public sealed record Array(JsonValue[] Items) : JsonValue
 	{
 		/// <summary>Whether the other array has equal elements in the same order.</summary>
 		public bool Equals(Array? other)
@@ -258,7 +341,7 @@ public abstract record JsonValue
 					output.Append('{');
 					pending.Push(new Written(null, "}"));
 
-					for (var index = members.Members.Count - 1; index >= 0; index--)
+					for (var index = members.Members.Length - 1; index >= 0; index--)
 					{
 						pending.Push(new Written(members.Members[index].Value, null));
 						pending.Push(new Written(null, Quoted(members.Members[index].Key) + ":"));
@@ -273,7 +356,7 @@ public abstract record JsonValue
 					output.Append('[');
 					pending.Push(new Written(null, "]"));
 
-					for (var index = items.Items.Count - 1; index >= 0; index--)
+					for (var index = items.Items.Length - 1; index >= 0; index--)
 					{
 						pending.Push(new Written(items.Items[index], null));
 
@@ -331,19 +414,19 @@ public abstract record JsonValue
 			switch (pair.Key)
 			{
 				case Array items when pair.Value is Array others:
-					if (items.Items.Count != others.Items.Count)
+					if (items.Items.Length != others.Items.Length)
 						return false;
 
-					for (var index = 0; index < items.Items.Count; index++)
+					for (var index = 0; index < items.Items.Length; index++)
 						pending.Push(new KeyValuePair<JsonValue, JsonValue>(items.Items[index], others.Items[index]));
 
 					break;
 
 				case Object members when pair.Value is Object others:
-					if (members.Members.Count != others.Members.Count)
+					if (members.Members.Length != others.Members.Length)
 						return false;
 
-					for (var index = 0; index < members.Members.Count; index++)
+					for (var index = 0; index < members.Members.Length; index++)
 					{
 						if (!string.Equals(members.Members[index].Key, others.Members[index].Key, StringComparison.Ordinal))
 							return false;
@@ -384,20 +467,20 @@ public abstract record JsonValue
 			switch (pending.Pop())
 			{
 				case Array items:
-					hash = Structural.Combine(hash, items.Items.Count * 2);
+					hash = Structural.Combine(hash, items.Items.Length * 2);
 
-					for (var index = items.Items.Count - 1; index >= 0; index--)
+					for (var index = items.Items.Length - 1; index >= 0; index--)
 						pending.Push(items.Items[index]);
 
 					break;
 
 				case Object members:
-					hash = Structural.Combine(hash, members.Members.Count * 2 + 1);
+					hash = Structural.Combine(hash, members.Members.Length * 2 + 1);
 
 					foreach (var member in members.Members)
 						hash = Structural.Combine(hash, StringComparer.Ordinal.GetHashCode(member.Key));
 
-					for (var index = members.Members.Count - 1; index >= 0; index--)
+					for (var index = members.Members.Length - 1; index >= 0; index--)
 						pending.Push(members.Members[index].Value);
 
 					break;

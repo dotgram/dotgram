@@ -6,10 +6,9 @@ using DotGram.Sql.Ast;
 
 namespace DotGram.Sql.PostgreSql;
 
-// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query, Statement and SqlDialect.
+// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query and Statement.
 using Expression = DotGram.Sql.Ast.Expression;
 using Query = DotGram.Sql.Ast.Query;
-using SqlDialect = DotGram.Sql.Ast.SqlDialect;
 
 /// <summary>
 /// How <c>PostgreSql.gram</c> makes the common tree out of what it read: the words and lists a rule
@@ -1431,8 +1430,8 @@ static partial class Nodes
 
 			// The brackets' span is the source's, which the located reading gave; with operations or clauses after
 			// them, the query made runs from the brackets to the last of those.
-			if (subquery.Span.Known)
-				bracketed.Locate(subquery.Span.At, subquery.Span.Length);
+			if (subquery.Span.IsKnown)
+				((ISqlSpan)bracketed).Locate(subquery.Span.At, subquery.Span.Length);
 
 			Query query = bracketed;
 
@@ -1441,23 +1440,23 @@ static partial class Nodes
 
 			query = Finished(null, query, order, tail);
 
-			if (!ReferenceEquals(query, bracketed) && subquery.Span.Known)
+			if (!ReferenceEquals(query, bracketed) && subquery.Span.IsKnown)
 			{
 				var end = subquery.Span.End;
 
-				if (operations is { Length: > 0 } && operations[operations.Length - 1].Span is { Known: true } last)
+				if (operations is { Length: > 0 } && operations[operations.Length - 1].Span is { IsKnown: true } last)
 					end = Math.Max(end, last.End);
 
-				if (order?.Span is { Known: true } sorted)
+				if (order?.Span is { IsKnown: true } sorted)
 					end = Math.Max(end, sorted.End);
 
-				if (tail?.Limit?.Span is { Known: true } limited)
+				if (tail?.Limit?.Span is { IsKnown: true } limited)
 					end = Math.Max(end, limited.End);
 
-				if (tail?.Locking is { Length: > 0 } locks && locks[locks.Length - 1].Span is { Known: true } locked)
+				if (tail?.Locking is { Length: > 0 } locks && locks[locks.Length - 1].Span is { IsKnown: true } locked)
 					end = Math.Max(end, locked.End);
 
-				query.Locate(subquery.Span.At, end - subquery.Span.At);
+				((ISqlSpan)query).Locate(subquery.Span.At, end - subquery.Span.At);
 			}
 
 			return new Held(query, null);

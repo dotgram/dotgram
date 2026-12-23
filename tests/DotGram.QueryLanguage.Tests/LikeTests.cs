@@ -16,18 +16,18 @@ namespace DotGram.QueryLanguage.Tests;
 [Collection(nameof(Databases))]
 public sealed class LikeTests(Databases databases)
 {
-	static readonly QlModel<Shop> Model = Shop.Model();
+	static readonly QueryModel<Shop> Model = Shop.Model();
 
 	static readonly Order[] Mine = [.. Shop.Rows().Where(o => o.TenantId == 1)];
 
 	static ExprSyntax Condition(string text)
 	{
-		return ((WhereClause)Reader.Read(text, QlOptions.Default).Clauses[0]).Condition;
+		return ((WhereClause)Reader.Read(text, QueryOptions.Default).Clauses[0]).Condition;
 	}
 
-	static QlError Refused(string text, QlModel<Shop>? model = null)
+	static QueryError Refused(string text, QueryModel<Shop>? model = null)
 	{
-		return Assert.Throws<QlException>(() => (model ?? Model).Describe(text)).Error;
+		return Assert.Throws<QueryException>(() => (model ?? Model).Describe(text)).Error;
 	}
 
 	// ── The text ────────────────────────────────────────────────────────────
@@ -78,9 +78,9 @@ public sealed class LikeTests(Databases databases)
 	[InlineData("from t where a like 'x' == b",  24)]
 	public void ALikeIsOnePredicate(string text, int position)
 	{
-		var error = Assert.Throws<QlException>(() => Reader.Read(text, QlOptions.Default)).Error;
+		var error = Assert.Throws<QueryException>(() => Reader.Read(text, QueryOptions.Default)).Error;
 
-		Assert.Equal((QlErrorCode.Syntax, (int?)position), (error.Code, error.Position));
+		Assert.Equal((QueryErrorCode.Syntax, (int?)position), (error.Code, error.Position));
 	}
 
 	/// <summary>C# would read <c>!a like b</c> as <c>(!a) like b</c> and SQL as <c>NOT (a LIKE b)</c>: brackets say which.</summary>
@@ -89,9 +89,9 @@ public sealed class LikeTests(Databases databases)
 	[InlineData("from t where !a not like 'x'")]
 	public void NotWithoutBracketsBeforeLikeIsRefused(string text)
 	{
-		var error = Assert.Throws<QlException>(() => Reader.Read(text, QlOptions.Default)).Error;
+		var error = Assert.Throws<QueryException>(() => Reader.Read(text, QueryOptions.Default)).Error;
 
-		Assert.Equal((QlErrorCode.Syntax, (int?)13), (error.Code, error.Position));
+		Assert.Equal((QueryErrorCode.Syntax, (int?)13), (error.Code, error.Position));
 	}
 
 	// ── Its meaning ─────────────────────────────────────────────────────────
@@ -101,7 +101,7 @@ public sealed class LikeTests(Databases databases)
 	{
 		var error = Refused("from orders where customer like 'c1%' select id", Shop.Model(like: false));
 
-		Assert.Equal((QlErrorCode.Type, (int?)27), (error.Code, error.Position));
+		Assert.Equal((QueryErrorCode.Type, (int?)27), (error.Code, error.Position));
 		Assert.Equal("`like` is not available in this model: the host has not declared what it means.", error.Message);
 	}
 
@@ -114,7 +114,7 @@ public sealed class LikeTests(Databases databases)
 	{
 		var error = Refused(text);
 
-		Assert.Equal((QlErrorCode.Type, (int?)position), (error.Code, error.Position));
+		Assert.Equal((QueryErrorCode.Type, (int?)position), (error.Code, error.Position));
 		Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
 	}
 
@@ -133,13 +133,13 @@ public sealed class LikeTests(Databases databases)
 	{
 		var info = Model.Describe(text);
 
-		Assert.Equal([QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QueryValueType.Int], info.Columns.Select(c => c.Type));
 	}
 
 	[Fact]
 	public void ALeftThatReadsNoRowStandsInTheHooksBody()
 	{
-		var hook = new QlModelBuilder<Shop>();
+		var hook = new QueryModelBuilder<Shop>();
 
 		hook.Entity("orders", s => s.AllOrders).Column("customer", o => o.Customer).Column("id", o => o.Id);
 		hook.Like((s, p) => Match(s, p));
@@ -160,9 +160,9 @@ public sealed class LikeTests(Databases databases)
 	{
 		var info = Model.Describe("from orders where status like @p && customer not like @q || status like customer select id, status like 'p%' as paid let x = paid where !x");
 
-		Assert.Equal([QlType.Int, QlType.Bool, QlType.Bool], info.Columns.Select(c => c.Type));
+		Assert.Equal([QueryValueType.Int, QueryValueType.Bool, QueryValueType.Bool], info.Columns.Select(c => c.Type));
 		Assert.False(info.Columns[1].IsNullable);
-		Assert.Equal([("p", QlType.String, true), ("q", QlType.String, true)], info.Parameters.Select(p => (p.Name, p.Type, p.IsNullable)));
+		Assert.Equal([("p", QueryValueType.String, true), ("q", QueryValueType.String, true)], info.Parameters.Select(p => (p.Name, p.Type, p.IsNullable)));
 	}
 
 	// ── The tree ────────────────────────────────────────────────────────────
@@ -176,7 +176,7 @@ public sealed class LikeTests(Databases databases)
 	[Fact]
 	public void TheHooksBodyStandsWithTheStringsInPlaceOfItsParameters()
 	{
-		var hook = new QlModelBuilder<Shop>();
+		var hook = new QueryModelBuilder<Shop>();
 
 		hook.Entity("orders", s => s.AllOrders).Column("customer", o => o.Customer).Column("id", o => o.Id);
 		hook.Like((s, p) => Match(s, p));

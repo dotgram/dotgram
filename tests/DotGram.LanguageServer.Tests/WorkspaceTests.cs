@@ -263,8 +263,11 @@ public sealed class WorkspaceTests : IDisposable
 		File.WriteAllText(usings, "// nothing\n");
 		await client.NotifyAsync("workspace/didChangeWatchedFiles", new { changes = new[] { new { uri = LspClient.Uri(usings), type = Lsp.FileChanged } } });
 
+		// The analysis published, not the host's state as the session tracks it: that moves before the
+		// analysis does, and the wait below would be met by the analysis of the host as it was, with the
+		// read of the file this change asked for still running when the test ends and its folder goes.
 		await client.UntilAsync(
-			() => client.Server.Document(uri)!.Session.Resolution.State != StandaloneGrammarState.Resolved,
+			() => client.Server.Document(uri)!.Session.Result is { Resolution.State: not StandaloneGrammarState.Resolved },
 			static () => "The host is still found without the using.");
 
 		File.WriteAllText(usings, "global using DotGram;\n");

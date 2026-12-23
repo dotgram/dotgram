@@ -30,6 +30,7 @@ namespace DotGram.Tests;
 /// has handed off once, and has no address to leave room by.
 /// </para>
 /// </remarks>
+[Trait("Stack", "small")]
 public sealed class StackMarginTests
 {
 	/// <summary>The scratch skeleton of JSON: two kinds of bracket, lists between them, and a leaf.</summary>

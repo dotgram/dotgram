@@ -395,9 +395,12 @@ static partial class CSharpEmitter
 			Valuing          = ValuingAsksOf(lexical),
 
 			// Over tokens only, which the machine asks itself (Machine.Memo.cs).
-			MemoisesFailures  = options.MemoiseFailures,
-			MemoisesSuccesses = options.MemoiseSuccesses,
-			SharedChoices     = sharedChoices,
+			MemoisesFailures     = options.MemoiseFailures,
+			MemoisesSuccesses    = options.MemoiseSuccesses,
+			UnitBudget           = options.MemoUnitBudget,
+			MeasuresUnitWork     = options.MeasureUnitWork,
+			MemoisesWhileLooking = options.MemoiseWhileLooking,
+			SharedChoices        = sharedChoices,
 		};
 
 		foreach (var group in groups)
@@ -1036,10 +1039,16 @@ static partial class CSharpEmitter
 		var streamedParts = new Dictionary<(RuleSymbol Rule, int Stage), (string Name, int Entry)>();
 		var streamedSyncs = new Dictionary<RuleSymbol, (string Name, int Entry)>();
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var compiled in machines)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			EmitRecognizers(
 				file, graph, results, compiled,
 				continuationProbes, streamedParts, streamedSyncs, overKinds);
+		}
 
 
 		// `parse` demands the input end. Asking the rule and then checking would leave it
@@ -1355,8 +1364,9 @@ static partial class CSharpEmitter
 		// parse begins, defaulting to the [Gram] values written below. One set for every reading of a host that
 		// agrees with the first on those values, in the host, which the classes of the others read by its simple
 		// name; a reading that says other values declares its own.
-		var limitsNeeded = graph.Publications.Count > 0 || machines.Count > 0;
-		var limitsShared = options.SharedTypes && options.SharesLimits;
+		var limitsNeeded   = graph.Publications.Count > 0 || machines.Count > 0;
+		var limitsShared   = options.SharedTypes && options.SharesLimits;
+		var limitsBuffered = machines.Exists(static compiled => compiled.Machine.BufferedInput);
 
 		// What this reading reads from the host, where the host writes it for all of its readings.
 		if (options.SharedTypes && context is not null)
@@ -1368,15 +1378,16 @@ static partial class CSharpEmitter
 				(inputNeeded ? SharedNeeds.Input : 0) |
 				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
-				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0);
+				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0) |
+				(limitsNeeded && limitsShared && limitsBuffered ? SharedNeeds.BufferedLimits : 0);
 
 		if (limitsNeeded && !limitsShared)
 		{
-			file.Write(LimitsSupport(options.MaxRetained, options.Stacks));
+			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered));
 			file.Line();
 		}
 
-		if (machines.Exists(static compiled => compiled.Machine.BufferedInput))
+		if (limitsBuffered)
 		{
 			// What a streaming overload takes where its caller passes null: the grammar's own
 			// [Gram(MaxBufferedInputLength, InitialBufferSize)], read-only here, overridden per call.
@@ -1512,6 +1523,9 @@ static partial class CSharpEmitter
 			// one move (Machine.KeepsPlaces), and counted in the tape's bound with the rest.
 			var places = machines.Exists(static compiled => compiled.Direct && compiled.Machine.KeepsPlaces);
 
+			// And what writes down a turn that opens ways of its own (Machine.ChainsTurns).
+			var chains = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ChainsTurns);
+
 			// Where a sealed stretch begins, beside the way it ends at, where some reader seals: a
 			// seal or a retry steps over a stretch already spent in one move. Read off what the
 			// readers wrote — this file and the parts a split file has moved its methods into, all of
@@ -1531,8 +1545,13 @@ static partial class CSharpEmitter
 			// And its form for a parser that reads tokens.
 			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
+			// The store of the memo's units, where some reader wrote to it, and how its readings end (Support.MemoUnits.cs).
+			var units    = machines.Exists(static compiled => compiled.Direct && compiled.Machine.WritesUnits);
+			var measured = machines.Exists(static compiled => compiled.Direct && compiled.Machine.MeasuresUnitWork);
+
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
+				.Replace("\t/*UNITS*/", (MemoUnitsSupport + (measured ? MemoUnitsMeasuredEnd : MemoUnitsEnd)).TrimEnd('\r', '\n'))
 				.Replace("/*TIEDHERE*/", Machine.TiedHere)
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
@@ -1624,6 +1643,7 @@ static partial class CSharpEmitter
 				carriers.Add($"carrier: {carrier.ToString().ToLowerInvariant()}{(given ? "" : " refused")}, the author's" +
 					Points(graph, null));
 				Memoised(carriers, [.. machines.Where(static one => one.Direct)]);
+				Sites(carriers, [.. machines.Where(static one => one.Direct)]);
 			}
 		}
 
@@ -6401,7 +6421,7 @@ file.Line("return spare;");
 
 		if ((needs & SharedNeeds.Limits) != 0)
 		{
-			file.Write(LimitsSupport(maxRetained, stacks));
+			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0));
 			file.Line();
 		}
 
@@ -6872,13 +6892,16 @@ file.Line("return spare;");
 
 	/// <summary>
 	/// What a build is told about its carrier: a carrier asked for by name and not given
-	/// (GRAM5007), and for a grammar left to the generator, why the tape would have been safer
-	/// (GRAM5016) or would have held something back (GRAM5012).
+	/// (GRAM5007), and for a grammar left to the generator, a machine it put on the tape (GRAM5024)
+	/// and why the tape would have been safer (GRAM5016) or would have held something back (GRAM5012).
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// A grammar left to choose is carried as Immediate wherever that carrier does not refuse a
-	/// machine, and a refused machine is on the tape in silence: the carriers report says which.
+	/// machine, and a refused machine is on the tape, which is information (GRAM5024) where the
+	/// grammar has a rule to change: the carrier's refusal of a rule, or the reason a machine is not
+	/// read by methods at all — most often a recognizer's <c>out</c> value, which made a grammar
+	/// two or three times slower and was said nowhere else.
 	/// What the tape would have held back is said only of the machines that are carried
 	/// immediately — a machine on the tape holds everything back already — and never where the
 	/// author named a carrier: an explicit <c>Immediate</c> is the author having looked.
@@ -6943,6 +6966,77 @@ file.Line("return spare;");
 
 		if (requested != CarrierKind.Auto)
 			return;
+
+		// Left to the generator, the same refusals are information (GRAM5024), said only where the
+		// grammar has something to change and something it builds. A machine read by methods whose
+		// rules the immediate carrier refuses is told once a rule, at that rule. A machine that is not
+		// read by methods at all is told only where no machine of the grammar is, for the reason it
+		// left the methods, and not of one whose place the grammar chose itself: compiled flat, which
+		// builds as it reads already, publishing nothing (a grammar written to be included), a `find`
+		// or a `yield`, read a window at a time, kept off by an option rather than by anything the
+		// grammar says, or by a recovery the methods do not read yet. Over kinds GRAM5005 has said it
+		// already, and a machine that builds nothing has nothing to build later.
+		var direct = machines.Exists(static one => one.Direct);
+		var fell   = new List<(RuleSymbol? Rule, string Why, bool Engine, List<string> Read)>();
+
+		foreach (var compiled in machines)
+		{
+			var refusals = new List<(RuleSymbol? Rule, string Why, bool Engine)>();
+
+			if (compiled.Direct)
+			{
+				foreach (var (rule, why) in compiled.Machine.CarrierRefusals)
+					refusals.Add((rule, why, false));
+			}
+			else if (!direct && !overKinds && !compiled.Flat && compiled.Publications.Count > 0 &&
+				compiled.Publications.All(one => one.Kind == PublishKind.Parse && !Streams(graph, one, overKinds)) &&
+				compiled.Machine is { Refusal: var (rule, why), RefusedForRecovery: false, BuildsValues: true })
+			{
+				refusals.Add((rule, rule is null ? why : $"'{graph.Origin(rule).Name}' cannot be read by methods because {why}", true));
+			}
+
+			foreach (var (rule, why, engine) in refusals)
+			{
+				var known = fell.FindIndex(one => one.Rule == rule && one.Why == why && one.Engine == engine);
+
+				if (known < 0)
+					fell.Add((rule, why, engine, [Read(compiled)]));
+				else if (!fell[known].Read.Contains(Read(compiled)))
+					fell[known].Read.Add(Read(compiled));
+			}
+		}
+
+		foreach (var (rule, why, engine, read) in fell)
+		{
+			// A recognizer of the host is a rule nobody declared: said at the first rule that calls it.
+			var at = rule is null ? null : graph.Origin(rule);
+
+			if (at is { Declaration: null })
+				at = graph.Bodies
+					.Where(one => graph.Origin(one.Key).Declaration is not null &&
+						NodeWalk.Descendants(one.Value).Any(node => node is Node.Call call && call.Rule == rule))
+					.Select(one => graph.Origin(one.Key))
+					.FirstOrDefault() ?? at;
+
+			var span    = at?.Declaration?.At ?? default;
+			var valued  = rule is not null && graph.Externals.ContainsKey(rule);
+			var subject = $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")}";
+			var change  = rule is null ? "change what is named" : $"change '{graph.Origin(rule).Name}'";
+
+			diagnostics.Add(new GramDiagnostic(
+				GramCompiler.CarrierFallback,
+				(engine
+					? $"{subject} read by the engine rather than by methods, and carried deferred instead of Immediate, " +
+						$"the default: {why}. The engine reads more slowly, and builds the values after the parse is accepted. " +
+						$"To get methods and Immediate, {change}" +
+						(valued ? " (a recognizer of the host that only moves the position, with no out value, is read by methods)" : "")
+					: $"{subject} carried deferred instead of Immediate, the default: {why}. The deferred carrier builds the " +
+						$"values after the parse is accepted, which is slower. To get Immediate, {change}") +
+					"; to stay deferred and silence this, write Carrier = GramCarrier.Deferred.",
+				span.Position,
+				span.Length,
+				GramSeverity.Info));
+		}
 
 		var reasons = ReasonsOf(machines);
 		var serious = new List<string>();
@@ -7129,6 +7223,26 @@ file.Line("return spare;");
 					$"; kept {kept.Count}" +
 					(kept.Count > 0 ? ": " + string.Join(", ", kept) : "") +
 					(machine.KeptAlwaysWhy is { } always ? "; every success stored: " + always : ""));
+
+			// And the units of the memo, where the machine was asked for them (Machine.MemoUnits.cs).
+			foreach (var line in machine.UnitLines(Read(one)))
+				lines.Add(line);
+		}
+	}
+
+	/// <summary>
+	/// The places of each machine (<c>Machine.Doom.cs</c>): the rules a refusal could read the same
+	/// continuation through once for every reading of the nest below them. A line a machine that has any.
+	/// </summary>
+	static void Sites(ICollection<string> lines, List<Compiled> direct)
+	{
+		foreach (var one in direct)
+		{
+			var places = one.Machine.DoomPlaces.Select(static rule => rule.Name)
+				.OrderBy(static name => name, StringComparer.Ordinal).ToList();
+
+			if (places.Count > 0)
+				lines.Add($"sites {Read(one)}: {places.Count}: {string.Join(", ", places)}");
 		}
 	}
 
@@ -7207,6 +7321,7 @@ file.Line("return spare;");
 		}
 
 		Memoised(lines, direct);
+		Sites(lines, direct);
 
 		foreach (var one in refused)
 		{

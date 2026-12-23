@@ -22,19 +22,24 @@ namespace DotGram.Tests;
 public sealed partial class CaseFoldAttackTests
 {
 	/// <summary>
-	/// One seed of the fuzz over unpaired cases; DotGram.Tests.Slow runs the others.
+	/// One seed of the fuzz over unpaired cases; DotGram.Tests.Slow runs the others. At push depth a third of its
+	/// grammars, from a seed drawn for the commit (<see cref="TestDepth"/>).
 	/// </summary>
 	[Fact]
 	public void Every_rendering_agrees_with_the_semantics_on_unpaired_cases()
 	{
-		Fuzz(1, Unpaired);
+		const string test = nameof(CaseFoldAttackTests) + "." + nameof(Every_rendering_agrees_with_the_semantics_on_unpaired_cases);
+
+		Fuzz(TestDepth.SeedOf(test, 1), Unpaired, TestDepth.Count(test, Grammars, push: 8, "grammars"));
 	}
 
 	/// <summary>The same over ASCII pairs alone, one seed: what is wrong here is not about the fold.</summary>
 	[Fact]
 	public void Every_rendering_agrees_with_the_semantics_on_ascii_pairs()
 	{
-		Fuzz(1, "aAbBkK1");
+		const string test = nameof(CaseFoldAttackTests) + "." + nameof(Every_rendering_agrees_with_the_semantics_on_ascii_pairs);
+
+		Fuzz(TestDepth.SeedOf(test, 1), "aAbBkK1", TestDepth.Count(test, Grammars, push: 8, "grammars"));
 	}
 
 	/// <summary>

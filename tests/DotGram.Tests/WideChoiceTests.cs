@@ -17,8 +17,8 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// A choice of many alternatives, each led by a literal of its own, at every width from one to
-/// thirty-two, on every carrier and every way of handing the input over.
+/// A choice of many alternatives, each led by a literal of its own, at the widths from one to
+/// thirty-two where its reading changes, on every carrier and every way of handing the input over.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -40,11 +40,13 @@ public sealed class WideChoiceTests
 	{
 		var data = new TheoryData<string, int>();
 
-		// Every width for one character each, the shape of the report, and for literals that
-		// share their first characters; the other shapes at the widths either side of where a
-		// table begins, and the widest.
+		// For one character each, the shape of the report, and for literals that share their first
+		// characters, the widths where the reading changes: the narrowest, either side of four,
+		// where a choice is first decided by a table (PrefixPlan), either side of sixteen, the width
+		// of the report, and the widest; a width between two of these is read as both of them are.
+		// The other shapes at the widths either side of where a table begins, and the widest.
 		foreach (var shape in new[] { "single", "shared" })
-			for (var width = 1; width <= 32; width++)
+			foreach (var width in new[] { 1, 2, 3, 4, 5, 15, 16, 17, 32 })
 				data.Add(shape, width);
 
 		foreach (var shape in new[] { "double", "class", "sequence" })

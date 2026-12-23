@@ -79,7 +79,7 @@ public sealed class SqlParserApiWindowTests(ITestOutputHelper output)
 
 			Assert.Equal(reference.Value, read.Value);
 
-			var moved = Spans(reference.Value!).Select(span => span.Known ? span with { At = span.At + batch.At, GapStart = span.GapStart + batch.At } : span);
+			var moved = Spans(reference.Value!).Select(span => span.IsKnown ? span with { At = span.At + batch.At, GapStart = span.GapStart + batch.At } : span);
 
 			Assert.Equal(moved, Spans(read.Value));
 		}

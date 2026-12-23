@@ -22,6 +22,7 @@ public sealed class CallLimitsTests
 	/// number, and any number handed to the call lets it through where the class allows too few. Over every form of a
 	/// whole reading and from a position.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData("Parse")]
 	[InlineData("Try")]
@@ -93,6 +94,7 @@ public sealed class CallLimitsTests
 	/// A reading that shares the host's limits takes the host's for a call too: one value bounds a call of any reading
 	/// of the class, and the setting of the class stays as it was.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void A_reading_sharing_the_host_s_limits_takes_the_host_s_for_a_call()
 	{

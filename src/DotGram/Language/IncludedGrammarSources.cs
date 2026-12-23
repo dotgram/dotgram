@@ -12,18 +12,20 @@ using Microsoft.CodeAnalysis;
 namespace DotGram.Language;
 
 /// <summary>The text an include is compiled with, where it came from, and the file it is, where it is one.</summary>
-readonly record struct IncludedGrammarChoice(IncludedGrammarOrigin Origin, string? Text, string? FilePath)
+/// <param name="Whole">Whether the text carries what the grammar includes, so that the walk does not go on into it (<see cref="GramIncludes.CarriesIncludes"/>).</param>
+readonly record struct IncludedGrammarChoice(IncludedGrammarOrigin Origin, string? Text, string? FilePath, bool Whole)
 {
 	/// <summary>The choice among what the class carries and its own reading, by the generator's order (<see cref="GramIncludes.Choose"/>).</summary>
 	public static IncludedGrammarChoice Of(bool placed, (string? Text, string? Path) carried, (string? Text, string? Path) resolved)
 	{
 		var origin = GramIncludes.Choose(placed, carried.Text, () => resolved.Text is not null);
+		var whole  = GramIncludes.CarriesIncludes(placed, carried.Text);
 
 		return origin switch
 		{
-			IncludedGrammarOrigin.Carried  => new IncludedGrammarChoice(origin, carried.Text, carried.Path),
-			IncludedGrammarOrigin.Resolved => new IncludedGrammarChoice(origin, resolved.Text, resolved.Path),
-			_                              => new IncludedGrammarChoice(origin, null, null),
+			IncludedGrammarOrigin.Carried  => new IncludedGrammarChoice(origin, carried.Text, carried.Path, whole),
+			IncludedGrammarOrigin.Resolved => new IncludedGrammarChoice(origin, resolved.Text, resolved.Path, whole),
+			_                              => new IncludedGrammarChoice(origin, null, null, whole),
 		};
 	}
 }
@@ -53,14 +55,24 @@ abstract class IncludedGrammarSources
 		return Task.FromResult<Func<INamedTypeSymbol, INamedTypeSymbol>?>(null);
 	}
 
-	/// <summary>Every include of a host and the text each is compiled with, the host's includes walked as its declaring compilations have them.</summary>
+	/// <summary>
+	/// Every include of a host and the text each is compiled with, the host's includes walked as its
+	/// declaring compilations have them, and not on from one whose text carries what it includes.
+	/// </summary>
 	public async Task<IReadOnlyList<(GramInclude Include, IncludedGrammarChoice Choice)>> IncludesAsync(INamedTypeSymbol host, CancellationToken cancellationToken)
 	{
-		var rebind = await RebinderAsync(cancellationToken).ConfigureAwait(false);
+		var walker = new GramIncludes.Walker(host, Visited, await RebinderAsync(cancellationToken).ConfigureAwait(false));
 		var result = new List<(GramInclude, IncludedGrammarChoice)>();
 
-		foreach (var include in GramIncludes.Walk(host, Visited, rebind))
-			result.Add((include, await SelectAsync(include, cancellationToken).ConfigureAwait(false)));
+		while (walker.MoveNext(out var include))
+		{
+			var choice = await SelectAsync(include, cancellationToken).ConfigureAwait(false);
+
+			result.Add((include, choice));
+
+			if (!choice.Whole)
+				walker.Enter();
+		}
 
 		return result;
 	}
@@ -76,19 +88,37 @@ abstract class IncludedGrammarSources
 /// One compilation and its project's files, without the solution around them: a class of another
 /// assembly carries what its <c>[GramSource]</c> says, as the generator wrote it there or a person did.
 /// </summary>
-sealed class CompilationIncludedGrammars(Compilation compilation, Func<string, string?>? file) : IncludedGrammarSources
+sealed class CompilationIncludedGrammars(Func<string, string?>? file) : IncludedGrammarSources
 {
 	public IncludedGrammarChoice Select(GramInclude include)
 	{
-		var placed   = include.Type.DeclaringSyntaxReferences.Any(reference => compilation.ContainsSyntaxTree(reference.SyntaxTree));
 		var resolved = Inline(include) ?? file?.Invoke(GramIncludes.Wanted(include));
 
-		return IncludedGrammarChoice.Of(placed, (include.Portable, null), (resolved, null));
+		return IncludedGrammarChoice.Of(include.Placed, (include.Portable, null), (resolved, null));
 	}
 
 	public override Task<IncludedGrammarChoice> SelectAsync(GramInclude include, CancellationToken cancellationToken)
 	{
 		return Task.FromResult(Select(include));
+	}
+
+	/// <summary>Every include of a host and the text each is compiled with, walked as <see cref="IncludedGrammarSources.IncludesAsync"/> walks them.</summary>
+	public IReadOnlyList<(GramInclude Include, IncludedGrammarChoice Choice)> Includes(INamedTypeSymbol host)
+	{
+		var walker = new GramIncludes.Walker(host, Visited, rebind: null);
+		var result = new List<(GramInclude, IncludedGrammarChoice)>();
+
+		while (walker.MoveNext(out var include))
+		{
+			var choice = Select(include);
+
+			result.Add((include, choice));
+
+			if (!choice.Whole)
+				walker.Enter();
+		}
+
+		return result;
 	}
 }
 
@@ -183,13 +213,12 @@ sealed class SolutionIncludedGrammars : IncludedGrammarSources
 	public override async Task<IncludedGrammarChoice> SelectAsync(GramInclude include, CancellationToken cancellationToken)
 	{
 		var declared = Declaring(include.Type);
-		var placed   = declared == _project.Id;
 		var carried  = await CarriedAsync(include, declared, cancellationToken).ConfigureAwait(false);
 		var resolved = Inline(include) is { } inline
 			? (inline, null)
 			: await FileAsync(_project, GramIncludes.Wanted(include), Dependencies, cancellationToken).ConfigureAwait(false);
 
-		return IncludedGrammarChoice.Of(placed, carried, resolved);
+		return IncludedGrammarChoice.Of(include.Placed, carried, resolved);
 	}
 
 	/// <summary>

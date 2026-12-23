@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 
 using DotGram.Grammar.Model;
 using DotGram.Grammar.Plan;
@@ -104,6 +105,12 @@ enum SharedNeeds
 
 	/// <summary><c>ParserInput&lt;T&gt;</c>, which a recognizer of the host takes.</summary>
 	InputView = 128,
+
+	/// <summary>
+	/// <c>ParserLimits.MaxBufferedInputLength</c>, which only a reading that holds its input in a buffer
+	/// reads: one of the readings that share the limits does.
+	/// </summary>
+	BufferedLimits = 256,
 }
 
 /// <summary>
@@ -260,6 +267,15 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.MemoiseSuccesses"/>
 	public bool MemoiseSuccesses { get => Author.MemoiseSuccesses; set => Author.MemoiseSuccesses = value; }
 
+	/// <inheritdoc cref="AuthorOptions.MemoUnitBudget"/>
+	public int? MemoUnitBudget { get => Author.MemoUnitBudget; set => Author.MemoUnitBudget = value; }
+
+	/// <inheritdoc cref="AuthorOptions.MeasureUnitWork"/>
+	public bool MeasureUnitWork { get => Author.MeasureUnitWork; set => Author.MeasureUnitWork = value; }
+
+	/// <inheritdoc cref="AuthorOptions.MemoiseWhileLooking"/>
+	public bool MemoiseWhileLooking { get => Author.MemoiseWhileLooking; set => Author.MemoiseWhileLooking = value; }
+
 	/// <inheritdoc cref="GrammarOptions.AnalyseSharedRecursion"/>
 	public bool AnalyseSharedRecursion { get => Grammar.AnalyseSharedRecursion; set => Grammar.AnalyseSharedRecursion = value; }
 
@@ -311,6 +327,13 @@ sealed partial class GramCompilerOptions
 	/// nothing of the model past the compile.
 	/// </summary>
 	internal Action<Binding.GrammarModel>? Bound { get; set; }
+
+	/// <summary>
+	/// Ends the compile with <see cref="OperationCanceledException"/> once it is cancelled: asked between
+	/// the stages and in the loops of them that can be long (<see cref="Ambient.Cancellation"/>). None by
+	/// default.
+	/// </summary>
+	public CancellationToken CancellationToken { get; set; }
 
 	/// <summary>
 	/// Handed what the shared-recursion analysis found and what it cost, for a test that holds the
@@ -647,6 +670,37 @@ sealed class AuthorOptions
 	/// </para>
 	/// </remarks>
 	public bool MemoiseSuccesses { get; set; } = true;
+
+	/// <summary>
+	/// Whether a reader over tokens remembers where the units of its rules failed as well — a rule's method, an
+	/// alternative, an option's body, a repetition's turn, wherever one can still refuse after a call that reaches
+	/// the grammar's recursion has returned — and after how much work: null, the default, writes none of it; a number
+	/// is the budget, in entries of the recursion a token of the input, past which a reading begins to remember, and
+	/// nought remembers from the first token.
+	/// </summary>
+	/// <remarks>
+	/// Not a setting a build has: no attribute, property or symbol sets it, and the tests that measure it set it here
+	/// or on the generator they make (<c>Machine.MemoUnits.cs</c>). With it null the generated code is what it was.
+	/// </remarks>
+	public int? MemoUnitBudget { get; set; }
+
+	/// <summary>
+	/// Whether a reader over tokens counts the entries of its recursion and tells a hook how many a reading made, for
+	/// a test that sets the budget of <see cref="MemoUnitBudget"/> against honest inputs. Off by default.
+	/// </summary>
+	public bool MeasureUnitWork { get; set; }
+
+	/// <summary>
+	/// Whether a reader over tokens remembers what its rules read inside a look apart from what they read outside
+	/// one: where a rule a look can read failed inside a look, and where it succeeded there and what it left, each
+	/// answering only a reading inside a look. Off by default, and a reader is written as it was; on is for the tests
+	/// that hold the parser with it to the parser without (<c>Machine.Memo.cs</c>, the class "while looking").
+	/// </summary>
+	/// <remarks>
+	/// Not a setting a build has: no attribute, property or symbol sets it, and the tests that measure it set it here
+	/// or on the generator they make.
+	/// </remarks>
+	public bool MemoiseWhileLooking { get; set; }
 
 	/// <summary>
 	/// Whether the consumer's C# is 11 or later, so that the code may hold UTF-8 string

@@ -26,7 +26,7 @@ sealed record ServerOptions
 	public IIncludedGrammarStore Store { get; init; } = TempDirectoryIncludedGrammarStore.Instance;
 
 	/// <summary>The analysis to run instead of the compiler's; a test's hook.</summary>
-	public Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, StandaloneAnalysis>? Analyze { get; init; }
+	public Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, CancellationToken, StandaloneAnalysis>? Analyze { get; init; }
 
 	/// <summary>Whether the C# of a grammar is completed, described and navigated by Roslyn.</summary>
 	public bool CSharp { get; init; } = true;
@@ -898,7 +898,7 @@ sealed class GramLanguageServer : IRpcTarget, IGrammarServices
 
 	IIncludedGrammarStore IGrammarServices.Store => _store;
 
-	Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, StandaloneAnalysis>? IGrammarServices.Analyze => _options.Analyze;
+	Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, CancellationToken, StandaloneAnalysis>? IGrammarServices.Analyze => _options.Analyze;
 
 	async Task<StandaloneGrammarResolution> IGrammarServices.ResolveAsync(string filePath, CancellationToken cancellationToken)
 	{

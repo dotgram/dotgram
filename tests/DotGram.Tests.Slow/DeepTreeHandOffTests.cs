@@ -19,6 +19,7 @@ namespace DotGram.Tests;
 /// project these two rows took the run from twelve seconds to more than a minute.
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class DeepTreeHandOffTests
 {
 	/// <summary>The size of thread a host gets without asking.</summary>
@@ -36,9 +37,9 @@ public sealed class DeepTreeHandOffTests
 
 		var (written, thrown) = OnStack(() =>
 		{
-			var transact = DotGram.Sql.Ast.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(chain));
-			var standard = DotGram.Sql.Ast.SqlWriter.Write(SqlStandardParser.ParseStatement(from));
-			var sql92    = DotGram.Sql.Ast.SqlWriter.Write(Sql92Parser.ParseSelect(from));
+			var transact = DotGram.Sql.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(chain));
+			var standard = DotGram.Sql.SqlWriter.Write(SqlStandardParser.ParseStatement(from));
+			var sql92    = DotGram.Sql.SqlWriter.Write(Sql92Parser.ParseSelect(from));
 
 			Assert.Equal(chain, transact);
 			Assert.Equal(from, standard);
@@ -66,7 +67,7 @@ public sealed class DeepTreeHandOffTests
 		for (var i = 0; i < depth; i++)
 			made = new DotGram.Sql.Ast.Expression.Parenthesized(made);
 
-		var (written, thrown) = OnStack(() => DotGram.Sql.Ast.SqlWriter.Write(made));
+		var (written, thrown) = OnStack(() => DotGram.Sql.SqlWriter.Write(made));
 
 		Assert.Null(thrown);
 		Assert.Equal(new string('(', depth) + "1" + new string(')', depth), written);

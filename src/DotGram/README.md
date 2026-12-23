@@ -364,6 +364,9 @@ keeps every one and reads them all.
   generated, which is how one grammar is several versions of a language;
 * left recursion — direct, and indirect through rules that only forward — with
   binding powers for expression grammars;
+* diagnostics that name the shapes which make a refused input cost more than its
+  length — a repetition that reads a text two ways, recursion on both sides of an
+  operator — each with the rewrite;
 * grammar namespaces, and grammar libraries that cross a project reference;
 * a lexical split: the same notation read over tokens instead of characters;
 * `Parse`, `TryParse` — a match, or `bool` with the value in an `out` — and `Find`;

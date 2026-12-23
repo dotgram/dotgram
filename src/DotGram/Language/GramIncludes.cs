@@ -12,12 +12,18 @@ namespace DotGram.Language;
 /// <param name="Name">What the including grammar reaches it under: the includer's <c>Alias</c>, its <c>DefaultAlias</c>, or its class name.</param>
 /// <param name="Source">The attribute's argument unresolved — a path or the text — or null where it has none.</param>
 /// <param name="Portable">What the class carries in <c>[GramSource]</c>, which crosses an assembly reference.</param>
+/// <param name="Placed">
+/// Whether the class is of the host's own assembly, not of one it references, however that reference is
+/// handed over: an image, or another project's compilation, as a solution hands it to an editor and to the
+/// generator the editor runs. The one answer the walk's stop and <see cref="GramIncludes.Choose"/> take.
+/// </param>
 readonly record struct GramInclude(
 	INamedTypeSymbol Type,
 	AttributeData    Attribute,
 	string           Name,
 	string?          Source,
-	string?          Portable);
+	string?          Portable,
+	bool             Placed);
 
 /// <summary>
 /// Which grammars a host is built on, and which of a class's attributes is its grammar: the one
@@ -78,13 +84,27 @@ static class GramIncludes
 	/// <param name="resolve">Resolves the class's own reading, and says whether it found one; asked only where it is the choice.</param>
 	public static IncludedGrammarOrigin Choose(bool placed, string? carried, Func<bool> resolve)
 	{
-		if (!placed && carried is { Length: > 0 })
+		if (CarriesIncludes(placed, carried))
 			return IncludedGrammarOrigin.Carried;
 
 		if (resolve())
 			return IncludedGrammarOrigin.Resolved;
 
 		return carried is { Length: > 0 } ? IncludedGrammarOrigin.Carried : IncludedGrammarOrigin.None;
+	}
+
+	/// <summary>
+	/// Whether an included grammar is compiled with what its class carries, as a referenced assembly
+	/// compiled it: its own text with what it includes already spliced on, under the names it gave them.
+	/// The walk does not go on into what such a grammar includes, which would splice that a second time
+	/// beside it, where one of the two copies could never be reached. The first choice of
+	/// <see cref="Choose"/>, and the one rule the generator and the editors stop the walk by.
+	/// </summary>
+	/// <param name="placed">Whether the class is in the including compilation's source, not a referenced assembly's.</param>
+	/// <param name="carried">What the class carries; null or empty where it carries nothing.</param>
+	public static bool CarriesIncludes(bool placed, string? carried)
+	{
+		return !placed && carried is { Length: > 0 };
 	}
 
 	public const string GramFileExtension    = ".gram";
@@ -101,73 +121,159 @@ static class GramIncludes
 	/// <summary>The named argument of a reading that names the nested class it is compiled into.</summary>
 	public const string NameArgument = "Name";
 
-	/// <summary>Every grammar <paramref name="type"/> is built on, nearest first.</summary>
+	/// <summary>Every grammar <paramref name="type"/> is built on, nearest first, as the generator compiles it.</summary>
 	/// <param name="visited">
 	/// Told every class the walk passes, with a grammar or without one: what a change to any
 	/// of them can alter.
 	/// </param>
-	/// <param name="rebind">
-	/// The class as the compilation that declares it has it, where that is another than the one asked:
-	/// an editor's solution hands a project another project's classes as that project's compilation is
-	/// referenced, and what such a class's attributes name resolves in its own. The generator reads its
-	/// references' metadata and passes none.
-	/// </param>
-	public static IReadOnlyList<GramInclude> Walk(
-		INamedTypeSymbol type,
-		Action<INamedTypeSymbol>? visited = null,
-		Func<INamedTypeSymbol, INamedTypeSymbol>? rebind = null)
+	/// <remarks>
+	/// A class of a referenced assembly that carries its grammar is not walked past
+	/// (<see cref="CarriesIncludes"/>). The editors walk with <see cref="Walker"/>, deciding that by the
+	/// text they choose for each include.
+	/// </remarks>
+	public static IReadOnlyList<GramInclude> Walk(INamedTypeSymbol type, Action<INamedTypeSymbol>? visited = null)
 	{
+		var walker   = new Walker(type, visited, rebind: null);
 		var included = new List<GramInclude>();
-		var seen     = new HashSet<string>(StringComparer.Ordinal) { Key(type) };
-		var pending  = new Queue<(INamedTypeSymbol Type, string? As)>();
 
-		for (var above = type.BaseType; above is not null; above = above.BaseType)
-			pending.Enqueue((above, null));
-
-		foreach (var named in Named(type))
-			pending.Enqueue(named);
-
-		while (pending.Count > 0)
+		while (walker.MoveNext(out var include))
 		{
-			var (above, called) = pending.Dequeue();
-			var declared = rebind?.Invoke(above) ?? above;
+			included.Add(include);
 
-			if (!seen.Add(Key(above)))
-				continue;
-
-			visited?.Invoke(above);
-
-			foreach (var named in Named(declared))
-				pending.Enqueue(named);
-
-			// The one compiled into the base class itself where there are several: a
-			// grammar including another names a class, and what that class publishes
-			// under a scope of its own is that scope's, not the class's.
-			var attribute = Primary(declared);
-
-			if (attribute is null)
-				continue;
-
-			// What the includer calls it wins over what the includee calls itself: the
-			// name a grammar is reached under inside yours is your business.
-			var under = called ?? Named(attribute, DefaultAliasArgument);
-
-			included.Add(new GramInclude(
-				above,
-				attribute,
-				under ?? above.Name,
-				Source(attribute),
-
-				// What the class itself says its grammar is, which travels with the
-				// assembly when the file does not.
-				declared
-					.GetAttributes()
-					.FirstOrDefault(static candidate =>
-						candidate.AttributeClass?.ToDisplayString() == GramSourceAttribute)
-					?.ConstructorArguments.FirstOrDefault().Value as string));
+			if (!CarriesIncludes(include.Placed, include.Portable))
+				walker.Enter();
 		}
 
 		return included;
+	}
+
+	/// <summary>
+	/// The walk of a host's includes one grammar at a time, for a caller that says after each whether
+	/// to go on into what it includes: not where the text it is compiled with carries those already
+	/// (<see cref="CarriesIncludes"/>). A class without a grammar of its own is walked past.
+	/// </summary>
+	/// <remarks>
+	/// The host's bases are its first includes, nearest first. A base not gone on into ends them: a
+	/// class carries its grammar with its own bases' spliced on, as it carries what it includes.
+	/// </remarks>
+	public sealed class Walker
+	{
+		readonly IAssemblySymbol?                                     _assembly;
+		readonly HashSet<string>                                      _seen;
+		readonly Queue<(INamedTypeSymbol Type, string? As, bool Base)> _pending = new();
+		readonly Action<INamedTypeSymbol>?                            _visited;
+		readonly Func<INamedTypeSymbol, INamedTypeSymbol>?            _rebind;
+
+		INamedTypeSymbol? _current;
+		bool              _currentIsBase;
+		bool              _basesEnded;
+
+		/// <param name="type">The host whose includes are walked.</param>
+		/// <param name="visited">
+		/// Told every class the walk passes, with a grammar or without one: what a change to any
+		/// of them can alter.
+		/// </param>
+		/// <param name="rebind">
+		/// The class as the compilation that declares it has it, where that is another than the one asked:
+		/// an editor's solution hands a project another project's classes as that project's compilation is
+		/// referenced, and what such a class's attributes name resolves in its own. The generator reads its
+		/// references' metadata and passes none.
+		/// </param>
+		public Walker(
+			INamedTypeSymbol type,
+			Action<INamedTypeSymbol>? visited,
+			Func<INamedTypeSymbol, INamedTypeSymbol>? rebind)
+		{
+			_assembly = type.ContainingAssembly;
+			_seen     = new HashSet<string>(StringComparer.Ordinal) { Key(type) };
+			_visited  = visited;
+			_rebind   = rebind;
+
+			for (var above = type.BaseType; above is not null; above = above.BaseType)
+				_pending.Enqueue((above, null, true));
+
+			foreach (var (named, alias) in Named(type))
+				_pending.Enqueue((named, alias, false));
+		}
+
+		/// <summary>The next grammar the host is built on; false where there is none.</summary>
+		public bool MoveNext(out GramInclude include)
+		{
+			// The base given last and not gone on into carries the bases above it.
+			if (_current is not null && _currentIsBase)
+				_basesEnded = true;
+
+			_current = null;
+
+			while (_pending.Count > 0)
+			{
+				var (above, called, isBase) = _pending.Dequeue();
+				var declared = _rebind?.Invoke(above) ?? above;
+
+				if (isBase && _basesEnded)
+					continue;
+
+				if (!_seen.Add(Key(above)))
+					continue;
+
+				_visited?.Invoke(above);
+
+				// The one compiled into the base class itself where there are several: a
+				// grammar including another names a class, and what that class publishes
+				// under a scope of its own is that scope's, not the class's.
+				var attribute = Primary(declared);
+
+				if (attribute is null)
+				{
+					foreach (var (named, alias) in Named(declared))
+						_pending.Enqueue((named, alias, false));
+
+					continue;
+				}
+
+				// What the includer calls it wins over what the includee calls itself: the
+				// name a grammar is reached under inside yours is your business.
+				var under = called ?? Named(attribute, DefaultAliasArgument);
+
+				_current       = declared;
+				_currentIsBase = isBase;
+				include        = new GramInclude(
+					above,
+					attribute,
+					under ?? above.Name,
+					Source(attribute),
+
+					// What the class itself says its grammar is, which travels with the
+					// assembly when the file does not.
+					declared
+						.GetAttributes()
+						.FirstOrDefault(static candidate =>
+							candidate.AttributeClass?.ToDisplayString() == GramSourceAttribute)
+						?.ConstructorArguments.FirstOrDefault().Value as string,
+
+					// By the assembly and not by the syntax: a class of another project of a solution has
+					// syntax, and is that project's all the same.
+					SymbolEqualityComparer.Default.Equals(above.ContainingAssembly, _assembly));
+
+				return true;
+			}
+
+			include = default;
+
+			return false;
+		}
+
+		/// <summary>Goes on into what the grammar <see cref="MoveNext"/> gave last includes.</summary>
+		public void Enter()
+		{
+			if (_current is null)
+				throw new InvalidOperationException("Nothing to enter: MoveNext gave no grammar.");
+
+			foreach (var (named, alias) in Named(_current))
+				_pending.Enqueue((named, alias, false));
+
+			_current = null;
+		}
 	}
 
 	/// <summary>

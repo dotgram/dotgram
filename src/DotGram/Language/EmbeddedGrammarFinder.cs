@@ -66,12 +66,11 @@ static class EmbeddedGrammarFinder
 		CancellationToken cancellationToken = default,
 		Func<string, string?>? includedFile = null)
 	{
-		var includes = new CompilationIncludedGrammars(model.Compilation, includedFile);
+		var includes = new CompilationIncludedGrammars(includedFile);
 
-		return Find(model, root, cancellationToken, type => GramIncludes.Walk(type)
-			.Select(include => (include, includes.Select(include).Text))
-			.Where(static item => item.Text is not null)
-			.Select(static item => new GrammarSplice.Part(item.Text!, item.include.Name, null))
+		return Find(model, root, cancellationToken, type => includes.Includes(type)
+			.Where(static item => item.Choice.Text is not null)
+			.Select(static item => new GrammarSplice.Part(item.Choice.Text!, item.Include.Name, null))
 			.ToArray());
 	}
 

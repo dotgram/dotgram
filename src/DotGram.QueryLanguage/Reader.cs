@@ -8,13 +8,13 @@ namespace DotGram.QueryLanguage;
 /// <summary>Reads a text into its syntax, holding it to the bounds that are about the text as written.</summary>
 static class Reader
 {
-	public static QuerySyntax Read(string text, QlOptions options)
+	public static QuerySyntax Read(string text, QueryOptions options)
 	{
 		if (text is null)
 			throw new ArgumentNullException(nameof(text));
 
 		if (text.Length > options.MaxTextLength)
-			throw new QlException(QlErrorCode.Limit, $"The query is longer than {options.MaxTextLength} characters.", options.MaxTextLength);
+			throw new QueryException(QueryErrorCode.Limit, $"The query is longer than {options.MaxTextLength} characters.", options.MaxTextLength);
 
 		var match = QlGrammar.TryParseQuery(text);
 
@@ -22,7 +22,7 @@ static class Reader
 		{
 			var position = (int)match.Position;
 
-			throw new QlException(QlErrorCode.Syntax, Explain(text, position, match.Error), position);
+			throw new QueryException(QueryErrorCode.Syntax, Explain(text, position, match.Error), position);
 		}
 
 		var query = match.Value;
@@ -86,25 +86,25 @@ static class Reader
 	}
 
 	/// <summary>The bounds on the text as written: its nesting, its size, its arithmetic, its lists and its columns.</summary>
-	static void Check(QuerySyntax query, QlOptions options)
+	static void Check(QuerySyntax query, QueryOptions options)
 	{
 		var nodes = 1;
 
 		foreach (var clause in query.Clauses)
 		{
 			if (clause.Depth > options.MaxSyntaxDepth)
-				throw new QlException(QlErrorCode.Limit, $"The query nests deeper than {options.MaxSyntaxDepth}.", Deepest(clause, options.MaxSyntaxDepth, static n => n.Depth).Position);
+				throw new QueryException(QueryErrorCode.Limit, $"The query nests deeper than {options.MaxSyntaxDepth}.", Deepest(clause, options.MaxSyntaxDepth, static n => n.Depth).Position);
 
 			if (clause.TreeDepth > options.MaxTreeDepth)
-				throw new QlException(QlErrorCode.Limit, $"An expression is deeper than {options.MaxTreeDepth}.", Unwrap(Deepest(clause, options.MaxTreeDepth, static n => n.TreeDepth)));
+				throw new QueryException(QueryErrorCode.Limit, $"An expression is deeper than {options.MaxTreeDepth}.", Unwrap(Deepest(clause, options.MaxTreeDepth, static n => n.TreeDepth)));
 
 			nodes += clause.Size;
 
 			if (nodes > options.MaxNodes)
-				throw new QlException(QlErrorCode.Limit, $"The query has more than {options.MaxNodes} parts.", clause.Position);
+				throw new QueryException(QueryErrorCode.Limit, $"The query has more than {options.MaxNodes} parts.", clause.Position);
 
 			if (clause is SelectClause { Items: { } items } select && items.Length > options.MaxColumns)
-				throw new QlException(QlErrorCode.Limit, $"A select has more than {options.MaxColumns} columns.", select.Position);
+				throw new QueryException(QueryErrorCode.Limit, $"A select has more than {options.MaxColumns} columns.", select.Position);
 
 			foreach (var expression in Expressions(clause))
 				Walk(expression, options);
@@ -138,10 +138,10 @@ static class Reader
 	}
 
 	/// <summary>Arithmetic too long and lists too long, wherever they are. The depth is already known to be bounded.</summary>
-	static void Walk(ExprSyntax node, QlOptions options)
+	static void Walk(ExprSyntax node, QueryOptions options)
 	{
 		if (node.Operands > options.MaxArithmeticOperands)
-			throw new QlException(QlErrorCode.Limit, $"An arithmetic expression has more than {options.MaxArithmeticOperands} operands.", node.Position);
+			throw new QueryException(QueryErrorCode.Limit, $"An arithmetic expression has more than {options.MaxArithmeticOperands} operands.", node.Position);
 
 		CheckNot(node);
 
@@ -192,7 +192,7 @@ static class Reader
 
 			case InExpr @in:
 				if (@in.Items is { } items && items.Length > options.MaxInList)
-					throw new QlException(QlErrorCode.Limit, $"An `in` list has more than {options.MaxInList} values.", @in.Position);
+					throw new QueryException(QueryErrorCode.Limit, $"An `in` list has more than {options.MaxInList} values.", @in.Position);
 
 				Walk(@in.Operand, options);
 
@@ -226,7 +226,7 @@ static class Reader
 		};
 
 		if (left is UnaryExpr { Operator: UnaryOperator.Not } not)
-			throw new QlException(QlErrorCode.Syntax, "Bracket what `!` applies to before a comparison: write `!(a == b)` or `(!a) == b`.", not.Position);
+			throw new QueryException(QueryErrorCode.Syntax, "Bracket what `!` applies to before a comparison: write `!(a == b)` or `(!a) == b`.", not.Position);
 	}
 
 	/// <summary>

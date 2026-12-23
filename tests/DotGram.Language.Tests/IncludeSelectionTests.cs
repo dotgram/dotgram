@@ -37,9 +37,9 @@ public sealed class IncludeSelectionTests
 	const string Exported    = "[DotGram.Gram(\"Base.gram\", DefaultAlias = \"B\")]";
 	const string NotExported = "[DotGram.Gram(\"Base.gram\", DefaultAlias = \"B\", ExportGrammar = false)]";
 
-	// What the consumer may reach under B, one rule for each grammar a case offers.
 	// What the consumer may reach for, one rule for each grammar a case offers: under B, and under C, a
-	// grammar B's class includes, which the walk of the consumer's includes reaches too.
+	// grammar B's class includes. B's carried text holds C, so C is reached as B.C; the walk of the
+	// consumer's includes does not go on into it, and C alone is reached by nothing.
 	static readonly string[] Rules = ["B.FromLibrary", "B.FromConsumer", "B.FromInline", "B.FromCarried", "B.C.FromCommon", "C.FromCommon"];
 
 	static readonly CSharpParseOptions ParseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
@@ -70,11 +70,10 @@ public sealed class IncludeSelectionTests
 		string Class = "Base",
 		string Included = "Library.Base",
 		string? Common = null,
-		(string Path, string Text)[]? CommonFiles = null,
-		string[]? Also = null)
+		(string Path, string Text)[]? CommonFiles = null)
 	{
-		/// <summary>Every rule the consumer reaches: the one under B, and those <see cref="Also"/> names.</summary>
-		public string[] Reaches => [.. Reached is null ? [] : new[] { "B." + Reached }, .. Also ?? []];
+		/// <summary>Every rule the consumer reaches: the one under B.</summary>
+		public string[] Reaches => Reached is null ? [] : ["B." + Reached];
 	}
 
 	const string CommonProject = "namespace Shared { [DotGram.Gram(\"Common.gram\", DefaultAlias = \"C\")] public partial class Common { } }";
@@ -107,11 +106,10 @@ public sealed class IncludeSelectionTests
 			OneConsumerFile,
 			"C.FromCommon",
 			["GRAM0017"],
-			"[DotGram.Gram(\"Common.gram\", DefaultAlias = \"C\")] public partial class Common { }",
-			Also: ["C.FromCommon"]),
+			"[DotGram.Gram(\"Common.gram\", DefaultAlias = \"C\")] public partial class Common { }"),
 
 		// The same, the grammar it includes in a third project the consumer does not reference: reached
-		// under B, and under C as the walk of the consumer's includes goes on into the library's.
+		// under B only, as the library carries it; the walk of the consumer's includes stops at B.
 		["exported empty, including another project's"] = new(
 			Exported + " [DotGram.GramInclude(typeof(Shared.Common))]",
 			[("/Library/Base.gram", "")],
@@ -119,8 +117,7 @@ public sealed class IncludeSelectionTests
 			"C.FromCommon",
 			["GRAM0017"],
 			Common: CommonProject,
-			CommonFiles: [("/Shared/Common.gram", CommonFile)],
-			Also: ["C.FromCommon"]),
+			CommonFiles: [("/Shared/Common.gram", CommonFile)]),
 
 		// A generic class: its grammar is its name's without the type parameters, Base.gram, and the
 		// consumer includes it constructed.
@@ -247,12 +244,8 @@ public sealed class IncludeSelectionTests
 		// A grammar in C#, as Visual Studio reads it.
 		var document = solution.GetDocument(embeddedId)!;
 		var found    = Assert.Single(await EmbeddedAsync(document));
-		// Exactly the generator's: B's text, and C's where the walk reaches it, each what its assembly carries.
-		GrammarSplice.Part[] parts =
-		[
-			.. expected is null ? [] : new GrammarSplice.Part[] { new(expected, "B", null) },
-			.. test.Reaches.Contains("C.FromCommon") ? new GrammarSplice.Part[] { new(CommonFile, "C", null) } : [],
-		];
+		// Exactly the generator's: B's text, what its assembly carries, C within it where it includes C.
+		GrammarSplice.Part[] parts = expected is null ? [] : [new(expected, "B", null)];
 		var joined = parts.Length == 0 ? "Start = B.Word\nparse Start" : GrammarSplice.Join(new("Start = B.Word\nparse Start", null, null), parts).Text;
 
 		Assert.Equal(joined, found.AnalysisText);

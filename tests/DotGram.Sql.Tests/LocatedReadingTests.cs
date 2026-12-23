@@ -36,8 +36,8 @@ public sealed class LocatedReadingTests
 		var plain   = condition ? TransactSqlParser.ParseSearchCondition(text) : TransactSqlParser.ParseExpression(text);
 		var located = condition ? TransactSqlParser.Located.ParseSearchCondition(text) : TransactSqlParser.Located.ParseExpression(text);
 
-		Assert.False(plain.Span.Known);
-		Assert.True(located.Span.Known);
+		Assert.False(plain.Span.IsKnown);
+		Assert.True(located.Span.IsKnown);
 		Assert.Equal(plain, located);
 		Assert.Equal(plain.GetHashCode(), located.GetHashCode());
 	}
@@ -59,7 +59,7 @@ public sealed class LocatedReadingTests
 	{
 		var statement = TransactSqlParser.ParseStatement("SELECT a, b FROM t WHERE a = 1");
 
-		Assert.True(SqlWalker.Walk(statement, static node => !node.Span.Known && node.Span.GapStart == 0));
+		Assert.True(SqlWalker.Walk(statement, static node => !node.Span.IsKnown && node.Span.GapStart == 0));
 	}
 
 	/// <summary>
@@ -244,7 +244,7 @@ public sealed class LocatedReadingTests
 		var spanned   = Nodes(statement).OfType<Ast.SelectColumn.ExpressionItem>().ToList();
 
 		Assert.Equal(items, spanned.Select(one => Cut(text, one.Span)));
-		Assert.All(Nodes(TransactSqlParser.ParseSql(text).Last()).OfType<Ast.SelectColumn.ExpressionItem>(), static one => Assert.False(one.Span.Known));
+		Assert.All(Nodes(TransactSqlParser.ParseSql(text).Last()).OfType<Ast.SelectColumn.ExpressionItem>(), static one => Assert.False(one.Span.IsKnown));
 	}
 
 	/// <summary>An <c>OVER</c> is spanned as its window: the keyword, and the name or the brackets after it.</summary>
@@ -259,7 +259,7 @@ public sealed class LocatedReadingTests
 		var spanned   = Assert.Single(Nodes(statement).OfType<Ast.WindowReference>());
 
 		Assert.Equal(window, Cut(text, spanned.Span));
-		Assert.False(Assert.Single(Nodes(TransactSqlParser.ParseStatement(text)).OfType<Ast.WindowReference>()).Span.Known);
+		Assert.False(Assert.Single(Nodes(TransactSqlParser.ParseStatement(text)).OfType<Ast.WindowReference>()).Span.IsKnown);
 	}
 
 	/// <summary>An <c>OVER</c> is spanned as the standard's own reading spans it, the keyword and all.</summary>
@@ -274,7 +274,7 @@ public sealed class LocatedReadingTests
 		var ours   = Assert.Single(Nodes(TransactSqlParser.Located.ParseExpression(text)).OfType<Ast.WindowReference>());
 		var theirs = Assert.Single(Nodes(Productions.SqlStandardLocated.ParseExpression(text)).OfType<Ast.WindowReference>());
 
-		Assert.True(theirs.Span.Known);
+		Assert.True(theirs.Span.IsKnown);
 		Assert.Equal(Cut(text, theirs.Span), Cut(text, ours.Span));
 	}
 
@@ -289,7 +289,7 @@ public sealed class LocatedReadingTests
 	public void The_parts_of_a_table_type_are_spanned_in_the_input(string text, string[] values)
 	{
 		var cut = Nodes(TransactSqlParser.Located.ParseSql(text).Single(static one => one is Ast.Statement.CreateTableType)).OfType<Ast.Expression>()
-			.Where(static one => one.Span.Known)
+			.Where(static one => one.Span.IsKnown)
 			.Select(one => Cut(text, one.Span))
 			.ToList();
 
@@ -332,7 +332,7 @@ public sealed class LocatedReadingTests
 
 		// What they hold lies in the statement they are in.
 		foreach (var element in schema.Elements)
-			Assert.All(Nodes(element).Where(static one => one.Span.Known), one => Assert.InRange(one.Span.At, element.Span.At, element.Span.End));
+			Assert.All(Nodes(element).Where(static one => one.Span.IsKnown), one => Assert.InRange(one.Span.At, element.Span.At, element.Span.End));
 	}
 
 	/// <summary>
@@ -383,20 +383,20 @@ public sealed class LocatedReadingTests
 	}
 
 	/// <summary>
-	/// A span is written as it was when it was a positional record: named arguments, an object
-	/// initializer, <c>with</c> and deconstruction all still compile and mean what they meant.
+	/// A span is made with named arguments, an object initializer or <c>with</c>, and taken apart by
+	/// deconstruction.
 	/// </summary>
 	[Fact]
-	public void A_span_is_written_as_it_always_was()
+	public void A_span_is_made_and_taken_apart_by_the_usual_forms()
 	{
-		var span = new SqlSpan(At: 1, Length: 2);
+		var span = new SqlSpan(at: 1, length: 2);
 		var (at, length) = span;
 
 		Assert.Equal((1, 2), (at, length));
 		Assert.Equal(1, span.GapStart);
 		Assert.Equal(new SqlSpan(1, 3), span with { Length = 3 });
 		Assert.Equal(7, new SqlSpan { At = 3, Length = 4 }.End);
-		Assert.Equal(5, new SqlSpan(At: 6, Length: 1, GapStart: 5).GapStart);
+		Assert.Equal(5, new SqlSpan(at: 6, length: 1, gapStart: 5).GapStart);
 	}
 
 	/// <summary>
@@ -443,7 +443,7 @@ public sealed class LocatedReadingTests
 		var plain   = SqlStandardParser.ParseStatement(text);
 		var located = SqlStandardParser.ParseStatement(text);
 
-		Assert.True(SqlWalker.Walk(plain, static node => node.Span == default && node.Span.GapStart == 0 && !node.Span.Known));
+		Assert.True(SqlWalker.Walk(plain, static node => node.Span == default && node.Span.GapStart == 0 && !node.Span.IsKnown));
 
 		var all   = Nodes(located);
 		var names = all.OfType<Ast.QualifiedName>().ToList();
@@ -454,10 +454,10 @@ public sealed class LocatedReadingTests
 		Assert.NotEmpty(names);
 
 		foreach (var name in names)
-			Assert.False(name.Span.Known, text);
+			Assert.False(name.Span.IsKnown, text);
 
 		for (var i = 0; i < nodes.Count; i++)
-			nodes[i].Locate(i + 1, 2 * i + 3);
+			((ISqlSpan)nodes[i]).Locate(i + 1, 2 * i + 3);
 
 		// The walk handed each name out as a copy; the copy reads its parts, which the walk located.
 		foreach (var name in names)
@@ -471,7 +471,7 @@ public sealed class LocatedReadingTests
 			Assert.Equal(i + 1, span.GapStart);
 			Assert.Equal(3 * i + 4, span.End);
 			Assert.False(span.IsStale);
-			Assert.True(span.Known);
+			Assert.True(span.IsKnown);
 		}
 
 		Assert.Equal(plain, located);
@@ -526,7 +526,7 @@ public sealed class LocatedReadingTests
 		// no node (an expression tower's) is offered no range in this reading.
 		foreach (var node in all.Where(static node => node is Ast.Identifier or Ast.QualifiedName))
 		{
-			Assert.True(node.Span.Known, $"{node.GetType().Name} in {text}");
+			Assert.True(node.Span.IsKnown, $"{node.GetType().Name} in {text}");
 			Assert.InRange(node.Span.End, node.Span.At, text.Length);
 		}
 
@@ -555,7 +555,7 @@ public sealed class LocatedReadingTests
 		var call      = Assert.IsType<Ast.Expression.Invocation>(Productions.SqlStandardLocated.ParseExpression(text));
 		var arguments = Nodes(call).OfType<Ast.QualifiedName>().Skip(1).ToList();
 
-		Assert.False(call.Name.Span.Known, text);
+		Assert.False(call.Name.Span.IsKnown, text);
 		Assert.NotEmpty(arguments);
 
 		foreach (var name in arguments)
@@ -573,23 +573,23 @@ public sealed class LocatedReadingTests
 		var last  = new Ast.Identifier("t");
 		var name  = new Ast.QualifiedName(first, [last]);
 
-		first.Locate(10, 1);
+		((ISqlSpan)first).Locate(10, 1);
 
-		Assert.False(name.Span.Known);
+		Assert.False(name.Span.IsKnown);
 
-		last.Locate(12, 1);
+		((ISqlSpan)last).Locate(12, 1);
 
 		Assert.Equal(new SqlSpan(10, 3), name.Span);
 
 		var unlocated = new Ast.QualifiedName(new Ast.Identifier("u"), [last]);
 
-		Assert.False(unlocated.Span.Known);
+		Assert.False(unlocated.Span.IsKnown);
 
 		var reversed = new Ast.QualifiedName(first, [new Ast.Identifier("v")]);
 
-		reversed[1].Locate(2, 1);
+		((ISqlSpan)reversed[1]).Locate(2, 1);
 
-		Assert.False(reversed.Span.Known);
+		Assert.False(reversed.Span.IsKnown);
 	}
 
 	static string Cut(string text, SqlSpan span)
@@ -763,7 +763,7 @@ public sealed class LocatedReadingTests
 		{
 			var span = node.Span;
 
-			if (!span.Known && span.GapStart == 0)
+			if (!span.IsKnown && span.GapStart == 0)
 				return true;
 
 			// A node told where it was written is this reading's own: one object shared between

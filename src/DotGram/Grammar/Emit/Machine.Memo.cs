@@ -62,7 +62,8 @@ namespace DotGram.Grammar.Emit;
 /// it does leave is on the failure: the furthest position and what was expected there. A reading
 /// that remembers a failure has already recorded it, and recording it again changes neither — with
 /// one exception. Inside a look nothing is recorded, so a failure read inside one is not
-/// remembered: met again outside the look, it has to be read to say what it expected.
+/// remembered for a reading outside it: met again outside the look, it has to be read to say
+/// what it expected. Where the class "while looking" is asked for, it is remembered apart (below).
 /// </para>
 /// <para>
 /// <b>Where it lives.</b> On the <c>Ways</c> the reading rents, a word a token counted from where
@@ -113,6 +114,40 @@ namespace DotGram.Grammar.Emit;
 /// under the same contract, and answers no other choice. A cell kept for no look is written as it
 /// was.
 /// </para>
+/// <para>
+/// <b>While looking</b>, where <see cref="GramCompilerOptions.MemoiseWhileLooking"/> asks for it, and
+/// nowhere else: with it off, a reader is written as above. Everything remembered is in one of two
+/// classes. <i>Recorded</i>: read outside any look, where what it refused was recorded; it answers
+/// everywhere. <i>While looking</i>: read inside a look, where nothing is recorded; it answers only a
+/// reading inside a look, which owes no record either. Without the second, nothing a look read was
+/// remembered but a look's pair, and two shapes cost two to their depth: a nest that fails inside a
+/// look, tried two ways a level, and a look followed by the text it looked at read again — a look at
+/// a bracket and then the bracket — at every level of a nest, where no choice the analysis names
+/// keeps the rule.
+/// </para>
+/// <para>
+/// So every remembered rule a look can read (<see cref="ChooseLooked"/>) has a second bit, set
+/// where it fails inside a look and asked only inside one; and a cell, its end complemented, for
+/// where it succeeded inside a look. The cell is a choice's cell where a choice keeps the rule,
+/// and one of the look's own otherwise, which stores nothing read outside a look; a look's pair is
+/// the general case of it. A reading that builds takes a cell only with its value, and a cell
+/// written by a reading that built nothing says so and is written again by one that builds. Where a
+/// construction may throw, and on the tape, a cell holds the end alone: it answers a reading that
+/// builds nothing, and on the tape no rule a guard's value is built from has one, since the guard
+/// builds from records an answer never wrote.
+/// </para>
+/// <para>
+/// <b>What a reading inside a look leaves marked.</b> An answer reads nothing, and a positive
+/// look refused around it is starved by what the reading it stands for ran out at or was refused
+/// at the end of the input; a negative look puts those marks back around itself, so a rule read
+/// under one and asked again under a positive look at the same token has to leave them again. So
+/// beside each bit and cell of this class is kept what its reading left marked, and an answer
+/// leaves it, as beside a look's pair: inside a look the reading begins from no marks, so that what
+/// it leaves is its own, and the marks it found are put back under it where it ends
+/// (<see cref="KeptBegun"/>); outside one it reads on the marks it found, and where it cannot tell
+/// what it left from them, its cell keeps what it found as a bound (<see cref="KeptLeft"/>). Kept
+/// only where the reader holds a positive look.
+/// </para>
 /// </remarks>
 sealed partial class Machine
 {
@@ -153,8 +188,94 @@ sealed partial class Machine
 	/// <summary>The rules that probe the stack and are not remembered, each with its reason.</summary>
 	internal IReadOnlyList<(RuleSymbol Rule, string Why)> MemoRefused => _memoRefused;
 
-	/// <summary>Whether the reader remembers any rule's successes.</summary>
-	internal bool Keeps => _kept.Count > 0;
+	/// <summary>Whether the reader keeps cells: where a rule succeeded and what it left, or what a reading read inside a look left marked.</summary>
+	internal bool Keeps => Cells > 0 || Marked;
+
+	/// <summary>
+	/// The remembered rules a look can read — called inside one, through any chain of calls — each with its number in
+	/// the class "while looking": what fails or succeeds inside a look is remembered apart, and answers inside a look.
+	/// </summary>
+	readonly Dictionary<RuleSymbol, int> _looked = [];
+
+	/// <summary>The cells of the rules remembered while looking that no choice keeps, numbered after the cells choices keep.</summary>
+	readonly Dictionary<RuleSymbol, int> _lookedCells = [];
+
+	/// <summary>How many cells the reader has: those kept for choices, then those kept for looks alone.</summary>
+	int Cells => _kept.Count + _lookedCells.Count;
+
+	/// <summary>
+	/// Whether what a reading read inside a look left marked is kept beside what is remembered of it: where the
+	/// reader holds a positive look, which is what such a mark starves.
+	/// </summary>
+	bool Marked => _looked.Count > 0 && ReadsPositiveLooks;
+
+	/// <summary>
+	/// Whether this machine's reader remembers what its rules read inside a look apart, in the class "while looking"
+	/// (<see cref="GramCompilerOptions.MemoiseWhileLooking"/>).
+	/// </summary>
+	bool MemoisesWhileLooking => _settings.MemoisesWhileLooking;
+
+	/// <summary>How many runs of marks the reader keeps after its cells: one a rule remembered while looking, or one a look's pair.</summary>
+	int MarkRuns => Marked ? _looked.Count : _lookMarks.Count;
+
+	/// <summary>
+	/// The run of a rule's marks after the cells — what a reading of it inside a look left marked — or null where none is
+	/// kept: a rule remembered while looking where marks are, or a rule kept for a look's pair.
+	/// </summary>
+	int? MarksOf(RuleSymbol rule)
+	{
+		if (_looked.TryGetValue(rule, out var look))
+			return Marked ? Cells + look : null;
+
+		return _kept.TryGetValue(rule, out var cell) && _lookMarks.TryGetValue(cell, out var marks) ? marks : null;
+	}
+
+	/// <summary>
+	/// Whether a rule's success read inside a look is stored, its end complemented, to answer a reading inside a look:
+	/// a rule remembered while looking, or one kept for a look's pair.
+	/// </summary>
+	bool KeptInsideLooks(RuleSymbol rule)
+	{
+		return _looked.ContainsKey(rule) || _kept.TryGetValue(rule, out var cell) && _lookCells.Contains(cell);
+	}
+
+	/// <summary>
+	/// Whether a reading of a rule takes the marks as it found them where it begins and puts them back where it ends
+	/// (<see cref="KeptBegun"/>): a rule remembered while looking where marks are kept, and a rule kept for a look's
+	/// pair whose body succeeds somewhere.
+	/// </summary>
+	bool MarksTaken(RuleSymbol rule, string body)
+	{
+		return MarksOf(rule) is not null && (_looked.ContainsKey(rule) || body.Contains("return p;", StringComparison.Ordinal));
+	}
+
+	/// <summary>The bit that says a rule failed at a token inside a look: after the cells' bits, in the same words.</summary>
+	int LookedSlot(int look)
+	{
+		return _memo.Count + Cells + look;
+	}
+
+	/// <summary>The cell of a rule, kept for a choice or for looks alone.</summary>
+	bool CellOf(RuleSymbol rule, out int cell)
+	{
+		return _kept.TryGetValue(rule, out cell) || _lookedCells.TryGetValue(rule, out cell);
+	}
+
+	/// <summary>
+	/// Whether the reader writes a rule's cell: a choice's always; a look's own on the immediate carrier that holds
+	/// what a construction throws only where the rule builds nothing or can be read unbuilt, since there an end is
+	/// kept without its value and answers only a reading that builds nothing.
+	/// </summary>
+	bool CellWritten(RuleSymbol rule)
+	{
+		return _kept.ContainsKey(rule) || Carrier is not ImmediateCarrier { Holds: true } || KeptRegister(rule) is null || ReadUnbuilt(rule);
+	}
+
+	/// <summary>Whether a cell holds the value its rule left: on the immediate carrier, where a construction may not throw.</summary>
+	bool CellsHoldValues => Carrier is ImmediateCarrier { Holds: false };
+
+	/// <summary>The remembered rules a look can read, in the order of their numbers.</summary>
+	internal IEnumerable<RuleSymbol> LookedRules => _looked.OrderBy(static one => one.Value).Select(static one => one.Key);
 
 	/// <summary>The rules whose successes are remembered, in the order of their cells.</summary>
 	internal IEnumerable<RuleSymbol> KeptRules => _kept.OrderBy(static one => one.Value).Select(static one => one.Key);
@@ -251,7 +372,7 @@ sealed partial class Machine
 	readonly List<string> _keptAlwaysWhy = [];
 
 	/// <summary>Why every success is stored rather than those inside a flagged alternative, or null where the count decides.</summary>
-	internal string? KeptAlwaysWhy => _keptAlways && Keeps ? string.Join("; ", _keptAlwaysWhy.Distinct()) : null;
+	internal string? KeptAlwaysWhy => _keptAlways && _kept.Count > 0 ? string.Join("; ", _keptAlwaysWhy.Distinct()) : null;
 
 	/// <summary>
 	/// Whether the reader counts the flagged alternatives it is inside, a count a kept rule, and
@@ -263,7 +384,7 @@ sealed partial class Machine
 	/// of the rule kept for that choice is above zero. A count left raised by a part that failed
 	/// costs stores, never a hit.
 	/// </remarks>
-	internal bool KeepsPending => Keeps && !_keptAlways && _pendingFirsts.Count > 0;
+	internal bool KeepsPending => _kept.Count > 0 && !_keptAlways && _pendingFirsts.Count > 0;
 
 	/// <summary>Whether a node is the earlier alternative of a flagged choice, to be counted around: known before the kept rules are.</summary>
 	internal bool IsPending(Node node)
@@ -428,8 +549,8 @@ sealed partial class Machine
 	/// <summary>Whether the reader by methods writes how far the refusals inside a look got (Failure.Looked): where it holds a positive look.</summary>
 	internal bool ReadsPositiveLooks { get; private set; }
 
-	/// <summary>Words a token: one bit for every rule remembered, and one more for every rule whose successes are, sixty-four to a word.</summary>
-	int MemoWords => (_memo.Count + _kept.Count + 63) / 64;
+	/// <summary>Words a token: one bit for every rule remembered, one more for every cell, and one for every rule remembered while looking, sixty-four to a word.</summary>
+	int MemoWords => (_memo.Count + Cells + _looked.Count + 63) / 64;
 
 	/// <summary>The bit that says a rule's success is remembered at a token: after the failures' bits, in the same words.</summary>
 	int KeptSlot(int cell)
@@ -451,6 +572,13 @@ sealed partial class Machine
 		_memo.Clear();
 		_memoRefused.Clear();
 		_kept.Clear();
+		_looked.Clear();
+		_lookedCells.Clear();
+
+		// What the last render wrote down, so that a second render of this machine writes only the methods its own bodies call.
+		_lookFails  = false;
+		_keeps      = false;
+		_keepsMarks = false;
 
 		if (!MemoisesFailures)
 			return;
@@ -484,6 +612,90 @@ sealed partial class Machine
 		}
 
 		ChooseKept(rules, reach);
+		ChooseLooked(rules);
+	}
+
+	/// <summary>
+	/// Which of the remembered rules are remembered while looking as well: those a look can read. Inside a look
+	/// nothing is recorded, so what fails there is not remembered for the reading outside it, and a nest read inside
+	/// a look that tries a level two ways reads it two to the depth. Such a rule keeps a second bit, set where it
+	/// fails inside a look and asked only inside one; and a cell, where it succeeded inside a look and what it left,
+	/// which answers only inside one too.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The cell holds the value on the immediate carrier, and a reading that builds takes it only with one
+	/// (<see cref="KeptAsked"/>). Where a construction may throw it holds the end alone, which answers a reading that
+	/// builds nothing. On the tape a value is built by the guard that asks for it, after the rule has returned, from
+	/// the records under it, and a reading answered from a cell wrote none: so there the end alone is kept, and only
+	/// for a rule no guard's value is built from. A rule a guard builds from is read again inside a look, as it was.
+	/// </para>
+	/// <para>
+	/// Only where <see cref="GramCompilerOptions.MemoiseWhileLooking"/> asks for it, and not in a trace build, which
+	/// says what it entered and left.
+	/// </para>
+	/// </remarks>
+	void ChooseLooked(IReadOnlyList<RuleSymbol> rules)
+	{
+		if (!MemoisesWhileLooking || _memo.Count == 0 || !_looks || Tracing is not null)
+			return;
+
+		var inside = new HashSet<RuleSymbol>();
+
+		foreach (var rule in rules)
+		{
+			if (!_graph.Bodies.TryGetValue(rule, out var body))
+				continue;
+
+			foreach (var look in NodeWalk.Descendants(body).OfType<Node.Lookahead>())
+				foreach (var node in NodeWalk.Descendants(look.Body))
+					if (node is Node.Call(var called, _))
+						inside.Add(called);
+		}
+
+		Called(inside);
+
+		foreach (var rule in Memoised)
+			if (inside.Contains(rule))
+				_looked[rule] = _looked.Count;
+
+		// The cells are the memo of successes', and off with it.
+		if (_looked.Count == 0 || !MemoisesSuccesses)
+			return;
+
+		// What a guard's value is built from, on the tape: the rule the guard stands in and whatever it calls.
+		HashSet<RuleSymbol>? built = null;
+
+		if (Carrier is not ImmediateCarrier)
+		{
+			built = [];
+
+			foreach (var rule in rules)
+				if (_graph.Bodies.TryGetValue(rule, out var body) && NodeWalk.Descendants(body).OfType<Node.Guard>().Any(guard => GuardAsksValue(rule, guard)))
+					built.Add(rule);
+
+			Called(built);
+		}
+
+		foreach (var rule in LookedRules)
+			if (!_kept.ContainsKey(rule) && (built is null || !built.Contains(rule)))
+				_lookedCells[rule] = _kept.Count + _lookedCells.Count;
+	}
+
+	/// <summary>Adds to a set of rules every rule they call, through any chain of calls.</summary>
+	void Called(HashSet<RuleSymbol> reached)
+	{
+		var pending = new Stack<RuleSymbol>(reached);
+
+		while (pending.Count > 0)
+		{
+			if (!_graph.Bodies.TryGetValue(pending.Pop(), out var body))
+				continue;
+
+			foreach (var node in NodeWalk.Descendants(body))
+				if (node is Node.Call(var called, _) && reached.Add(called))
+					pending.Push(called);
+		}
 	}
 
 	/// <summary>
@@ -566,7 +778,9 @@ sealed partial class Machine
 			_keptFor[pair] = mine;
 			kept.UnionWith(mine);
 
-			if (pair.Choice is Node.Lookahead)
+			// Remembered while looking, every rule a look reads answers inside a look (ChooseLooked): the pair is the
+			// general case of it, and has no cell of its own kind.
+			if (pair.Choice is Node.Lookahead && !MemoisesWhileLooking)
 				looks.UnionWith(mine);
 		}
 
@@ -594,7 +808,7 @@ sealed partial class Machine
 	/// The cells kept for a look's pair: a success read inside the look is stored there too, as read
 	/// unrecorded (its end complemented), since nothing the reading refused on its way was recorded. It
 	/// answers inside a look, where nothing is recorded either, and a reading outside one reads it
-	/// again to record what it refused.
+	/// again to record what it refused. None where the reader remembers while looking, of which this is a case.
 	/// </summary>
 	readonly HashSet<int> _lookCells = [];
 
@@ -730,9 +944,30 @@ sealed partial class Machine
 		var index = MemoIndex(slot);
 		var power = _graph.Climbing.ContainsKey(rule) ? "power == 0 && " : "";
 
-		if (_kept.TryGetValue(rule, out var cell) && body.Contains("return p;", StringComparison.Ordinal))
+		if (CellOf(rule, out var cell) && CellWritten(rule) && body.Contains("return p;", StringComparison.Ordinal))
 		{
 			KeptAsked(file, rule, slot, cell, body);
+
+			return;
+		}
+
+		// A rule a look can read, with no cell: the word of its two bits read once.
+		if (_looked.TryGetValue(rule, out var look))
+		{
+			file.Line("// Failed here already in this reading, and a second reading would fail again; failed here inside a look,");
+			file.Line("// and a reading inside a look, which records nothing either, would fail again (Machine.Memo.cs).");
+
+			using (file.Block($"if ({power}(uint)({index}) < (uint)memo.Length)"))
+			{
+				file.Line($"var word = memo[{index}];");
+				file.Line();
+				file.Line($"if ((word & {MemoBit(slot)}) != 0)");
+				MemoAnswered(file, rule);
+				file.Line();
+				LookedAsked(file, rule, slot, look);
+			}
+
+			file.Line();
 
 			return;
 		}
@@ -769,6 +1004,98 @@ sealed partial class Machine
 		file.Line();
 	}
 
+	/// <summary>What follows the test of a failure's bit: the rule answered as failed, counted and told where a build counts or traces.</summary>
+	void MemoAnswered(Writer file, RuleSymbol rule)
+	{
+		if (CountsRules || Tracing is not null)
+		{
+			using (file.Block(""))
+			{
+				if (CountsRules)
+				{
+					file.Line("#if DOTGRAM_COUNTS");
+					file.Line($"{EnteredOf(rule)}++;");
+					file.Line("#endif");
+					file.Line();
+				}
+
+				// Answered without being read: neither entered nor left, and said so.
+				if (Tracing is not null)
+					file.Line($"failure.Trace?.Remembered({TraceOf(rule)}, pos);");
+
+				file.Line("return -1;");
+			}
+		}
+		else
+		{
+			file.Then("return -1;");
+		}
+	}
+
+	/// <summary>
+	/// The bit of the class "while looking" asked, inside the test of the memo word a rule's failure bit was read
+	/// from: failed here inside a look, and asked inside one, fail again, leaving what that reading left marked.
+	/// </summary>
+	void LookedAsked(Writer file, RuleSymbol rule, int slot, int look)
+	{
+		var bit  = LookedSlot(look);
+		var word = slot / 64 == bit / 64 ? "word" : $"memo[{MemoIndex(bit)}]";
+
+		using (file.Block($"if (({word} & {MemoBit(bit)}) != 0 && failure.Looking > 0)"))
+		{
+			if (CountsRules)
+			{
+				file.Line("#if DOTGRAM_COUNTS");
+				file.Line($"{EnteredOf(rule)}++;");
+				file.Line("#endif");
+				file.Line();
+			}
+
+			if (Marked)
+				MarksLeft(file, rule);
+
+			file.Line("return -1;");
+		}
+	}
+
+	/// <summary>What the reading a remembered answer stands for left marked, left again: a look refused around the answer is starved by it.</summary>
+	void MarksLeft(Writer file, RuleSymbol rule)
+	{
+		file.Line($"var marksAt = {MarksOf(rule)} * keptRun + (pos - memoAt) * 2;");
+		file.Line();
+		file.Line("if (kept[marksAt] > failure.OutOfInput) failure.OutOfInput = kept[marksAt];");
+		file.Line("if (kept[marksAt + 1] > failure.Looked) failure.Looked = kept[marksAt + 1];");
+		file.Line();
+	}
+
+	/// <summary>Conditions as one: each that is a choice of its own in brackets, where there is more than one.</summary>
+	static string All(List<string> when)
+	{
+		return when.Count == 1 ? when[0] : string.Join(" && ", when.Select(static one => one.Contains("||", StringComparison.Ordinal) ? $"({one})" : one));
+	}
+
+	/// <summary>
+	/// The marks a reading inside a look left, as the two arguments that keep them: how far the input ran out, and a
+	/// refusal at the end of the input. Its own, since it began from none (<see cref="KeptBegun"/>).
+	/// </summary>
+	string MarksOwn()
+	{
+		return $"failure.OutOfInput, {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0";
+	}
+
+	/// <summary>
+	/// The marks a reading outside a look left, as the two arguments that keep them. It read on the marks it found,
+	/// and a mark it did not move it either left at or short of where it found it; where it found the mark past where
+	/// it began, or a refusal at the end already counted, what it left cannot be told apart, and what it found is kept,
+	/// complemented: a bound that answers only a reading that finds the marks at least that far (<see cref="KeptAsked"/>).
+	/// </summary>
+	string MarksFound()
+	{
+		return
+			"failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
+			$"failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0";
+	}
+
 	/// <summary>
 	/// A remembered rule's body: every failure goes through one place, which remembers it.
 	/// </summary>
@@ -787,25 +1114,67 @@ sealed partial class Machine
 
 		// A success leaves through one place too, where it is remembered: every `return p;` of the
 		// body is the rule succeeding at p, and a body with none never succeeds.
-		var kept = _kept.TryGetValue(rule, out var cell) && body.Contains(Succeeded, StringComparison.Ordinal);
+		var celled = CellOf(rule, out var cell) && CellWritten(rule) && body.Contains(Succeeded, StringComparison.Ordinal);
+		var looked = _looked.TryGetValue(rule, out var look);
+
+		// Where a reading took the marks as it found them (KeptBegun), it puts them back at either end.
+		var marked = MarksTaken(rule, body);
+
+		// A success of a rule whose marks are taken leaves through one place as well, cell or none.
+		var kept = celled || marked && body.Contains(Succeeded, StringComparison.Ordinal);
 
 		file.Write(Tracing is null ? (kept ? body.Replace(Refused, "goto Failed;").Replace(Succeeded, "goto Kept;") : body.Replace(Refused, "goto Failed;")) : body);
 		file.Line();
 
 		if (kept)
-			KeptLeft(file, rule, cell, body);
+			KeptLeft(file, rule, celled ? cell : null);
 
 		file.Line("Failed:");
 
-		if (kept && _lookCells.Contains(cell))
+		// A look's pair puts the marks back before the failure is written down, which reads none of them.
+		if (marked && !looked)
 			KeptFound(file);
 
-		var call = $"MemoFailed(pos, {slot / 64}, {MemoBit(slot)});";
+		var call   = $"MemoFailed(pos, {slot / 64}, {MemoBit(slot)});";
+		var climbs = _graph.Climbing.ContainsKey(rule);
 
 		// `power` is the strength the rule was entered at, as at the top of the method: the
 		// ceiling a climbing rule carries across its turns is a local of its own (Machine.Ceils)
 		// and never folded into it, so a failure after a turn has set one is still remembered.
-		if (_graph.Climbing.ContainsKey(rule))
+		//
+		// Inside a look nothing is recorded, and the failure is remembered for a reading inside a look alone, with
+		// what it left marked, which is its own (KeptBegun): taken before the marks it found are put back.
+		if (looked)
+		{
+			var bit    = LookedSlot(look);
+			var marks  = marked ? $", {MarksOf(rule)}, {MarksOwn()}" : "";
+			var failed = $"LookFailed(pos, {bit / 64}, {MemoBit(bit)}{marks});";
+
+			using (file.Block("if (failure.Looking > 0)"))
+			{
+				if (climbs)
+				{
+					file.Line("if (power == 0)");
+					file.Then(failed);
+				}
+				else
+				{
+					file.Line(failed);
+				}
+			}
+
+			file.Line(climbs ? "else if (power == 0)" : "else");
+			file.Then(call);
+
+			_lookFails = true;
+
+			if (marked)
+			{
+				file.Line();
+				KeptFound(file);
+			}
+		}
+		else if (climbs)
 		{
 			file.Line("if (power == 0)");
 			file.Then(call);
@@ -815,11 +1184,19 @@ sealed partial class Machine
 			file.Line(call);
 		}
 
-		file.Line();
+		if (!looked || !marked)
+			file.Line();
+
 		file.Line(Tracing is null ? Refused : $"return Exited_DotGram({TraceOf(rule)}, pos, -1);");
 
 		return true;
 	}
+
+	/// <summary>Whether a rule's failure inside a look is written down somewhere: said where one is, and read by what is written after the methods.</summary>
+	bool _lookFails;
+
+	/// <summary>Whether a rule's success is written down somewhere, and whether one is with its marks.</summary>
+	bool _keeps, _keepsMarks;
 
 	/// <summary>The reader's fields the remembered rules read, and where they come from.</summary>
 	void MemoFields(Writer header)
@@ -855,8 +1232,13 @@ sealed partial class Machine
 	/// <param name="looks">Whether anything this reader reads is read inside a look.</param>
 	void MemoFailedMethod(Writer header, bool looks)
 	{
-		if (Keeps)
+		// A look's pair is written down wherever there are cells; a cell remembered while looking only where a
+		// success is.
+		if (_keeps || !MemoisesWhileLooking && Keeps)
 			KeptMethod(header);
+
+		if (_lookFails)
+			LookFailedMethod(header);
 
 		header.Line();
 		header.Line("/// <summary>Remembers that a rule entered at <paramref name=\"pos\"/> failed there (Machine.Memo.cs).</summary>");
@@ -885,6 +1267,39 @@ sealed partial class Machine
 		}
 	}
 
+	/// <summary>Where a rule's failure inside a look is written down, with what its reading left marked where marks are kept.</summary>
+	void LookFailedMethod(Writer header)
+	{
+		header.Line();
+		header.Line("/// <summary>Remembers that a rule entered at <paramref name=\"pos\"/> inside a look failed there, for a reading inside a look (Machine.Memo.cs).</summary>");
+
+		if (Marked)
+			header.Line("/// <param name=\"marks\">The run of the rule's marks: how far the input ran out in the reading, and how far a refusal at the end got, or 0.</param>");
+
+		using (header.Block(Marked ? "void LookFailed(int pos, int word, ulong bit, int marks, int outOfInput, int looked)" : "void LookFailed(int pos, int word, ulong bit)"))
+		{
+			header.Line($"var at = (pos - memoAt) * {MemoWords} + word;");
+			header.Line();
+
+			using (header.Block("if ((uint)at < (uint)memo.Length)"))
+			{
+				header.Line("memo[at] |= bit;");
+				header.Line();
+				header.Line("if (at >= ways.MemoUsed)");
+				header.Then("ways.MemoUsed = at + 1;");
+
+				if (Marked)
+				{
+					header.Line();
+					header.Line("var marksAt = marks * keptRun + (pos - memoAt) * 2;");
+					header.Line();
+					header.Line("kept[marksAt]     = outOfInput;");
+					header.Line("kept[marksAt + 1] = looked;");
+				}
+			}
+		}
+	}
+
 	/// <summary>The entry's half: what an earlier reading remembered is not this one's.</summary>
 	void MemoBegun(Writer file)
 	{
@@ -892,7 +1307,7 @@ sealed partial class Machine
 		file.Line($"ways.Memoise(pos, (text.Length - pos + 1) * {MemoWords});");
 
 		if (Keeps)
-			file.Line($"ways.KeepRoom({_kept.Count + _lookMarks.Count}, text.Length - pos + 1);");
+			file.Line($"ways.KeepRoom({Cells + MarkRuns}, text.Length - pos + 1);");
 	}
 
 	/// <summary>The register a remembered rule's value is handed through, or null where it has none.</summary>
@@ -920,13 +1335,21 @@ sealed partial class Machine
 	/// </remarks>
 	void KeptAsked(Writer file, RuleSymbol rule, int slot, int cell, string body)
 	{
-		var register = KeptRegister(rule);
+		var register = CellsHoldValues ? KeptRegister(rule) : null;
 		var unbuilt  = register is not null && ReadUnbuilt(rule);
 		var power    = _graph.Climbing.ContainsKey(rule) ? "power == 0 && " : "";
-		var built    = unbuilt ? " && (unbuilt != 0 || kept[keptAt + 1] != -2)" : "";
 		var index    = MemoIndex(slot);
 		var sameWord = slot / 64 == KeptSlot(cell) / 64;
-		var looked   = _lookCells.Contains(cell);
+		var looked   = KeptInsideLooks(rule);
+		var marks    = MarksOf(rule);
+
+		// A cell that holds a value says where a reading built none (-2), and a reading that builds reads the rule
+		// again. One that holds none — the end alone, where a construction may throw — answers only a reading that
+		// builds nothing; and on the tape only a rule no guard's value is built from has one (ChooseLooked).
+		var built =
+			unbuilt ? " && (unbuilt != 0 || kept[keptAt + 1] != -2)" :
+			Carrier is ImmediateCarrier { Holds: true } && KeptRegister(rule) is not null ? " && unbuilt != 0" :
+			"";
 
 		file.Line("// Failed here already in this reading, and a second reading would fail again; succeeded here");
 		file.Line("// already, and the same reading would end at the same place with the same value (Machine.Memo.cs).");
@@ -936,31 +1359,15 @@ sealed partial class Machine
 			file.Line($"var word = memo[{index}];");
 			file.Line();
 			file.Line($"if ((word & {MemoBit(slot)}) != 0)");
-
-			if (CountsRules || Tracing is not null)
-			{
-				using (file.Block(""))
-				{
-					if (CountsRules)
-					{
-						file.Line("#if DOTGRAM_COUNTS");
-						file.Line($"{EnteredOf(rule)}++;");
-						file.Line("#endif");
-						file.Line();
-					}
-
-					if (Tracing is not null)
-						file.Line($"failure.Trace?.Remembered({TraceOf(rule)}, pos);");
-
-					file.Line("return -1;");
-				}
-			}
-			else
-			{
-				file.Then("return -1;");
-			}
-
+			MemoAnswered(file, rule);
 			file.Line();
+
+			if (_looked.TryGetValue(rule, out var look))
+			{
+				LookedAsked(file, rule, slot, look);
+				file.Line();
+			}
+
 			file.Line($"var keptAt = {cell} * keptRun + (pos - memoAt) * 2;");
 			file.Line();
 
@@ -970,8 +1377,10 @@ sealed partial class Machine
 			// holds what it found, complemented, and answers only where the marks stand at least as far.
 			var recorded = looked
 				? " && (kept[keptAt] >= 0 || failure.Looking > 0)" +
-				  $" && (kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2] >= 0 || failure.OutOfInput >= ~kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2])" +
-				  $" && (kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2 + 1] >= 0 || failure.Looked >= ~kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2 + 1])"
+				  (marks is { } run
+					? $" && (kept[{run} * keptRun + (pos - memoAt) * 2] >= 0 || failure.OutOfInput >= ~kept[{run} * keptRun + (pos - memoAt) * 2])" +
+					  $" && (kept[{run} * keptRun + (pos - memoAt) * 2 + 1] >= 0 || failure.Looked >= ~kept[{run} * keptRun + (pos - memoAt) * 2 + 1])"
+					: "")
 				: "";
 
 			using (file.Block($"if (({(sameWord ? "word" : $"memo[{MemoIndex(KeptSlot(cell))}]")} & {MemoBit(KeptSlot(cell))}) != 0{built}{recorded})"))
@@ -988,14 +1397,8 @@ sealed partial class Machine
 					file.Line($"{(unbuilt ? "if (unbuilt == 0) " : "")}{register} = kept[keptAt + 1] >= 0 ? ({_results.ValueOf(rule)})ways.KeptValues[kept[keptAt + 1]]! : default!;");
 
 				// What the reading left marked, left again: a look refused around this one is starved by it.
-				if (looked)
-				{
-					file.Line($"var marksAt = {_lookMarks[cell]} * keptRun + (pos - memoAt) * 2;");
-					file.Line();
-					file.Line("if (kept[marksAt] > failure.OutOfInput) failure.OutOfInput = kept[marksAt];");
-					file.Line("if (kept[marksAt + 1] > failure.Looked) failure.Looked = kept[marksAt + 1];");
-					file.Line();
-				}
+				if (marks is not null)
+					MarksLeft(file, rule);
 
 				file.Line(looked ? "return kept[keptAt] >= 0 ? kept[keptAt] : ~kept[keptAt];" : "return kept[keptAt];");
 			}
@@ -1011,13 +1414,19 @@ sealed partial class Machine
 	/// records of its refusals depends on them.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// After the stack probe, not with the memo asked above it: a reading carried onto a stack of its own leaves
 	/// through the probe's <c>return</c>, which passes neither <c>Kept:</c> nor <c>Failed:</c>, and enters the rule
 	/// again there, where it finds the marks as they stand and puts them back itself.
+	/// </para>
+	/// <para>
+	/// A rule kept for a look's pair, where its body succeeds somewhere; and a rule remembered while looking, where
+	/// marks are kept, whose failure inside a look is written down with what it left as well (MemoBody).
+	/// </para>
 	/// </remarks>
 	internal void KeptBegun(Writer file, RuleSymbol rule, string body)
 	{
-		if (!_kept.TryGetValue(rule, out var cell) || !body.Contains("return p;", StringComparison.Ordinal) || !_lookCells.Contains(cell))
+		if (!MarksTaken(rule, body))
 			return;
 
 		file.Line("var keptOut    = failure.OutOfInput;");
@@ -1035,73 +1444,134 @@ sealed partial class Machine
 
 	/// <summary>The one place a remembered rule's body succeeds through: the success written down, then returned.</summary>
 	/// <remarks>
-	/// At the strength the rule was entered at, as at the top of the method (MemoBody says why); and
-	/// not inside a look, where nothing it refused on the way was recorded, so that a reading outside
-	/// the look, which must record it, reads it — but for a rule kept for a look's pair, whose success
-	/// inside the look is written down with its end complemented, which only a look takes
-	/// (<see cref="_lookCells"/>).
+	/// <para>
+	/// At the strength the rule was entered at, as at the top of the method (MemoBody says why). A rule no look can
+	/// read is written down for a choice alone: not inside a look, and only a reading of four tokens or more, while
+	/// an earlier alternative of a choice that keeps it is being read.
+	/// </para>
+	/// <para>
+	/// A rule kept for a look's pair, and a rule remembered while looking, is written down inside a look too, its
+	/// end complemented: a reading that recorded nothing it refused on the way, which answers only inside a look; a
+	/// look's pair stores a short success as well, since the rule a look and its pair both read can end short of a
+	/// nested level it tried and gave up, which a second reading would try again. And beside it what the reading
+	/// left marked, which an answer leaves again: a look refused is starved where its body ran out or was refused at
+	/// the end of the input (EmitLookahead), and an answer reads nothing. Inside a look the reading began from none
+	/// (KeptBegun), so the marks it leaves are its own, kept as they are, and the marks it found are put back under
+	/// them. Outside a look it read on the marks it found (MarksFound). Outside a look the marks only move forward,
+	/// so every later reading finds them that far.
+	/// </para>
 	/// </remarks>
-	void KeptLeft(Writer file, RuleSymbol rule, int cell, string body)
+	/// <param name="cell">The rule's cell, or null where it has none and only what it left marked is settled.</param>
+	void KeptLeft(Writer file, RuleSymbol rule, int? cell)
 	{
-		var register = KeptRegister(rule);
-		var when     = new List<string>();
+		var register = CellsHoldValues ? KeptRegister(rule) : null;
+		var climbs   = _graph.Climbing.ContainsKey(rule);
+		var chosen   = _kept.ContainsKey(rule);
+		var marks    = MarksOf(rule);
 
-		if (_graph.Climbing.ContainsKey(rule))
-			when.Add("power == 0");
-
-		var looked = _lookCells.Contains(cell);
-
-		if (_looks && !looked)
-			when.Add("failure.Looking == 0");
-
-		if (KeepsPending)
-			when.Add($"{PendingOf(cell)} > 0");
-
-		var value = register is null
-			? "null, true"
-			: ReadUnbuilt(rule) ? $"(object?){register}, unbuilt == 0" : $"(object?){register}, true";
-
-		// A look's cell stores a short success too: the rule a look and its pair both read can end
-		// short of a nested level it tried and gave up, which a second reading would try again.
-		if (!looked)
-			when.Add($"p - pos >= {KeptSpan}");
-
-		// A look refused is starved where its body ran out or was refused at the end of the input
-		// (EmitLookahead), and a hit reads nothing. So a look's cell keeps beside it what the reading
-		// left marked, which a hit leaves again: how far the input ran out, where the reading moved
-		// that mark, and how far a refusal at the end got, where it moved that one. Both only move
-		// forward. Inside a look the reading began from none (KeptAsked), so the marks it leaves are its
-		// own, kept as they are, and the marks it found are put back under them. Outside a look it read
-		// on the marks it found, and a mark it did not move it either left at or short of where it found
-		// it. Where it found the mark past where it began, or a refusal at the end already counted, what
-		// it left there cannot be told apart: the cell keeps what it found, complemented, and answers only
-		// a reading that finds the marks at least that far, for which what the reading left changes
-		// nothing. Outside a look the marks only move forward, so every later reading finds them that far.
-
-		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
+		// A cell that holds no value is written as one read unbuilt, whatever was built.
+		var value =
+			!CellsHoldValues ? "null, false" :
+			register is null ? "null, true" :
+			ReadUnbuilt(rule) ? $"(object?){register}, unbuilt == 0" : $"(object?){register}, true";
 
 		file.Line("Kept:");
 
-		if (looked)
+		if (!_looked.ContainsKey(rule))
 		{
-			using (file.Block(when.Count > 0 ? $"if ({string.Join(" && ", when)})" : ""))
+			var when   = new List<string>();
+			var at     = cell!.Value;
+			var looked = _lookCells.Contains(at);
+
+			if (climbs)
+				when.Add("power == 0");
+
+			if (_looks && !looked)
+				when.Add("failure.Looking == 0");
+
+			if (KeepsPending)
+				when.Add($"{PendingOf(at)} > 0");
+
+			if (!looked)
+				when.Add($"p - pos >= {KeptSpan}");
+
+			var store = $"Kept(pos, {KeptSlot(at) / 64}, {MemoBit(KeptSlot(at))}, {at}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
+
+			if (looked)
 			{
-				file.Line(store);
-				file.Line(
-					$"KeptMarks(pos, {_lookMarks[cell]}, failure.Looking > 0 || failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
-					$"failure.Looking > 0 || failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0);");
+				using (file.Block(when.Count > 0 ? $"if ({string.Join(" && ", when)})" : ""))
+				{
+					file.Line(store);
+					file.Line(
+						$"KeptMarks(pos, {marks}, failure.Looking > 0 || failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
+						$"failure.Looking > 0 || failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0);");
+				}
+
+				file.Line();
+				KeptFound(file);
+			}
+			else
+			{
+				file.Line(when.Count > 0 ? $"if ({string.Join(" && ", when)}) {store}" : store);
 			}
 
+			file.Line("return p;");
 			file.Line();
-			KeptFound(file);
+
+			_keeps = true;
+
+			return;
 		}
-		else
+
+		// Inside a look, a success read there, with the marks it left, which are its own.
+		if (cell is { } inside)
 		{
-			file.Line(when.Count > 0 ? $"if ({string.Join(" && ", when)}) {store}" : store);
+			using (file.Block("if (failure.Looking > 0)"))
+				Stored(file, climbs ? ["power == 0"] : [], inside, "~p", MarksOwn());
+		}
+
+		// Outside a look, what a choice keeps: a look's own cell answers no reading outside one. Every success
+		// is stored here, without the shortest reading worth remembering that a rule without a look's cell
+		// keeps to (KeptSpan): a short success answers as reading it again would, so this is sound, and
+		// costs only the stores the threshold would have saved.
+		if (cell is { } outside && chosen)
+		{
+			var when = new List<string>();
+
+			if (climbs)
+				when.Add("power == 0");
+
+			if (KeepsPending)
+				when.Add($"{PendingOf(outside)} > 0");
+
+			using (file.Block(when.Count > 0 ? $"else if ({All(when)})" : "else"))
+				Stored(file, [], outside, "p", MarksFound());
+		}
+
+		if (marks is not null)
+		{
+			if (cell is not null)
+				file.Line();
+
+			KeptFound(file);
 		}
 
 		file.Line("return p;");
 		file.Line();
+
+		void Stored(Writer code, List<string> when, int at, string end, string left)
+		{
+			using (when.Count > 0 ? code.Block($"if ({All(when)})") : null)
+			{
+				code.Line($"Kept(pos, {KeptSlot(at) / 64}, {MemoBit(KeptSlot(at))}, {at}, {end}, {value});");
+
+				if (marks is not null)
+					code.Line($"KeptMarks(pos, {marks}, {left});");
+			}
+
+			_keeps      = true;
+			_keepsMarks |= marks is not null;
+		}
 	}
 
 	/// <summary>The marks a reading of a look's cell found, put back under what it left: inside a look it began from none (KeptAsked).</summary>
@@ -1140,11 +1610,13 @@ sealed partial class Machine
 			}
 		}
 
-		if (_lookMarks.Count == 0)
+		if (!_keepsMarks && _lookMarks.Count == 0)
 			return;
 
+		var reading = MemoisesWhileLooking ? "a reading a look can read" : "a reading kept for a look's pair";
+
 		header.Line();
-		header.Line("/// <summary>What a reading kept for a look's pair left marked, beside its cell: how far the input ran out, and how far a refusal at the end got, or 0 (Machine.Memo.cs).</summary>");
+		header.Line($"/// <summary>What {reading} left marked, beside its cell: how far the input ran out, and how far a refusal at the end got, or 0 (Machine.Memo.cs).</summary>");
 
 		using (header.Block("void KeptMarks(int pos, int marks, int outOfInput, int looked)"))
 		{

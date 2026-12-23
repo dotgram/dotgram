@@ -203,9 +203,9 @@ public sealed class SqlScriptPropertyTests
 
 		for (var i = 0; i < value.Length; i++)
 		{
-			var statements = match.Value[i].Statements.Length;
+			var statements = match.Value[i].Statements.Count;
 
-			if (statements != value[i].Statements.Length || statements != located.Value[i].Statements.Length)
+			if (statements != value[i].Statements.Count || statements != located.Value[i].Statements.Count)
 				return $"the forms disagree on the statements of batch {i}";
 
 			var whole = TransactSqlParser.TryParseSql(match.Value[i].Source!.ToString());

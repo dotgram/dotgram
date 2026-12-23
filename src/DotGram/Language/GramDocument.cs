@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
@@ -245,27 +246,36 @@ static class GramLanguageService
 	/// </remarks>
 	public static GramDocument Analyze(string text, GramAnalysisOptions? options)
 	{
-		return Analyze(text, options, null);
+		return Analyze(text, options, null, CancellationToken.None);
 	}
 
-	/// <summary>As <see cref="Analyze(string, GramAnalysisOptions?)"/>, telling the clock where the compiler's part ends.</summary>
-	internal static GramDocument Analyze(string text, GramAnalysisOptions? options, GramAnalysisClock? clock)
+	/// <summary>
+	/// As <see cref="Analyze(string, GramAnalysisOptions?)"/>, telling the clock where the compiler's part ends,
+	/// and ended by the token while the grammar is compiled.
+	/// </summary>
+	internal static GramDocument Analyze(
+		string text, GramAnalysisOptions? options, GramAnalysisClock? clock, CancellationToken cancellationToken)
 	{
 		if (text is null)
 			throw new ArgumentNullException(nameof(text));
 
-		return DeepStack.Entry(() => AnalyzeHere(text, options, clock));
+		return DeepStack.Entry(() => AnalyzeHere(text, options, clock, cancellationToken));
 	}
 
 	/// <summary><see cref="Analyze(string, GramAnalysisOptions?)"/> on whichever thread it is called on.</summary>
-	static GramDocument AnalyzeHere(string text, GramAnalysisOptions? options, GramAnalysisClock? clock)
+	static GramDocument AnalyzeHere(
+		string text, GramAnalysisOptions? options, GramAnalysisClock? clock, CancellationToken cancellationToken)
 	{
 		// Compiled first, because where a name resolves is the binder's to say: a rule named
 		// in an included grammar, through a `using` or a qualified name, is found by the same
 		// lookup the generator makes, and not by the first rule anywhere that has its name.
 		GrammarModel? model = null;
 		var scanner     = options?.CSharpScanner ?? RoslynCSharpScanner.Instance;
-		var compilation = GramCompiler.Compile(text, CompilerOptions(options, bound => model = bound));
+		var compiling   = CompilerOptions(options, bound => model = bound);
+
+		compiling.CancellationToken = cancellationToken;
+
+		var compilation = GramCompiler.Compile(text, compiling);
 
 		clock?.StartPostProcessing();
 

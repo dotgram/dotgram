@@ -92,7 +92,7 @@ static partial class Build
 			{
 				// A table variable: the name keeps its `@`; what only a table has is not its.
 				case TableReference.Named { Table: var table } named when table.StartsWith('@'):
-					if (named is not { SystemTime: null, ForPath: false, Sample: null, Hints.Length: 0, Server: null, Columns: null } || table.Contains('.'))
+					if (named is not { SystemTime: null, ForPath: false, Sample: null, Hints.Count: 0, Server: null, Columns: null } || table.Contains('.'))
 						throw BuildGap.Open(old, "inventory TableReference.Named (a table variable with more than a name and an alias)");
 
 					return new Ast.TableSource.Variable(new Ast.Identifier(table)) { Alias = Alias(old, null, named.Name, null) };
@@ -105,7 +105,7 @@ static partial class Build
 
 				case TableReference.FunctionCall(var call, var name, var columns, var schema):
 					// AI_GENERATE_CHUNKS from level 170 names its arguments; below, it is a function of the user's.
-					if (schema.Length > 0 || Rowsets.Contains(call.Name) || call is { Name: var chunks, Arguments: [Values.NamedArgument, ..] } && chunks.Equals("AI_GENERATE_CHUNKS", StringComparison.OrdinalIgnoreCase))
+					if (schema.Count > 0 || Rowsets.Contains(call.Name) || call is { Name: var chunks, Arguments: [Values.NamedArgument, ..] } && chunks.Equals("AI_GENERATE_CHUNKS", StringComparison.OrdinalIgnoreCase))
 						return Rowset((TableReference.FunctionCall)old);
 
 					// VariableSource: `@v.f (1)`, a method on a variable, which the old tree keeps as one name; a variable's
@@ -165,7 +165,7 @@ static partial class Build
 			};
 
 			// A hint against the sample, `TABLESAMPLE (10) (NOLOCK)`, and the old `WITH (0)`: decided not to be built.
-			if (old.Sample is not null && old.Hints.Length > 0 && Spelled(old) is { } text && !Words(text).Contains("WITH"))
+			if (old.Sample is not null && old.Hints.Count > 0 && Spelled(old) is { } text && !Words(text).Contains("WITH"))
 				throw BuildGap.Open(old, "inventory Clause.Hint (a hint written against the sample)");
 
 			var made = new Ast.TableSource.Named(Values.Name(old, old.Table))
@@ -193,40 +193,40 @@ static partial class Build
 			var name      = call.Name.ToUpperInvariant();
 
 			// The alias follows the schema where there is one, and the call where there is not.
-			var alias = Alias(old, old.Schema.Length > 0 ? old.Schema[^1] : call, old.Name, old.Columns);
+			var alias = Alias(old, old.Schema.Count > 0 ? old.Schema[^1] : call, old.Name, old.Columns);
 
 			switch (name)
 			{
-				case "OPENJSON" when arguments.Length is 1 or 2:
+				case "OPENJSON" when arguments.Count is 1 or 2:
 					return new Ast.TableSource.OpenJson(
 						Values.Of(arguments[0]),
-						arguments.Length > 1 ? Values.Of(arguments[1]) : null,
-						old.Schema.Length > 0 ? Schema(old.Schema) : null,
+						arguments.Count > 1 ? Values.Of(arguments[1]) : null,
+						old.Schema.Count > 0 ? Schema(old.Schema) : null,
 						alias);
 
-				case "OPENXML" when arguments.Length is 2 or 3:
+				case "OPENXML" when arguments.Count is 2 or 3:
 					// `WITH table` is a schema of one column with no type, which no column written out is.
 					var table = old.Schema is [Clause.JsonColumn { Type: null } named] ? Values.Name(old, named.Name) : (Ast.QualifiedName?)null;
 
 					return new Ast.TableSource.OpenXml(
 						Values.Of(arguments[0]),
 						Values.Of(arguments[1]),
-						arguments.Length > 2 ? Values.Of(arguments[2]) : null,
-						table is null && old.Schema.Length > 0 ? Schema(old.Schema) : null,
+						arguments.Count > 2 ? Values.Of(arguments[2]) : null,
+						table is null && old.Schema.Count > 0 ? Schema(old.Schema) : null,
 						table,
 						alias);
 
-				case "OPENQUERY" when arguments is [var linked, { } query] && Values.Wording(linked) is { } server && old.Schema.Length == 0:
+				case "OPENQUERY" when arguments is [var linked, { } query] && Values.Wording(linked) is { } server && old.Schema.Count == 0:
 					return new Ast.TableSource.OpenQuery(Values.Part(old, server), Values.Of(query), alias);
 
 				case "OPENROWSET" when arguments is [Values.Prefixed(var bulk, var file), ..] && bulk.Equals("BULK", StringComparison.OrdinalIgnoreCase):
 					return new Ast.TableSource.OpenRowsetBulk(
 						Values.Of(file),
 						Each(arguments[1..], one => BulkOption(old, one)),
-						old.Schema.Length > 0 ? Schema(old.Schema) : null,
+						old.Schema.Count > 0 ? Schema(old.Schema) : null,
 						alias);
 
-				case "OPENROWSET" when arguments.Length == 3 && old.Schema.Length == 0:
+				case "OPENROWSET" when arguments.Count == 3 && old.Schema.Count == 0:
 					return arguments[1] switch
 					{
 						Values.Pieced([var source, var user, var password]) =>
@@ -240,13 +240,13 @@ static partial class Build
 				case "PREDICT":
 					return Predict(old, alias);
 
-				case "AI_GENERATE_CHUNKS" when old.Schema.Length == 0 && old.Columns is null:
+				case "AI_GENERATE_CHUNKS" when old.Schema.Count == 0 && old.Columns is null:
 					return Chunks(old, alias);
 
-				case "CHANGETABLE" when old.Schema.Length == 0:
+				case "CHANGETABLE" when old.Schema.Count == 0:
 					return ChangeTable(old, alias);
 
-				case "CONTAINSTABLE" or "FREETEXTTABLE" when old.Schema.Length == 0:
+				case "CONTAINSTABLE" or "FREETEXTTABLE" when old.Schema.Count == 0:
 					return FullTextTable(old, name, alias);
 
 				default:
@@ -280,8 +280,8 @@ static partial class Build
 			string[] names = ["SOURCE", "CHUNK_TYPE", "CHUNK_SIZE", "OVERLAP", "ENABLE_CHUNK_SET_ID"];
 			var arguments  = old.Function.Arguments;
 
-			if (arguments.Length is < 3 or > 5 || arguments[1] is not Values.NamedArgument(_, var typed) || Values.Wording(typed) is not { } type
-				|| Enumerable.Range(0, arguments.Length).Any(at => arguments[at] is not Values.NamedArgument(var name, _) || !name.Equals(names[at], StringComparison.OrdinalIgnoreCase)))
+			if (arguments.Count is < 3 or > 5 || arguments[1] is not Values.NamedArgument(_, var typed) || Values.Wording(typed) is not { } type
+				|| Enumerable.Range(0, arguments.Count).Any(at => arguments[at] is not Values.NamedArgument(var name, _) || !name.Equals(names[at], StringComparison.OrdinalIgnoreCase)))
 				throw BuildGap.Open(old, "inventory TableReference.FunctionCall (AI_GENERATE_CHUNKS with these arguments)");
 
 			Ast.Expression Value(int at)
@@ -291,8 +291,8 @@ static partial class Build
 
 			return new Ast.TableSource.AiGenerateChunks(Value(0), Values.Part(old, type), Value(2))
 			{
-				Overlap          = arguments.Length > 3 ? Value(3) : null,
-				EnableChunkSetId = arguments.Length > 4 ? Value(4) : null,
+				Overlap          = arguments.Count > 3 ? Value(3) : null,
+				EnableChunkSetId = arguments.Count > 4 ? Value(4) : null,
 				Alias            = alias,
 			};
 		}
@@ -306,10 +306,10 @@ static partial class Build
 			var arguments = old.Function.Arguments;
 			var dataFirst = arguments is [Values.NamedArgument(var leading, _), ..] && leading.Equals("DATA", StringComparison.OrdinalIgnoreCase);
 
-			if (arguments.Length < 2 || arguments[dataFirst ? 1 : 0] is not Values.NamedArgument(var model, var value) || arguments[dataFirst ? 0 : 1] is not Values.NamedArgument(var data, Values.Aliased(var source, var named, var written))
+			if (arguments.Count < 2 || arguments[dataFirst ? 1 : 0] is not Values.NamedArgument(var model, var value) || arguments[dataFirst ? 0 : 1] is not Values.NamedArgument(var data, Values.Aliased(var source, var named, var written))
 				|| Values.Wording(source) is null && source is not (Ast.Expression.Subquery or Values.Unbuilt { Shape: "Expression.Subquery" })
 				|| !model.Equals("MODEL", StringComparison.OrdinalIgnoreCase) || !data.Equals("DATA", StringComparison.OrdinalIgnoreCase)
-				|| old.Schema.Length == 0)
+				|| old.Schema.Count == 0)
 				throw BuildGap.Open(old, "inventory TableReference.FunctionCall (a PREDICT that is not MODEL, DATA AS and a schema)");
 
 			var rest = arguments.Skip(2).ToList();
@@ -480,7 +480,7 @@ static partial class Build
 			if (old is not Clause.SystemTime(var kind, var at))
 				throw BuildGap.Open(old, "inventory Clause.SystemTime");
 
-			return (string.Join(' ', Words(kind)), at.Length) switch
+			return (string.Join(' ', Words(kind)), at.Count) switch
 			{
 				("AS OF", 1)   => new Ast.SystemTimeSpecification.AsOf(Values.Of(at[0])),
 				("BETWEEN", 2) => new Ast.SystemTimeSpecification.Between(Values.Of(at[0]), Values.Of(at[1]), null),
@@ -499,7 +499,7 @@ static partial class Build
 		{
 			var arguments = old.Function.Arguments;
 			var seek      = arguments is [.., var last] && Values.Wording(last) is { } word && word.Equals("FORCESEEK", StringComparison.OrdinalIgnoreCase);
-			var count     = arguments.Length - (seek ? 1 : 0);
+			var count     = arguments.Count - (seek ? 1 : 0);
 
 			switch (arguments[0])
 			{
@@ -526,7 +526,7 @@ static partial class Build
 		/// </summary>
 		static Ast.TableSource FullTextTable(TableReference.FunctionCall old, string name, Ast.Alias? alias)
 		{
-			if (old.Function.Arguments is not [var named, var searched, var search, .. var rest] || Values.Wording(named) is not { } table || rest.Length > 2)
+			if (old.Function.Arguments is not [var named, var searched, var search, .. var rest] || Values.Wording(named) is not { } table || rest.Count > 2)
 				throw BuildGap.Open(old, $"inventory TableReference.FunctionCall ({name} with these arguments)");
 
 			Ast.Expression? language = null;
@@ -762,7 +762,7 @@ static partial class Build
 
 						if (option.Options is [Clause.Option { Name: var hidden }] && hidden.Equals("HIDDEN", StringComparison.OrdinalIgnoreCase))
 							options.Add(new Ast.ColumnOption.Hidden());
-						else if (option.Options.Length > 0)
+						else if (option.Options.Count > 0)
 							throw BuildGap.Open(old, $"inventory Clause.ColumnOption ({kind} with more than HIDDEN after it)");
 
 						return;
@@ -799,15 +799,15 @@ static partial class Build
 		{
 			return old switch
 			{
-				{ Options: null or { Length: 0 }, Bracketed: true } => false,
-				{ Options: [Clause.Option { Name: var name, Value: null, Options.Length: 0, Partitions: null }], Bracketed: false } when name.Equals("VALUES", StringComparison.OrdinalIgnoreCase) => true,
+				{ Options: null or { Count: 0 }, Bracketed: true } => false,
+				{ Options: [Clause.Option { Name: var name, Value: null, Options.Count: 0, Partitions: null }], Bracketed: false } when name.Equals("VALUES", StringComparison.OrdinalIgnoreCase) => true,
 				_ => null,
 			};
 		}
 
 		static Ast.ColumnOption ColumnOption(Clause.ColumnOption old, string words, string? name)
 		{
-			if (words is not ("IDENTITY" or "COLLATE") && old.Arguments.Length > 0 || words is not ("MASKED" or "ENCRYPTED") && old.Options.Length > 0)
+			if (words is not ("IDENTITY" or "COLLATE") && old.Arguments.Count > 0 || words is not ("MASKED" or "ENCRYPTED") && old.Options.Count > 0)
 				throw BuildGap.Open(old, $"inventory Clause.ColumnOption ({old.Kind} with arguments or options)");
 
 			switch (words)
@@ -839,12 +839,12 @@ static partial class Build
 				case "COLLATE" when old.Arguments is [var named] && Values.Wording(named) is { } collation:
 					return new Ast.ColumnOption.Collation(new Ast.CollationName(Values.Name(old, collation)));
 
-				case "IDENTITY" when old.Arguments.Length <= 2:
+				case "IDENTITY" when old.Arguments.Count <= 2:
 					return new Ast.ColumnOption.Identity(
-						old.Arguments.Length > 0 ? Values.Of(old.Arguments[0]) : null,
-						old.Arguments.Length > 1 ? Values.Of(old.Arguments[1]) : null);
+						old.Arguments.Count > 0 ? Values.Of(old.Arguments[0]) : null,
+						old.Arguments.Count > 1 ? Values.Of(old.Arguments[1]) : null);
 
-				case "MASKED" when old.Options is [Clause.Option { Name: var function, Value: { } value, Options.Length: 0, Partitions: null, Bare: false }]
+				case "MASKED" when old.Options is [Clause.Option { Name: var function, Value: { } value, Options.Count: 0, Partitions: null, Bare: false }]
 					&& function.Equals("FUNCTION", StringComparison.OrdinalIgnoreCase):
 					return new Ast.ColumnOption.Masked(Values.Of(value));
 
@@ -866,13 +866,13 @@ static partial class Build
 				throw BuildGap.Open(old, $"inventory Clause.ConstraintDefinition ({old.Kind} with COLUMNSTORE, ORDER, INCLUDE or a filter, or HASH on other than a key)");
 
 			if (old.Kind is not ("PRIMARY KEY" or "UNIQUE") && (old.Clustering is not null || old.Placements is not null || !old.Bracketed && old.Kind != "DEFAULT"
-				|| old.Options is { Length: > 0 } && old.Kind is not ("CHECK" or "CONNECTION" or "DEFAULT")))
+				|| old.Options is { Count: > 0 } && old.Kind is not ("CHECK" or "CONNECTION" or "DEFAULT")))
 				throw BuildGap.Open(old, $"inventory Clause.ConstraintDefinition ({old.Kind} with a key's parts)");
 
 			Ast.Constraint made = old.Kind switch
 			{
 				"PRIMARY KEY" or "UNIQUE" => Key(old),
-				"FOREIGN KEY"             => new Ast.Constraint.ForeignKey(KeyNames(old), null, References(old)) { ForeignKeyWords = old.Columns.Length == 0 },
+				"FOREIGN KEY"             => new Ast.Constraint.ForeignKey(KeyNames(old), null, References(old)) { ForeignKeyWords = old.Columns.Count == 0 },
 				"REFERENCES"              => new Ast.Constraint.ForeignKey([], null, References(old)),
 				"CHECK"                   => Check(old),
 				"CONNECTION" when table   => Connection(old),
@@ -909,7 +909,7 @@ static partial class Build
 			{
 				Clustering         = Clustering(old, old.Clustering),
 				Storage            = old.Hash ? Ast.IndexStorage.Hash : null,
-				Keys               = old.Columns.Length == 0 ? null : Each(old.Columns, Sorted),
+				Keys               = old.Columns.Count == 0 ? null : Each(old.Columns, Sorted),
 				Options            = Each(old.Options ?? [], Option),
 				OptionsUnbracketed = !old.Bracketed,
 				On                 = on,
@@ -1126,14 +1126,14 @@ static partial class Build
 			if (bare && value is not null)
 				throw BuildGap.Open(old, "inventory Clause.Option (a value written after the name with no =)");
 
-			if (!generic && !bare && value is null && options.Length > 0)
+			if (!generic && !bare && value is null && options.Count > 0)
 				throw BuildGap.Open(old, "inventory Clause.Option (a bracketed list after =)");
 
 			return new Ast.Option(Values.Part(old, named[0].Text), value is null ? null : OptionValue(old, value), Each(options, one => Option(one, generic)))
 			{
 				Partitions    = partitions is null ? null : Ranges(old, partitions),
 				Words         = [.. named.Skip(1).Select(one => Values.Part(old, one.Text))],
-				EqualsOmitted = generic && bare && value is null && options.Length > 0,
+				EqualsOmitted = generic && bare && value is null && options.Count > 0,
 			};
 		}
 
@@ -1149,7 +1149,7 @@ static partial class Build
 				case Clause.Option(var name, Values.Call { Name: "", Arguments: var items }, [], null, false):
 					return new Ast.Option(Values.Part(old, name), new Ast.Expression.Row(Each(items, Values.Of)), []);
 
-				case Clause.Option(var name, null, { Length: > 0 } settings, null, false):
+				case Clause.Option(var name, null, { Count: > 0 } settings, null, false):
 					return new Ast.Option(Values.Part(old, name), null, Each(settings, Option));
 
 				default:
@@ -1252,7 +1252,7 @@ static partial class Build
 		/// </summary>
 		static Ast.AlterTableAction Added(Statement.AlterTable old)
 		{
-			if (old.Options is { Length: > 0 } || old.Tail is not null)
+			if (old.Options is { Count: > 0 } || old.Tail is not null)
 				throw BuildGap.Open(old, "inventory Statement.AlterTable (ADD with options)");
 
 			// `ADD CHECK (…) FOR c`: the grammar reads the FOR and keeps no trace of it, so the text alone says so.
@@ -1283,7 +1283,7 @@ static partial class Build
 
 			if (column.Type is null)
 			{
-				if (column.Options is not [Clause.ColumnOption { Kind: var flag, Arguments.Length: 0, Options.Length: 0, ConstraintName: null }])
+				if (column.Options is not [Clause.ColumnOption { Kind: var flag, Arguments.Count: 0, Options.Count: 0, ConstraintName: null }])
 					throw BuildGap.Open(old, "inventory Statement.AlterTable (ALTER COLUMN with neither a type nor one property)");
 
 				return new Ast.AlterTableAction.AlterColumn(Values.Part(old, column.Name), Property(old, flag, options), true);
@@ -1293,10 +1293,10 @@ static partial class Build
 			Ast.ColumnNullability? nullability = null;
 			IEnumerable<Clause> front = column.Options;
 
-			if (column.Options.Length > 0 && column.Options[column.Options.Length - 1] is Clause.ColumnOption { Kind: "NULL" or "NOT NULL", ConstraintName: null } last)
+			if (column.Options.Count > 0 && column.Options[column.Options.Count - 1] is Clause.ColumnOption { Kind: "NULL" or "NOT NULL", ConstraintName: null } last)
 			{
 				nullability = last.Kind == "NULL" ? Ast.ColumnNullability.Null : Ast.ColumnNullability.NotNull;
-				front       = column.Options.Take(column.Options.Length - 1);
+				front       = column.Options.Take(column.Options.Count - 1);
 			}
 
 			// The type first, then the options, as written: either may be a gap, and the first one found is the one said.
@@ -1363,7 +1363,7 @@ static partial class Build
 		/// </summary>
 		static Ast.AlterTableAction Dropped(Statement.AlterTable old)
 		{
-			if (old.Options is { Length: > 0 } || old.Tail is not null)
+			if (old.Options is { Count: > 0 } || old.Tail is not null)
 				throw BuildGap.Open(old, "inventory Statement.AlterTable (DROP with options)");
 
 			// `DROP INDEX i`, a memory-optimized table's, alone: a DROP list holds columns and constraints.
@@ -1939,7 +1939,7 @@ static partial class Build
 					"CREATE OR ALTER" => Ast.DefinitionVerb.CreateOrAlter,
 					_                 => throw BuildGap.Open(old, $"inventory Statement.ViewDefinition (the verb {old.Verb})"),
 				},
-				Attributes    = Each(old.Options ?? [], one => one is Clause.Option { Name: var name, Value: null, Options.Length: 0, Partitions: null } ? name.ToUpperInvariant() switch
+				Attributes    = Each(old.Options ?? [], one => one is Clause.Option { Name: var name, Value: null, Options.Count: 0, Partitions: null } ? name.ToUpperInvariant() switch
 				{
 					"ENCRYPTION"    => Ast.ViewAttribute.Encryption,
 					"SCHEMABINDING" => Ast.ViewAttribute.SchemaBinding,

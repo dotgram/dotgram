@@ -166,6 +166,42 @@ public sealed class GramAnalysisSessionTests
 		Assert.NotSame(stale, session.Result?.Version);
 	}
 
+	/// <summary>
+	/// The same through the session's own analysis: the token reaches the compile, which ends without
+	/// answering, and the analysis is reported as dropped, not as a failure.
+	/// </summary>
+	[Fact]
+	public void A_compile_an_edit_cancels_ends_and_is_reported_as_dropped()
+	{
+		var host    = new FakeHost("A = 'a'") { Compiles = true };
+		var session = host.Session();
+		var timings = new List<GramAnalysisTiming>();
+		FakeVersion? newer = null;
+
+		session.Analyzed += timings.Add;
+
+		host.Edit(session, "A = 'b'");
+
+		host.During = text =>
+		{
+			if (text == "A = 'b'")
+				newer = host.Edit(session, "A = 'c'");
+		};
+
+		host.Scheduler.Advance(GramAnalysisSession.AnalysisDelayMilliseconds);
+
+		Assert.Null(session.Result);
+		Assert.Equal(["A = 'b'"], host.Ended);
+		Assert.Equal([false], timings.Select(static timing => timing.Published));
+		Assert.Empty(host.Reported);
+
+		host.During = null;
+		host.Scheduler.Advance(GramAnalysisSession.AnalysisDelayMilliseconds);
+
+		Assert.Same(newer, session.Result?.Version);
+		Assert.Equal([false, true], timings.Select(static timing => timing.Published));
+	}
+
 	[Fact]
 	public void A_burst_of_solution_changes_looks_for_the_host_once()
 	{
@@ -602,6 +638,12 @@ public sealed class GramAnalysisSessionTests
 
 		public List<Exception> Reported { get; } = [];
 
+		/// <summary>Whether the analysis is the session's own, the compile included, rather than a document made up.</summary>
+		public bool Compiles { get; set; }
+
+		/// <summary>The texts whose real analysis the token ended (<see cref="Compiles"/>).</summary>
+		public List<string> Ended { get; } = [];
+
 		IGramScheduler IGramAnalysisHost<FakeVersion>.Scheduler => Scheduler;
 
 		IIncludedGrammarStore IGramAnalysisHost<FakeVersion>.Store => Store;
@@ -627,10 +669,27 @@ public sealed class GramAnalysisSessionTests
 			return after;
 		}
 
-		StandaloneAnalysis Analyze(string analysed, StandaloneGrammarContext? context, bool suppressed, GramAnalysisClock clock)
+		StandaloneAnalysis Analyze(
+			string analysed, StandaloneGrammarContext? context, bool suppressed, GramAnalysisClock clock, CancellationToken cancellationToken)
 		{
 			Analysed.Add(new Analysis(analysed, context, suppressed));
 			During?.Invoke(analysed);
+
+			if (Compiles)
+			{
+				try
+				{
+					return GramAnalysisSession.Analyze(analysed, context, suppressed, clock, cancellationToken);
+				}
+				catch (OperationCanceledException)
+				{
+					Ended.Add(analysed);
+					throw;
+				}
+			}
+
+			// An edit during the analysis cancels the token, and the analysis stops as the compiler would.
+			cancellationToken.ThrowIfCancellationRequested();
 
 			var document = new GramDocument([new GramClassifiedSpan(0, 1, GramSyntaxKind.Identifier, null)], [], [], [], [], [], []);
 			Documents.Add(document);

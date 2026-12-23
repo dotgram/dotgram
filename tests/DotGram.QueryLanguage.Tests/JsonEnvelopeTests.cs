@@ -29,7 +29,7 @@ public sealed class JsonEnvelopeTests(Databases databases)
 		return place == "Memory" ? new Crm(Customer.Rows().AsQueryable()) : Crm.Of(databases.Get(place));
 	}
 
-	static Task<string> Document(QlModel<Crm> model, Crm crm, string text, QlJsonFormat format = QlJsonFormat.Array)
+	static Task<string> Document(QueryModel<Crm> model, Crm crm, string text, QueryJsonFormat format = QueryJsonFormat.Array)
 	{
 		return model.ToJsonAsync(crm, text, format: format, cancellationToken: TestContext.Current.CancellationToken);
 	}
@@ -52,7 +52,7 @@ public sealed class JsonEnvelopeTests(Databases databases)
 	[MemberData(nameof(Places))]
 	public async Task ADocumentOpensWithItsStatusAndClosesWithItsResult(string place)
 	{
-		foreach (var format in new[] { QlJsonFormat.Array, QlJsonFormat.Object })
+		foreach (var format in new[] { QueryJsonFormat.Array, QueryJsonFormat.Object })
 		{
 			var json = await Document(Crm.Model(), CrmOf(place), "from customers order by id select id, name", format);
 
@@ -70,7 +70,7 @@ public sealed class JsonEnvelopeTests(Databases databases)
 
 			var row = root.GetProperty("rows")[0];
 
-			if (format == QlJsonFormat.Array)
+			if (format == QueryJsonFormat.Array)
 				Assert.Equal(JsonValueKind.Array, row.ValueKind);
 			else
 				Assert.Equal(["id", "name"], row.EnumerateObject().Select(p => p.Name));
@@ -104,16 +104,16 @@ public sealed class JsonEnvelopeTests(Databases databases)
 		const string all = "from customers order by id select id";
 
 		// Three rows: a bound of two cuts them, a bound of three holds exactly as many, and none never cuts.
-		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2]],""" + Tail(2, true), await Document(Crm.Model(new QlOptions { MaxRows = 2 }), crm, all));
-		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2],[3]],""" + Tail(3, false), await Document(Crm.Model(new QlOptions { MaxRows = 3 }), crm, all));
-		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2],[3]],""" + Tail(3, false), await Document(Crm.Model(new QlOptions { MaxRows = null }), crm, all));
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2]],""" + Tail(2, true), await Document(Crm.Model(new QueryOptions { MaxRows = 2 }), crm, all));
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2],[3]],""" + Tail(3, false), await Document(Crm.Model(new QueryOptions { MaxRows = 3 }), crm, all));
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2],[3]],""" + Tail(3, false), await Document(Crm.Model(new QueryOptions { MaxRows = null }), crm, all));
 
 		// A take of the text is what was asked for, not a cut; a take past the bound is cut by the bound.
-		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2]],""" + Tail(2, false), await Document(Crm.Model(new QlOptions { MaxRows = 2 }), crm, "from customers order by id take 2 select id"));
-		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1]],""" + Tail(1, true), await Document(Crm.Model(new QlOptions { MaxRows = 1 }), crm, "from customers order by id take 10 select id"));
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2]],""" + Tail(2, false), await Document(Crm.Model(new QueryOptions { MaxRows = 2 }), crm, "from customers order by id take 2 select id"));
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1]],""" + Tail(1, true), await Document(Crm.Model(new QueryOptions { MaxRows = 1 }), crm, "from customers order by id take 10 select id"));
 
 		// The object form is cut the same way.
-		Assert.Equal("""{"status":"started","columns":["id"],"rows":[{"id":1},{"id":2}],""" + Tail(2, true), await Document(Crm.Model(new QlOptions { MaxRows = 2 }), crm, all, QlJsonFormat.Object));
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[{"id":1},{"id":2}],""" + Tail(2, true), await Document(Crm.Model(new QueryOptions { MaxRows = 2 }), crm, all, QueryJsonFormat.Object));
 	}
 
 	/// <summary>The row past the bound is not asked for where the bound is the largest an int holds: one more would wrap.</summary>
@@ -121,7 +121,7 @@ public sealed class JsonEnvelopeTests(Databases databases)
 	[MemberData(nameof(Places))]
 	public async Task TheLargestBoundDoesNotWrap(string place)
 	{
-		var json = await Document(Crm.Model(new QlOptions { MaxRows = int.MaxValue }), CrmOf(place), "from customers order by id select id");
+		var json = await Document(Crm.Model(new QueryOptions { MaxRows = int.MaxValue }), CrmOf(place), "from customers order by id select id");
 
 		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[2],[3]],"count":3,"truncated":false,"result":"completed"}""", json);
 	}
@@ -131,7 +131,7 @@ public sealed class JsonEnvelopeTests(Databases databases)
 	[MemberData(nameof(Places))]
 	public void TheRowsAndTheDataKeepTheBound(string place)
 	{
-		var model = Crm.Model(new QlOptions { MaxRows = 2 });
+		var model = Crm.Model(new QueryOptions { MaxRows = 2 });
 
 		Assert.Equal(2, model.QueryJsonRow(CrmOf(place), "from customers order by id select id").ToList().Count);
 		Assert.Equal(2, model.QueryData(CrmOf(place), "from customers order by id select id").ToList().Count);
@@ -139,22 +139,22 @@ public sealed class JsonEnvelopeTests(Databases databases)
 
 	// ── A refusal ──
 
-	public static IEnumerable<TheoryDataRow<QlErrorCode, string>> Refusals()
+	public static IEnumerable<TheoryDataRow<QueryErrorCode, string>> Refusals()
 	{
-		yield return new(QlErrorCode.Syntax,         "from customers where");
-		yield return new(QlErrorCode.UnknownName,    "from customers where nothing > 1");
-		yield return new(QlErrorCode.Type,           "from customers where name > 1");
-		yield return new(QlErrorCode.Limit,          "from customers where id in (" + string.Join(",", Enumerable.Range(0, 101)) + ")");
-		yield return new(QlErrorCode.Parameter,      "from customers where id > @n");
-		yield return new(QlErrorCode.DivisionByZero, "from customers where id > 1 / 0");
-		yield return new(QlErrorCode.Overflow,       "from customers where id > 2147483647 + 1");
+		yield return new(QueryErrorCode.Syntax,         "from customers where");
+		yield return new(QueryErrorCode.UnknownName,    "from customers where nothing > 1");
+		yield return new(QueryErrorCode.Type,           "from customers where name > 1");
+		yield return new(QueryErrorCode.Limit,          "from customers where id in (" + string.Join(",", Enumerable.Range(0, 101)) + ")");
+		yield return new(QueryErrorCode.Parameter,      "from customers where id > @n");
+		yield return new(QueryErrorCode.DivisionByZero, "from customers where id > 1 / 0");
+		yield return new(QueryErrorCode.Overflow,       "from customers where id > 2147483647 + 1");
 	}
 
 	[Theory]
 	[MemberData(nameof(Refusals))]
-	public async Task ARefusalIsItsOwnDocument(QlErrorCode code, string text)
+	public async Task ARefusalIsItsOwnDocument(QueryErrorCode code, string text)
 	{
-		var error = (await Assert.ThrowsAsync<QlException>(() => Document(Crm.Model(), CrmOf("Memory"), text))).Error;
+		var error = (await Assert.ThrowsAsync<QueryException>(() => Document(Crm.Model(), CrmOf("Memory"), text))).Error;
 		var json  = error.ToJson();
 
 		Assert.Equal(code, error.Code);
@@ -183,16 +183,16 @@ public sealed class JsonEnvelopeTests(Databases databases)
 	[Fact]
 	public void ARefusalByteForByte()
 	{
-		var error = Assert.Throws<QlException>(() => Crm.Model().Describe("from customers where totl > 1")).Error;
+		var error = Assert.Throws<QueryException>(() => Crm.Model().Describe("from customers where totl > 1")).Error;
 
 		Assert.Equal("""{"status":"error","error":{"code":"UnknownName","message":"Unknown name `totl`.","position":21}}""", error.ToJson());
 
-		var missing = Assert.Throws<QlException>(() => Crm.Model().QueryData(CrmOf("Memory"), "from customers where id > @low")).Error;
+		var missing = Assert.Throws<QueryException>(() => Crm.Model().QueryData(CrmOf("Memory"), "from customers where id > @low")).Error;
 
 		Assert.Equal("""{"status":"error","error":{"code":"Parameter","message":"`@low` has no value.","position":26}}""", missing.ToJson());
 
 		// Every refusal of the language today has a position; one without would leave the member out.
-		Assert.Equal("""{"status":"error","error":{"code":"Limit","message":"\u003Cno\u003E \"place\""}}""", new QlError(QlErrorCode.Limit, "<no> \"place\"", null).ToJson());
+		Assert.Equal("""{"status":"error","error":{"code":"Limit","message":"\u003Cno\u003E \"place\""}}""", new QueryError(QueryErrorCode.Limit, "<no> \"place\"", null).ToJson());
 	}
 
 	// ── The provider's failure: its exception, never its text ──
@@ -201,7 +201,7 @@ public sealed class JsonEnvelopeTests(Databases databases)
 	[MemberData(nameof(Places))]
 	public async Task TheProvidersFailureIsItsOwnException(string place)
 	{
-		var builder = new QlModelBuilder<Crm>();
+		var builder = new QueryModelBuilder<Crm>();
 
 		builder.Format<DateTime>(d => d.Day == 2 ? throw new InvalidOperationException("secret: the host's format failed") : "ok");
 		builder.Entity(c => c.Customers).Column("id", c => c.Id).Column("created", c => c.Created);

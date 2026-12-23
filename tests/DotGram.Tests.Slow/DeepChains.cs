@@ -4,8 +4,6 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 
-using Xunit;
-
 namespace DotGram.Tests;
 
 /// <summary>
@@ -104,26 +102,6 @@ static class DeepChains
 	public static string Nested(int depth)
 	{
 		return "A = " + new string('(', depth) + "'x'" + new string(')', depth) + "\nparse A\n";
-	}
-
-	/// <summary>The names of <see cref="Shapes"/>, for a theory.</summary>
-	public static TheoryData<string> Names()
-	{
-		return new TheoryData<string>(Shapes.Keys);
-	}
-
-	/// <summary>The names of <see cref="Shapes"/>, each read by methods and by the engine.</summary>
-	public static TheoryData<string, bool> NamesAndReadings()
-	{
-		var data = new TheoryData<string, bool>();
-
-		foreach (var name in Shapes.Keys)
-		{
-			data.Add(name, true);
-			data.Add(name, false);
-		}
-
-		return data;
 	}
 
 	static string Chain(int depth, string first, Func<int, string> level, string tail)

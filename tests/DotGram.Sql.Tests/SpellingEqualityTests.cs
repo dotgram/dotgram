@@ -21,6 +21,7 @@ namespace DotGram.Sql.Tests;
 /// The flags are found by the attribute, so a spelling added later is held to the rule by being marked, and a flag that
 /// says what a construct means is not marked and stays in both comparisons.
 /// </remarks>
+[Trait("Stack", "small")]
 public sealed class SpellingEqualityTests
 {
 	static readonly Expression A = new Expression.Reference(new QualifiedName(new Identifier("a")));

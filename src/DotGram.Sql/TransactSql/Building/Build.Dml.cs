@@ -48,7 +48,7 @@ static partial class Build
 		{
 			// A query statement, built where it is carried: the WITH is its own.
 			if (statement is Statement.Built { Given: Queries.Selecting selecting } selected)
-				return with is { Length: > 0 } list ? Queries.Select(selected, selecting, list) : statement;
+				return with is { Count: > 0 } list ? Queries.Select(selected, selecting, list) : statement;
 
 			// A statement held for the extent it ends with: this is it.
 			if (statement is Statement.Built { Pending: not null } held)
@@ -144,7 +144,7 @@ static partial class Build
 		/// </summary>
 		static Ast.Option BulkOption(Clause old)
 		{
-			if (old is not Clause.Option { Name: var name, Value: var value, Options.Length: 0, Partitions: null, Bare: false })
+			if (old is not Clause.Option { Name: var name, Value: var value, Options.Count: 0, Partitions: null, Bare: false })
 				throw BuildGap.Open(old, "inventory Clause.Option (a bulk option)");
 
 			if (Leading(name, 2) is ["ORDER", "(", ..] && name.TrimEnd().EndsWith(')'))
@@ -165,7 +165,7 @@ static partial class Build
 		/// <summary>The WITH a data change statement is written after, where it has one.</summary>
 		static Ast.WithClause? With(SqlList<Clause>? with)
 		{
-			return with is { Length: > 0 } list ? Queries.With(list) : null;
+			return with is { Count: > 0 } list ? Queries.With(list) : null;
 		}
 
 		static SqlList<Ast.QueryHint> Hints(SqlList<Clause>? options)
@@ -179,13 +179,13 @@ static partial class Build
 		/// </summary>
 		static Ast.TableSource Target(TableReference old)
 		{
-			if (old is TableReference.Named { Table: var table, Hints.Length: > 0 } named && table.StartsWith('@'))
+			if (old is TableReference.Named { Table: var table, Hints.Count: > 0 } named && table.StartsWith('@'))
 				return Source(named with { Hints = [] }) is Ast.TableSource.Variable variable
 					? variable with { Hints = Each(named.Hints, Queries.TableHint) }
 					: throw BuildGap.Open(old, "inventory TableReference.Named (a table variable target)");
 
 			// A call is a function as the grammar reads it there, OPENJSON among them; OPENQUERY alone is a rowset.
-			if (old is TableReference.FunctionCall { Function: var call, Schema.Length: 0 } && !call.Name.Equals("OPENQUERY", StringComparison.OrdinalIgnoreCase))
+			if (old is TableReference.FunctionCall { Function: var call, Schema.Count: 0 } && !call.Name.Equals("OPENQUERY", StringComparison.OrdinalIgnoreCase))
 				return Values.Function(call) is Ast.Expression.Invocation invocation
 					? new Ast.TableSource.Function(invocation)
 					: throw BuildGap.Open(old, "inventory TableReference.FunctionCall (a target that is not a plain call)");
@@ -226,7 +226,7 @@ static partial class Build
 				case Query.FromStream(var columns, var options) when old.Target is TableReference.Named { Table: var table }:
 					return new Ast.Statement.InsertBulk(
 						Values.Name(old, table),
-						Each(columns ?? [], static one => one is Clause.ColumnDefinition(var name, var type, null, { Length: 0 })
+						Each(columns ?? [], static one => one is Clause.ColumnDefinition(var name, var type, null, { Count: 0 })
 							? Tables.TypedColumn(one, name, type)
 							: throw BuildGap.Open(one, "inventory Clause.ColumnDefinition (a column of INSERT BULK)")),
 						Each(options ?? [], BulkOption));
@@ -281,7 +281,7 @@ static partial class Build
 				Target      = Target(old.Target),
 				Assignments = Each(old.Set, Assignment),
 				Returning   = Output(old.Output),
-				From        = old.From.Length > 0 ? new Ast.FromClause(Each(old.From, Source)) : null,
+				From        = old.From.Count > 0 ? new Ast.FromClause(Each(old.From, Source)) : null,
 				Where       = Where(old.Where),
 				CurrentOf   = CurrentOf(old, old.Where),
 				Hints       = Hints(old.Options),
@@ -300,7 +300,7 @@ static partial class Build
 				FromOmitted = Recover(Before(old, old.Target), static text => Words(text) is not [.., "DELETE", "FROM"] and not ["FROM"], false),
 				Target      = Target(old.Target),
 				Returning   = Output(old.Output),
-				From        = old.From.Length > 0 ? new Ast.FromClause(Each(old.From, Source)) : null,
+				From        = old.From.Count > 0 ? new Ast.FromClause(Each(old.From, Source)) : null,
 				Where       = Where(old.Where),
 				CurrentOf   = CurrentOf(old, old.Where),
 				Hints       = Hints(old.Options),
@@ -316,7 +316,7 @@ static partial class Build
 			if (!Cuttable(old.Span) || !Cuttable(target.Span))
 				return null;
 
-			var from = old.Top is { Span: { Known: true, IsStale: false } top } ? top.End : old.Span.At;
+			var from = old.Top is { Span: { IsKnown: true, IsStale: false } top } ? top.End : old.Span.At;
 
 			return from <= target.Span.At && target.Span.At <= source.Length ? source[from..target.Span.At] : null;
 		}

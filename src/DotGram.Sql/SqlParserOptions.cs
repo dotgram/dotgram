@@ -10,7 +10,7 @@ namespace DotGram.Sql;
 /// <see cref="SqlParser"/> keeps one parser of each dialect and version with <see cref="Default"/> options and hands it
 /// out again; other options make a new parser on each call, which a caller keeps where it reads often.
 /// </remarks>
-internal sealed class SqlParserOptions
+public sealed class SqlParserOptions
 {
 	readonly SqlParserLimits _limits = SqlParserLimits.Default;
 

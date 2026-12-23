@@ -10,12 +10,14 @@ namespace DotGram.Web;
 /// <remarks>
 /// <para>
 /// A patch is read from JSON by <see cref="Parse"/> or <see cref="Read"/> and applied by <see cref="Apply"/>. Applying
-/// changes nothing it is given: a <see cref="JsonValue"/> cannot change, so the result is a new document that
-/// shares what the patch did not touch, and a patch that fails leaves no half-patched document behind (§5).
+/// changes nothing it is given, and a patch that fails leaves no half-patched document behind (§5). The result shares
+/// with the document it was made of every object and array the patch did not touch, so writing into one of those
+/// changes the document too; what the patch put in is a copy, which shares nothing with the patch or with another
+/// result. For a result that shares nothing, take <c>patch.Apply(document).DeepClone()</c>.
 /// </para>
 /// </remarks>
 /// <param name="Operations">In the order they are applied.</param>
-public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
+public sealed record JsonPatch(JsonPatch.Operation[] Operations)
 {
 	/// <summary>The patch a JSON text holds (RFC 6902 §3): an array of operation objects.</summary>
 	/// <exception cref="FormatException">The text is not JSON.</exception>
@@ -26,6 +28,10 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 	}
 
 	/// <summary>The patch a JSON document holds.</summary>
+	/// <remarks>
+	/// The operations hold the document's own values, not copies: writing into <paramref name="document"/> afterwards
+	/// changes the patch. <c>JsonPatch.Read(document.DeepClone())</c> reads a patch that shares nothing.
+	/// </remarks>
 	/// <exception cref="JsonPatchException">The document is no patch; the message says where.</exception>
 	public static JsonPatch Read(JsonValue document)
 	{
@@ -33,6 +39,10 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 	}
 
 	/// <summary>The patch a JSON document holds, or why it holds none.</summary>
+	/// <remarks>
+	/// The operations hold the document's own values, not copies: writing into <paramref name="document"/> afterwards
+	/// changes the patch. <c>JsonPatch.Read(document.DeepClone())</c> reads a patch that shares nothing.
+	/// </remarks>
 	public static bool TryRead(JsonValue document, [NotNullWhen(true)] out JsonPatch? patch, [NotNullWhen(false)] out string? error)
 	{
 		return Rfc6902.TryReadPatch(document, out patch, out error);
@@ -105,6 +115,11 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 		public sealed record Test(JsonPointer Path, JsonValue Value) : Operation(Path);
 
 		/// <summary>The operation as a patch document writes it.</summary>
+		/// <remarks>
+		/// The value member is the operation's own <see cref="Add.Value"/>, <see cref="Replace.Value"/> or
+		/// <see cref="Test.Value"/>, not a copy: writing into it changes the operation. Take <c>ToJson().DeepClone()</c>
+		/// for one that shares nothing.
+		/// </remarks>
 		public JsonValue ToJson()
 		{
 			var members = new List<KeyValuePair<string, JsonValue>>(3)
@@ -126,7 +141,7 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 			else if (this is Test { Value: var expected })
 				members.Add(new("value", expected));
 
-			return new JsonValue.Object(members);
+			return new JsonValue.Object([.. members]);
 		}
 
 		/// <summary>The operation as compact JSON text.</summary>
@@ -153,6 +168,13 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 	}
 
 	/// <summary>The document this patch makes of <paramref name="document"/>.</summary>
+	/// <remarks>
+	/// The result shares every object and array the patch did not touch with <paramref name="document"/>: writing
+	/// into one of those changes <paramref name="document"/> as well, and two results of the same document share them
+	/// with each other. What the patch put in, from a value of its own or by <c>copy</c> or <c>move</c>, is a copy,
+	/// and shares nothing with the patch or with another result. For a
+	/// result that shares nothing, write <c>patch.Apply(document).DeepClone()</c>.
+	/// </remarks>
 	/// <exception cref="JsonPatchException">An operation was not successful; the message says which and why.</exception>
 	public JsonValue Apply(JsonValue document)
 	{
@@ -160,6 +182,7 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 	}
 
 	/// <summary>The document this patch makes of <paramref name="document"/>, or why it makes none.</summary>
+	/// <remarks>The result shares what the patch did not touch with <paramref name="document"/>, as <see cref="Apply"/>'s does.</remarks>
 	public bool TryApply(JsonValue document, [NotNullWhen(true)] out JsonValue? result, [NotNullWhen(false)] out string? error)
 	{
 		if (document is null)
@@ -167,7 +190,7 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 
 		result = document;
 
-		for (var index = 0; index < Operations.Count; index++)
+		for (var index = 0; index < Operations.Length; index++)
 		{
 			if (Rfc6902.Applied(result, Operations[index], out error) is not { } next)
 			{
@@ -184,9 +207,13 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 	}
 
 	/// <summary>The patch as a patch document writes it: an array of operation objects.</summary>
+	/// <remarks>
+	/// The values in it are the operations' own, as <see cref="Operation.ToJson"/> says: writing into them changes
+	/// the patch. Take <c>ToJson().DeepClone()</c> for one that shares nothing.
+	/// </remarks>
 	public JsonValue ToJson()
 	{
-		var items = new JsonValue[Operations.Count];
+		var items = new JsonValue[Operations.Length];
 
 		for (var index = 0; index < items.Length; index++)
 			items[index] = Operations[index].ToJson();
@@ -249,7 +276,7 @@ static class Rfc6902
 			return false;
 		}
 
-		var operations = new JsonPatch.Operation[items.Items.Count];
+		var operations = new JsonPatch.Operation[items.Items.Length];
 
 		for (var index = 0; index < operations.Length; index++)
 		{
@@ -296,17 +323,17 @@ static class Rfc6902
 				return true;
 
 			case (JsonValue.Array one, JsonValue.Array other):
-				if (one.Items.Count != other.Items.Count)
+				if (one.Items.Length != other.Items.Length)
 					return false;
 
-				for (var index = 0; index < one.Items.Count; index++)
+				for (var index = 0; index < one.Items.Length; index++)
 					if (!AreEqual(one.Items[index], other.Items[index]))
 						return false;
 
 				return true;
 
 			case (JsonValue.Object one, JsonValue.Object other):
-				if (one.Members.Count != other.Members.Count)
+				if (one.Members.Length != other.Members.Length)
 					return false;
 
 				var unmatched = new Dictionary<string, List<JsonValue>>(StringComparer.Ordinal);
@@ -443,19 +470,23 @@ static class Rfc6902
 		Replace,
 	}
 
-	/// <summary>The document one operation makes, or null with the reason.</summary>
+	/// <summary>
+	/// The document one operation makes of <paramref name="document"/>, or null with the reason. What the operation
+	/// puts in is a copy, so it shares nothing with the patch, with the place it was copied from or with another
+	/// result; everything the operation does not touch is shared.
+	/// </summary>
 	internal static JsonValue? Applied(JsonValue document, JsonPatch.Operation operation, out string? error)
 	{
 		switch (operation)
 		{
 			case JsonPatch.Operation.Add add:
-				return Changed(document, add.Path.Tokens, 0, Change.Add, add.Value, out error);
+				return Changed(document, add.Path.Tokens, 0, Change.Add, add.Value.DeepClone(), out error);
 
 			case JsonPatch.Operation.Remove remove:
 				return Changed(document, remove.Path.Tokens, 0, Change.Remove, null, out error);
 
 			case JsonPatch.Operation.Replace replace:
-				return Changed(document, replace.Path.Tokens, 0, Change.Replace, replace.Value, out error);
+				return Changed(document, replace.Path.Tokens, 0, Change.Replace, replace.Value.DeepClone(), out error);
 
 			case JsonPatch.Operation.Move move:
 			{
@@ -480,7 +511,7 @@ static class Rfc6902
 				if (Changed(document, move.From.Tokens, 0, Change.Remove, null, out error) is not { } removed)
 					return null;
 
-				return Changed(removed, move.Path.Tokens, 0, Change.Add, moved, out error);
+				return Changed(removed, move.Path.Tokens, 0, Change.Add, moved.DeepClone(), out error);
 			}
 
 			case JsonPatch.Operation.Copy copy:
@@ -490,7 +521,7 @@ static class Rfc6902
 					return null;
 				}
 
-				return Changed(document, copy.Path.Tokens, 0, Change.Add, copied, out error);
+				return Changed(document, copy.Path.Tokens, 0, Change.Add, copied.DeepClone(), out error);
 
 			case JsonPatch.Operation.Test test:
 				if (test.Path.Resolve(document) is not { } actual)
@@ -515,7 +546,7 @@ static class Rfc6902
 
 	/// <summary>
 	/// <paramref name="node"/> with the change made at the location <paramref name="tokens"/> reach from
-	/// <paramref name="at"/> on: each object and array on the way rebuilt, everything beside them shared.
+	/// <paramref name="at"/> on: each object and array on the way a new one, everything beside them shared.
 	/// </summary>
 	static JsonValue? Changed(JsonValue node, IReadOnlyList<string> tokens, int at, Change change, JsonValue? value, out string? error)
 	{
@@ -540,7 +571,7 @@ static class Rfc6902
 			{
 				var index = -1;
 
-				for (var place = 0; place < members.Members.Count; place++)
+				for (var place = 0; place < members.Members.Length; place++)
 				{
 					if (!string.Equals(members.Members[place].Key, token, StringComparison.Ordinal))
 						continue;
@@ -554,13 +585,17 @@ static class Rfc6902
 					index = place;
 				}
 
-				var list = new List<KeyValuePair<string, JsonValue>>(members.Members);
+				var pairs = members.Members;
 
 				if (last && change == Change.Add && index < 0)
 				{
-					list.Add(new(token, value!));
+					var grown = new KeyValuePair<string, JsonValue>[pairs.Length + 1];
+
+					System.Array.Copy(pairs, grown, pairs.Length);
+
+					grown[pairs.Length] = new(token, value!);
 					error = null;
-					return new JsonValue.Object(list);
+					return new JsonValue.Object(grown);
 				}
 
 				if (index < 0)
@@ -570,19 +605,26 @@ static class Rfc6902
 				}
 
 				if (last && change == Change.Remove)
-					list.RemoveAt(index);
-				else if (Changed(list[index].Value, tokens, at + 1, change, value, out error) is { } inner)
-					list[index] = new(token, inner);
-				else
+				{
+					error = null;
+					return new JsonValue.Object(Without(pairs, index));
+				}
+
+				if (Changed(pairs[index].Value, tokens, at + 1, change, value, out error) is not { } inner)
 					return null;
 
+				var replaced = new KeyValuePair<string, JsonValue>[pairs.Length];
+
+				System.Array.Copy(pairs, replaced, pairs.Length);
+
+				replaced[index] = new(token, inner);
 				error = null;
-				return new JsonValue.Object(list);
+				return new JsonValue.Object(replaced);
 			}
 
 			case JsonValue.Array items:
 			{
-				var count = items.Items.Count;
+				var count = items.Items.Length;
 
 				int? index = last && change == Change.Add && JsonPointer.IsPastTheEnd(token) ? count : JsonPointer.ArrayIndex(token);
 
@@ -592,19 +634,36 @@ static class Rfc6902
 					return null;
 				}
 
-				var list = new List<JsonValue>(items.Items);
+				var elements = items.Items;
 
 				if (last && change == Change.Add)
-					list.Insert(place, value!);
-				else if (last && change == Change.Remove)
-					list.RemoveAt(place);
-				else if (Changed(list[place], tokens, at + 1, change, value, out error) is { } inner)
-					list[place] = inner;
-				else
+				{
+					var grown = new JsonValue[count + 1];
+
+					System.Array.Copy(elements, grown, place);
+					System.Array.Copy(elements, place, grown, place + 1, count - place);
+
+					grown[place] = value!;
+					error = null;
+					return new JsonValue.Array(grown);
+				}
+
+				if (last && change == Change.Remove)
+				{
+					error = null;
+					return new JsonValue.Array(Without(elements, place));
+				}
+
+				if (Changed(elements[place], tokens, at + 1, change, value, out error) is not { } inner)
 					return null;
 
+				var replaced = new JsonValue[count];
+
+				System.Array.Copy(elements, replaced, count);
+
+				replaced[place] = inner;
 				error = null;
-				return new JsonValue.Array(list);
+				return new JsonValue.Array(replaced);
 			}
 
 			default:
@@ -613,12 +672,23 @@ static class Rfc6902
 		}
 	}
 
+	/// <summary>A new array of what <paramref name="from"/> holds but the element at <paramref name="index"/>.</summary>
+	static T[] Without<T>(T[] from, int index)
+	{
+		var shrunk = new T[from.Length - 1];
+
+		System.Array.Copy(from, shrunk, index);
+		System.Array.Copy(from, index + 1, shrunk, index, from.Length - index - 1);
+
+		return shrunk;
+	}
+
 	static bool IsPrefix(JsonPointer prefix, JsonPointer path)
 	{
-		if (prefix.Tokens.Count >= path.Tokens.Count)
+		if (prefix.Tokens.Length >= path.Tokens.Length)
 			return false;
 
-		for (var index = 0; index < prefix.Tokens.Count; index++)
+		for (var index = 0; index < prefix.Tokens.Length; index++)
 			if (!string.Equals(prefix.Tokens[index], path.Tokens[index], StringComparison.Ordinal))
 				return false;
 

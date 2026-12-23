@@ -25,12 +25,12 @@ static class ReadBack
 
 		Assert.False(made is Ast.Statement.Extension, $"{text}: read as an extension, {made}");
 
-		var written = Ast.TransactSqlWriter.Write(made);
+		var written = TransactSqlWriter.Write(made);
 		var back    = TransactSqlParser.Located.TryParseSql(written);
 
 		Assert.True(back.IsSuccess && back.Value!.Length == 1, $"{text}: written as {written}, which does not read back as one statement");
 		Assert.True(Equals(made, back.Value![0]), $"{text}: written as {written}, which reads back as {back.Value[0]}");
-		Assert.Equal(written, Ast.TransactSqlWriter.Write(back.Value[0]));
+		Assert.Equal(written, TransactSqlWriter.Write(back.Value[0]));
 
 		return made;
 	}

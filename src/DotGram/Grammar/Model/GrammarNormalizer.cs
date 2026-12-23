@@ -309,6 +309,11 @@ sealed partial class GrammarNormalizer
 		normalizer.DecideValues();
 		normalizer.RefuseUnfoldedTypedCaptures();
 		normalizer.RealiseBeforeRecursion();
+
+		// Once each rule's value is decided, which is what tells a capture of braces at a value from one at text, and
+		// before anything reads the captures: `q: { X }` is `{ q: X }`.
+		normalizer.CaptureInsideBraces();
+
 		normalizer.RewriteLeftRecursion();
 		normalizer.ComputeNullability();
 

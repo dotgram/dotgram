@@ -183,7 +183,7 @@ public sealed class AnalysisTests
 
 			// What is measured is the edits' handling; an analysis started in the background is not
 			// part of it and would slow the runs after it.
-			Analyze = static (_, _, _, _) => new StandaloneAnalysis(GramAnalysisSession.EmptyDocument, []),
+			Analyze = static (_, _, _, _, _) => new StandaloneAnalysis(GramAnalysisSession.EmptyDocument, []),
 		});
 		var watch      = Stopwatch.StartNew();
 

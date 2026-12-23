@@ -155,7 +155,7 @@ sealed partial class Machine
 			// compile's (CallScanned), asked without asking the body twice.
 			Node.Call(var rule, _) =>
 				ScannerOf(rule) is not null && (_lowering || ScannedHere(rule)) ||
-				CallInPlace(rule) && _graph.Bodies.ContainsKey(rule) && Silent(Expanded(rule), Handed(rule, following)),
+				CallInPlace(rule) && _graph.Bodies.ContainsKey(rule) && SilentInPlace(rule, following),
 
 			// A repetition inside another is silent exactly when it is itself the loop and
 			// nothing else — which is the same question, asked of it. `Path = ('/' & Segment)*`
@@ -189,6 +189,23 @@ sealed partial class Machine
 		return kept is Node.Choice(var options) { Selection: null }
 			? AllSilentWithin(options, inside)
 			: SilentWithin(kept, inside);
+	}
+
+	/// <summary>
+	/// Whether a rule read in place is silent, asked as the compile reads it (<see cref="Compile"/>'s call): its
+	/// body composed against its own seam, and handed what follows the call as that seam sees it. Asked against
+	/// the caller's seam, a repetition in a rule of another namespace was proved a plain loop by what follows past
+	/// the caller's trivia, then compiled with arena entries in a lowered method, which has no arena.
+	/// </summary>
+	bool SilentInPlace(RuleSymbol rule, FollowSets.Continuation following)
+	{
+		using var modes = Keeping();
+
+		var handed = Handed(rule, following, _seam);
+
+		_seam = FollowSets.SeamOf(rule, _graph);
+
+		return Silent(Expanded(rule), handed);
 	}
 
 	/// <summary>
@@ -292,9 +309,7 @@ sealed partial class Machine
 		return !EndsWhenStill(repeat) &&
 			Unrolls   (repeat) &&
 			Possessive(repeat.Body, following.Taught) &&
-			SilentWithin(
-				repeat.Body,
-				following.Or(new FollowSets.Continuation(FirstSets.Of(repeat.Body, _graph), FirstSets.Of(repeat.Body, _graph))));
+			SilentWithin(repeat.Body, TurnFollowing(repeat, following));
 	}
 
 	/// <summary>

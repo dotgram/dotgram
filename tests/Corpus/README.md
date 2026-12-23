@@ -73,3 +73,25 @@ test suite — it is made of the things T-SQL has, most of them things no SQL-92
 should accept, and a good many of them statements rather than queries. What the
 number is for is the difference between two readings of the same text: the standard
 against the dialect, and one version of the dialect against the next.
+
+## CommonMark
+
+`CommonMark/spec.txt` is the CommonMark Spec 0.31.2 by John MacFarlane, from
+<https://github.com/commonmark/commonmark-spec> at tag `0.31.2` (commit `9103e341a973`), copied
+byte for byte with its YAML header, which carries its licence: CC BY-SA 4.0, Copyright (C)
+2014-16 John MacFarlane. `CommonMark/README.md` is the notice. It is test data, not covered by
+this repository's licence and packed into nothing.
+
+Its 652 examples are what the Markdown parser (`tests/DotGram.Markdown.Tests`) is held to. They
+are read out of the file when the tests run — the example fences, `→` for a tab, the section
+from the nearest heading — and no copy of them is kept anywhere else: a test refers to an example
+by its number and section. A test holds the file to its SHA-256, so it stays exempt from
+line-ending normalization (`.gitattributes`).
+
+## Html
+
+`Html/entities.json` is WHATWG's table of HTML named character references,
+<https://html.spec.whatwg.org/entities.json>, fetched 2026-12-21 and pinned by its SHA-256:
+Copyright (c) WHATWG (Apple, Google, Mozilla, Microsoft), CC BY 4.0. `Html/README.md` is the
+notice. The Markdown parser's table of names is generated from it, says so in its header, and is
+held to it by a test.

@@ -158,7 +158,7 @@ public sealed class TransactSqlEntryTests(ITestOutputHelper output)
 
 		Assert.Equal(plain, located);
 		Assert.Equal("UPDATE t SET a = 2 WHERE b = 3", text.Substring(located[1].Span.At, located[1].Span.Length));
-		Assert.False(plain[1].Span.Known);
+		Assert.False(plain[1].Span.IsKnown);
 
 		var update = (Ast.Statement.Update)located[1];
 
@@ -183,7 +183,7 @@ public sealed class TransactSqlEntryTests(ITestOutputHelper output)
 		Assert.Equal("T-SQL", extension.Dialect);
 		Assert.Equal(extension, TransactSqlParser.Located.ParseStatement(text));
 		Assert.IsType<Ast.Statement.Extension>(Assert.Single(TransactSqlParser.ParseSql(text)));
-		Assert.ThrowsAny<NotSupportedException>(() => Ast.TransactSqlWriter.Write(extension));
+		Assert.ThrowsAny<NotSupportedException>(() => TransactSqlWriter.Write(extension));
 	}
 
 	/// <summary>
@@ -199,19 +199,19 @@ public sealed class TransactSqlEntryTests(ITestOutputHelper output)
 
 		var alone = Assert.IsType<Ast.Statement.Extension>(TransactSqlParser.Located.ParseStatement(statement));
 
-		Assert.True(alone.Span.Known);
+		Assert.True(alone.Span.IsKnown);
 		Assert.Equal(statement, statement.Substring(alone.Span.At, alone.Span.Length));
-		Assert.False(TransactSqlParser.ParseStatement(statement).Span.Known);
+		Assert.False(TransactSqlParser.ParseStatement(statement).Span.IsKnown);
 
 		var among = Assert.IsType<Ast.Statement.Extension>(TransactSqlParser.Located.ParseSql(script)[1]);
 
 		Assert.Equal(statement, script.Substring(among.Span.At, among.Span.Length));
-		Assert.False(TransactSqlParser.ParseSql(script)[1].Span.Known);
+		Assert.False(TransactSqlParser.ParseSql(script)[1].Span.IsKnown);
 
 		var expression = Assert.IsType<Ast.Expression.Extension>(TransactSqlParser.Located.ParseExpression(value));
 
 		Assert.Equal(value, value.Substring(expression.Span.At, expression.Span.Length));
-		Assert.False(TransactSqlParser.ParseExpression(value).Span.Known);
+		Assert.False(TransactSqlParser.ParseExpression(value).Span.IsKnown);
 	}
 
 	/// <summary>The first statement of the tests the tree has no place for.</summary>

@@ -30,13 +30,13 @@ namespace DotGram.Tests;
 /// <c>DOTGRAM_NO_MEMO</c>.
 /// </para>
 /// <para>
-/// <b>What is read.</b> For T-SQL, every statement of <c>tests/Corpus/ScriptDom</c> as the round trip
-/// cuts it, whole; each once more cut short at a place chosen at random, which puts a refusal
-/// anywhere in it rather than only where the corpus has one; from a place in it and in a window of
-/// it; and every sixteenth through every publication the parser has. For SQL:2023 and SQL-92, every
-/// text their own tests are written with, and every fourth corpus statement, the same ways. And for
-/// all three, the nests of brackets the memo is for, accepted and refused, at fifty levels. The
-/// random places are seeded, so a failure can be run again.
+/// <b>What is read.</b> For SQL:2023 and SQL-92, every text their own tests are written with, and
+/// every fourth statement of <c>tests/Corpus/ScriptDom</c> as the round trip cuts it: whole; once
+/// more cut short at a place chosen at random, which puts a refusal anywhere in it rather than only
+/// where the corpus has one; from a place in it and in a window of it, each through a publication
+/// drawn at random. And the nests of brackets the memo is for, accepted and refused, at fifty
+/// levels. The random places are seeded, so a failure can be run again. T-SQL, the largest grammar,
+/// is read by <see cref="TSqlMemoEqualityTests"/>, under every memo at once.
 /// </para>
 /// <para>
 /// <b>What an answer is.</b> The outcome, where the match stands and how long it is, the message a
@@ -50,31 +50,6 @@ namespace DotGram.Tests;
 /// </remarks>
 public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string follow)
 {
-	[Fact]
-	public void TSql_reads_the_corpus_the_same_with_the_memo_and_without()
-	{
-		var with    = SqlVariants.Parser(SqlVariants.TransactSql, follow, memo: true);
-		var without = SqlVariants.Parser(SqlVariants.TransactSql, follow, memo: false);
-		var all     = Publications(with);
-		var random  = new Random(follow.Length * 7919);
-		var plan    = new List<Ask>();
-		var index   = 0;
-
-		foreach (var statement in Statements())
-		{
-			plan.Add(Ask.Draw(SqlVariants.Entry(SqlVariants.TransactSql, "TryParseStatement"), statement, random));
-
-			if (index++ % 16 == 0)
-				foreach (var name in all)
-					plan.Add(Ask.Draw(name, statement, random));
-		}
-
-		foreach (var (name, text) in Nests(Tsql: true))
-			plan.Add(Ask.Draw(SqlVariants.Entry(SqlVariants.TransactSql, name), text, random));
-
-		Report("T-SQL", Read(with, without, plan), 50_000);
-	}
-
 	[Fact]
 	public void SQL_2023_reads_its_tests_the_same_with_the_memo_and_without()
 	{
@@ -112,7 +87,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>One publication asked of a text, with the places the random draws chose for it.</summary>
-	readonly record struct Ask(string Name, string Text, int Cut, int At, int Length)
+	internal readonly record struct Ask(string Name, string Text, int Cut, int At, int Length)
 	{
 		/// <summary>Draws the cut, the place and the window the way a single pass over the plan would, so that the plan is the same whichever thread reads it.</summary>
 		public static Ask Draw(string name, string text, Random random)
@@ -130,12 +105,21 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	/// plan: the answers compared are the ones a single pass would have compared, and the differences
 	/// are told in its order.
 	/// </summary>
-	static (int Count, List<string> Wrong) Read(Type with, Type without, List<Ask> plan)
+	internal static (int Count, List<string> Wrong) Read(Type with, Type without, List<Ask> plan)
+	{
+		return Read([("", with, without)], plan);
+	}
+
+	/// <summary>
+	/// The plan read as <see cref="Read(Type, Type, List{Ask})"/> reads it, for several pairs at once: each answer of a
+	/// parser asked by more than one pair is read once, and a difference is told with the label of its pair.
+	/// </summary>
+	internal static (int Count, List<string> Wrong) Read(IReadOnlyList<(string Label, Type With, Type Without)> pairs, List<Ask> plan)
 	{
 		var count = 0;
 		var wrong = new List<string>();
 
-		foreach (var (stretch, found) in ChunkedWork.Run(plan, static () => (Count: new int[1], Wrong: new List<string>()), (state, ask) => Compare(with, without, ask, ref state.Count[0], state.Wrong)))
+		foreach (var (stretch, found) in ChunkedWork.Run(plan, static () => (Count: new int[1], Wrong: new List<string>()), (state, ask) => Compare(pairs, ask, ref state.Count[0], state.Wrong)))
 		{
 			count += stretch[0];
 			wrong.AddRange(found);
@@ -156,9 +140,9 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 
 	/// <summary>
 	/// One publication asked of a text four ways: whole, cut short at a random place, from a random
-	/// place, and in a random window from there.
+	/// place, and in a random window from there; each pair's two parsers compared on every form.
 	/// </summary>
-	static void Compare(Type with, Type without, Ask ask, ref int count, List<string> wrong)
+	static void Compare(IReadOnlyList<(string Label, Type With, Type Without)> pairs, Ask ask, ref int count, List<string> wrong)
 	{
 		var (name, text, cut, at, length) = ask;
 
@@ -170,15 +154,30 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 			("window", [text, at, length]),
 		];
 
+		var answers = new Dictionary<Type, string>();
+
 		foreach (var (form, arguments) in asked)
 		{
-			var one   = Answer(with, name, arguments);
-			var other = Answer(without, name, arguments);
+			answers.Clear();
 
-			count++;
+			foreach (var (label, with, without) in pairs)
+			{
+				var one   = Answered(with);
+				var other = Answered(without);
 
-			if (!string.Equals(one, other, StringComparison.Ordinal))
-				wrong.Add($"{name} {form} ({string.Join(", ", arguments.Skip(1))}) of {PositionalSplitWebTests.Show((string)arguments[0])}:\n  with    {one}\n  without {other}");
+				count++;
+
+				if (!string.Equals(one, other, StringComparison.Ordinal))
+					wrong.Add($"{label}{name} {form} ({string.Join(", ", arguments.Skip(1))}) of {PositionalSplitWebTests.Show((string)arguments[0])}:\n  with    {one}\n  without {other}");
+			}
+
+			string Answered(Type parser)
+			{
+				if (!answers.TryGetValue(parser, out var answer))
+					answers[parser] = answer = Answer(parser, name, arguments);
+
+				return answer;
+			}
 		}
 	}
 
@@ -240,11 +239,12 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	/// </summary>
 	static string WrittenNode(ISqlNode node)
 	{
+		// A node of another dialect's own — PostgreSQL's — is one neither writes, and says so by another exception.
 		try
 		{
 			return SqlWriter.Write(node);
 		}
-		catch (ArgumentException)
+		catch (Exception thrown) when (thrown is ArgumentException or NotSupportedException)
 		{
 		}
 
@@ -252,14 +252,14 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 		{
 			return "T-SQL: " + TransactSqlWriter.Write(node);
 		}
-		catch (ArgumentException)
+		catch (Exception thrown) when (thrown is ArgumentException or NotSupportedException)
 		{
 			return PositionalSplitWebTests.Dump(node);
 		}
 	}
 
 	/// <summary>Every publication of a parser that answers with a match.</summary>
-	static List<string> Publications(Type parser)
+	internal static List<string> Publications(Type parser)
 	{
 		return
 		[
@@ -274,7 +274,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>The nests the memo is for, at fifty levels, with the publication each is read by in T-SQL.</summary>
-	static IEnumerable<(string Name, string Text)> Nests(bool Tsql)
+	internal static IEnumerable<(string Name, string Text)> Nests(bool Tsql)
 	{
 		const int n = 50;
 
@@ -300,7 +300,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>The T-SQL corpus, as the round trip cuts it.</summary>
-	static List<string> Statements()
+	internal static List<string> Statements()
 	{
 		return _statements.Value;
 	}
@@ -313,7 +313,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>The string literals of the SQL tests whose file names begin so.</summary>
-	static IEnumerable<string> Harvested(string prefix, [CallerFilePath] string here = "")
+	internal static IEnumerable<string> Harvested(string prefix, [CallerFilePath] string here = "")
 	{
 		var tests = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "DotGram.Sql.Tests"));
 		var found = new SortedSet<string>(StringComparer.Ordinal);

@@ -47,8 +47,8 @@ static partial class Build
 
 			var made = held.Resolved();
 
-			if (locating && held.Read is { Known: true } span)
-				made.Locate(span.At, span.Length);
+			if (locating && held.Read is { IsKnown: true } span)
+				((ISqlSpan)made).Locate(span.At, span.Length);
 
 			return made;
 		}
@@ -723,7 +723,7 @@ static partial class Build
 		/// </summary>
 		public static Ast.Expression Text(string text)
 		{
-			if (text.Contains("'.'") && Ast.QuotedText.String(Ast.SqlDialect.TransactSql, text, null, out _, out _) is null)
+			if (text.Contains("'.'") && Ast.QuotedText.String(SqlDialect.TransactSql, text, null, out _, out _) is null)
 				return new Literal("WebMethodName", text);
 
 			return StringOf(text);
@@ -753,7 +753,7 @@ static partial class Build
 				written      = token.Substring(quote);
 			}
 
-			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, written, null, out var national, out var plain)
+			var value = Ast.QuotedText.String(SqlDialect.TransactSql, written, null, out var national, out var plain)
 				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
 
 			return new Ast.LiteralValue.String(value, national, characterSet) { Spelling = Ast.QuotedText.Spelling(written, plain) };
@@ -765,11 +765,11 @@ static partial class Build
 		/// </summary>
 		public static Ast.Expression Hex(string text)
 		{
-			var dialect = text[0] == '0' ? Ast.SqlDialect.TransactSql : Ast.SqlDialect.Standard;
+			var dialect = text[0] == '0' ? SqlDialect.TransactSql : SqlDialect.StandardSql;
 			var digits  = Ast.QuotedText.Binary(dialect, text, out var plain)
 				?? throw new ArgumentException($"`{text}` is no binary string T-SQL reads.", nameof(text));
 
-			return new Ast.LiteralValue.Binary(digits) { Spelling = Ast.QuotedText.Spelling(text, plain && dialect == Ast.SqlDialect.TransactSql) };
+			return new Ast.LiteralValue.Binary(digits) { Spelling = Ast.QuotedText.Spelling(text, plain && dialect == SqlDialect.TransactSql) };
 		}
 
 		public static Ast.Expression Bit()
@@ -798,7 +798,7 @@ static partial class Build
 		/// </summary>
 		public static Ast.Identifier StringName(string token)
 		{
-			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, token, null, out var national, out _)
+			var value = Ast.QuotedText.String(SqlDialect.TransactSql, token, null, out var national, out _)
 				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
 
 			return new Ast.Identifier(value, national ? Ast.IdentifierStyle.NationalString : Ast.IdentifierStyle.String);
@@ -1020,11 +1020,11 @@ static partial class Build
 			var name = old.Name;
 
 			// IdentityFunction: the type the old tree keeps as the call's word, and the seed and the step.
-			if (SqlTokens.Raises(name, "IDENTITY") && old.Word is { } typed && old.Arguments.Length is 0 or 2)
+			if (SqlTokens.Raises(name, "IDENTITY") && old.Word is { } typed && old.Arguments.Count is 0 or 2)
 				return new Ast.Expression.Identity(Type(old, typed))
 				{
-					Seed      = old.Arguments.Length == 2 ? (Ast.LiteralValue.Numeric)Of(old.Arguments[0]) : null,
-					Increment = old.Arguments.Length == 2 ? (Ast.LiteralValue.Numeric)Of(old.Arguments[1]) : null,
+					Seed      = old.Arguments.Count == 2 ? (Ast.LiteralValue.Numeric)Of(old.Arguments[0]) : null,
+					Increment = old.Arguments.Count == 2 ? (Ast.LiteralValue.Numeric)Of(old.Arguments[1]) : null,
 				};
 
 			// AI_GENERATE_EMBEDDINGS: what is embedded, and the model after USE MODEL, which the old tree keeps as words.
@@ -1040,7 +1040,7 @@ static partial class Build
 
 			if ((SqlTokens.Raises(name, "CAST") || SqlTokens.Raises(name, "TRY_CAST")) && type is not null)
 			{
-				if (old.Arguments.Length != 1)
+				if (old.Arguments.Count != 1)
 					throw BuildGap.Open(old, "inventory Expression.RoutineInvocation (a CAST that is not one value and a type)");
 
 				return new Ast.Expression.Cast(Of(old.Arguments[0]), Type(old, type)) { Try = SqlTokens.Raises(name, "TRY_CAST") };
@@ -1049,26 +1049,26 @@ static partial class Build
 			// `[TRY_]CONVERT (type, value [, style])`: the type is the old call's word, and the arguments are the rest.
 			if ((SqlTokens.Raises(name, "CONVERT") || SqlTokens.Raises(name, "TRY_CONVERT")) && type is not null)
 			{
-				if (old.Arguments.Length is < 1 or > 2)
+				if (old.Arguments.Count is < 1 or > 2)
 					throw BuildGap.Open(old, "inventory Expression.RoutineInvocation (a CONVERT that is not a type, a value and a style)");
 
 				return new Ast.Expression.Convert(
 					Type(old, type),
 					Of(old.Arguments[0]),
-					old.Arguments.Length > 1 ? Of(old.Arguments[1]) : null,
+					old.Arguments.Count > 1 ? Of(old.Arguments[1]) : null,
 					SqlTokens.Raises(name, "TRY_CONVERT"));
 			}
 
 			// `[TRY_]PARSE (value AS type [USING culture])`: the culture is the second argument.
 			if ((SqlTokens.Raises(name, "PARSE") || SqlTokens.Raises(name, "TRY_PARSE")) && type is not null)
 			{
-				if (old.Arguments.Length is < 1 or > 2)
+				if (old.Arguments.Count is < 1 or > 2)
 					throw BuildGap.Open(old, "inventory Expression.RoutineInvocation (a PARSE that is not a value, a type and a culture)");
 
 				return new Ast.Expression.Parse(
 					Of(old.Arguments[0]),
 					Type(old, type),
-					old.Arguments.Length > 1 ? Of(old.Arguments[1]) : null,
+					old.Arguments.Count > 1 ? Of(old.Arguments[1]) : null,
 					SqlTokens.Raises(name, "TRY_PARSE"));
 			}
 
@@ -1076,7 +1076,7 @@ static partial class Build
 			// a name without VALUE in it is no such call: the text is cut into words only where it may be one.
 			if (name.Length >= 14 && name.IndexOf("VALUE", StringComparison.OrdinalIgnoreCase) >= 0 && Words(name) is ["NEXT", "VALUE", "FOR"])
 			{
-				if (old.Arguments.Length != 0 || old.Word is null)
+				if (old.Arguments.Count != 0 || old.Word is null)
 					throw BuildGap.Open(old, "inventory Expression.RoutineInvocation (a NEXT VALUE FOR without its sequence)");
 
 				return new Ast.Expression.NextValue(Name(old, old.Word));
@@ -1084,7 +1084,7 @@ static partial class Build
 
 			if (name.Equals("AT TIME ZONE", StringComparison.OrdinalIgnoreCase))
 			{
-				if (old.Arguments.Length != 2)
+				if (old.Arguments.Count != 2)
 					throw BuildGap.Open(old, "inventory Expression.RoutineInvocation (AT TIME ZONE without its two operands)");
 
 				return new Ast.Expression.AtTimeZone(Of(old.Arguments[0]), Of(old.Arguments[1]));
@@ -1101,12 +1101,12 @@ static partial class Build
 			if (Syntax.IsDatePartFunction(name) && old.Word is null)
 				return DatePart(old);
 
-			if (old.Arguments.Length == 0 && old.Word is null && Niladic.TryGetValue(name, out var current))
+			if (old.Arguments.Count == 0 && old.Word is null && Niladic.TryGetValue(name, out var current))
 				return new Ast.Expression.Current(current);
 
 			// A call with no arguments written without its brackets, where the text says so: the common tree's invocation
 			// has them, so that is a gap; a call not located is taken to have had them.
-			if (old.Arguments.Length == 0 && old.Word is null && Spelling(old, out var spelled) && spelled.TrimEnd() is not [.., ')'])
+			if (old.Arguments.Count == 0 && old.Word is null && Spelling(old, out var spelled) && spelled.TrimEnd() is not [.., ')'])
 				throw BuildGap.Lost(old, "whether a call with no arguments was written with brackets");
 
 			Ast.SetQuantifier? quantifier = null;
@@ -1149,7 +1149,7 @@ static partial class Build
 		/// </summary>
 		static Ast.Expression FullText(Call old, Ast.FullTextPredicateKind kind)
 		{
-			if (old.Arguments is not [var searched, var search, .. var rest] || rest.Length > 1
+			if (old.Arguments is not [var searched, var search, .. var rest] || rest.Count > 1
 				|| rest is [var said] && said is not Prefixed || rest is [Prefixed(var other, _)] && !other.Equals("LANGUAGE", StringComparison.OrdinalIgnoreCase))
 				throw BuildGap.Open(old, $"inventory Expression.RoutineInvocation ({old.Name} with these arguments)");
 
@@ -1501,7 +1501,7 @@ static partial class Build
 
 			// `OVER w` and `OVER (w)` are one old node; the text says which, and without it the name alone is taken.
 			// Located where the window was read: the OVER with the name or the brackets after it.
-			if (window is { Name: { } named, PartitionBy.Length: 0, By: null, Frame: null }
+			if (window is { Name: { } named, PartitionBy.Count: 0, By: null, Frame: null }
 				&& !Recover(Spelled(window), static text => SqlTokens.Of(text) is [_, { Text: "(" }, ..], false))
 				return Build.Placed(new Ast.WindowReference.NameRef(Part(over, named)), window, locating);
 
@@ -1657,11 +1657,11 @@ static partial class Build
 			var head = SpanOf(first);
 			var tail = SpanOf(last);
 
-			if (!head.Known && !tail.Known)
+			if (!head.IsKnown && !tail.IsKnown)
 				return made;
 
-			var from = head.Known ? head : tail;
-			var to   = tail.Known ? tail : head;
+			var from = head.IsKnown ? head : tail;
+			var to   = tail.IsKnown ? tail : head;
 
 			((ISqlLocatable)made).Locate(from.At, to.End - from.At, from.At);
 

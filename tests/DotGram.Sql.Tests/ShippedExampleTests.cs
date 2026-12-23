@@ -3,9 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-using DotGram.Sql.Standard;
-using DotGram.Sql.TransactSql;
-
 using DotGram.Tests;
 
 using Xunit;
@@ -29,7 +26,8 @@ public sealed class ShippedExampleTests
 	[Fact]
 	public void The_readme_example_runs()
 	{
-		var match = TransactSqlParser.TryParseSelect("select name from Users where id > @id");
+		var parser = SqlParser.TransactSql();          // or StandardSql(), or PostgreSql()
+		var match  = parser.TryParseStatement("select name from Users where id > @id");
 
 		var select = (Ast.Statement.Select)match.Value;
 		var query  = (Ast.Query.Select)select.Query;
@@ -57,13 +55,15 @@ public sealed class ShippedExampleTests
 			SourceName     = "deploy.sql",
 		});
 
+		var parser = SqlParser.TransactSql(TransactSqlVersion.Sql2019, new SqlParserOptions { Locations = true });
+
 		foreach (var batch in script.Batches)
 		{
-			var match = TransactSqlParser.Located.TryParseSql150(batch);
+			var match = parser.TryParseSql(batch);
 
 			if (!match.IsSuccess)
 			{
-				var where = batch.Locate((int)match.Position, 0);
+				var where = batch.Locate(match.Position, 0);
 
 				said.Add($"{where.Source}({where.Span.At})");   // deploy.sql(43): …
 			}
@@ -78,12 +78,12 @@ public sealed class ShippedExampleTests
 	[Fact]
 	public void The_skill_example_runs()
 	{
-		var match = TransactSqlParser.TryParseStatement("select name from Users where id > @id");
+		var match = SqlParser.TransactSql().TryParseStatement("select name from Users where id > @id");
 
 		Assert.True(match.IsSuccess);                       // the page returns here instead
 
 		var select = (Ast.Statement.Select)match.Value;
-		string text = Ast.TransactSqlWriter.Write(select);  // SELECT name FROM Users WHERE id > @id
+		string text = TransactSqlWriter.Write(select);  // SELECT name FROM Users WHERE id > @id
 
 		var tables = new List<string>();
 		SqlWalker.Walk(select, node =>
@@ -105,7 +105,7 @@ public sealed class ShippedExampleTests
 		var ctes  = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		var names = new List<string>();
 
-		SqlWalker.Walk(TransactSqlParser.ParseStatement(sql), node =>
+		SqlWalker.Walk(SqlParser.TransactSql().ParseStatement(sql), node =>
 		{
 			if (node is Ast.CommonTableExpression cte)
 				ctes.Add(cte.Name.Text);
@@ -125,14 +125,14 @@ public sealed class ShippedExampleTests
 		var said = new List<string>();
 
 		var text    = "select name\nfrom Users where";
-		var refused = TransactSqlParser.TryParseStatement(text);
+		var refused = SqlParser.TransactSql().TryParseStatement(text);
 
 		if (!refused.IsSuccess)
 		{
-			var before = text.Substring(0, (int)refused.Position);
+			var before = text.Substring(0, refused.Position);
 			var line   = before.Split('\n').Length;
 			var column = before.Length - before.LastIndexOf('\n');
-			var near   = refused.Position == text.Length ? "the end of the text" : "'" + text.Substring((int)refused.Position).Split(' ', '\n')[0] + "'";
+			var near   = refused.Position == text.Length ? "the end of the text" : "'" + text.Substring(refused.Position).Split(' ', '\n')[0] + "'";
 
 			said.Add($"Syntax error at {line}:{column}, near {near}.");   // Syntax error at 2:17, near the end of the text.
 		}
@@ -158,27 +158,29 @@ public sealed class ShippedExampleTests
 	}
 
 	public static TheoryData<string, int> Pages => ShippedPages.Every(
-		ShippedPages.PageOf(typeof(Ast.SqlWriter), "README.md"),
-		ShippedPages.PageOf(typeof(Ast.SqlWriter), "SKILL.md"));
+		ShippedPages.PageOf(typeof(SqlWriter), "README.md"),
+		ShippedPages.PageOf(typeof(SqlWriter), "SKILL.md"));
 
 	/// <summary>The SKILL's second example: the standard's own parser, its writer, and what it refuses.</summary>
 	[Fact]
 	public void The_skill_standard_example_runs()
 	{
-		Ast.Expression e = SqlStandardParser.ParseExpression("a + b * 2");
-		string again     = Ast.SqlWriter.Write(e);     // a + b * 2
+		var standard = SqlParser.StandardSql();
+
+		Ast.Expression e = standard.ParseExpression("a + b * 2");
+		string again     = SqlWriter.Write(e);     // a + b * 2
 
 		Assert.Equal("a + b * 2", again);
 
-		bool standard = SqlStandardParser.TryParseStatement("SELECT TOP 1 a FROM t").IsSuccess;  // false
+		bool readsTop = standard.TryParseStatement("SELECT TOP 1 a FROM t").IsSuccess;  // false
 
-		Assert.False(standard);
+		Assert.False(readsTop);
 
 		// A statement's kind is the type of its node.
-		if (SqlStandardParser.ParseStatement("SELECT a FROM t;") is Ast.Statement.Select { Query.Locking.Count: 0 } query)
-			again = Ast.SqlWriter.Write(query);         // SELECT a FROM t
+		if (standard.ParseStatement("SELECT a FROM t;") is Ast.Statement.Select { Query.Locking.Count: 0 } query)
+			again = SqlWriter.Write(query);         // SELECT a FROM t
 
-		Ast.Statement[] all = SqlStandardParser.ParseSql("INSERT INTO t VALUES (1); DELETE FROM t");  // two
+		Ast.Statement[] all = standard.ParseSql("INSERT INTO t VALUES (1); DELETE FROM t");  // two
 
 		Assert.Equal("SELECT a FROM t", again);
 		Assert.Equal(2, all.Length);

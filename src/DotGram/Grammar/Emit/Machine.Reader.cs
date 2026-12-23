@@ -293,6 +293,19 @@ sealed partial class Machine
 	internal bool KeepsPlaces;
 
 	/// <summary>
+	/// Whether a reader of this machine steps over turns that open ways of their own, so that the
+	/// support keeps what writes each such turn down beside its place (<c>Ways_DotGram.Place</c>).
+	/// </summary>
+	internal bool ChainsTurns;
+
+	/// <summary>
+	/// Whether a replay calls again every turn of a repetition that opens ways of its own, as it did
+	/// before it stepped over them (<c>EmitTurns</c>): set only by the tests that hold the step to the
+	/// calls it replaces, which compile the same grammar both ways.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> CallsOpeningTurnsAgain = new();
+
+	/// <summary>
 	/// Whether the grammar says a construction of its may throw on a reading the parse gives up
 	/// (<c>[Gram(ConstructionsMayThrow = true)]</c>): what an immediate reader holds such an
 	/// exception for (<see cref="ImmediateCarrier.Holds"/>).
@@ -417,6 +430,12 @@ sealed partial class Machine
 
 		// Which rules remember where they failed, knowing which of them give back (Machine.Memo.cs).
 		ChooseMemo(rules);
+
+		// And where their units fail, where the machine was asked to (Machine.MemoUnits.cs).
+		ChooseUnits(rules);
+
+		// The places, knowing which rules open a way and which are remembered (Machine.Doom.cs).
+		_doomPlaces = DoomPlacesOf(_opens);
 
 		// The first pass asked the carrier about its calls, and the carrier asked demand — before the
 		// rules that give back were known, so without them (GivingBack). Forgotten here, on both
@@ -609,7 +628,9 @@ sealed partial class Machine
 
 				reader.Memoised = slot >= 0 && Tracing is not null;
 
-				var body = slot >= 0 ? reader.Render(_graph.Bodies[rule], FollowOf(rule)) : null;
+				// A rule that is a unit of the memo and no entry of the recursion is written whole first as well (Machine.MemoUnits.cs).
+				var unit = slot < 0 && !tape && !checks ? UnitOf(rule) : null;
+				var body = slot >= 0 || unit is not null ? reader.Render(_graph.Bodies[rule], FollowOf(rule)) : null;
 
 				if (body is not null && !body.Contains(Tracing is null ? "return -1;" : "goto Failed;", StringComparison.Ordinal))
 					slot = -1;
@@ -648,7 +669,7 @@ sealed partial class Machine
 
 					if (body is null)
 						reader.Render(file, _graph.Bodies[rule], FollowOf(rule));
-					else if (slot < 0 || !MemoBody(file, rule, slot, body))
+					else if (unit is not null ? !UnitRule(file, unit, body) : slot < 0 || !MemoBody(file, rule, slot, body))
 						file.Write(body);
 				}
 
@@ -971,6 +992,9 @@ sealed partial class Machine
 		file.Line("if (StackLow_DotGram())");
 		file.Then($"return Deepen_DotGram(pos, {DeepOf(rule)}{power});");
 		file.Line();
+
+		// After the probe, so that an entry carried onto another stack is counted once, there (Machine.MemoUnits.cs).
+		UnitWorked(file);
 	}
 
 	/// <summary>Which of the rules that probe the stack this one is, for the switch that resumes it.</summary>
@@ -1891,7 +1915,7 @@ sealed partial class Machine
 	{
 		var header    = new Writer(0);
 		var state     = Carrier.ReaderState.ToList();
-		var registers = Carrier.ReaderRegisters.Concat(ReentryRegisters()).Concat(RunEndRegisters()).ToList();
+		var registers = Carrier.ReaderRegisters.Concat(ReentryRegisters()).Concat(RunEndRegisters()).Concat(UnitRegisters()).ToList();
 		var cuts      = _graph.Segmented && file.Contains("ref segmentEnd", 0);
 
 		header.Line("/// <summary>The readers of the grammar, and what they all read from, in one place: a call between them passes a position and nothing else.</summary>");
@@ -2038,6 +2062,8 @@ sealed partial class Machine
 			if (Memoises)
 				MemoFailedMethod(header, _looks);
 
+			UnitMethods(header, _looks);
+
 			if (Probes)
 				RenderDeepening(header, state, registers);
 
@@ -2139,6 +2165,8 @@ sealed partial class Machine
 				file.Line();
 				file.Line("reader.failure = failure;");
 
+				UnitsBegun(file);
+
 				// The limits the parse began with, which its first reading takes from the class and
 				// every reading after it finds on the failure: a reading of the same input made again
 				// — for its message, after a guard set other limits — is held to the same ones. Nought,
@@ -2162,8 +2190,7 @@ sealed partial class Machine
 					file.Line("if (failure.Unasked) reader.unbuilt = 1;");
 
 				file.Line();
-				file.Line($"var end = reader.{CSharpEmitter.Inner(ends ? "RecWholeRead" : "RecRead", CSharpEmitter.IdentifierOf(rule))}(pos{asked});");
-				file.Line();
+				ReadUnits(file, $"reader.{CSharpEmitter.Inner(ends ? "RecWholeRead" : "RecRead", CSharpEmitter.IdentifierOf(rule))}(pos{asked})");
 				file.Line("failure = reader.failure;");
 				file.Line();
 
@@ -5364,6 +5391,14 @@ sealed partial class Machine
 			ObservedOpen |= apart.ObservedOpen;
 			_pushed      |= apart._pushed;
 
+			// A part that is a unit of the memo asks where it begins whether it failed here already, and says so where
+			// it fails (Machine.MemoUnits.cs): written before what it is handed is settled, since it names what its key takes.
+			if (!analyzing)
+				written = machine.UnitPart(
+					part, written, _climbs,
+					_ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
+					_positions || _guarded);
+
 			// The ceiling only to a part that reads it or hands it on, as the strength is to every
 			// part: a parameter nothing reads is a warning in the consumer's analysis.
 			// Asked by how each is used, not by the name alone, which a #line directive may carry
@@ -6913,17 +6948,32 @@ sealed partial class Machine
 					: null;
 
 			// A replay of turns that do nothing but recognize steps over them to the last it took
-			// rather than calling each again (Ways_DotGram.Places). Each such turn is one way and
-			// opens none, so the turns are ways side by side from the first, and what a replay reads
-			// there is the same decisions in the same places: the turn where it stands is the one the
-			// last reading stopped at, or the one a retry moved since, whichever comes first. A turn
-			// that writes a record, runs a guard or keeps a mark is called again, as is any in a trace
+			// rather than calling each again (Ways_DotGram.Places). What a replay reads there is the
+			// same decisions in the same places: the turn where it stands is the one the last reading
+			// stopped at, or the one a retry moved since, whichever comes first. A turn that opens no
+			// way is one way, so the turns are ways side by side from the first and the one to stand
+			// at is a subtraction. A turn that opens ways of its own — an optional tail inside it, a
+			// choice — has them between its way and the next turn's. The first replay calls the turns
+			// again, as it always did, and writes each down as it goes: beside its place, the way of
+			// the turn before it, and beside the first turn's, the last turn's. A replay that finds
+			// them written down walks back from the last turn to the first that is still on the tape:
+			// a way it passes is one a retry cut, and the last is written again where the loop ends,
+			// so no way is walked over twice. The first reading writes down only that nothing is: a
+			// turn read once costs what it did before (written down on the first reading, every turn
+			// of a quoted string or a domain literal in an address list cost 10-24% more, and most of
+			// them are never replayed). Without this a refusal after n such turns gave each one back
+			// by calling every turn before it again, n²/2 calls: an open tag of n attributes that
+			// never reaches its '>' (`'<' & Name & Attr* & '>'`, an attribute's optional value
+			// beginning with the space the next attribute begins with). A turn that
+			// writes a record, runs a guard or keeps a mark is called again, as is any in a trace
 			// build, which reports every call. Not where there is a most, as for a run: the turns a
 			// replay could step over are then as few as the most.
-			var steps = max is null && !settled && !opens && undo.Length == 0 && until is null && !analyzing && machine.Tracing is null &&
+			var steps = max is null && !settled && undo.Length == 0 && until is null && !analyzing && machine.Tracing is null &&
 				!(_ceils && repeat is not null && _graph.Folds.TryGetValue(owner, out var folding) && ReferenceEquals(folding.Loop, repeat)) &&
-				machine.OnlyRecognizes(body);
+				machine.OnlyRecognizes(body) && !(opens && CallsOpeningTurnsAgain.Value);
 			var head  = steps ? $"h{_ways++}" : null;
+			var chain = steps && opens ? $"l{_ways++}" : null;
+			var noted = chain is not null ? $"k{_ways++}" : null;
 
 			if (turn is not null)
 				code.Line($"var {turn} = 0;");
@@ -6932,6 +6982,13 @@ sealed partial class Machine
 			{
 				machine.KeepsPlaces = true;
 				code.Line($"var {head} = -1;");
+			}
+
+			if (chain is not null)
+			{
+				machine.ChainsTurns = true;
+				code.Line($"var {chain} = -1;");
+				code.Line($"var {noted} = false;");
 			}
 
 			using (code.Block("while (true)"))
@@ -7070,11 +7127,40 @@ sealed partial class Machine
 							using (code.Block($"if ({head} < 0)"))
 							{
 								code.Line($"{head} = w{way};");
-								code.Line($"w{way} = global::System.Math.Min(ways.Places[w{way} * 2 + 1], ways.Count - 1);");
-								code.Line($"p = ways.Places[w{way} * 2];");
 
-								if (turn is not null)
-									code.Line($"{turn} += w{way} - {head};");
+								// A replay writes its turns down as it reads them, and one that finds them written
+								// down already steps over them. Past the fewest, the count of turns is only ever held
+								// to the fewest, which it already reached where the first way was opened: the turns
+								// stepped over leave it.
+								if (chain is not null)
+								{
+									code.Line($"{noted} = true;");
+									code.Line();
+
+									using (code.Block($"if (ways.Places[w{way} * 2 + 1] >= 0)"))
+									{
+										code.Line($"w{way} = ways.Places[w{way} * 2 + 1];");
+										code.Line();
+										code.Line($"while (w{way} >= ways.Count)");
+										code.Then($"w{way} = ways.Places[w{way} * 2 + 1];");
+										code.Line();
+										code.Line($"p = ways.Places[w{way} * 2];");
+									}
+								}
+								else
+								{
+									code.Line($"w{way} = global::System.Math.Min(ways.Places[w{way} * 2 + 1], ways.Count - 1);");
+									code.Line($"p = ways.Places[w{way} * 2];");
+
+									if (turn is not null)
+										code.Line($"{turn} += w{way} - {head};");
+								}
+							}
+
+							if (chain is not null)
+							{
+								code.Line($"else if ({noted})");
+								code.Then($"ways.Place(w{way}, p, {chain});");
 							}
 
 							code.Line();
@@ -7090,7 +7176,22 @@ sealed partial class Machine
 
 					code.Line("else");
 
-					if (head is not null)
+					// The first reading of turns that open ways writes down only that they are not written
+					// down, beside the first turn's place: what the turns cost to read the first time is what
+					// they cost without the step. A replay, which calls each of them again, writes each down
+					// beside its place, with the way of the turn before it, and the first turn's with the last
+					// turn's, where the loop ends.
+					if (chain is not null)
+						using (code.Block(""))
+						{
+							code.Line($"if ({noted})");
+							code.Then($"w{way} = ways.Open(0, 1, p, {chain});");
+							code.Line($"else if ({head} < 0)");
+							code.Then($"{head} = w{way} = ways.Open(0, 1, p, -1);");
+							code.Line("else");
+							code.Then($"w{way} = ways.Open(1);");
+						}
+					else if (head is not null)
 						using (code.Block(""))
 						{
 							code.Line($"w{way} = ways.Open(0, 1, p);");
@@ -7103,6 +7204,13 @@ sealed partial class Machine
 							code.Line($"w{way} = ways.Open(1);");
 
 					code.Line();
+
+					if (chain is not null)
+					{
+						code.Line($"{chain} = w{way};");
+						code.Line();
+					}
+
 					code.Line($"if (d{way} == 1)");
 					code.Then("break;");
 
@@ -7283,8 +7391,8 @@ sealed partial class Machine
 			if (head is not null)
 			{
 				code.Line();
-				code.Line($"if ({head} >= 0)");
-				code.Then($"ways.Places[{head} * 2 + 1] = ways.Cursor - 1;");
+				code.Line(noted is not null ? $"if ({noted})" : $"if ({head} >= 0)");
+				code.Then($"ways.Places[{head} * 2 + 1] = {chain ?? "ways.Cursor - 1"};");
 			}
 
 			// A count whose most is below its fewest stops at the most and is short of the

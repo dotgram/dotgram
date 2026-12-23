@@ -60,6 +60,25 @@ public sealed class LimitsTests
 	}
 
 	/// <summary>
+	/// A class with no buffered reading has nothing for <c>MaxBufferedInputLength</c> to bound, and its limits do not
+	/// declare it; a buffered one does.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Only_a_buffered_reading_has_a_buffered_limit(bool buffered)
+	{
+		var run = GeneratorDriverTests.RunGenerator(
+			"[DotGram.Gram(\"Row = 'a'\\nparse Row\"" + (buffered ? ", BufferedText = true" : "") + ", MaxExtraStacks = 3)]\npublic partial class Host;");
+		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
+
+		Assert.Contains("public int MaxExtraStacks { get; }", source, StringComparison.Ordinal);
+		Assert.Equal(buffered, source.Contains("public int MaxBufferedInputLength { get; }", StringComparison.Ordinal));
+		Assert.Equal(buffered, source.Contains("public ParserLimits WithMaxBufferedInputLength(int value)", StringComparison.Ordinal));
+		Assert.Contains(buffered ? "new ParserLimits(2147483647, 3);" : "new ParserLimits(3);", source, StringComparison.Ordinal);
+	}
+
+	/// <summary>
 	/// The class a reading is compiled into declares the limits, so it can be called neither of their names: said
 	/// against the grammar, rather than as an error in code the author did not write.
 	/// </summary>
@@ -227,6 +246,7 @@ public sealed class LimitsTests
 	/// A nest deeper than a stack takes as many extra stacks as it needs where nothing limits them, and fails once the
 	/// limits allow fewer; changing them back lets it through again.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -254,6 +274,7 @@ public sealed class LimitsTests
 	/// A parse reads the limits once, as it begins: set while it runs — here by the parse itself, as it hands its
 	/// reading to another stack — they leave it alone and hold the next one.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -278,6 +299,7 @@ public sealed class LimitsTests
 	/// set during the first leave the second alone, and the call answers with the refusal rather than with the
 	/// limits it did not begin with.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -305,6 +327,7 @@ public sealed class LimitsTests
 	/// Limits set over and over from one thread while others parse: every parse ends as one of the two settings
 	/// says, and none fails any other way.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -382,10 +405,15 @@ public sealed class LimitsTests
 	const string Members =
 		"\n#nullable enable\n" +
 		"public static void SetStacks(int most) { Limits = Limits.WithMaxExtraStacks(most); }\n" +
-		"public static void SetRetained(int most) { Limits = Limits.WithMaxBufferedInputLength(most); }\n" +
 		"public static void SetNull() { Limits = null!; }\n" +
 		"public static bool IsDefault() { return Limits == ParserLimits.Default; }\n" +
-		"public static int MaxExtraStacks() { return Limits.MaxExtraStacks; }\n" +
+		"public static int MaxExtraStacks() { return Limits.MaxExtraStacks; }\n";
+
+	/// <summary>
+	/// The members of <see cref="Members"/> that only a class with a buffered reading has to call.
+	/// </summary>
+	const string BufferedMembers =
+		"public static void SetRetained(int most) { Limits = Limits.WithMaxBufferedInputLength(most); }\n" +
 		"public static int MaxBufferedInputLength() { return Limits.MaxBufferedInputLength; }\n";
 
 	/// <summary>
@@ -426,7 +454,7 @@ public sealed class LimitsTests
 
 		EmittedCode.Quiet(result.Diagnostics);
 
-		return EmittedCode.Compile(Assert.Single(result.Sources).Text, declarationMembers: Members).GetType("Grammar")!;
+		return EmittedCode.Compile(Assert.Single(result.Sources).Text, declarationMembers: Members + BufferedMembers).GetType("Grammar")!;
 	}
 
 	/// <summary>

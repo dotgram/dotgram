@@ -1460,7 +1460,15 @@ sealed partial class Machine
 		/// </remarks>
 		public override string? Refuses()
 		{
-			var reasons = new List<string>();
+			var reasons = Refusals();
+
+			return reasons.Count == 0 ? null : string.Join("; ", reasons.Select(static one => one.Why));
+		}
+
+		/// <summary>The same reasons one by one, each with the rule it names, or none where the reason names no rule.</summary>
+		public List<(RuleSymbol? Rule, string Why)> Refusals()
+		{
+			var reasons = new List<(RuleSymbol? Rule, string Why)>();
 
 			if (machine.RecoveryRefusal() is { } recovers)
 				reasons.Add(recovers);
@@ -1470,7 +1478,7 @@ sealed partial class Machine
 			// stacks is not kept. The tape keeps every record in order.
 			foreach (var rule in machine._rules)
 				if (machine._graph.Results[rule].Any(static member => member.Element is not null))
-					reasons.Add($"'{rule.Name}' gathers values of several types into one sequence");
+					reasons.Add((rule, $"'{rule.Name}' gathers values of several types into one sequence"));
 
 			// An extent is carried: its value is the two positions the reader already has.
 			// Collecting one is not, and for a reason worth saying rather than hiding — the
@@ -1478,7 +1486,7 @@ sealed partial class Machine
 			// because nothing else ever stores a span.
 			foreach (var rule in machine._rules)
 				if (machine.IsExtent(rule) && machine.Gathered(rule))
-					reasons.Add($"'{rule.Name}' is an extent collected across turns");
+					reasons.Add((rule, $"'{rule.Name}' is an extent collected across turns"));
 
 			// A member gathered across turns takes what its rule pushed onto the stack of its type
 			// since the rule began, so two members of one rule on one stack would take each other's:
@@ -1486,9 +1494,9 @@ sealed partial class Machine
 			// tape, whose references carry the slot they were pushed for.
 			foreach (var rule in machine._rules)
 				if (SharedStack(rule) is { } shared)
-					reasons.Add($"'{rule.Name}' gathers two members onto one stack ({shared})");
+					reasons.Add((rule, $"'{rule.Name}' gathers two members onto one stack ({shared})"));
 
-			return reasons.Count == 0 ? null : string.Join("; ", reasons);
+			return reasons;
 		}
 
 		/// <summary>The stack two gathered members of one factory would share, or null where none is shared.</summary>

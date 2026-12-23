@@ -161,7 +161,7 @@ static partial class Build
 				ForReplication = old.ForReplication,
 				Number         = old.Number is null ? null : new Ast.LiteralValue.Numeric(old.Number, Ast.NumericLiteralKind.DecimalInteger),
 				Proc           = Recover(Spelled(old), static text => Leading(text, 4) is ["CREATE" or "ALTER", "PROC", ..] or ["CREATE", "OR", "ALTER", "PROC", ..] || SqlTokens.LastIs(text, "PROC"), false),
-				Unbracketed    = old.Parameters.Length > 0 && Recover(Spelled(old), static text => !Bracketed(text), false),
+				Unbracketed    = old.Parameters.Count > 0 && Recover(Spelled(old), static text => !Bracketed(text), false),
 			};
 
 			return new Ast.Statement.CreateRoutine { Definition = definition, Verb = Verb(old, old.Verb) };
@@ -202,7 +202,7 @@ static partial class Build
 				body    = old.External is { } external ? new Ast.RoutineBody.ExternalName(Values.Name(old, external)) : new Ast.RoutineBody.Statements(Each(old.Body, StatementOf));
 			}
 
-			if (old.Parameters.Length > 0 && Spelled(old) is { } spelled && !Bracketed(spelled))
+			if (old.Parameters.Count > 0 && Spelled(old) is { } spelled && !Bracketed(spelled))
 				throw BuildGap.Open(old, "inventory Statement.CreateFunction (parameters without brackets, which RoutineDefinition.Unbracketed is refused on)");
 
 			var definition = new Ast.RoutineDefinition(Ast.RoutineKind.Function, Values.Name(old, old.Name), Parameters(old, old.Parameters), returns, [], body)
@@ -270,7 +270,7 @@ static partial class Build
 				return at <= 0 || all[at - 1] == "AS";
 			}
 
-			if (old.Body is not [var first, ..] || !first.Span.Known || !old.Span.Known)
+			if (old.Body is not [var first, ..] || !first.Span.IsKnown || !old.Span.IsKnown)
 				return true;
 
 			return Words(text[..(first.Span.At - old.Span.At)]) is not [.., var last] || last == "AS";
@@ -546,7 +546,7 @@ static partial class Build
 
 			try
 			{
-				text = Ast.TransactSqlWriter.Write(made);
+				text = TransactSqlWriter.Write(made);
 			}
 			catch (Exception refused) when (refused is ArgumentException or NotSupportedException)
 			{
@@ -696,7 +696,7 @@ static partial class Build
 				var back  = words.Where(static word => word is "OUTPUT" or "OUT").ToArray();
 				var only  = words.Count(static word => word == "READONLY");
 
-				if (back.Length > 1 || only > 1 || words.Length > 0 && !words.SequenceEqual([.. back, .. words.Where(static word => word == "READONLY")]))
+				if (back.Length > 1 || only > 1 || words.Count > 0 && !words.SequenceEqual([.. back, .. words.Where(static word => word == "READONLY")]))
 					throw BuildGap.Lost(one, "Clause.ParameterDeclaration (OUTPUT and READONLY in another order, or twice)");
 
 				var cursor = varying && type == "CURSOR";

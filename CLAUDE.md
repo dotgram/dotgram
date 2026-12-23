@@ -76,7 +76,7 @@ src/
 	DotGram.ExpressionLanguage/ the C#-style expression language, a package of its own:
 	                      ExpressionParser, in the namespace the project is named for
 	DotGram.QueryLanguage/ the query language for untrusted text, a package of its own, not yet
-	                      published: QlModelBuilder declares what may be queried, QlModel turns a
+	                      published: QueryModelBuilder declares what may be queried, QueryModel turns a
 	                      text into the host's IQueryable. README.md and skills/ ship in the
 	                      package (docs/query-language.md)
 	DotGram.Finance/      FIX, a package of its own: the wire read into typed fields and the
@@ -89,15 +89,21 @@ src/
 			              FixParser, the messages, the checks, its context. Generated from the
 			              FIX repository, not edited by hand
 	DotGram.Sql/          SQL, a package of its own, with room for other databases: the one
-	                      tree the SQL grammars meet in, its writer and walker, in the
-	                      DotGram.Sql namespace, and a directory and namespace per dialect
-		Ast/              the one tree every SQL parser builds, in DotGram.Sql.Ast:
-		                  its records (SqlAst*.cs) and SqlWriter
-		Standard/         ISO SQL: SqlStandardParser (SQL:2023) and Sql92Parser (SQL-92);
+	                      tree the SQL grammars meet in, its writer and walker, and SqlParser,
+	                      the one public door to the parsers, in the DotGram.Sql namespace, and
+	                      a directory and namespace per dialect; the parser classes are internal
+		Ast/              the one tree every SQL parser builds, in DotGram.Sql.Ast: its records
+		                  (SqlAst*.cs); the writers that print it back are beside SqlWalker, in
+		                  DotGram.Sql
+		Standard/         ISO SQL: SqlStandardParser (SQL:2023) and Sql92Parser (SQL-92), internal;
 		                  Specification/ holds the ISO BNF
-		TransactSql/      T-SQL, TransactSqlParser; Specification/ holds Microsoft's
+		TransactSql/      T-SQL, TransactSqlParser (internal); Specification/ holds Microsoft's
 		                  published syntax. Each dialect is its own grammar, meeting the
 		                  others only in the tree (docs/internal/design/sql-parsers.md)
+	DotGram.Markdown/     CommonMark, not a package and all internal: two grammars, the blocks of a
+	                      text (MarkdownBlocks.gram) and the inlines of a paragraph or heading
+	                      (MarkdownInlines.gram), the emphasis pass and the HTML renderer over a
+	                      tree whose every node has its span in the original text
 	DotGram.Grammar.Guard/ Grammar/ compiled alone, with no Roslyn in reach; referenced
 	                      by nothing: building it is the assertion
 	DotGram.Grammar.Front.Guard/ Grammar/ compiled without Grammar/Emit/ and Grammar/CSharp/:
@@ -147,6 +153,9 @@ tests/
 	                      package is held against. Not shipped: it is a fixture
 	DotGram.Finance.Fix44.Tests/ the comparisons against that oracle, kept out of
 	                      Finance.Tests so that the ordinary tests build in seconds (D12)
+	DotGram.Markdown.Tests/ the Markdown parser held to the CommonMark specification's examples,
+	                      read out of tests/Corpus/CommonMark when the tests run: status.txt says
+	                      which pass and what the others wait for; spans; cost at scale
 	DotGram.Examples.Tape/ the Calculator and Filter examples compiled again with a tape
 	                      reading of each, ExampleCarrierTests' fixture, under the same alias
 	DotGram.ExpressionLanguage.Tape/ the sources of DotGram.ExpressionLanguage compiled

@@ -150,6 +150,7 @@ public sealed class SpentRetryTests
 	/// The two are held to each other's verdict and place here, and to each other's message on the ladder above: this deep,
 	/// the engine's message says that more alternatives stood at the place than it lists.
 	/// </remarks>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void A_counted_rule_refuses_a_long_run_on_extra_stacks_in_linear_work()
 	{

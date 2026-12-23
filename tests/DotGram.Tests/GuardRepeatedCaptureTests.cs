@@ -38,17 +38,23 @@ public sealed class GuardRepeatedCaptureTests
 		static int TakeMade() { var taken = made; made = 0; return taken; }
 		""";
 
-	public static IEnumerable<object[]> Readings()
+	/// <summary>Every carrier, by methods and in the engine, parsed and found; at push depth, the readings that cover every pair of those (<see cref="TestDepth"/>).</summary>
+	public static IEnumerable<object[]> Readings(string test)
 	{
-		foreach (var carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred, CarrierKind.Immediate })
-			foreach (var direct in new[] { false, true })
-				foreach (var find in new[] { false, true })
-					yield return [carrier, direct, find];
+		object[][] all =
+		[
+			.. from carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred, CarrierKind.Immediate }
+			   from direct in new[] { false, true }
+			   from find in new[] { false, true }
+			   select new object[] { carrier, direct, find },
+		];
+
+		return TestDepth.Cells(nameof(GuardRepeatedCaptureTests) + "." + test, all, static one => one);
 	}
 
 	/// <summary>The repro: the guard compares against the join, the only value the rule builds.</summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_compares_against_the_joined_pieces))]
 	public void A_guard_compares_against_the_joined_pieces(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -72,7 +78,7 @@ public sealed class GuardRepeatedCaptureTests
 
 	/// <summary>What stands between the turns is never part of the value, whatever it is.</summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(The_guard_sees_what_the_construction_builds))]
 	public void The_guard_sees_what_the_construction_builds(CarrierKind carrier, bool direct, bool find)
 	{
 		var wrong = new List<string>();
@@ -141,7 +147,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// joined: <c>1</c>, then <c>12</c>, then <c>123</c>.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_inside_the_loop_sees_the_turns_so_far))]
 	public void A_guard_inside_the_loop_sees_the_turns_so_far(CarrierKind carrier, bool direct, bool find)
 	{
 		foreach (var (turns, input, expected) in new[] { (2, "1,2,", "1;12"), (3, "1,2,3,", "1;12;123") })
@@ -157,7 +163,7 @@ public sealed class GuardRepeatedCaptureTests
 
 	/// <summary>A switch's selector is handed its captures the way a guard is, and selects on the join.</summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_switch_selects_on_the_joined_pieces))]
 	public void A_switch_selects_on_the_joined_pieces(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -172,7 +178,7 @@ public sealed class GuardRepeatedCaptureTests
 
 	/// <summary>A repetition that took no turn: the guard and the construction agree on absence.</summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(No_turn_is_the_same_absence_for_both))]
 	public void No_turn_is_the_same_absence_for_both(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -198,7 +204,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// last turn and the span, <c>"2"</c> and <c>"1,2"</c>, where the value is <c>"12"</c>.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(What_a_lookahead_saw_is_joined_like_any_capture))]
 	public void What_a_lookahead_saw_is_joined_like_any_capture(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -218,7 +224,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// text, whose end it never declared.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_member_repeated_in_one_alternative_only_is_built_by_each))]
 	public void A_member_repeated_in_one_alternative_only_is_built_by_each(CarrierKind carrier, bool direct, bool find)
 	{
 		foreach (var rule in new[]
@@ -244,7 +250,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// repetition inside one step is joined within it.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_fold_step_is_handed_its_own_captures))]
 	public void A_fold_step_is_handed_its_own_captures(CarrierKind carrier, bool direct, bool find)
 	{
 		var wrong = new List<string>();
@@ -397,7 +403,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// built at acceptance or for a guard in a later step.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_fold_step_is_handed_its_own_extent))]
 	public void A_fold_step_is_handed_its_own_extent(CarrierKind carrier, bool direct, bool find)
 	{
 		var wrong = new List<string>();
@@ -432,7 +438,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// reads on from where the last step it let through ended.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_fold_step_guard_can_refuse_on_the_value_so_far))]
 	public void A_fold_step_guard_can_refuse_on_the_value_so_far(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -454,7 +460,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// fold at acceptance go on from it rather than folding from the base again.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_fold_step_value_a_guard_asked_for_is_built_once))]
 	public void A_fold_step_value_a_guard_asked_for_is_built_once(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -475,7 +481,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// stands in: a rule's value captured in a step the guard then refuses is not built for it.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_step_a_guard_refuses_after_a_rule_capture_builds_nothing_of_it))]
 	public void A_step_a_guard_refuses_after_a_rule_capture_builds_nothing_of_it(CarrierKind carrier, bool direct, bool find)
 	{
 		var assembly = Compile(
@@ -584,7 +590,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// CS0103 in a file the author did not write (GRAM4031, replacing it).
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_naming_another_steps_name_is_refused))]
 	public void A_guard_naming_another_steps_name_is_refused(CarrierKind carrier, bool direct, bool find)
 	{
 		var result = Compiled(
@@ -606,7 +612,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// question for C# and not for the generator (must not fire).
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_naming_a_host_member_in_a_step_without_an_accumulator_is_not_refused))]
 	public void A_guard_naming_a_host_member_in_a_step_without_an_accumulator_is_not_refused(
 		CarrierKind carrier, bool direct, bool find)
 	{
@@ -625,7 +631,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// it is not the other step's value so far, whatever it is also called (must not fire).
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_naming_its_own_steps_same_name_capture_is_not_refused))]
 	public void A_guard_naming_its_own_steps_same_name_capture_is_not_refused(CarrierKind carrier, bool direct, bool find)
 	{
 		var result = Compiled(
@@ -643,7 +649,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// cannot ask for — so nothing is said (must not fire).
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_the_scanner_cannot_parse_is_not_refused))]
 	public void A_guard_the_scanner_cannot_parse_is_not_refused(CarrierKind carrier, bool direct, bool find)
 	{
 		var result = Compiled(
@@ -665,7 +671,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// this. A capture the guard really does name is still handed over and built for it.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_naming_only_a_substring_of_a_capture_is_not_handed_it))]
 	public void A_guard_naming_only_a_substring_of_a_capture_is_not_handed_it(CarrierKind carrier, bool direct, bool find)
 	{
 		var wrong = new List<string>();
@@ -741,7 +747,7 @@ public sealed class GuardRepeatedCaptureTests
 	/// through <see cref="GuardMembers"/> and the engine's own guard-parameter loop.
 	/// </summary>
 	[Theory]
-	[MemberData(nameof(Readings))]
+	[MemberData(nameof(Readings), nameof(A_guard_naming_a_keyword_named_capture_reads_the_capture_not_a_host_member))]
 	public void A_guard_naming_a_keyword_named_capture_reads_the_capture_not_a_host_member(
 		CarrierKind carrier, bool direct, bool find)
 	{

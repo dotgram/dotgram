@@ -45,11 +45,9 @@ input (`ExpressionScalingTests`: ten times the terms within fifteen times the ti
 `SqlConditionScalingTests`, `StockCountScalingTests`), and the round trip over somebody else's
 SQL — the 1,086 files of `tests/Corpus/ScriptDom` read by T-SQL, written back and put to
 ScriptDom again, held per file to `CorpusBaseline.txt` (`CorpusRoundTripTests`, three seconds).
-`dotnet test DotGram.slnx` and CI run it;
+Both `dotnet test DotGram.slnx` and the nightly CI run include it;
 `dotnet test` over `DotGram.Tests` does not, and nothing is filtered to leave it out. Run it
-before any change to how failures are recorded, before merging anything that touches
-retention, before one that touches how a walk reads what it has built, and before one that
-changes what T-SQL reads or what `SqlWriter` prints.
+before any change in the list of risky areas under *The test tiers* below.
 The examples are compiled by the real generator during that build, so a member the
 generator stopped producing fails the build rather than a test.
 
@@ -128,10 +126,69 @@ And the cache is found by every input of the compile, which is a claim a test ca
 `-p:DotGramVerifyCache=true`, a property only this repository declares (`Directory.Build.targets`),
 compiles afresh every grammar it finds in the cache, holds the two parsers to each other and fails
 the build with `GRAM0001` where they differ; a report line reads `cached and verified` where it
-took one. The `checked` job in CI builds the solution with it — which hits only where two
+took one. The `checked` job of the nightly run builds the solution with it — which hits only where two
 compilations happen to share every input — and then rebuilds `DotGram.Sql` after touching a C#
 file, once for both target frameworks and once for each on its own, and requires each of its three
 parsers to be cached and verified for each framework.
+
+## The test tiers
+
+The tests are paid for in three tiers, and CI is split the same way.
+
+- **Push** (`.github/workflows/build.yml`, every push to main and every pull request, about half
+  an hour): the solution built and packed, the package smokes, every small test project, and
+  `DotGram.Tests` in four shards of its classes (`.github/scripts/test-shard.sh`), its costly
+  matrices at push depth (below). On Windows: the build (the extension is built nowhere else), the
+  editor's, the language server's, the tool's, the extension's and the SQL parsers' tests, and every
+  test marked `[Trait("Stack", "small")]` in `DotGram.Tests`, `DotGram.Tests.Slow` and
+  `DotGram.Language.Tests.Slow` — a walk on a thread of 1 MB or less, whose frames are wider on
+  Windows: the one defect only CI ever found was such a walk overflowing 256 KB on Windows and not on
+  Linux. A new test that reads on such a thread takes the trait; the costly ones among them (the chain
+  matrix, the long chains) read a part at push depth. The prototype of the execution tree, the analysis of the
+  generator's output and the VS Code extension run when what they check changed. A newer push to a
+  branch cancels the run of the older one; on main every commit has a run of its own (the concurrency
+  group is the commit), so that a red belongs to the commit that made it. A change to `docs/internal/` alone runs nothing.
+- **Full** (`.github/workflows/nightly.yml`, every night on main when it changed, and on request on
+  any commit): everything, at full depth — `DotGram.Tests.Slow` on Linux and on Windows,
+  `DotGram.Language.Tests.Slow`, the `checked` build, the whole of every suite on Windows, the native
+  executables on six platforms, and every matrix in full. A slow shape whose refusal got cheaper
+  passes and is printed as a notice (`IMPROVED`); one that got dearer fails.
+- **Release**: a tag is published only from a commit a nightly run passed on (`publish.yml` checks;
+  run it on the tag first with `gh workflow run nightly.yml --ref <tag>`).
+
+**Depth.** `DOTGRAM_TEST_DEPTH` says how much of its matrix a costly test reads (`TestDepth` in
+`tests/DotGram.Tests`): `full`, the default, reads all of it; `push`, which the push tier and the
+pre-push scripts set, reads a part that still holds every value of every dimension and every pair of
+values of two dimensions — every carrier with every reading, every grammar with every carrier — or a
+smaller count of inputs, rounds or seeds. Every push holds every value and every pair; which cells
+make the part is drawn from `DOTGRAM_TEST_SEED`, which CI sets to the commit (on a pull request, its merge
+commit), so that another commit is likely to read others. A cut count is not drawn: the longest inputs,
+the largest lengths and the remaining rounds are read only at night. Every reduced test says what it read (`depth push, seed …: 6 of 12 cells`) in its output
+and in `TestDepth.txt` beside the assembly, which the shards print. To read a push run's cells again:
+
+```sh
+DOTGRAM_TEST_DEPTH=push DOTGRAM_TEST_SEED=<the commit> dotnet test --project tests/DotGram.Tests -c Release --filter-class DotGram.Tests.WideChoiceTests
+```
+
+A test run by hand reads everything unless told otherwise, which is what a check of one's own area
+wants. A new test whose matrix is costly takes its cells through `TestDepth.Cells` (pairs of
+dimensions), `TestDepth.Count` (a number of inputs) or `TestDepth.Some` (a few of a list), and says
+nothing else about depth.
+
+**Before a push** the push tier is enough, on Linux and on Windows. **The full tier** — the nightly
+run on the branch, or the whole suite locally, `DotGram.Tests.Slow` included and after the rest rather
+than beside it (the two together need 24–35 GB) — is required before a tag and before a change in
+one of these risky areas, where the slow suites and the full matrices are the only witnesses:
+
+- how failures are recorded (the refusal record, the memos of failures, of successes and of units);
+- retention: what a reading keeps of its input, its pools and buffers;
+- walks of what was built (values, records, the tape);
+- walks that move to a fresh stack, and anything else that changes how deep the generator or a parser
+  recurses;
+- what T-SQL reads, or what `SqlWriter` prints.
+
+A red nightly is looked at the same day, its cause proven before anything is called flaky, and it holds
+the next tag until it is green.
 
 ## The same build on Linux
 

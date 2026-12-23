@@ -22,11 +22,11 @@ internal static class Syntax
 	/// </remarks>
 	internal static T Joined<T>(T made, ISqlSpan first, ISqlSpan last) where T : ISqlLocatable
 	{
-		if (!first.Span.Known && !last.Span.Known)
+		if (!first.Span.IsKnown && !last.Span.IsKnown)
 			return made;
 
-		var from = first.Span.Known ? first.Span : last.Span;
-		var to   = last.Span.Known ? last.Span : first.Span;
+		var from = first.Span.IsKnown ? first.Span : last.Span;
+		var to   = last.Span.IsKnown ? last.Span : first.Span;
 
 		made.Locate(from.At, to.End - from.At, from.GapStart);
 

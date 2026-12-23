@@ -21,7 +21,7 @@ namespace DotGram.Web;
 /// </remarks>
 /// <param name="Type">The disposition type as written.</param>
 /// <param name="Parameters">In the order written, names as written, values unquoted.</param>
-public sealed record ContentDisposition(string Type, IReadOnlyList<ContentDisposition.Parameter> Parameters)
+public sealed record ContentDisposition(string Type, ContentDisposition.Parameter[] Parameters)
 {
 	/// <summary>A disposition parameter: its name as written, its value after unquoting, and its RFC 8187 value where it has one.</summary>
 	/// <param name="Name">As it was written, including a trailing <c>*</c> where it has one.</param>
@@ -86,12 +86,12 @@ public sealed record ContentDisposition(string Type, IReadOnlyList<ContentDispos
 	{
 		if (other is null ||
 			!string.Equals(Type, other.Type, StringComparison.OrdinalIgnoreCase) ||
-			Parameters.Count != other.Parameters.Count)
+			Parameters.Length != other.Parameters.Length)
 		{
 			return false;
 		}
 
-		for (var index = 0; index < Parameters.Count; index++)
+		for (var index = 0; index < Parameters.Length; index++)
 			if (!string.Equals(Parameters[index].Name, other.Parameters[index].Name, StringComparison.OrdinalIgnoreCase) ||
 				!string.Equals(Parameters[index].Value, other.Parameters[index].Value, StringComparison.Ordinal))
 			{

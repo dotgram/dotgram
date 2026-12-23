@@ -1,4 +1,20 @@
-﻿0.4.0
+﻿0.5.0 (unreleased)
+
+BREAKING CHANGES, and what to write instead
+
+- FixParseError.Reason is FixParseError.Message, as the text of every other error and diagnostic of the packages is named: error.Reason is error.Message.
+- FixFinding.Path is FixGroupStep[], the array itself, where it was an IReadOnlyList<FixGroupStep> over a read-only copy: reading it allocates nothing. The findings one Validate makes of one group entry share one array, so writing into it moves them all and nothing else: FixFinding.Missing and FixFinding.Of keep a copy of the array they are given, and Validate answers a copy of each finding reading made, so a write reaches neither a caller's buffer, nor the message, nor a later Validate. path.Count is path.Length.
+- FixMessage.Findings is FixFinding[], the message's own array, or the one empty array where reading found nothing, where it was a read-only IReadOnlyList<FixFinding>; FixMessage.Validate(context) answers FixFinding[], a new array or the one empty array, where it answered IReadOnlyList<FixFinding>: findings.Count is findings.Length. Validate(context, findings) is as it was, and adds copies of what reading found.
+- string.Join(", ", findings) over a FixFinding[] does not compile on net8.0, netstandard2.0 or C# 13 and earlier (CS0121: string.Join(string, params object[]) and Join<T>(string, IEnumerable<T>) both apply); write string.Join(", ", (IEnumerable<FixFinding>)findings) or findings.AsEnumerable().
+
+LEFT OUT OF THE 0.4.0 NOTES
+
+0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.
+
+- BREAKING. FixContext.BufferSize is now InitialBufferSize, and FixContext.MaxRetained is now MaxFieldLength (it bounds one field, as MaxMessageLength bounds a message).
+- BREAKING. TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
+
+0.4.0
 
 Since 0.3.0. The package is AOT-compatible on net10.0; applying a dictionary at run time is the part that warns.
 
