@@ -127,7 +127,7 @@ public sealed class CarrierTests
 		const string Recovering =
 			"""
 			Row   : @string   = t: ['a'..'z']* & eol => @(t)
-			Sheet : @string[] = rows: Row* recover eol => @(parserText)
+			Sheet : @string[] = rows: Row* recover eol => @(parserInput.Length.ToString())
 			                  => @(rows)
 			parse Sheet
 			""";
@@ -137,10 +137,12 @@ public sealed class CarrierTests
 			Diagnostics(Recovering, CarrierKind.Auto),
 			one => one.Id == GramCompiler.CarrierChosen);
 
-		// And asking for it anyway says so, naming what stands in the way. Recovery keeps
-		// this grammar off the reader altogether, so that is the answer rather than the
-		// carrier's own refusal for the same reason — one obstacle, said once.
-		var told = Assert.Single(Diagnostics(Recovering, CarrierKind.Immediate));
+		// And asking for it anyway says so, naming what stands in the way. A recovery whose
+		// factory asks for the whole input keeps this grammar off the reader altogether, so
+		// that is the answer rather than the carrier's own refusal for the same reason — one
+		// obstacle, said once. Beside it, and not about the carrier: the same factory gets the
+		// parse no reader form (GRAM5001).
+		var told = Assert.Single(Diagnostics(Recovering, CarrierKind.Immediate), static one => one.Id != "GRAM5001");
 
 		Assert.Equal(GramCompiler.CarrierRefused, told.Id);
 		Assert.Contains("recover",                told.Message, StringComparison.Ordinal);

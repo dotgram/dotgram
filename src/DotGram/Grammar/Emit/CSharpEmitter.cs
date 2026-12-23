@@ -407,14 +407,30 @@ static partial class CSharpEmitter
 		{
 			var tag = groups.Count > 1 && group.Rule is not null ? new MachineTag("", IdentifierOf(group.Rule)) : MachineTag.None;
 			var only = groups.Count > 1 ? Reaches(graph, group.Rule) : null;
+
+			// A publication given a window form beside its string (§6.3) has that form read by the
+			// engine, which a window can starve. Where every such publication of the group is a plain
+			// whole parse, the windows are read by a machine of their own (AddWindowMachines) and this
+			// one is asked about the string alone; otherwise this one reads the windows as well, and
+			// is the engine. Not where a rule it reaches recovers: the methods word a recovering
+			// parse's refusals otherwise than the engine and its windows do, and the string would
+			// leave them.
+			var windows = group.Publications.Where(publication => Streams(graph, publication, overKinds)).ToList();
+			var apart   = windows.Count > 0 && !graph.Segmented && !RecoversWithin(graph, only) &&
+				windows.TrueForAll(static publication => publication.Kind == PublishKind.Parse && !publication.Yield && !publication.Positional);
+			var starves = windows.Count > 0 && !apart;
+
 			// Compiled later where it counts, so that what it writes for the count is written: the
-			// count is told after construction, and a machine compiled in it would never hear.
-			var made = new Machine(graph, results, woven with
+			// count is told after construction, and a machine compiled in it would never hear. And
+			// where the windows may go apart, since the machine may be made again to read them.
+			var settings = woven with
 			{
 				Only             = only,
 				Tag              = tag,
-				DeferCompilation = groups.Count > 1 || options.CountRules,
-			});
+				Starves          = starves,
+				DeferCompilation = groups.Count > 1 || options.CountRules || apart,
+			};
+			var made = new Machine(graph, results, settings);
 
 			// Every publication of this rule needs none of the three things the arena is
 			// for: no recursion, no backtracking, no deferred construction. Asked of one
@@ -442,7 +458,7 @@ static partial class CSharpEmitter
 				if (ClimbsWithin(graph, only))
 					return "a rule it reaches climbs";
 
-				if (group.Publications.Any(publication => Streams(graph, publication, overKinds)))
+				if (starves)
 					return "it is read a window at a time";
 
 				foreach (var publication in group.Publications)
@@ -465,19 +481,25 @@ static partial class CSharpEmitter
 			// Methods where the flat path cannot go and the engine need not: the rules this
 			// machine reaches recognize and build nothing, and every publication reads the
 			// whole input (Machine.Direct.cs).
-			var asMethods = !lowered && directAllowed &&
-				!group.Publications.Any(publication => Streams(graph, publication, overKinds)) &&
-				made.CanDirect(group.Publications);
+			var asMethods = !lowered && directAllowed && !starves && made.CanDirect(group.Publications);
 
 			// Said once where the one reason keeps it from both: nothing published, or read a window at a time.
 			var reason = lowered ? null : unflat + (
 				asMethods      ? "" :
 				!directAllowed ? "; and methods are not asked for" :
 				group.Publications.Count == 0 ? (jumps ? "" : "; and there is nothing published") :
-				group.Publications.Any(publication => Streams(graph, publication, overKinds)) ? "" :
+				starves ? "" :
 				made.Refusal is var (rule, unread)
 					? $"; and {(rule is null ? "it" : $"'{graph.Origin(rule).Name}'")} cannot be read by methods because {unread}"
 					: "; and it is not read by methods");
+
+			// On the engine all the same: one machine reads the string and the windows, as the engine
+			// reads both, rather than a second copy of it for the windows.
+			if (apart && !lowered && !asMethods)
+			{
+				made        = new Machine(graph, results, settings with { Starves = true });
+				made.Anchor = group.Publications[0].Rule;
+			}
 
 			candidates.Add(new Candidate(
 				made, group.Publications, tag.Named("Recognize"), tag, lowered, asMethods, Reason: reason)
@@ -571,6 +593,7 @@ static partial class CSharpEmitter
 
 		AddBufferedMachines(graph, results, candidates, options, basis, overKinds, diagnostics);
 		AddPositionalMachines(graph, results, candidates, woven, directAllowed);
+		AddWindowMachines(graph, results, candidates, woven, overKinds);
 
 		// A machine the reader refused is the jump machine's, and a target without jumps has none:
 		// said at the publication, with what the reader said of it. A refusal of the plan, so that
@@ -876,6 +899,10 @@ static partial class CSharpEmitter
 						continue;
 					}
 
+					// Its forms are written beside the string's machine (EmitStreamingParse).
+					if (compiled.WindowOnly)
+						continue;
+
 					EmitPublication(file, graph, results, compiled, publication, options, context, tracing, locating);
 
 					file.Line();
@@ -913,8 +940,9 @@ static partial class CSharpEmitter
 		if (diagnostics is not null && graph.Context is not null)
 			foreach (var compiled in machines)
 				foreach (var publication in compiled.Publications)
-					if (compiled.Machine.BufferedInput || publication.BufferedInput || publication.BufferedBytes ||
-						!options.BufferedInput && Streams(graph, publication, overKinds))
+					if (!compiled.WindowOnly &&
+						(compiled.Machine.BufferedInput || publication.BufferedInput || publication.BufferedBytes ||
+						!options.BufferedInput && Streams(graph, publication, overKinds)))
 						ContextChanges(graph, publication, diagnostics);
 
 		// The hooks a reading handed to another stack calls, once a class however many machines probe.
@@ -1093,8 +1121,12 @@ static partial class CSharpEmitter
 				// the plain one where a publication of the rule already wrote it (every one but a whole
 				// parse over segments, which has no positional overload to write it for), the machine's
 				// own otherwise. The first machine of the publication may be another (one read by
-				// methods), whose names a stage called methods nobody wrote (CS0103).
-				var staging = machines.Find(one => !one.Flat && !one.Direct && one.Publications.Contains(publication));
+				// methods), whose names a stage called methods nobody wrote (CS0103). The machine of
+				// the windows first, where they have one of their own (AddWindowMachines): it reads
+				// them, and what the driver hands the host's code is its.
+				var windowed = machines.Find(one => one.WindowOnly && one.Publications.Contains(publication));
+				var staging  = windowed ?? machines.Find(one => !one.Flat && !one.Direct && one.Publications.Contains(publication));
+				var driven   = windowed ?? compiled;
 
 				string Recognizer(RuleSymbol rule)
 				{
@@ -1127,11 +1159,11 @@ static partial class CSharpEmitter
 						: null,
 					Input        = machines.Exists(static compiled => compiled.Machine.UsesInput),
 					Recognize    = Recognizer,
-					Takes        = compiled is { Machine.UsesContext: true } ? $", {graph.Context} context" : "",
-					Locates      = compiled is { Machine.UsesLocating: true },
+					Takes        = driven is { Machine.UsesContext: true } ? $", {graph.Context} context" : "",
+					Locates      = driven is { Machine.UsesLocating: true },
 					Probes       = machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes),
 					Ties         = machines.Exists(static compiled => !compiled.Flat || compiled.Machine.Ties),
-					Named        = rule => compiled is { } reading ? Named(reading.Machine, rule) : null,
+					Named        = rule => driven is { } reading ? Named(reading.Machine, rule) : null,
 				});
 				file.Line();
 			}
@@ -1281,7 +1313,7 @@ static partial class CSharpEmitter
 		if (machines.Count > 0)
 		{
 			file.Write(FailureStructWith(
-				(graph.Recoveries.Count > 0 && (Streaming(graph, overKinds) || readsRecovery) ? FailureFields.Reach : 0) |
+				(graph.Recoveries.Count > 0 && (machines.Exists(static compiled => compiled.Machine.WindowReaches) || readsRecovery) ? FailureFields.Reach : 0) |
 				// What stood where a turn of a recovering repetition began, where its element is told
 				// what would have fit (Expecting_DotGram).
 				(machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsExplainedRecovery) ? FailureFields.Stood : 0) |
@@ -1635,6 +1667,13 @@ static partial class CSharpEmitter
 					Points(graph, null));
 				Memoised(carriers, [.. machines.Where(static one => one.Direct)]);
 			}
+
+			// Every machine the engine reads, and why the cheaper readings were not taken: a parse that
+			// falls back to the engine is slower by a factor, and nothing else in the build says so
+			// where some other machine of the grammar is read by methods.
+			foreach (var one in machines)
+				if (!one.Flat && !one.Direct && one.Plan.Reason is { } why)
+					carriers.Add($"engine {Read(one)}: {why}");
 		}
 
 		// The bits of every mask of categories something wrote a test of, known like the sets below
@@ -2044,9 +2083,10 @@ static partial class CSharpEmitter
 			{
 
 				// A machine that reads only from a position has no whole entry to compile: the whole
-				// reading is the flat machine's, and its root here would be states nothing enters.
+				// reading is the flat machine's, and its root here would be states nothing enters. Nor
+				// one that reads only windows, whose driver enters the stages.
 				machine.Register(
-					publication.Rule, publication.Kind == PublishKind.Parse && !compiled.PositionalOnly);
+					publication.Rule, publication.Kind == PublishKind.Parse && !compiled.PositionalOnly && !compiled.WindowOnly);
 
 
 
@@ -2206,8 +2246,9 @@ static partial class CSharpEmitter
 
 					continue;
 
-				// A machine that reads only from a position has no whole form to call this.
-				if (!compiled.PositionalOnly)
+				// A machine that reads only from a position has no whole form to call this, nor one that
+				// reads only windows.
+				if (!compiled.PositionalOnly && !compiled.WindowOnly)
 				{
 					file.Write(machine.RenderWrapper(
 						publication.Rule,
@@ -6791,7 +6832,7 @@ file.Line("return spare;");
 			? "unpublished"
 			: string.Join(", ", one.Publications.Select(static publication => publication.MethodName).Distinct(StringComparer.Ordinal));
 
-		var form = one.Machine.BufferedBytes ? "bytes" : one.Machine.BufferedInput ? "buffered" : "whole";
+		var form = one.Machine.BufferedBytes ? "bytes" : one.Machine.BufferedInput ? "buffered" : one.WindowOnly ? "window" : "whole";
 
 		return $"{names} [{form}]";
 	}
@@ -7536,6 +7577,10 @@ file.Line("return spare;");
 	/// Whether the machine reads only the forms of its publications that begin where they are told
 	/// (<see cref="AddPositionalMachines"/>): their whole forms are the flat machine's.
 	/// </param>
+	/// <param name="WindowOnly">
+	/// Whether the machine reads only the forms of its publications read a window at a time
+	/// (<see cref="AddWindowMachines"/>): their forms over a string are another machine's.
+	/// </param>
 	/// <param name="Reason">Why a cheaper way of reading was not taken (<see cref="MachinePlan.Reason"/>).</param>
 	sealed record Candidate(
 		Machine Machine,
@@ -7545,6 +7590,7 @@ file.Line("return spare;");
 		bool Flat,
 		bool Direct = false,
 		bool PositionalOnly = false,
+		bool WindowOnly = false,
 		string? Reason = null)
 	{
 		/// <summary>Of each publication of a flat machine, whether it is lowered with its value (<see cref="MachinePlan.FlatValued"/>).</summary>
@@ -7630,6 +7676,7 @@ file.Line("return spare;");
 				Reason         = candidate.Reason,
 				Refusal        = refused.TryGetValue(candidate, out var why) ? why : null,
 				PositionalOnly = candidate.PositionalOnly,
+				WindowOnly     = candidate.WindowOnly,
 				Places         = machine.Places,
 				FlatValued     = candidate.FlatValued,
 				Carrier        =
@@ -7694,6 +7741,8 @@ file.Line("return spare;");
 		public bool Direct => Plan.Strategy == ReadingStrategy.Reader;
 
 		public bool PositionalOnly => Plan.PositionalOnly;
+
+		public bool WindowOnly => Plan.WindowOnly;
 	}
 
 	/// <summary>
@@ -7765,6 +7814,69 @@ file.Line("return spare;");
 
 	/// <summary>The tag variant of a machine of <see cref="AddPositionalMachines"/>.</summary>
 	const string PositionalVariant = "At";
+
+	/// <summary>
+	/// A second machine for the publications of each flat machine and each read by methods that are
+	/// also read a window at a time, from a reader or a sequence of lines (§6.3): the engine, which
+	/// reads them a stage at a time and asks for more of the input where a window ran out.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A <c>parse</c> of a rule that builds a sequence, with no result type of its own, is given those
+	/// forms beside its string, unasked. They are the engine's alone, and a window starves it, so the
+	/// machine that read them read the string too: as the engine, a window's checks at every place the
+	/// input may end included, wherever the string could have been read flat or by methods. The
+	/// string form keeps its reading here, and what the windows cost is the size of the second
+	/// machine, as for <see cref="AddPositionalMachines"/>; a machine that is the engine anyway reads
+	/// both, and gets none.
+	/// </para>
+	/// <para>
+	/// Its entries are named for its tag, so they meet neither the reading of the string nor another
+	/// publication's; it writes no form of its own (<see cref="MachinePlan.WindowOnly"/>), only what the
+	/// windows' driver calls.
+	/// </para>
+	/// </remarks>
+	static void AddWindowMachines(
+		RecognitionGraph graph, ResultTypes results, List<Candidate> machines, MachineSettings woven, bool overKinds)
+	{
+		var count = machines.Count;
+
+		for (var index = 0; index < count; index++)
+		{
+			var reading = machines[index];
+
+			if (!reading.Flat && !reading.Direct || reading.PositionalOnly || reading.Machine.BufferedInput)
+				continue;
+
+			var asked = reading.Publications
+				.Where(one => Streams(graph, one, overKinds))
+				.ToList();
+
+			if (asked.Count == 0)
+				continue;
+
+			var reached = new HashSet<RuleSymbol>(asked.SelectMany(one => Reaches(graph, one.Rule)));
+			var tag     = new MachineTag(WindowVariant, reading.Tag.Id);
+			var machine = new Machine(graph, results, woven with
+			{
+				Only             = graph.Rules.Where(reached.Contains).ToArray(),
+				Tag              = tag,
+				Starves          = true,
+				DeferCompilation = true,
+			});
+
+			machine.Anchor = asked[0].Rule;
+			machine.CompileRules();
+
+			machines.Add(new Candidate(
+				machine, asked, tag.Named("Recognize"), tag, false, WindowOnly: true,
+				Reason: "it reads the forms of publications read flat or by methods that are read a window at a time, " +
+					"from a reader or lines, which the engine does"));
+		}
+	}
+
+	/// <summary>The tag variant of a machine of <see cref="AddWindowMachines"/>.</summary>
+	const string WindowVariant = "Window";
 
 	/// <summary>
 	/// The published rules, each with its own publications, in the order they were written.

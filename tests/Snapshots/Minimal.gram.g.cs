@@ -4413,13 +4413,7 @@ namespace DotGram.Snapshots
 			string[]? expected = null;
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto Fail;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
@@ -4444,7 +4438,7 @@ namespace DotGram.Snapshots
 			string[]? expected = null;
 
 			{
-				if ((text.Length - p < 4 && (failure.Starved = true)))
+				if (text.Length - p < 4)
 				{
 					p = RecognizeRanOut_DotGram_B(text, p, "abcd", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(1);
@@ -4495,7 +4489,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 5 && (failure.Starved = true)))
+				if (text.Length - p < 5)
 				{
 					p = RecognizeRanOut_DotGram_C(text, p, "https", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(4);
@@ -4528,7 +4522,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 3 && (failure.Starved = true)))
+				if (text.Length - p < 3)
 				{
 					p = RecognizeRanOut_DotGram_C(text, p, "ftp", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(5);
@@ -4559,7 +4553,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 4 && (failure.Starved = true)))
+				if (text.Length - p < 4)
 				{
 					p = RecognizeRanOut_DotGram_C(text, p, "http", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(9);
@@ -4620,24 +4614,23 @@ namespace DotGram.Snapshots
 			string[]? expected = null;
 
 			{
-				if ((text.Length - p >= 5 || !(failure.Starved = true)) && global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 5), global::System.MemoryExtensions.AsSpan("https")))
+				if (text.Length - p >= 5 && global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 5), global::System.MemoryExtensions.AsSpan("https")))
 				{
 					p += 5;
 					goto Accept;
 				}
-				if ((text.Length - p >= 4 || !(failure.Starved = true)) && global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 4), global::System.MemoryExtensions.AsSpan("http")))
+				if (text.Length - p >= 4 && global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 4), global::System.MemoryExtensions.AsSpan("http")))
 				{
 					p += 4;
 					goto Accept;
 				}
-				if ((text.Length - p >= 3 || !(failure.Starved = true)) && global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 3), global::System.MemoryExtensions.AsSpan("ftp")))
+				if (text.Length - p >= 3 && global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 3), global::System.MemoryExtensions.AsSpan("ftp")))
 				{
 					p += 3;
 					goto Accept;
 				}
 				expected = ExpectedSet_DotGram(6);
 				p = RecognizeSharpen0_DotGram_D(text, p, ref expected);
-				if (p >= text.Length) failure.Starved = true;
 				goto Fail;
 			}
 
@@ -4668,7 +4661,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 5 && (failure.Starved = true)))
+				if (text.Length - p < 5)
 				{
 					p = RecognizeRanOut_DotGram_E(text, p, "https", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(4);
@@ -4695,13 +4688,7 @@ namespace DotGram.Snapshots
 
 			S5:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(8);
-					goto Fail;
-				}
-				if (text[p] != 's')
+				if ((uint)p >= (uint)text.Length || text[p] != 's')
 				{
 					expected = ExpectedSet_DotGram(8);
 					goto Fail;
@@ -4719,7 +4706,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 4 && (failure.Starved = true)))
+				if (text.Length - p < 4)
 				{
 					p = RecognizeRanOut_DotGram_E(text, p, "http", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(9);
@@ -4790,7 +4777,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 4 && (failure.Starved = true)))
+				if (text.Length - p < 4)
 				{
 					p = RecognizeRanOut_DotGram_F(text, p, "http", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(9);
@@ -4815,13 +4802,7 @@ namespace DotGram.Snapshots
 
 			S5:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(8);
-					goto Fail;
-				}
-				if (text[p] != 's')
+				if ((uint)p >= (uint)text.Length || text[p] != 's')
 				{
 					expected = ExpectedSet_DotGram(8);
 					goto Fail;
@@ -4839,7 +4820,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 5 && (failure.Starved = true)))
+				if (text.Length - p < 5)
 				{
 					p = RecognizeRanOut_DotGram_F(text, p, "https", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(4);
@@ -4908,7 +4889,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto Fail;
@@ -4924,7 +4905,7 @@ namespace DotGram.Snapshots
 
 			S5:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto S6;
@@ -4971,7 +4952,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto Fail;
@@ -4987,7 +4968,7 @@ namespace DotGram.Snapshots
 
 			S5:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto S6;
@@ -5032,13 +5013,7 @@ namespace DotGram.Snapshots
 			int turn0;
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(13);
-					goto Fail;
-				}
-				if (text[p] != '#')
+				if ((uint)p >= (uint)text.Length || text[p] != '#')
 				{
 					expected = ExpectedSet_DotGram(13);
 					goto Fail;
@@ -5059,7 +5034,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto S10;
@@ -5075,7 +5050,7 @@ namespace DotGram.Snapshots
 
 			S8:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto S9;
@@ -5134,7 +5109,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(17);
 					goto Fail;
@@ -5149,7 +5124,7 @@ namespace DotGram.Snapshots
 
 			S5:
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_Predicted(text, p, "cc", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(16);
@@ -5173,7 +5148,7 @@ namespace DotGram.Snapshots
 
 			S7:
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_Predicted(text, p, "bb", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(15);
@@ -5192,7 +5167,7 @@ namespace DotGram.Snapshots
 
 			S8:
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_Predicted(text, p, "aa", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(14);
@@ -5235,13 +5210,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto Fail;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
@@ -5255,7 +5224,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_List(text, p, ",a", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(18);
@@ -5314,13 +5283,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto Fail;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
@@ -5329,13 +5292,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto Fail;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
@@ -5344,13 +5301,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto S7;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto S7;
@@ -5360,13 +5311,7 @@ namespace DotGram.Snapshots
 
 			S7:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto S8;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto S8;
@@ -5405,13 +5350,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(20);
-					goto Fail;
-				}
-				if (text[p] != 'x')
+				if ((uint)p >= (uint)text.Length || text[p] != 'x')
 				{
 					expected = ExpectedSet_DotGram(20);
 					goto Fail;
@@ -5420,13 +5359,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(19);
-					goto S6;
-				}
-				if (text[p] != 'q')
+				if ((uint)p >= (uint)text.Length || text[p] != 'q')
 				{
 					expected = ExpectedSet_DotGram(19);
 					goto S6;
@@ -5469,7 +5402,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					RecognizeRanOut_DotGram_Ahead(text, p, "ab", false, false, true, ref failure);
 					expected = ExpectedSet_DotGram(21);
@@ -5493,7 +5426,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto Fail;
@@ -5509,7 +5442,7 @@ namespace DotGram.Snapshots
 
 			S8:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto S9;
@@ -5532,7 +5465,7 @@ namespace DotGram.Snapshots
 
 			S10:
 			{
-				if ((failure.OutOfInput > turn0 || ((uint)p >= (uint)text.Length && (failure.Starved = true))) && turn0 + 1 > ranOut0) ranOut0 = turn0 + 1;
+				if ((failure.OutOfInput > turn0 || (uint)p >= (uint)text.Length) && turn0 + 1 > ranOut0) ranOut0 = turn0 + 1;
 				failure.OutOfInput = ranOut0;
 				p = turn0;
 			}
@@ -5571,7 +5504,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					RecognizeRanOut_DotGram_Not(text, p, "no", false, false, false, ref failure);
 					expected = ExpectedSet_DotGram(23);
@@ -5606,7 +5539,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto Fail;
@@ -5622,7 +5555,7 @@ namespace DotGram.Snapshots
 
 			S10:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto S11;
@@ -5673,7 +5606,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_Committed(text, p, "ab", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(21);
@@ -5691,13 +5624,7 @@ namespace DotGram.Snapshots
 
 			S6:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(24);
-					goto Fail;
-				}
-				if (text[p] != 'b')
+				if ((uint)p >= (uint)text.Length || text[p] != 'b')
 				{
 					expected = ExpectedSet_DotGram(24);
 					goto Fail;
@@ -5723,13 +5650,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(0);
-					goto Fail;
-				}
-				if (text[p] != 'a')
+				if ((uint)p >= (uint)text.Length || text[p] != 'a')
 				{
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
@@ -6446,7 +6367,7 @@ namespace DotGram.Snapshots
 			int turn0;
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(28);
 					goto Fail;
@@ -6468,13 +6389,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(29);
-					goto S11;
-				}
-				if (text[p] != 'r')
+				if ((uint)p >= (uint)text.Length || text[p] != 'r')
 				{
 					expected = ExpectedSet_DotGram(29);
 					goto S11;
@@ -6487,7 +6402,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto S11;
@@ -6526,13 +6441,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(30);
-					goto S19;
-				}
-				if (text[p] != 'l')
+				if ((uint)p >= (uint)text.Length || text[p] != 'l')
 				{
 					expected = ExpectedSet_DotGram(30);
 					goto S19;
@@ -6545,7 +6454,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto S19;
@@ -6627,13 +6536,7 @@ namespace DotGram.Snapshots
 			int turn0;
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(32);
-					goto Fail;
-				}
-				if (text[p] != '<')
+				if ((uint)p >= (uint)text.Length || text[p] != '<')
 				{
 					expected = ExpectedSet_DotGram(32);
 					goto Fail;
@@ -6642,7 +6545,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(28);
 					goto Fail;
@@ -6664,13 +6567,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(29);
-					goto S12;
-				}
-				if (text[p] != 'r')
+				if ((uint)p >= (uint)text.Length || text[p] != 'r')
 				{
 					expected = ExpectedSet_DotGram(29);
 					goto S12;
@@ -6683,7 +6580,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto S12;
@@ -6703,13 +6600,7 @@ namespace DotGram.Snapshots
 
 			S11:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(31);
-					goto Fail;
-				}
-				if (text[p] != '>')
+				if ((uint)p >= (uint)text.Length || text[p] != '>')
 				{
 					expected = ExpectedSet_DotGram(31);
 					goto Fail;
@@ -6734,13 +6625,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
-				{
-					if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-					expected = ExpectedSet_DotGram(30);
-					goto S19;
-				}
-				if (text[p] != 'l')
+				if ((uint)p >= (uint)text.Length || text[p] != 'l')
 				{
 					expected = ExpectedSet_DotGram(30);
 					goto S19;
@@ -6753,7 +6638,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(10);
 					goto S19;
@@ -7446,7 +7331,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_Ci(text, p, "go", true, true, true, ref failure);
 					expected = ExpectedSet_DotGram(37);
@@ -7493,7 +7378,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(38);
 					goto Fail;
@@ -7509,7 +7394,7 @@ namespace DotGram.Snapshots
 
 			S5:
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(38);
 					goto S6;
@@ -7552,8 +7437,8 @@ namespace DotGram.Snapshots
 			var flat0_0End = 0;
 
 			{
-				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, ref failure, out var scanReached);
-				if (scanReached > p && (((uint)scanReached >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > scanReached) && scanReached > failure.Position)
+				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, out var scanReached);
+				if (scanReached > p && ((uint)scanReached >= (uint)text.Length || failure.OutOfInput > scanReached) && scanReached > failure.Position)
 				{
 					failure.Position = scanReached;
 					if (!failure.Quiet)
@@ -7574,7 +7459,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 2 && (failure.Starved = true)))
+				if (text.Length - p < 2)
 				{
 					p = RecognizeRanOut_DotGram_Spaced_Pair(text, p, "on", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(42);
@@ -7591,7 +7476,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
+				if ((uint)p < (uint)text.Length)
 				{
 					c = text[p];
 					if (((c >= 'a' && c <= 'z')))
@@ -7603,8 +7488,8 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, ref failure, out var scanReached);
-				if (scanReached > p && (((uint)scanReached >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > scanReached) && scanReached > failure.Position)
+				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, out var scanReached);
+				if (scanReached > p && ((uint)scanReached >= (uint)text.Length || failure.OutOfInput > scanReached) && scanReached > failure.Position)
 				{
 					failure.Position = scanReached;
 					if (!failure.Quiet)
@@ -7617,7 +7502,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				if ((uint)p >= (uint)text.Length)
 				{
 					expected = ExpectedSet_DotGram(11);
 					goto Fail;
@@ -7636,8 +7521,8 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, ref failure, out var scanReached);
-				if (scanReached > p && (((uint)scanReached >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > scanReached) && scanReached > failure.Position)
+				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, out var scanReached);
+				if (scanReached > p && ((uint)scanReached >= (uint)text.Length || failure.OutOfInput > scanReached) && scanReached > failure.Position)
 				{
 					failure.Position = scanReached;
 					if (!failure.Quiet)
@@ -7658,7 +7543,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if ((text.Length - p < 3 && (failure.Starved = true)))
+				if (text.Length - p < 3)
 				{
 					p = RecognizeRanOut_DotGram_Spaced_Pair(text, p, "off", false, true, true, ref failure);
 					expected = ExpectedSet_DotGram(39);
@@ -7680,7 +7565,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
+				if ((uint)p < (uint)text.Length)
 				{
 					c = text[p];
 					if (((c >= 'a' && c <= 'z')))
@@ -7692,8 +7577,8 @@ namespace DotGram.Snapshots
 			}
 
 			{
-				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, ref failure, out var scanReached);
-				if (scanReached > p && (((uint)scanReached >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > scanReached) && scanReached > failure.Position)
+				p = Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(text, p, out var scanReached);
+				if (scanReached > p && ((uint)scanReached >= (uint)text.Length || failure.OutOfInput > scanReached) && scanReached > failure.Position)
 				{
 					failure.Position = scanReached;
 					if (!failure.Quiet)
@@ -7718,23 +7603,23 @@ namespace DotGram.Snapshots
 			return -1;
 		}
 
-		static int Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int reachedAt)
+		static int Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(global::System.ReadOnlySpan<char> text, int pos, out int reachedAt)
 		{
 			var p = pos;
 			var c = '\0';
 			var furthest = pos;
 
 			L0_turn:
-			if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L1_done;
+			if ((uint)p >= (uint)text.Length) goto L1_done;
 			c = text[p];
 			if (!(c == ' ' || c == '/')) goto L1_done;
 			if (c != ' ') goto L3_or;
 			p += 1;
 			goto L0_turn;
 			L3_or: ;
-			if ((text.Length - p < 2 && (failure.Starved = true)) || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("//")))
+			if (text.Length - p < 2 || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("//")))
 			{
-				if (((uint)p >= (uint)text.Length && (failure.Starved = true)) || text[p] != '/') goto L1_done;
+				if ((uint)p >= (uint)text.Length || text[p] != '/') goto L1_done;
 				var reached = Reach_DotGram_Spaced_Pair(text, p, global::System.MemoryExtensions.AsSpan("//"));
 				if (reached > furthest) furthest = reached;
 				goto L1_done;
@@ -7745,8 +7630,6 @@ namespace DotGram.Snapshots
 			goto L0_turn;
 			L1_done:
 			;
-
-			if (p >= text.Length || furthest >= text.Length) failure.Starved = true;
 
 			reachedAt = furthest;
 			return p;
@@ -8541,7 +8424,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_B(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8563,7 +8446,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_C(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8665,7 +8548,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_E(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8687,7 +8570,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_F(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8709,7 +8592,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Predicted(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8731,7 +8614,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_List(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8775,7 +8658,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Ahead(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8797,7 +8680,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Not(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -8819,7 +8702,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Committed(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -9015,7 +8898,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Ci(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}
@@ -9037,7 +8920,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Spaced_Pair(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}

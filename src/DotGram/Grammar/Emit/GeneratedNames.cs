@@ -102,10 +102,11 @@ static partial class CSharpEmitter
 	/// What a machine's kinds say about the machine (<c>{v}</c> in <see cref="HostKinds"/>): nothing for the
 	/// machine of a published rule, or which of the file's own it is — the one that reads a terminal's value
 	/// again, the seam's — or that it reads buffered input, over bytes or over memory the caller
-	/// holds, or that it reads from a position what a flat method reads whole.
+	/// holds, or that it reads from a position what a flat method reads whole, or the windows of what a
+	/// flat method or the methods read from a string.
 	/// </summary>
 	public static readonly string[] Variants =
-		["", "Value", "Seam", "Buf", "BufBytes", "BufMemory", "BufBytesMemory", "At"];
+		["", "Value", "Seam", "Buf", "BufBytes", "BufMemory", "BufBytesMemory", "At", "Window"];
 
 	/// <summary>What the methods a publication makes over text are called in the generated class.</summary>
 	/// <remarks>

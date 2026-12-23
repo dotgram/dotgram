@@ -241,5 +241,5 @@ public class RecordSiteTests
 
 	/// <summary>The places of the snapshot readers, by kind.</summary>
 	const string ExpectedKinds =
-		"DispatchSite 55, DoorSite 78, EndSite 38, GaveSite 3, LexemeSite 90, NamedSite 3, OverSite 40, PredictedSite 3, RunSite 2, SilentSite 11, TailsSite 2, TerminalSite 329";
+		"DispatchSite 56, DoorSite 82, EndSite 39, GaveSite 3, LexemeSite 92, NamedSite 3, OverSite 40, PredictedSite 3, RunSite 3, SilentSite 11, TailsSite 2, TerminalSite 336";
 }

@@ -197,7 +197,638 @@ namespace DotGram.Snapshots
 			return made!;
 		}
 
-		static int Recognize_DotGram(global::System.ReadOnlySpan<char> text, int pos, int state, int rootRule, bool whole, bool materialize, ref Failure failure, out object? recognized)
+		private ref struct Reader_DotGram
+		{
+			readonly global::System.ReadOnlySpan<char> text;
+			internal Failure failure;
+			readonly Ways_DotGram ways;
+
+			internal Reader_DotGram(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
+			{
+				this.text    = text;
+				this.failure = default;
+				this.ways    = ways;
+			}
+
+			public int Read_Config(int pos)
+			{
+				var s  = ways.Cursor;
+				var lm = ways.Snap();
+				var rb = ways.RefsCount;
+
+				while (true)
+				{
+					var q = ReadBody_Config(pos);
+
+					if (q >= 0)
+						return q;
+
+					ways.Rewind(lm);
+					ways.RefsCount = rb;
+
+					if (ways.Cursor > s && ways.Retry(s))
+						continue;
+
+					return -1;
+				}
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public int ReadBody_Config(int pos)
+			{
+				var p = pos;
+				var c = '\0';
+				var rb = ways.RefsCount;
+				while (true)
+				{
+					var o1 = (uint)p < (uint)text.Length;
+
+					if (o1)
+					{
+						c = text[p];
+						o1 = c == ' ' || (c >= 'a' && c <= 'z');
+					}
+
+					if (!o1 && (failure.Quiet || p < failure.Doors))
+					{
+						break;
+					}
+
+					var s2  = ways.Cursor;
+					var lm2 = ways.Snap();
+					var rr2 = ways.RefsCount;
+					int q0;
+
+					while (true)
+					{
+						q0 = ReadPart0_Config(p, rb);
+
+						if (q0 >= 0)
+							break;
+
+						ways.Rewind(lm2);
+						ways.RefsCount = rr2;
+
+						if (ways.Cursor > s2 && ways.Retry(s2))
+							continue;
+
+						break;
+					}
+
+					if (q0 < 0)
+					{
+
+						break;
+					}
+
+					p = q0;
+				}
+				ways.Begin(0, pos, p);
+				ways.Collect(rb, 1L, false);
+				ways.End(rb);
+				return p;
+			}
+
+			public int ReadPart0_Config(int pos, int refs)
+			{
+				var p = pos;
+				var q0 = Read_trivia(p);
+				if (q0 < 0) return -1;
+				p = q0;
+				var q1 = Read_Entry(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				ways.Push(0, ways.Last, -1);
+				return p;
+			}
+
+			public int Read_trivia(int pos)
+			{
+				var p = pos;
+				var q0 = ReadPart0_trivia(p);
+				if (q0 < 0)
+					return -1;
+				p = q0;
+				return p;
+			}
+
+			public int ReadPart0_trivia(int pos)
+			{
+				var p = pos;
+				var c = '\0';
+				while (true)
+				{
+					if ((uint)p >= (uint)text.Length)
+						break;
+
+					c = text[p];
+
+					if (!(c == ' '))
+						break;
+
+					p++;
+				}
+
+				return p;
+			}
+
+			public int Read_Entry(int pos)
+			{
+				var s  = ways.Cursor;
+				var lm = ways.Snap();
+				var rb = ways.RefsCount;
+
+				while (true)
+				{
+					var q = ReadBody_Entry(pos);
+
+					if (q >= 0)
+						return q;
+
+					ways.Rewind(lm);
+					ways.RefsCount = rb;
+
+					if (ways.Cursor > s && ways.Retry(s))
+						continue;
+
+					return -1;
+				}
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public int ReadBody_Entry(int pos)
+			{
+				var p = pos;
+				var rb = ways.RefsCount;
+				int r0;
+				int a1;
+				int b1;
+				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+				var q0 = Read_Name(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(6), nq0, false);
+				if (q0 < 0) return -1;
+				p = q0;
+				r0 = ways.Last;
+				var q1 = Read_trivia(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				if ((uint)p >= (uint)text.Length || text[p] != '=')
+				{
+					RefusedSet_DotGram(ref failure, p, 5);
+					return -1;
+				}
+				p += 1;
+				var q2 = Read_trivia(p);
+				if (q2 < 0) return -1;
+				p = q2;
+				a1 = p;
+				var q3 = Read_Rest(p);
+				if (q3 < 0) return -1;
+				p = q3;
+				b1 = p;
+				var q4 = Read_trivia(p);
+				if (q4 < 0) return -1;
+				p = q4;
+				var q5 = Read_eol(p);
+				if (q5 < 0) return -1;
+				p = q5;
+				ways.Begin(1, pos, p);
+				ways.Put(r0);
+				ways.Put(a1, b1);
+				ways.End(rb);
+				return p;
+			}
+
+			public int Read_Name(int pos)
+			{
+				var p = pos;
+				var rb = ways.RefsCount;
+				int a0;
+				int b0;
+				a0 = p;
+				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+				var q0 = Read_Word(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(7), nq0, false);
+				if (q0 < 0) return -1;
+				p = q0;
+				b0 = p;
+				ways.Begin(2, pos, p);
+				ways.Put(a0, b0);
+				ways.End(rb);
+				return p;
+			}
+
+			public int Read_Word(int pos)
+			{
+				var p = pos;
+				var c = '\0';
+				var rb = ways.RefsCount;
+				int a0;
+				int b0;
+				a0 = p;
+				var m0 = p;
+				while (true)
+				{
+					if ((uint)p >= (uint)text.Length)
+						break;
+
+					c = text[p];
+
+					if (!(((c >= 'a' && c <= 'z'))))
+						break;
+
+					p++;
+				}
+
+				if (p < m0 + 1)
+				{
+					RefusedSet_DotGram(ref failure, p, 8);
+					return -1;
+				}
+
+				b0 = p;
+				ways.Begin(3, pos, p);
+				ways.Put(a0, b0);
+				ways.End(rb);
+				return p;
+			}
+
+			public int Read_Rest(int pos)
+			{
+				var s  = ways.Cursor;
+				var lm = ways.Snap();
+				var rb = ways.RefsCount;
+
+				while (true)
+				{
+					var q = ReadBody_Rest(pos);
+
+					if (q >= 0)
+						return q;
+
+					ways.Rewind(lm);
+					ways.RefsCount = rb;
+
+					if (ways.Cursor > s && ways.Retry(s))
+						continue;
+
+					return -1;
+				}
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public int ReadBody_Rest(int pos)
+			{
+				var p = pos;
+				var c = '\0';
+				var rb = ways.RefsCount;
+				int a0;
+				int b0;
+				a0 = p;
+				var m0 = p;
+				while (true)
+				{
+					if ((uint)p >= (uint)text.Length)
+						break;
+
+					c = text[p];
+
+					if (!(!(c == '\n' || c == '\r')))
+						break;
+
+					p++;
+
+					if (p == m0 + 1 && ways.Cursor < ways.Count)
+					{
+						p = ways.Places[ways.Cursor * 2];
+						break;
+					}
+				}
+
+				if (p > m0)
+				{
+					var d0 = 0;
+
+					if (ways.Cursor < ways.Count)
+					{
+						d0 = ways.Items[ways.Cursor * 2];
+						ways.Cursor++;
+					}
+					else
+					{
+						ways.Open(0, p - m0, p);
+					}
+
+					p -= d0;
+				}
+				b0 = p;
+				ways.Begin(4, pos, p);
+				ways.Put(a0, b0);
+				ways.End(rb);
+				return p;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public int Read_eol(int pos)
+			{
+				var p = pos;
+				char c;
+				if ((uint)p >= (uint)text.Length)
+				{
+					RefusedSet_DotGram(ref failure, p, 1);
+					return -1;
+				}
+				c = text[p];
+				switch (c)
+				{
+					case '\n':
+						{
+							p += 1;
+							break;
+						}
+					case '\r':
+						{
+							var lm0 = ways.Snap();
+
+							var q0 = ReadPart0_eol(p);
+
+							if (q0 < 0)
+							{
+								ways.Rewind(lm0);
+							}
+							if (q0 < 0)
+							{
+								if ((uint)(p + 1) > (uint)text.Length || text[p] != '\r')
+								{
+									string[]? narrowed1 = ExpectedSet_DotGram(2);
+									if (!failure.Quiet)
+										p = RecognizeSharpen1_DotGram(text, p, ref narrowed1);
+									Refused_DotGram(ref failure, p, narrowed1);
+									return -1;
+								}
+								p += 1;
+								q0 = p;
+							}
+							p = q0;
+							break;
+						}
+					default:
+						RefusedSet_DotGram(ref failure, p, 1);
+						return -1;
+				}
+				return p;
+			}
+
+			public int ReadPart0_eol(int pos)
+			{
+				var p = pos;
+				if ((uint)(p + 2) > (uint)text.Length || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
+				{
+					return -1;
+				}
+				p += 2;
+				return p;
+			}
+
+			public int RecWholeRead_Config(int pos)
+			{
+				var s  = ways.Cursor;
+				var lm = ways.Snap();
+				var rb = ways.RefsCount;
+
+				while (true)
+				{
+					var q = RecWholeReadBody_Config(pos);
+
+					if (q >= 0)
+						return q;
+
+					ways.Rewind(lm);
+					ways.RefsCount = rb;
+
+					if (ways.Cursor > s && ways.Retry(s))
+						continue;
+
+					return -1;
+				}
+			}
+
+			public int RecWholeReadBody_Config(int pos)
+			{
+				var p = pos;
+				var rb = ways.RefsCount;
+				var q0 = Read_trivia(p);
+				if (q0 < 0) return -1;
+				p = q0;
+				var q1 = Read_Config(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				var q2 = Read_trivia(p);
+				if (q2 < 0) return -1;
+				p = q2;
+				if (p != text.Length)
+				{
+					RefusedSet_DotGram(ref failure, p, 20);
+					return -1;
+				}
+				return p;
+			}
+
+		}
+
+		static int RecWhole_DotGram_Config(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out Entry[] value)
+		{
+			var ways = Ways_DotGram.Rent();
+
+			try
+			{
+				var reader = new Reader_DotGram(text, ways);
+
+				reader.failure = failure;
+
+				var end = reader.RecWholeRead_Config(pos);
+
+				failure = reader.failure;
+
+				if (end < 0)
+				{
+					value = default!;
+
+					return end;
+				}
+
+				var values = DirectValues_DotGram.Rent();
+
+				try
+				{
+					MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+					value = values.V0[ways.Last].Value;
+
+					return end;
+				}
+				finally
+				{
+					DirectValues_DotGram.Return(values);
+				}
+
+			}
+			finally
+			{
+				Ways_DotGram.Return(ways);
+			}
+		}
+
+		static void MaterializeDirect_DotGram(Ways_DotGram ways, global::System.ReadOnlySpan<char> text, DirectValues_DotGram values, int root, Ways_DotGram.Snapshot since, int roots = -1, long rootSlots = 0)
+		{
+			var from  = since.LogCount;
+			var first = since.Records;
+
+			if (roots < 0 && ways.AllBuilt > first && ways.AllBuilt <= root)
+			{
+				first = ways.AllBuilt;
+				from  = ways.AllBuiltAt;
+			}
+
+			values.Room(ways.Records, from: first);
+
+			var log   = ways.Log;
+			var live  = values.Live;
+
+			var starts = values.Starts;
+			var listed = 0;
+
+			for (var at = from; at < ways.LogCount; at += log[at])
+				starts[listed++] = at;
+			#if DOTGRAM_COUNTS
+			Ways_DotGram.CountListed += listed;
+			Ways_DotGram.CountWalks++;
+			#endif
+
+			if (roots < 0)
+				live[root] = true;
+			else
+			{
+				for (var at = roots; at < ways.RefsCount; at += 3)
+					if ((rootSlots & (1L << ways.Refs[at])) != 0) live[ways.Refs[at + 1]] = true;
+			}
+
+			for (var back = listed - 1; back >= 0; back--)
+			{
+				var at   = starts[back];
+				var slot = first + back;
+
+				if (!live[slot]) continue;
+
+				var read = at + 4;
+
+				switch (log[at + 1])
+				{
+					case 0:
+					{
+						for (var item = 0; item < log[read]; item++)
+						{
+							live[log[read + 1 + item]] = true;
+						}
+						read += 1 + log[read];
+						break;
+					}
+					case 1:
+					{
+						if (log[read] >= 0) live[log[read]] = true;
+						read++;
+						read += 2;
+						break;
+					}
+					case 2:
+					{
+						read += 2;
+						break;
+					}
+					case 3:
+					{
+						read += 2;
+						break;
+					}
+					case 4:
+					{
+						read += 2;
+						break;
+					}
+				}
+			}
+			var values0 = values.V0;
+			var values1 = values.V1;
+			var values2 = values.V2;
+			var values3 = values.V3;
+
+			for (int at = from, slot = first; at < ways.LogCount; at += log[at], slot++)
+			{
+				if (!live[slot]) continue;
+
+				var start = log[at + 2];
+				var end   = log[at + 3];
+				var read  = at + 4;
+
+				switch (log[at + 1])
+				{
+					case 0:
+					{
+						var count0 = log[read++];
+						var captured0 = (count0 == 0 ? global::System.Array.Empty<Entry>() : new Entry[count0]);
+
+						for (var item = 0; item < count0; item++)
+						{
+							var record0 = log[read++];
+							captured0[item] = values1[record0].Value;
+						}
+
+						values0[slot].Value = New_DotGram_Config(captured0!);
+						break;
+					}
+					case 1:
+					{
+						var record0 = log[read++];
+						var captured0 = values2[record0].Value;
+
+						var from1 = log[read++];
+						var to1   = log[read++];
+						var captured1 = from1 < 0 ? string.Empty : text.Slice(from1, to1 - from1).ToString();
+
+						values1[slot].Value = New_DotGram_Entry(new SourceSpan(start, end - start), captured0!, captured1!);
+						break;
+					}
+					case 2:
+					{
+						var from0 = log[read++];
+						var to0   = log[read++];
+						var captured0 = from0 < 0 ? string.Empty : text.Slice(from0, to0 - from0).ToString();
+
+						values2[slot].Value = New_DotGram_Name(new SourceSpan(start, end - start), captured0!);
+						break;
+					}
+					case 3:
+					{
+						var from0 = log[read++];
+						var to0   = log[read++];
+						var captured0 = from0 < 0 ? string.Empty : text.Slice(from0, to0 - from0).ToString();
+
+						values3[slot].Value = New_DotGram_Word(captured0!);
+						break;
+					}
+					case 4:
+					{
+						var from0 = log[read++];
+						var to0   = log[read++];
+						var captured0 = from0 < 0 ? string.Empty : text.Slice(from0, to0 - from0).ToString();
+
+						values3[slot].Value = New_DotGram_Rest(captured0!);
+						break;
+					}
+				}
+			}
+		}
+
+		static int RecognizeWindow_DotGram(global::System.ReadOnlySpan<char> text, int pos, int state, int rootRule, bool whole, bool materialize, ref Failure failure, out object? recognized)
 		{
 			recognized = null;
 
@@ -239,9 +870,6 @@ namespace DotGram.Snapshots
 					case 25: goto S25;
 					case 26: goto S26;
 					case 27: goto S27;
-					case 28: goto S28;
-					case 34: goto S34;
-					case 35: goto S35;
 					default: expected = null; goto Fail;
 				}
 
@@ -250,12 +878,12 @@ namespace DotGram.Snapshots
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
 						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-						expected = (((uint)p >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > p) ? ExpectedSet_DotGram(0) : RecognizeUnrecorded_DotGram;
+						expected = (((uint)p >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > p) ? ExpectedSet_DotGram(9) : RecognizeUnrecordedWindow_DotGram;
 						goto Return;
 					}
 					if (text[p] != ' ')
 					{
-						expected = (((uint)p >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > p) ? ExpectedSet_DotGram(0) : RecognizeUnrecorded_DotGram;
+						expected = (((uint)p >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > p) ? ExpectedSet_DotGram(9) : RecognizeUnrecordedWindow_DotGram;
 						goto Return;
 					}
 					p += 1;
@@ -292,7 +920,7 @@ namespace DotGram.Snapshots
 				}
 
 				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
+					p = ScanWindow_DotGram_trivia(text, p, ref failure);
 				}
 
 				{
@@ -320,13 +948,13 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						expected = ExpectedSet_DotGram(8);
+						expected = ExpectedSet_DotGram(17);
 						goto S15;
 					}
 					c = text[p];
 					if (!(((c >= 'a' && c <= 'z'))))
 					{
-						expected = ExpectedSet_DotGram(8);
+						expected = ExpectedSet_DotGram(17);
 						goto S15;
 					}
 					p++;
@@ -336,13 +964,13 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						expected = ExpectedSet_DotGram(8);
+						expected = ExpectedSet_DotGram(17);
 						goto S14;
 					}
 					c = text[p];
 					if (!(((c >= 'a' && c <= 'z'))))
 					{
-						expected = ExpectedSet_DotGram(8);
+						expected = ExpectedSet_DotGram(17);
 						goto S14;
 					}
 					p++;
@@ -388,7 +1016,7 @@ namespace DotGram.Snapshots
 
 				S15:
 				{
-					if (p == turn0 && expected != null) expected = ExpectedSet_DotGram(7);
+					if (p == turn0 && expected != null) expected = ExpectedSet_DotGram(16);
 					goto Fail;
 				}
 
@@ -401,26 +1029,26 @@ namespace DotGram.Snapshots
 				}
 
 				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
+					p = ScanWindow_DotGram_trivia(text, p, ref failure);
 				}
 
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
 						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
-						expected = ExpectedSet_DotGram(5);
+						expected = ExpectedSet_DotGram(14);
 						goto Fail;
 					}
 					if (text[p] != '=')
 					{
-						expected = ExpectedSet_DotGram(5);
+						expected = ExpectedSet_DotGram(14);
 						goto Fail;
 					}
 					p += 1;
 				}
 
 				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
+					p = ScanWindow_DotGram_trivia(text, p, ref failure);
 				}
 
 				{
@@ -478,7 +1106,7 @@ namespace DotGram.Snapshots
 				}
 
 				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
+					p = ScanWindow_DotGram_trivia(text, p, ref failure);
 				}
 
 				{
@@ -497,8 +1125,8 @@ namespace DotGram.Snapshots
 						p += 1;
 						goto Return;
 					}
-					expected = ExpectedSet_DotGram(1);
-					p = RecognizeSharpen0_DotGram(text, p, ref expected);
+					expected = ExpectedSet_DotGram(10);
+					p = RecognizeSharpenWindow0_DotGram(text, p, ref expected);
 					if (p >= text.Length) failure.Starved = true;
 					goto Fail;
 				}
@@ -526,73 +1154,8 @@ namespace DotGram.Snapshots
 
 				S27:
 				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
+					p = ScanWindow_DotGram_trivia(text, p, ref failure);
 					goto Return;
-				}
-
-				S28:
-				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
-				}
-
-				{
-					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
-					{
-						c = text[p];
-						if (c == ' ' || (c >= 'a' && c <= 'z')) goto S30;
-					}
-					if (lookahead < 0 && !failure.Quiet && p >= failure.Doors) goto S30;
-					goto S27;
-				}
-
-				S30:
-				{
-					var repeatIndex = entries.Count;
-					entries.Add(new ParserEntry(ParserEntry.Repeat, 0, p, call, atomic, repeat, lookahead, 0));
-					repeat = repeatIndex;
-				}
-
-				S31:
-				{
-					global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
-					var repeating = entries[repeat];
-					global::System.Diagnostics.Debug.Assert(repeating.Kind == ParserEntry.Repeat);
-					{
-						entries.Add(new ParserEntry(ParserEntry.LoopExit, 35, p, call, atomic, repeat, lookahead, 0));
-						entries[repeat] = new ParserEntry(ParserEntry.Repeat, 0, repeating.Position, repeating.CallIndex, repeating.AtomicIndex, repeating.RepeatIndex, repeating.LookaheadIndex, repeating.Value, p);
-					}
-				}
-
-				{
-					p = Scan_DotGram_trivia(text, p, ref failure);
-				}
-
-				{
-					var callIndex = entries.Count;
-					entries.Add(new ParserEntry(ParserEntry.Call, 34, p, call, atomic, repeat, lookahead, 0, 2));
-					call = callIndex;
-					goto S9;
-				}
-
-				S34:
-				{
-					var capturedCall = completedCall;
-					global::System.Diagnostics.Debug.Assert(capturedCall >= 0);
-					global::System.Diagnostics.Debug.Assert(entries[capturedCall].Kind == ParserEntry.Completed && entries[capturedCall].CallIndex == call && entries[capturedCall].RuleIndex == 2 && entries[capturedCall].Value == p);
-					entries.Add(new ParserEntry(ParserEntry.RuleCapture, 0, capturedCall, call, atomic, repeat, lookahead, p));
-					goto S31;
-				}
-
-				S35:
-				{
-					global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
-					var finished = entries[repeat];
-					global::System.Diagnostics.Debug.Assert(finished.Kind == ParserEntry.Repeat);
-					var previousRepeat = finished.RepeatIndex;
-					if (entries.Count == repeat + 1) entries.RemoveAt(repeat);
-					repeat = previousRepeat;
-					lookahead = finished.LookaheadIndex;
-					goto S27;
 				}
 
 				Return:
@@ -616,7 +1179,7 @@ namespace DotGram.Snapshots
 				goto Dispatch;
 
 				Accept:
-				if (whole && p != text.Length) { expected = ExpectedSet_DotGram(9); goto Fail; }
+				if (whole && p != text.Length) { expected = ExpectedSet_DotGram(21); goto Fail; }
 				if (materialize)
 				{
 					if (rootRule >= 0)
@@ -626,7 +1189,7 @@ namespace DotGram.Snapshots
 						var values1 = parser.Materialization1();
 						var values2 = parser.Materialization2();
 						var values3 = parser.Materialization3();
-						Materialize_DotGram(text, parser, entries);
+						MaterializeWindow_DotGram(text, parser, entries);
 						switch (rootRule)
 						{
 							case 1:
@@ -653,8 +1216,8 @@ namespace DotGram.Snapshots
 				return p;
 
 				Fail:
-				if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecorded_DotGram)) goto Unwind;
-				if (expected != null && call >= 0 && entries[call].Value > 0 && (p == entries[call].Position || call > lookahead && lookahead >= 0)) expected = Lexeme_DotGram(entries[call].Value);
+				if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedWindow_DotGram)) goto Unwind;
+				if (expected != null && call >= 0 && entries[call].Value > 0 && (p == entries[call].Position || call > lookahead && lookahead >= 0)) expected = LexemeWindow_DotGram(entries[call].Value);
 				if (lookahead < 0 && p > failure.Position)
 				{
 					failure.Position = p;
@@ -779,7 +1342,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
-		static int Scan_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
+		static int ScanWindow_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			var p = pos;
 
@@ -796,37 +1359,29 @@ namespace DotGram.Snapshots
 			return p;
 		}
 
-		static int RecWhole_DotGram_Config(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out Entry[] value)
+		static int RecWindow_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? recognized;
-			var end = Recognize_DotGram(text, pos, 28, 1, true, true, ref failure, out recognized);
-			value = end < 0 ? default! : (Entry[])recognized!;
-			return end;
-		}
-
-		static int Rec_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
-		{
-			object? recognized;
-			var began = Recognize_DotGram(text, pos, 27, -1, false, true, ref failure, out recognized);
+			var began = RecognizeWindow_DotGram(text, pos, 27, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
 			failure.Began = began;
 
-			var end = Recognize_DotGram(text, began, 3, -1, false, true, ref failure, out recognized);
+			var end = RecognizeWindow_DotGram(text, began, 3, -1, false, true, ref failure, out recognized);
 			return end;
 		}
 
-		static int Rec_DotGram_Entry(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out Entry value)
+		static int RecWindow_DotGram_Entry(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out Entry value)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 27, -1, false, true, ref failure, out recognized);
+			var began = RecognizeWindow_DotGram(text, pos, 27, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
 			failure.Began = began;
 
-			var end = Recognize_DotGram(text, began, 9, 2, false, true, ref failure, out recognized);
+			var end = RecognizeWindow_DotGram(text, began, 9, 2, false, true, ref failure, out recognized);
 			value = end < 0 ? default! : (Entry)recognized!;
 			return end;
 		}
@@ -834,7 +1389,7 @@ namespace DotGram.Snapshots
 		static int WholeTrivia_DotGram_Config(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? ignored;
-			return Recognize_DotGram(text, pos, 27, -1, false, false, ref failure, out ignored);
+			return RecognizeWindow_DotGram(text, pos, 27, -1, false, false, ref failure, out ignored);
 		}
 
 		/// <summary>Reads <c>Config</c> from a reader, a part at a time.</summary>
@@ -886,7 +1441,7 @@ namespace DotGram.Snapshots
 					while (true)
 					{
 						seamFailure0 = new Failure { Origin = window.Offset };
-						seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+						seamEnd0     = RecWindow_DotGram_trivia(window.Span(), start, ref seamFailure0);
 
 						if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
 						{
@@ -909,7 +1464,7 @@ namespace DotGram.Snapshots
 					while (true)
 					{
 						failure0 = new Failure { Origin = window.Offset };
-						end0     = Rec_DotGram_Entry(window.Span(), start, ref failure0, out value0);
+						end0     = RecWindow_DotGram_Entry(window.Span(), start, ref failure0, out value0);
 
 						if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
 						{
@@ -1016,7 +1571,7 @@ namespace DotGram.Snapshots
 					while (true)
 					{
 						seamFailure0 = new Failure { Origin = window.Offset };
-						seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+						seamEnd0     = RecWindow_DotGram_trivia(window.Span(), start, ref seamFailure0);
 
 						if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
 						{
@@ -1039,7 +1594,7 @@ namespace DotGram.Snapshots
 					while (true)
 					{
 						failure0 = new Failure { Origin = window.Offset };
-						end0     = Rec_DotGram_Entry(window.Span(), start, ref failure0, out value0);
+						end0     = RecWindow_DotGram_Entry(window.Span(), start, ref failure0, out value0);
 
 						if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
 						{
@@ -1161,7 +1716,41 @@ namespace DotGram.Snapshots
 			return p;
 		}
 
-		static void Materialize_DotGram(global::System.ReadOnlySpan<char> text, Parser_DotGram parser, ParserArena_DotGram entries)
+		static int RecognizeSharpen1_DotGram(global::System.ReadOnlySpan<char> text, int p, ref string[]? expected)
+		{
+			if ((uint)p < (uint)text.Length && text[p] == '\r')
+			{
+				p += 1;
+				if ((uint)p < (uint)text.Length && text[p] == '\n')
+				{
+					p += 1;
+					expected = ExpectedSet_DotGram(3);
+				}
+			}
+			return p;
+		}
+
+		static int RecognizeSharpenWindow0_DotGram(global::System.ReadOnlySpan<char> text, int p, ref string[]? expected)
+		{
+			if ((uint)p < (uint)text.Length && text[p] == '\r')
+			{
+				p += 1;
+				expected = ExpectedSet_DotGram(11);
+				if ((uint)p < (uint)text.Length && text[p] == '\n')
+				{
+					p += 1;
+					expected = ExpectedSet_DotGram(12);
+				}
+			}
+			else if ((uint)p < (uint)text.Length && text[p] == '\n')
+			{
+				p += 1;
+				expected = ExpectedSet_DotGram(13);
+			}
+			return p;
+		}
+
+		static void MaterializeWindow_DotGram(global::System.ReadOnlySpan<char> text, Parser_DotGram parser, ParserArena_DotGram entries)
 		{
 			var values = parser.Materialization(entries.Count);
 			var values0 = parser.Materialization0();
@@ -1360,14 +1949,14 @@ namespace DotGram.Snapshots
 			}
 		}
 
-		static readonly string[] RecognizeUnrecorded_DotGram = new string[0];
+		static readonly string[] RecognizeUnrecordedWindow_DotGram = new string[0];
 
-			static string[] Lexeme_DotGram(int which)
+			static string[] LexemeWindow_DotGram(int which)
 			{
 				switch (which)
 				{
-					case 1: return ExpectedSet_DotGram(6);
-					default: return ExpectedSet_DotGram(6);
+					case 1: return ExpectedSet_DotGram(15);
+					default: return ExpectedSet_DotGram(15);
 				}
 			}
 
@@ -1735,6 +2324,14 @@ namespace DotGram.Snapshots
 
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 
+			// Nothing assigns this here: no reading of this grammar holds a lookahead.
+			// A field nothing assigns is CS0649 in somebody else's build, which for one
+			// that treats warnings as errors is a broken compilation of a file they did
+			// not write.
+			#pragma warning disable 0649
+			public int Looking;
+			#pragma warning restore 0649
+
 			public bool Quiet;
 
 			public bool Unasked;
@@ -1768,6 +2365,8 @@ namespace DotGram.Snapshots
 			internal bool Counted;
 
 			internal global::System.Collections.Generic.Dictionary<string[], int>? Held;
+
+			internal int Worded;
 		}
 
 		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1787,6 +2386,7 @@ namespace DotGram.Snapshots
 			var held = list.Held ??= new global::System.Collections.Generic.Dictionary<string[], int>();
 
 			held.Clear();
+			list.Worded = 0;
 			list.Counted = true;
 
 			foreach (var one in list)
@@ -1807,6 +2407,9 @@ namespace DotGram.Snapshots
 				held.Remove(set);
 			else
 				held[set] = times;
+
+			if (Spoke_DotGram(set))
+				list.Worded += by;
 		}
 
 		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1838,6 +2441,36 @@ namespace DotGram.Snapshots
 				Tally_DotGram(list, list[at], -1);
 
 			more.RemoveAt(at);
+		}
+
+		private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
+		{
+			if (more is TieList_DotGram { Counted: true } list)
+				for (var at = from; at < list.Count; at++)
+					Tally_DotGram(list, list[at], -1);
+
+			more.RemoveRange(from, more.Count - from);
+		}
+
+		private static void Untie_DotGram(global::System.Collections.Generic.List<string[]> more, string[] set)
+		{
+			if (Counting_DotGram(more) && !((TieList_DotGram)more).Held!.ContainsKey(set))
+				return;
+
+			var at = more.IndexOf(set);
+
+			if (at >= 0)
+				Removed_DotGram(more, at);
+		}
+
+		static bool Spoke_DotGram(string[]? expected)
+		{
+			if (expected != null)
+				foreach (var one in expected)
+					if (one.Length > 0 && one[0] == '\u0000')
+						return true;
+
+			return false;
 		}
 
 		private static void Tie_DotGram(ref Failure failure, string[] expected)
@@ -2269,6 +2902,699 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		sealed class Ways_DotGram
+		{
+			internal int[] Items = new int[32];
+
+			internal int Count;
+
+			internal int Cursor;
+
+			internal int[] Log = new int[64];
+
+			internal int LogCount;
+
+			internal int Records;
+
+			internal int Last = -1;
+
+			internal int Built;
+
+			internal int AllBuilt;
+
+			internal int AllBuiltAt;
+
+			internal struct Snapshot
+			{
+				internal int LogCount;
+				internal int Records;
+
+				internal int Last;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal Snapshot Snap()
+			{
+				Snapshot mark;
+
+				mark.LogCount = LogCount;
+				mark.Records  = Records;
+				mark.Last     = Last;
+
+				return mark;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void Rewind(Snapshot mark)
+			{
+				LogCount = mark.LogCount;
+				Records  = mark.Records;
+				Last     = mark.Last;
+			}
+
+
+
+
+			#if DOTGRAM_COUNTS
+
+			// Initialised, not merely declared: a grammar whose walk never reaches one of these — no
+			// marks, or nothing that materialises at all — leaves it unassigned, and CS0649 is an ERROR
+			// where a consumer treats warnings as errors (DotGram.Compatibility does, on purpose).
+			internal static long CountWalks = 0;
+
+			internal static long CountListed = 0;
+
+			internal static long CountMarkSteps = 0;
+
+			internal static long RetrySteps = 0;
+
+			#endif
+			internal int[] Refs = new int[48];
+
+			internal int RefsCount;
+
+			internal int Opened;
+			int _number;
+
+			[global::System.ThreadStatic]
+			static Ways_DotGram? _spare;
+
+			[global::System.ThreadStatic]
+			static Ways_DotGram?[]? _deeper;
+
+			[global::System.ThreadStatic]
+			static int _deeperCount;
+
+			[global::System.ThreadStatic]
+			static Ways_DotGram? _large;
+
+			[global::System.ThreadStatic]
+			static int _largeIdle;
+
+			[global::System.ThreadStatic]
+			static global::System.WeakReference<Ways_DotGram>? _largeLetGo;
+
+			[global::System.ThreadStatic]
+			static int _spareIdle;
+
+			[global::System.ThreadStatic]
+			static global::System.WeakReference<Ways_DotGram>? _spareLetGo;
+
+			const int LargeIdle = 8;
+
+			const int SpareIdle = 8;
+
+			internal static Ways_DotGram Rent()
+			{
+				var spare = _spare;
+
+				if (spare != null)
+					_spare = null;
+				else if (_deeperCount > 0)
+				{
+					spare = _deeper![--_deeperCount]!;
+					_deeper![_deeperCount] = null;
+				}
+				else if (_large != null)
+				{
+					spare = _large;
+					_large = null;
+				}
+				else if (_largeLetGo != null && _largeLetGo.TryGetTarget(out var letGo))
+				{
+					spare = letGo;
+					_largeLetGo.SetTarget(null!);
+				}
+				else if (_spareLetGo != null && _spareLetGo.TryGetTarget(out var letGoSpare))
+				{
+					spare = letGoSpare;
+					_spareLetGo.SetTarget(null!);
+				}
+				else
+					return new Ways_DotGram();
+				spare.Count = 0;
+				spare.Cursor = 0;
+				spare.LogCount  = 0;
+				spare.Records   = 0;
+				spare.RefsCount = 0;
+				spare.Last      = -1;
+				spare.Built     = 0;
+				spare.AllBuilt  = 0;
+				spare.AllBuiltAt = 0;
+
+				return spare;
+			}
+
+			internal static void Return(Ways_DotGram ways)
+			{
+				// Bound retained capacity, including an earlier parse's high-water size. Past it
+				// the tape is not thrown away — that was a cliff rather than a bound: one entry
+				// over and the next parse of a document that size grew everything again from
+				// nothing, which cost twenty times the memory of a document a third smaller.
+				// It goes to a slot of its own instead, held while the work keeps wanting it
+				// (Return, LargeIdle) and let go of by the collector afterwards. Handing it to
+				// ArrayPool<T>.Shared instead was considered and is not the same thing: that
+				// pool's largest kept array is 2^20 elements, the very number this bound is
+				// written in, so it would decline exactly these arrays and "pool it" would mean
+				// "drop it" in more words.
+				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length > 1048576)
+				{
+					if (_large != null && !ReferenceEquals(_large, ways))
+						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(_large)).SetTarget(_large);
+
+					// The same question the ordinary slot asks below: is the room far larger than the
+					// use. The bound decides which slot holds the tape, not whether to keep it.
+					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length
+						> 4L * (ways.Count * 4L + ways.LogCount + ways.RefsCount)))
+						_largeIdle = 0;
+					else if (++_largeIdle >= LargeIdle)
+					{
+						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
+						_large = null;
+						_largeIdle = 0;
+
+						return;
+					}
+
+					_large = ways;
+
+					return;
+				}
+
+				// The ordinary slot lets go by the rule the parked one uses, counted where a parse
+				// ENDS and against what it used. Room and use are the two sums already written above:
+				// every array here is indexed by the same thing, so the bound's capacities and the
+				// release's counts are the same quantity twice. Four times and not twice because a
+				// table grows to at least double: one doubling is the slack a steady workload leaves,
+				// and two is a workload that has shrunk.
+				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length
+					> 4L * (ways.Count * 4L + ways.LogCount + ways.RefsCount)))
+					_spareIdle = 0;
+				else if (++_spareIdle >= SpareIdle)
+				{
+					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
+					_spareIdle = 0;
+
+					return;
+				}
+
+				if (_spare == null)
+					_spare = ways;
+				else if (_deeperCount < 3)
+					(_deeper ??= new Ways_DotGram?[3])[_deeperCount++] = ways;
+			}
+
+			internal int Open(int last) => Open(0, last);
+
+			internal int Open(int at, int last)
+			{
+				if (Count * 2 + 2 > Items.Length)
+					global::System.Array.Resize(ref Items, Items.Length * 2);
+
+				Items[Count * 2]     = at;
+				Items[Count * 2 + 1] = last;
+				Count++;
+				Cursor = Count;
+
+				return Count - 1;
+			}
+
+			internal bool Retry(int segment)
+			{
+				var way = Cursor - 1;
+
+				while (way >= segment)
+				{
+					#if DOTGRAM_COUNTS
+					RetrySteps++;
+					#endif
+
+					var last = Items[way * 2 + 1];
+
+					// A stretch a retry found spent ends here, and is stepped over whole. Asked before the
+					// seals' pointer, which never reaches further: a retry that walks on past a sealed
+					// stretch writes the further reach, and a seal that ends at a retry's pointer moves it on.
+					if (last < 0)
+					{
+						way = -last - 2;
+
+						continue;
+					}
+
+					if (Items[way * 2] < last)
+					{
+						Items[way * 2]++;
+						Count  = way + 1;
+						Cursor = segment;
+
+						return true;
+					}
+
+					way--;
+				}
+
+				// Every way past this one up to the cursor is spent. One way alone needs no pointer.
+				if (way + 2 < Cursor)
+					Items[Cursor * 2 - 1] = -way - 2;
+
+				return false;
+			}
+
+			internal void Next(int way, int value)
+			{
+				Items[way * 2] = value;
+				Count  = way + 1;
+				Cursor = way + 1;
+			}
+
+			internal void Next(int way, int value, int last)
+			{
+				Items[way * 2]     = value;
+				Items[way * 2 + 1] = last;
+				Count  = way + 1;
+				Cursor = way + 1;
+			}
+
+			internal void Seal(int segment)
+			{
+				for (var way = segment; way < Cursor; way++)
+					Items[way * 2 + 1] = Items[way * 2];
+			}
+
+			internal int[] Places = new int[32];
+
+			internal int Open(int at, int last, int place)
+			{
+				var way = Open(at, last);
+
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2] = place;
+
+				return way;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void Begin(int arm)
+			{
+				if (LogCount + 2 > Log.Length)
+					global::System.Array.Resize(ref Log, Log.Length * 2 + 2);
+
+				Opened = LogCount;
+				_number = Records++;
+				Log[LogCount++] = 0;
+				Log[LogCount++] = arm;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void Begin(int arm, int start, int end)
+			{
+				if (LogCount + 4 > Log.Length)
+					global::System.Array.Resize(ref Log, Log.Length * 2 + 4);
+
+				Opened = LogCount;
+				_number = Records++;
+				Log[LogCount++] = 0;
+				Log[LogCount++] = arm;
+				Log[LogCount++] = start;
+				Log[LogCount++] = end;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void Put(int value)
+			{
+				if (LogCount + 1 > Log.Length)
+					global::System.Array.Resize(ref Log, Log.Length * 2 + 1);
+
+				Log[LogCount++] = value;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void Put(int a, int b)
+			{
+				if (LogCount + 2 > Log.Length)
+					global::System.Array.Resize(ref Log, Log.Length * 2 + 2);
+
+				Log[LogCount++] = a;
+				Log[LogCount++] = b;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void End(int refs)
+			{
+				Log[Opened] = LogCount - Opened;
+				Last         = _number;
+				RefsCount    = refs;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			internal void EndAt(int refs)
+			{
+				Log[Opened] = LogCount - Opened;
+				Last         = Opened;
+				RefsCount    = refs;
+			}
+
+			internal void Mark(int kind, int site, int at)
+			{
+				if (LogCount + 5 > Log.Length)
+					global::System.Array.Resize(ref Log, Log.Length * 2 + 5);
+
+				Records++;
+
+				Log[LogCount++] = 5;
+				Log[LogCount++] = kind;
+				Log[LogCount++] = site;
+				Log[LogCount++] = at;
+				Log[LogCount++] = at;
+			}
+
+			internal void Push(int slot, int a, int b)
+			{
+				if (RefsCount + 3 > Refs.Length)
+					global::System.Array.Resize(ref Refs, Refs.Length * 2 + 3);
+
+				Refs[RefsCount++] = slot;
+				Refs[RefsCount++] = a;
+				Refs[RefsCount++] = b;
+			}
+
+			internal void Collect(int from, long slots, bool pairs)
+			{
+				var count = 0;
+
+				for (var at = from; at < RefsCount; at += 3)
+					if ((slots & (1L << Refs[at])) != 0)
+						count++;
+
+				Put(count);
+
+				for (var at = from; at < RefsCount; at += 3)
+					if ((slots & (1L << Refs[at])) != 0)
+					{
+						if (pairs)
+							Put(Refs[at + 1], Refs[at + 2]);
+						else
+							Put(Refs[at + 1]);
+					}
+			}
+		}
+
+		static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
+		{
+			if (failure.Looking > 0)
+				return;
+
+			if (at > failure.Position)
+			{
+				failure.Position     = at;
+				failure.Expected     = expected;
+				failure.ExpectedMore?.Clear();
+			}
+			else if (at == failure.Position && expected != null && !ReferenceEquals(expected, failure.Expected))
+			{
+				// The same set said twice is one thing wanted, not two. A rule refused at the
+				// furthest position by several of its alternatives says the same set from
+				// each, and a message listing it once is the message; a list holding it
+				// several times is a list that grew on a parse that went on to succeed.
+				var more = failure.ExpectedMore;
+
+				if (more != null && more.Count > 0 && ReferenceEquals(more[more.Count - 1], expected))
+					return;
+
+				Tie_DotGram(ref failure, expected);
+			}
+		}
+
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static void Refused_DotGram(ref Failure failure, int at, string[]? expected)
+		{
+			if (!failure.Quiet)
+				Refuse_DotGram(ref failure, at, expected);
+			else if (failure.Looking == 0 && at > failure.Position)
+				failure.Position = at;
+		}
+
+		static void Refuse_DotGram_Over(ref Failure failure, int at, string[] expected, string[] covered, int stood)
+		{
+			if (failure.Looking > 0)
+				return;
+
+			if (at == failure.Position && !Spoke_DotGram(failure.Expected) && !Spoke_DotGram(failure.ExpectedMore))
+			{
+				if (stood < 0)
+				{
+					failure.Expected = expected;
+					failure.ExpectedMore?.Clear();
+
+					return;
+				}
+
+				var more = failure.ExpectedMore;
+
+				if (more != null && more.Count > stood)
+					Untied_DotGram(more, stood);
+			}
+
+			if (at == failure.Position)
+			{
+				if (ReferenceEquals(failure.Expected, covered))
+					failure.Expected = expected;
+
+				var tied = failure.ExpectedMore;
+
+				if (tied != null)
+					Untie_DotGram(tied, covered);
+			}
+
+			Refuse_DotGram(ref failure, at, expected);
+		}
+
+		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood, bool words)
+		{
+			if (failure.Looking > 0 || at != failure.Position)
+				return;
+
+			var more = failure.ExpectedMore;
+
+			if (words)
+			{
+				if (stood < 0 && Spoke_DotGram(failure.Expected))
+					return;
+
+				if (more != null)
+					for (var own = stood < 0 ? 0 : stood; own < more.Count; own++)
+						if (Spoke_DotGram(more[own]))
+							return;
+			}
+
+			// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
+			if (stood < 0)
+			{
+				if (failure.Expected == null && (more == null || more.Count == 0))
+					return;
+
+					failure.Expected = expected;
+				more?.Clear();
+
+				return;
+			}
+
+			if (more == null || more.Count <= stood)
+				return;
+
+			Untied_DotGram(more, stood);
+			Refuse_DotGram(ref failure, at, expected);
+		}
+
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static int TiedHere_DotGram(ref Failure failure)
+		{
+			return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+		}
+
+		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
+		{
+			if (tied == null)
+				return false;
+
+			if (Counting_DotGram(tied))
+				return ((TieList_DotGram)tied).Worded > 0;
+
+			foreach (var one in tied)
+				if (Spoke_DotGram(one))
+					return true;
+
+			return false;
+		}
+
+		sealed class DirectValues_DotGram
+		{
+			internal Held_DotGram<Entry[]>[] V0 = new Held_DotGram<Entry[]>[16];
+			internal Held_DotGram<Entry>[] V1 = new Held_DotGram<Entry>[16];
+			internal Held_DotGram<Place>[] V2 = new Held_DotGram<Place>[16];
+			internal Held_DotGram<string>[] V3 = new Held_DotGram<string>[16];
+			internal bool[] Live   = new bool[16];
+			internal int[]  Starts = new int[16];
+			internal bool[] Built  = new bool[16];
+			int _used;
+
+			[global::System.ThreadStatic]
+			static DirectValues_DotGram? _spare;
+
+			[global::System.ThreadStatic]
+			static DirectValues_DotGram?[]? _deeper;
+
+			[global::System.ThreadStatic]
+			static int _deeperCount;
+
+			[global::System.ThreadStatic]
+			static DirectValues_DotGram? _large;
+
+			[global::System.ThreadStatic]
+			static int _largeIdle;
+
+			[global::System.ThreadStatic]
+			static global::System.WeakReference<DirectValues_DotGram>? _largeLetGo;
+
+			[global::System.ThreadStatic]
+			static int _spareIdle;
+
+			[global::System.ThreadStatic]
+			static global::System.WeakReference<DirectValues_DotGram>? _spareLetGo;
+
+			const int LargeIdle = 8;
+
+			const int SpareIdle = 8;
+
+			internal static DirectValues_DotGram Rent()
+			{
+				var spare = _spare;
+
+				if (spare != null)
+					_spare = null;
+				else if (_deeperCount > 0)
+				{
+					spare = _deeper![--_deeperCount]!;
+					_deeper![_deeperCount] = null;
+				}
+				else if (_large != null)
+				{
+					spare = _large;
+					_large = null;
+				}
+				else if (_largeLetGo != null && _largeLetGo.TryGetTarget(out var letGo))
+				{
+					spare = letGo;
+					_largeLetGo.SetTarget(null!);
+				}
+				else if (_spareLetGo != null && _spareLetGo.TryGetTarget(out var letGoSpare))
+				{
+					spare = letGoSpare;
+					_spareLetGo.SetTarget(null!);
+				}
+				else
+					return new DirectValues_DotGram();
+
+				return spare;
+			}
+
+			internal static void Return(DirectValues_DotGram values)
+			{
+				var rows = values._used;
+
+				global::System.Array.Clear(values.V0, 0, global::System.Math.Min(values._used, values.V0.Length));
+				global::System.Array.Clear(values.V1, 0, global::System.Math.Min(values._used, values.V1.Length));
+				global::System.Array.Clear(values.V2, 0, global::System.Math.Min(values._used, values.V2.Length));
+				global::System.Array.Clear(values.V3, 0, global::System.Math.Min(values._used, values.V3.Length));
+				global::System.Array.Clear(values.Built, 0, global::System.Math.Min(values._used, values.Built.Length));
+				values._used = 0;
+
+				// Past the bound the store is not thrown away - that was a cliff
+				// and not a bound - it is kept while the work keeps wanting it, and handed
+				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
+				// first, above: what is kept is the room, never what was built in it.
+				if (0L + values.V0.Length + values.V1.Length + values.V2.Length + values.V3.Length + values.Live.Length + values.Starts.Length + values.Built.Length > 1048576)
+				{
+					// The same question the ordinary slot asks below: is the room far larger than
+					// the use. The bound decides WHICH slot holds the store; it does not decide
+					// whether to keep it. This read the parse's use against the BOUND until
+					// 2026-09-21, and for a dense store the two are not the same quantity: the
+					// room counts three hundred value tables and the use counted only records, so
+					// a parse that had just filled a seventeen-megabyte store read as idle and the
+					// eighth STEADY parse of the same document threw the store away and rebuilt it.
+					if (!(values.Live.Length > 4L * rows))
+						_largeIdle = 0;
+					else if (++_largeIdle >= LargeIdle)
+					{
+						(_largeLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(values)).SetTarget(values);
+						_large = null;
+						_largeIdle = 0;
+
+						return;
+					}
+
+					if (_large != null && !ReferenceEquals(_large, values))
+						(_largeLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(_large)).SetTarget(_large);
+
+					_large = values;
+
+					return;
+				}
+
+				// The ordinary slot lets go by the same rule as the parked one: counted where a
+				// parse ENDS, against what that parse USED. At the rental it could not arrive,
+				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
+				// wants the room straight back still gets it, while one that does not has stopped
+				// holding it against everybody else.
+				if (!(values.Live.Length > 4L * rows))
+					_spareIdle = 0;
+				else if (++_spareIdle >= SpareIdle)
+				{
+					(_spareLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(values)).SetTarget(values);
+					_spareIdle = 0;
+
+					return;
+				}
+
+				if (_spare == null)
+					_spare = values;
+				else if (_deeperCount < 3)
+					(_deeper ??= new DirectValues_DotGram?[3])[_deeperCount++] = values;
+			}
+
+			internal void Room(int count, bool live = true, int from = 0)
+			{
+				if (count > _used) _used = count;
+				if (Live.Length < count)
+				{
+					Live   = new bool[global::System.Math.Max(count, Live.Length * 2)];
+					Starts = new int[Live.Length];
+					var built = new bool[Live.Length];
+					global::System.Array.Copy(Built, built, Built.Length);
+					Built  = built;
+				}
+				else if (live && count > from)
+					global::System.Array.Clear(Live, from, count - from);
+				if (V0.Length < count)
+					global::System.Array.Resize(ref V0, global::System.Math.Max(count, V0.Length * 2));
+				if (V1.Length < count)
+					global::System.Array.Resize(ref V1, global::System.Math.Max(count, V1.Length * 2));
+				if (V2.Length < count)
+					global::System.Array.Resize(ref V2, global::System.Math.Max(count, V2.Length * 2));
+				if (V3.Length < count)
+					global::System.Array.Resize(ref V3, global::System.Math.Max(count, V3.Length * 2));
+			}
+		}
+
+		#pragma warning disable CS0649 // a table nothing writes still declares the field
+		struct Held_DotGram<T>
+		{
+			internal T Value;
+		}
+		#pragma warning restore CS0649
+
 		private sealed class Parser_DotGram
 		{
 			internal readonly ParserArena_DotGram Entries = new ParserArena_DotGram();
@@ -2604,6 +3930,14 @@ namespace DotGram.Snapshots
 				(_deeperParsers ??= new Parser_DotGram?[3])[_deeperParserCount++] = parser;
 		}
 
+		// A refusal of a numbered set: the set is built only where the refusal records it, so that a
+		// parse that succeeds, which records next to nothing, never decodes a set.
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static void RefusedSet_DotGram(ref Failure failure, int at, int id)
+		{
+			Refused_DotGram(ref failure, at, failure.Quiet || failure.Looking > 0 || at < failure.Position ? null : ExpectedSet_DotGram(id));
+		}
+
 		// The sets a refusal names, by number: built the first time a refusal asks for one, never in the
 		// type's initializer, and then the same array for as long as the process lives, because refusals
 		// tell sets apart by reference.
@@ -2628,8 +3962,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACGJLNPRTVBADBCDCBDBBBCBEBFBGBHBI";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[10], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACGJLNPRTVX\u005C\u005FaAaCaEaGaI@@aKaMBADBCDCBDBBBCBEBFBGBHBADBCDCBDBBBCBEBFBGBHBIBI";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[22], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"' '",
@@ -2648,7 +3982,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[10];
+				starts = new int[22];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

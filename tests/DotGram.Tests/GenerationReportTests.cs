@@ -182,6 +182,27 @@ public sealed class GenerationReportTests
 		Assert.Contains(details, detail => detail.Contains("DotGram: Parser.Alternate,", StringComparison.Ordinal) && detail.Contains("Carrier=Deferred", StringComparison.Ordinal));
 	}
 
+	/// <summary>
+	/// A machine the engine reads is named in the full report with why the cheaper readings were not
+	/// taken, beside a machine of the same grammar read by methods, which says nothing of it; and one
+	/// read by methods is not named.
+	/// </summary>
+	[Fact]
+	public void The_full_report_names_each_machine_on_the_engine_and_why()
+	{
+		const string Sheet = "[DotGram.Gram(\"Row : @string = t: ['a'..'z']+ & eol => @(t)\\n" +
+			"Rows : @string[] = r: Row* => @(r)\\n" +
+			"Bad : @string[] = rows: Row* recover eol => @(parserInput.Length.ToString()) => @(rows)\\n" +
+			"parse Rows as ReadRows : @string[]\\n" +
+			"parse Bad as ReadBad : @string[]\")] public partial class Parser;";
+
+		var detail = Detail(Run(Sheet, "full"));
+
+		Assert.Contains("engine ReadBad [whole]: a rule it reaches recovers; and 'Bad' cannot be read by methods because it recovers from a bad element", detail, StringComparison.Ordinal);
+		Assert.DoesNotContain("engine ReadRows", detail, StringComparison.Ordinal);
+		Assert.DoesNotContain("engine", Detail(Run(Source, "full")), StringComparison.Ordinal);
+	}
+
 	static string Report(GeneratorDriverRunResult run)
 	{
 		return run.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".DotGramReport.g.cs", StringComparison.Ordinal)).ToString();
