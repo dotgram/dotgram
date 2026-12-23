@@ -791,9 +791,16 @@ static class Determinism
 	/// has, under the continuation each part is followed by — so the walk is a list of questions
 	/// still open, any one of which answering no answers the whole. Held on a stack of its own
 	/// rather than as a C# frame per rule and per node: a chain of calls is as long as the
-	/// grammar makes it. The questions are asked in the order the recursion asked them, and the
-	/// path of rules the walk is inside (<see cref="Asked"/>) is put down and taken up at the same
-	/// points, so what is assumed of a rule met again on the way down is what it was.
+	/// grammar makes it.
+	/// </para>
+	/// <para>
+	/// A rule is asked once a continuation in a walk (<see cref="Asked"/>), not once a path to
+	/// it. What a rule's question goes on to ask depends on the rule and its continuation alone,
+	/// so a second asking of it asks nothing the first did not, and the walk's one answer is
+	/// the same either way. Asked once a path, a tower of left-recursive rules — each a loop
+	/// that reads the rule below once in front of the loop and once inside it — asked the rule
+	/// below twice from every level, which is two to the depth for every rule of the tower: the
+	/// generator took minutes at twelve levels and did not finish at sixteen.
 	/// </para>
 	/// </remarks>
 	static bool Of(
@@ -813,12 +820,6 @@ static class Determinism
 
 			switch (question.Kind)
 			{
-				// Out of a rule: taken off the path, as the recursion did on its way back up.
-				case QuestionKind.Leave:
-					asked[question.Rule!].RemoveAt(asked[question.Rule!].Count - 1);
-
-					continue;
-
 				// Everything under a rule outside every cycle answered yes, which is its answer
 				// wherever it is called from (ContinuationCache.Determinate).
 				case QuestionKind.Settled:
@@ -940,8 +941,6 @@ static class Determinism
 					if (Entered(rule, question.Following))
 						break;
 
-					open.Push(new Question(QuestionKind.Leave, null, question.Following, Rule: rule));
-
 					if (kept)
 						open.Push(new Question(QuestionKind.Settled, null, question.Following, Key: key));
 
@@ -971,11 +970,16 @@ static class Determinism
 
 		// Whether a call is to something determinate, guarded against calling round.
 		//
-		// Met again on the way down, followed by the same thing: the question is the one already
-		// being answered, so it is assumed answered yes and the walk goes on. If the rest agrees
-		// the assumption held; if anything says no this says no with it, and the assumption goes
-		// with the path that made it. Assuming yes and checking is how "never more than one" is
-		// proved of a cycle at all.
+		// Met again, followed by the same thing: the question is one already asked in this walk,
+		// so it is assumed answered yes and the walk goes on. If the rest agrees the assumption
+		// held; if anything says no the walk says no, and the assumption goes with it. Assuming
+		// yes and checking is how "never more than one" is proved of a cycle at all. Met again on
+		// the way down, the question is the one being answered. Met again after it was answered,
+		// it is the same question again: what it asks below depends on the rule and the
+		// continuation alone, and every one of those was asked the first time, or is still on
+		// the stack to be asked. Taken off at the way back up, as it once was, the pair is
+		// walked again from every caller, and a tower of rules that each read the one below
+		// twice is walked two to its depth times.
 		//
 		// Followed by something else, it is a different question about the same rule, and it is
 		// asked. It used to be refused instead, and that refusal is what a real grammar runs
@@ -983,13 +987,12 @@ static class Determinism
 		// a continuation of their own — `Reference`, `TypeArgs`, `Type`, `Reference` — so the one
 		// question that mattered was the one being declined.
 		//
-		// It terminates for the reason the same-question case does: a pair is put on the path
-		// before it is walked and taken off after, so no pair is entered twice on one path, and
-		// there are finitely many — a continuation is a union of the grammar's own first sets
-		// and there are finitely many of those.
+		// It terminates because no pair is entered twice in a walk and there are finitely many —
+		// a continuation is a union of the grammar's own first sets and there are finitely many
+		// of those.
 		//
-		// True where the question is already being answered; otherwise the pair goes on the path,
-		// and the Leave the caller pushes takes it off.
+		// True where the question is already asked; otherwise the pair is kept, for the rest of
+		// the walk.
 		bool Entered(RuleSymbol rule, FollowSets.Continuation after)
 		{
 			if (asked.TryGetValue(rule, out var already))
@@ -1021,9 +1024,6 @@ static class Determinism
 		/// <summary>The part at <see cref="Question.At"/> answered yes; the one before it is next.</summary>
 		Passed,
 
-		/// <summary>The walk is out of <see cref="Question.Rule"/>.</summary>
-		Leave,
-
 		/// <summary>Everything under a rule outside every cycle answered yes, kept under <see cref="Question.Key"/>.</summary>
 		Settled,
 	}
@@ -1035,7 +1035,6 @@ static class Determinism
 		FollowSets.Continuation Following,
 		IReadOnlyList<Node>? Parts = null,
 		int At = 0,
-		RuleSymbol? Rule = null,
 		ContinuationCache.Key Key = default);
 
 	/// <summary>Whether one character tells every alternative from every other.</summary>
@@ -1078,12 +1077,12 @@ static class Determinism
 		return true;
 	}
 
-	/// <summary>Which rules the walk is inside, and under what continuations.</summary>
+	/// <summary>Which rules the walk has asked, and under what continuations.</summary>
 	/// <remarks>
-	/// The path down rather than everything met on the way: a rule is taken off again on the
-	/// way out, so meeting it twice in two places is not mistaken for recursion. More than one
-	/// continuation per rule, because a rule reached again under a different one is a
-	/// different question and gets asked.
+	/// Everything met on the way, and not only the path down: a rule met again under a
+	/// continuation it was asked under is a question asked already, whether the walk is still
+	/// inside it or not. More than one continuation per rule, because a rule reached again
+	/// under a different one is a different question and gets asked.
 	/// </remarks>
 	sealed class Asked : Dictionary<RuleSymbol, List<FollowSets.Continuation>>;
 }
