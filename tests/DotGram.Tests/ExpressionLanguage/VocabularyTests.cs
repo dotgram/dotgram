@@ -244,7 +244,14 @@ public sealed class VocabularyTests
 			typeof(ExpressionParser).GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)))
 		{
 			if (holder.GetField(name, BindingFlags.NonPublic | BindingFlags.Static) is { } field)
-				return new Counted(field.GetValue(null)!);
+			{
+				var cache = field.GetValue(null)!;
+
+				// The answers that found nothing are kept by a table that counts them as it keeps
+				// them and has no count to be asked for: what is read is the dictionary inside it.
+				return new Counted(
+					cache.GetType().GetField("_answers", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(cache) ?? cache);
+			}
 		}
 
 		Assert.Fail($"there is no cache called {name} any more; this test names it by hand.");
