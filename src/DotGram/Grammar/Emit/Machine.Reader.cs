@@ -3575,8 +3575,12 @@ sealed partial class Machine
 				return;
 
 			// One of a run, or the last of it, which refuses for the run: named, and recorded by none of them.
+			// A place of its own, apart from the literal's where it stands alone: what follows the choice
+			// decides whether there is a run, so one literal can be both in one reader (RunMemberSite).
 			var quiet   = _closing is not null || ReferenceEquals(node, _quiet);
-			var name    = Expected(node, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(node)), Records = !quiet });
+			var name    = quiet
+				? Expected(node, 0, () => new RunMemberSite { Items = Said(machine.ReaderDisplays(node)), Records = false })
+				: Expected(node, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(node)) });
 			var closing = _closing;
 
 			_closing = null;
