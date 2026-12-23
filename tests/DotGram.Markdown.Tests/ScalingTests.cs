@@ -1,13 +1,14 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Text;
-
-using DotGram.Tests;
 
 using Xunit;
 
 namespace DotGram.Markdown.Tests;
 
-/// <summary>The collection xunit runs after every parallel one, with nothing beside it: what times the parser and weighs what it allocates.</summary>
+/// <summary>The collection xunit runs after every parallel one, with nothing beside it: what counts the parser's work and weighs what it allocates.</summary>
 [CollectionDefinition(DisableParallelization = true)]
 public sealed class Alone;
 
@@ -17,13 +18,12 @@ public sealed class Alone;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A generated parser has no step counter, and a rescan that allocates nothing is invisible to a
-/// count of bytes, so no instrument is enough alone: the passes written in C# count their own steps
-/// (<see cref="ParseCounters"/>), which may grow 2.2 times when the input doubles; the bytes the
-/// whole parse allocates may grow as much; and the time, read as <c>ReaderScalingTests</c> reads it,
-/// may grow with an exponent of at most 1.3. A control row, linear by construction, is timed first:
-/// where it does not read linear the machine is too noisy to tell, and every time row is skipped as
-/// inconclusive rather than failed.
+/// A rescan that allocates nothing is invisible to a count of bytes, and one that is written in
+/// C# is invisible to the counters of the generated parsers, so no instrument is enough alone: the
+/// passes written in C# count their own steps (<see cref="ParseCounters"/>), which may grow 2.2
+/// times when the input doubles; the bytes the whole parse allocates may grow as much; and so may
+/// the rule entries and scans the generated parsers count (DOTGRAM_COUNTS). None of the three reads
+/// the clock, which a loaded machine moves: a row that passes on one run passes on every run.
 /// </para>
 /// <para>
 /// The blocks that look for where they end are held to the same: a fence whose every line is almost
@@ -32,17 +32,9 @@ public sealed class Alone;
 /// lines it reads.
 /// </para>
 /// <para>
-/// Open tags never closed are tens of thousands of paragraphs, and what their time mostly measures
-/// is not the tag each begins with but what every leaf costs: its inline phase and its nodes, some
-/// 1.7 KB allocated a leaf. At the common size the smaller text allocates about 27 MB, as much as
-/// a desktop processor's last-level cache holds, and the larger twice that, so the doubling also
-/// moves the work out of the cache: a step of constant factor, not of growth, which read as an
-/// exponent sat on the bound (1.3 to 1.4, the same with no tag at all). Past the step the time a
-/// leaf is flat (from 64 thousand leaves to a million, within a tenth), but where the step falls
-/// is the machine's: four times the pieces cleared it on a 64 MB cache and sat on it on a 128 MB
-/// one. The two rows of many paragraphs are timed at eight times the pieces, some 220 MB and twice
-/// that, both texts past the largest desktop cache. Many short paragraphs, the same leaves without
-/// a tag, are the row beside it: where both fail, the cost is the leaves', not the tags'.
+/// Open tags never closed, and the many short paragraphs beside them without a tag, are tens of
+/// thousands of leaves, and what they cost mostly is what every leaf costs: where both fail, the
+/// cost is the leaves', not the tags'.
 /// </para>
 /// <para>
 /// Runs of backticks of many different lengths, none closed, are the shape a code span read by a rule
@@ -54,13 +46,9 @@ public sealed class Alone;
 /// shape for raw HTML: each closes on a string that may stand anywhere after it. So is a bare link
 /// destination with a parenthesis it never closes, read from every link that begins inside it. The
 /// autolinks, the tags and their quoted values left open are rows to show that they are not: none
-/// of them reads past the next opener of its own kind. The quoted values left open are one leaf of
-/// some 1.9 KB allocated a piece, so they cross the same cache step as the many paragraphs below
-/// (the time a piece rose by half from 16 to 64 thousand pieces and is flat after), and are timed
-/// at eight times the pieces as those are.
-/// An open tag of many attributes that never reaches its <c>&gt;</c> is a row of its own: an
-/// attribute loop that gave its attributes back one at a time failed it in time quadratic in their
-/// number, which only the clock sees.
+/// of them reads past the next opener of its own kind. An open tag of many attributes that never reaches its <c>&gt;</c> is a row of its own: an
+/// attribute loop that gave its attributes back one at a time failed it in work quadratic in their
+/// number, which the rule entries count.
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
@@ -72,11 +60,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	/// </summary>
 	const int Size = 16_000;
 
-	const double TimeExponent = 1.3;
-
 	const double CountRatio = 2.2;
-
-	const string ControlWhat = "plain words";
 
 	/// <summary>
 	/// The row that also reads a link destination from every <c>](</c>, as the pass that finds a
@@ -169,7 +153,6 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	}
 
 	[Theory]
-	[InlineData(ControlWhat)]
 	[InlineData("nested emphasis")]
 	[InlineData("many openers without closers")]
 	[InlineData("many closers without openers")]
@@ -198,48 +181,56 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
-	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
+	public void The_generated_parsers_enter_and_scan_in_proportion_to_the_input(string what)
 	{
-		var control = Control.Value;
+		var shorter = Entered(what, Shape(what, Size));
+		var longer  = Entered(what, Shape(what, 2 * Size));
 
-		if (!control.Within)
-		{
-			Assert.Skip(
-				$"The control row (\"{ControlWhat}\") read an exponent of {control.Exponent(2.0):F2} against its bound of " +
-				$"{TimeExponent:F2} on every one of {ScalingClock.Attempts} measurements ({control.Readings}); the machine " +
-				"is noisy and none of this class's rows can be trusted this run.");
+		output.WriteLine($"{what}: {shorter} -> {longer} rule entries and scans, {(double)longer / shorter:F2} times");
 
-			return;
-		}
+		Assert.True(shorter > 0, $"With {what}, the generated parsers counted no work: the counters are not compiled in.");
 
-		var reading = what == ControlWhat ? control : Timed(what);
-
-		output.WriteLine($"{what}: {reading.Shorter:F0} µs -> {reading.Longer:F0} µs, exponent {reading.Exponent(2.0):F2} ({reading.Readings})");
-
-		Assert.True(
-			reading.Within,
-			$"With {what}, twice the input took {reading.Ratio:F2} times as long ({reading.Shorter:F0} µs against " +
-			$"{reading.Longer:F0} µs), an exponent of {reading.Exponent(2.0):F2} against {TimeExponent:F2}, on every one of " +
-			$"{ScalingClock.Attempts} measurements ({reading.Readings}).");
+		Within(what, "the generated parsers' rule entries and scans", shorter, longer);
 	}
 
-	/// <summary>The control's reading, measured once for the process and shared by every row.</summary>
-	static readonly Lazy<ScalingClock.Reading> Control = new(static () => Timed(ControlWhat));
-
-	static ScalingClock.Reading Timed(string what)
+	/// <summary>
+	/// What the generated parsers did reading a text: every rule entry and every scan their counters
+	/// hold (DOTGRAM_COUNTS, defined by this library's project). The counters are static, so a row
+	/// must run alone, which the collection sees to.
+	/// </summary>
+	static long Entered(string what, string text)
 	{
-		var shorter = Shape(what, Size);
-		var longer  = Shape(what, 2 * Size);
+		var counters = CounterFields.Value;
 
-		return ScalingClock.Settle(() => Read(what, shorter, null), () => Read(what, longer, null), Math.Pow(2.0, TimeExponent));
+		foreach (var counter in counters)
+			counter.SetValue(null, 0L);
+
+		Read(what, text, null);
+
+		return counters.Sum(static counter => (long)counter.GetValue(null)!);
 	}
+
+	/// <summary>The counters a generated parser declares under DOTGRAM_COUNTS: rule entries, characters a run scanned, and what the engine stepped, searched and passed over.</summary>
+	static readonly string[] CounterPrefixes = ["CountEntered_", "CountScanned_", "Stepped_", "Searched_", "PassedOver_"];
+
+	static readonly Lazy<List<FieldInfo>> CounterFields = new(static () =>
+	{
+		var counters = typeof(MarkdownParser).Assembly.GetTypes()
+			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
+			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral &&
+				CounterPrefixes.Any(prefix => field.Name.StartsWith(prefix, StringComparison.Ordinal)))
+			.ToList();
+
+		Assert.NotEmpty(counters);
+
+		return counters;
+	});
 
 	/// <summary>The text of a row, its piece written <paramref name="count"/> times.</summary>
 	static string Shape(string what, int count)
 	{
 		switch (what)
 		{
-			case ControlWhat:                         return Repeated("lorem ipsum ", count);
 			case "nested emphasis":                   return Repeated("*a **a ", count) + "b" + Repeated(" a** a*", count);
 			case "many openers without closers":      return Repeated("_a ", count) + "b";
 			case "many closers without openers":      return "a" + Repeated(" a_", count);
@@ -254,7 +245,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "unclosed processing instructions":  return Repeated("<? a ", count);
 			case "unclosed CDATA sections":           return Repeated("<![CDATA[ a ", count);
 			case "unclosed declarations":             return Repeated("<!A a ", count);
-			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", 8 * count);
+			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", count);
 			case "an open tag of many attributes":    return "x <x" + Repeated(" k", count);
 			case "backslashes":                       return new string('\\', 8 * count);
 			case Destinations:                        return Repeated("[a](b(", count);
@@ -262,8 +253,8 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "lines that open no fence":          return Repeated("``` a `\n", count);
 			case "an HTML comment never closed":      return "<!--\n" + Repeated("a -- b-\n", count);
 			case "a script with no end tag":          return "<script>\n" + Repeated("</scrip\n", count);
-			case "many short paragraphs":             return Repeated("a b=c\n\n", 8 * count);
-			case "open tags never closed":            return Repeated("<a b=c\n\n", 8 * count);
+			case "many short paragraphs":             return Repeated("a b=c\n\n", count);
+			case "open tags never closed":            return Repeated("<a b=c\n\n", count);
 			case "a label never closed":              return "[" + Repeated("abc def\n", count);
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);

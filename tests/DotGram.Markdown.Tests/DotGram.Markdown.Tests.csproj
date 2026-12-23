@@ -9,11 +9,8 @@
 		<PackageReference Include="xunit.v3" />
 		<ProjectReference Include="../../src/DotGram.Markdown/DotGram.Markdown.csproj" />
 	</ItemGroup>
-	<!-- Where the repository is, and how the scaling rows read a time that a loaded machine cannot
-	     decide: the same files the other test projects compile, linked rather than copied. -->
+	<!-- Where the repository is: the same file the other test projects compile, linked rather than copied. -->
 	<ItemGroup>
 		<Compile Include="..\DotGram.Tests\SourceRoot.cs" Link="Shared\SourceRoot.cs" />
-		<Compile Include="..\DotGram.Tests\OwnClock.cs" Link="Shared\OwnClock.cs" />
-		<Compile Include="..\DotGram.Tests.Slow\ScalingClock.cs" Link="Shared\ScalingClock.cs" />
 	</ItemGroup>
 </Project>
