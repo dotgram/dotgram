@@ -4645,6 +4645,12 @@ sealed partial class Machine
 				return;
 			}
 
+			// Tried in order from here on, with no way of the choice: one that fails is not asked for
+			// its other readings and hands the place to the next as the tape stands, which is what the
+			// places are told by (Machine.Doom.Apart.cs).
+			if (analyzing)
+				machine.TriedInOrder(alternatives);
+
 			// An optional is a choice whose last alternative is nothing, and trying the
 			// others where the token in hand cannot begin any of them is a refusal for
 			// each — recorded, and on a tie between them allocated — for a reading that was
