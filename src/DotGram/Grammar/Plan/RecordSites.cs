@@ -62,6 +62,19 @@ sealed class TerminalSite : RecordSite;
 sealed class RunSite : RecordSite;
 
 /// <summary>
+/// A literal that is one of such a run: named, and recording nothing of its own, since the last of the
+/// run refuses for all of them (<see cref="RunSite"/>).
+/// </summary>
+/// <remarks>
+/// A place apart from the literal's own (<see cref="TerminalSite"/>), because whether the literals that
+/// end a choice are a run is said by what follows the choice: <c>'b' &amp; 'x' | 'b'</c> is one only
+/// where what follows cannot begin with <c>x</c>. So a literal of a rule written into two places of one
+/// reader, once before something that may begin with <c>x</c> and once at the end, is a member of the
+/// run in one and stands alone in the other, and as one kind of place it was two answers to one key.
+/// </remarks>
+sealed class RunMemberSite : RecordSite;
+
+/// <summary>
 /// A choice dispatched by the item in hand — a switch on it, a table of groups, a chain of tests, the
 /// item past the seam — refused as one where no alternative begins with it: the set of what each
 /// alternative begins with, merged into one display.
@@ -216,7 +229,9 @@ sealed class SilentSite : RecordSite;
 /// <para>
 /// Unlike <see cref="WriteDecisions"/>, the key holds nothing of what follows the node: what a place
 /// records is said by the node — its display, what it begins with — and by the rule it is read in, and
-/// not by its continuation, so a node read in two places of one rule is one place. Were an answer to
+/// not by its continuation, so a node read in two places of one rule is one place. Where what follows
+/// decides which place a node is, the kind of place says so and is in the key (<see cref="RunMemberSite"/>
+/// beside <see cref="TerminalSite"/>), so that each reading holds its own. Were an answer to
 /// depend on more, the two readings of it would differ, and the pass over the rules throws where it
 /// reads both; a test also says every place again where it is printed and holds it to the plan's
 /// (<see cref="CheckedWhilePrinting"/>).
