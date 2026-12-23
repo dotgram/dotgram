@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 using DotGram.Grammar.Binding;
 using DotGram.Grammar.Model;
@@ -870,12 +871,31 @@ sealed partial class Machine
 
 				writer.Line("p++;");
 
+				// The characters that end the run, where they are all ASCII however many: the
+				// runtime's vectorized search for them (SearchValues, .NET 8 and later), and the loop
+				// on the floor, which has neither.
+				var stops = BufferedInput ? null : SearchedStops(until.Through!);
+
+				if (stops is not null)
+				{
+					var span = until.Longest > 1 ? "text.Slice(p, untilEnd - p)" : "text.Slice(p)";
+					var end  = until.Longest > 1 ? "untilEnd" : EndOfInput;
+
+					writer.Line("#if NET8_0_OR_GREATER");
+					writer.Line($"var throughFound = global::System.MemoryExtensions.IndexOfAny({span}, {stops});");
+					writer.Line($"p = throughFound < 0 ? {end} : p + throughFound;");
+					writer.Line("#else");
+				}
+
 				using (writer.Block($"while ({within})"))
 				{
 					writer.Line($"c = {ReadAt("p")};");
 					writer.Line($"if (!({test})) break;");
 					writer.Line("p++;");
 				}
+
+				if (stops is not null)
+					writer.Line("#endif");
 
 				if (turns is not null)
 					writer.Line($"{turns} += p - untilFrom;");
@@ -884,6 +904,54 @@ sealed partial class Machine
 			}
 		}
 	}
+
+	/// <summary>
+	/// The name of a field holding the characters outside a class read through, as a
+	/// <c>SearchValues</c>, where they are all ASCII; null where any is not.
+	/// </summary>
+	/// <remarks>
+	/// Where the class holds every character past ASCII — a JSON string's text, everything but the
+	/// controls, the quote and the backslash — the run ends at one of a few dozen characters, which
+	/// the runtime finds a vector at a time; a class that leaves out a character past ASCII would ask
+	/// for a set the search cannot hold as a bitmap, and is read a character at a time. Declared under
+	/// <c>NET8_0_OR_GREATER</c>, where the type is, and one field for each set.
+	/// </remarks>
+	string? SearchedStops(IReadOnlyList<CharRange> through)
+	{
+		var stops = new StringBuilder();
+
+		foreach (var range in Without([new CharRange('\0', '\uFFFF')], FirstSets.First.Chars(through)))
+		{
+			if (range.To > 0x7F)
+				return null;
+
+			for (int c = range.From; c <= range.To; c++)
+				stops.Append((char)c);
+		}
+
+		var items = Quoted(stops.ToString());
+		var key   = "SearchValues " + items;
+
+		if (_classesByRanges.TryGetValue(key, out var already))
+		{
+			_classesUsed.Add(already);
+
+			return already;
+		}
+
+		var name = Tag.Named("RecognizeStops", _stopsCount++);
+
+		_classesByRanges[key] = name;
+		_classesUsed.Add(name);
+		_classes.Add((name,
+			"#if NET8_0_OR_GREATER" + Lines.Ending +
+			$"static readonly global::System.Buffers.SearchValues<char> {name} = global::System.Buffers.SearchValues.Create({items});" + Lines.Ending +
+			"#endif"));
+
+		return name;
+	}
+
+	int _stopsCount;
 
 	void EmitRecoverySearch(Writer writer, Node sync)
 	{

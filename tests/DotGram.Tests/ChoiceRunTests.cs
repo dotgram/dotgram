@@ -294,6 +294,29 @@ public sealed class ChoiceRunTests
 	}
 
 	/// <summary>
+	/// A class whose run ends at characters that are all ASCII, however many, is searched for them
+	/// under net8 (a JSON string's text ends at the controls, the quote and the backslash); one that
+	/// ends at a character past ASCII as well is read a character at a time everywhere.
+	/// </summary>
+	[Theory]
+	[InlineData("json string", true)]
+	[InlineData("quoted string", false)]
+	[InlineData("named class", false)]
+	public void Stops_all_ASCII_are_searched_for_under_net8(string name, bool searched)
+	{
+		var row    = Rows.Single(one => one.Name == name);
+		var result = GramCompiler.Compile(Fast(row) + "\nparse Start\n", new GramCompilerOptions
+		{
+			ClassName = "Grammar", Carrier = CarrierKind.Immediate, Direct = true, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+		EmittedCode.Quiet(result.Diagnostics);
+		var source = Assert.Single(result.Sources).Text;
+
+		Assert.Equal(searched, source.Contains("global::System.Buffers.SearchValues.Create(", StringComparison.Ordinal));
+		Assert.Equal(searched, source.Contains("var throughFound", StringComparison.Ordinal));
+	}
+
+	/// <summary>
 	/// An alternative that runs code of the host before its first item is left to the loop: the
 	/// loop tries it at every character the class reads, and so runs the code there.
 	/// </summary>
