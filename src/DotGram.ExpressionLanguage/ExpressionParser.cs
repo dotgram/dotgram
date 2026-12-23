@@ -4277,7 +4277,20 @@ public static partial class ExpressionParser
 		internal bool Awaits(Awaited[] parameters, SourceSpan at)
 		{
 			foreach (var one in parameters ?? throw new ArgumentNullException(nameof(parameters)))
+			{
 				Holds(Expression.Parameter(typeof(object), one.Name), one.Name, new SourceSpan(one.At, one.Name.Length));
+
+				// The word was asked about as a name before it was read as a parameter — what an
+				// assignment is made to is tried first — and refused as one nothing declares. It
+				// is declared, here, so that refusal is taken back: left standing, it was what a
+				// text was refused with whose mistake came after it, `xs.Select(a => a +)` told
+				// that nothing named 'a' is declared.
+				if (_refusedAt == one.At)
+				{
+					_refusedAt = -1;
+					_refusal   = null;
+				}
+			}
 
 			var unsettled = _unsettled ??= [];
 			var pending   = new Pending(unsettled.Count, at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At));
