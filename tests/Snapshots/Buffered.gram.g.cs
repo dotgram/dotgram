@@ -3842,7 +3842,6 @@ namespace DotGram.Snapshots
 			return tied;
 		}
 
-
 		internal interface IParserInputSource_DotGram<T>
 		{
 			bool Ensure(int position, int length);

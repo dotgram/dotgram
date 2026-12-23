@@ -1664,7 +1664,6 @@ namespace DotGram.Snapshots
 			return tied;
 		}
 
-
 		/// <summary>
 		/// The limits every parse of this grammar holds its input to; <see cref="ParserLimits.Default"/>
 		/// until set.
