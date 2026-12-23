@@ -666,6 +666,7 @@ public sealed class SuccessMemoTests
 	/// it: a level of the rule a look reads, carried off where it begins, still leaves the marks it found, and a look
 	/// refused around it is starved.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(" [! a =] . .", false)]
 	[InlineData(" [! a =] .", false)]

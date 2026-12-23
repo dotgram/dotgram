@@ -246,6 +246,7 @@ public sealed class LimitsTests
 	/// A nest deeper than a stack takes as many extra stacks as it needs where nothing limits them, and fails once the
 	/// limits allow fewer; changing them back lets it through again.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -273,6 +274,7 @@ public sealed class LimitsTests
 	/// A parse reads the limits once, as it begins: set while it runs — here by the parse itself, as it hands its
 	/// reading to another stack — they leave it alone and hold the next one.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -297,6 +299,7 @@ public sealed class LimitsTests
 	/// set during the first leave the second alone, and the call answers with the refusal rather than with the
 	/// limits it did not begin with.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -324,6 +327,7 @@ public sealed class LimitsTests
 	/// Limits set over and over from one thread while others parse: every parse ends as one of the two settings
 	/// says, and none fails any other way.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]

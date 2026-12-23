@@ -19,6 +19,7 @@ using Query = DotGram.Sql.Ast.Query;
 using Statement = DotGram.Sql.Ast.Statement;
 
 /// <summary>Adversarial review tests for the set operations of the SQL:2023 tree.</summary>
+[Trait("Stack", "small")]
 public sealed class SetOperationReviewTests
 {
 	static readonly string[] Names = ["a", "b", "c", "d", "e"];

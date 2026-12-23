@@ -22,11 +22,12 @@ namespace DotGram.Tests;
 /// every collection of the process.
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class DeepChainTests
 {
 	/// <summary>The whole compile, as the generator runs it with no host around it.</summary>
 	[Theory]
-	[MemberData(nameof(DeepChains.NamesAndReadings), MemberType = typeof(DeepChains))]
+	[MemberData(nameof(NamesAndReadings))]
 	public void A_long_chain_of_calls_compiles_on_a_small_stack(string shape, bool direct)
 	{
 		var grammar  = DeepChains.Shapes[shape](DeepChains.Depth);
@@ -97,10 +98,24 @@ public sealed class DeepChainTests
 	/// from the top down through forwarding and transparent types, a chain of rebindings, the
 	/// readers of a rebinding, guards after a choice that ends twice, and a negative look cut in two.
 	/// </summary>
+	/// <summary>Every shape both ways; at push depth two of them, drawn from the commit: a chain of these compiles for some four minutes.</summary>
+	public static TheoryData<string, bool> NamesAndReadings()
+	{
+		var all = DeepChains.Shapes.Keys.SelectMany(static name => new[] { (Name: name, Direct: true), (Name: name, Direct: false) }).ToArray();
+		var data = new TheoryData<string, bool>();
+
+		foreach (var (name, direct) in TestDepth.Some($"{nameof(DeepChainTests)}.{nameof(A_long_chain_of_calls_compiles_on_a_small_stack)}", all, push: 2, "shapes and readings"))
+			data.Add(name, direct);
+
+		return data;
+	}
+
+	/// <summary>Every chain a review found; at push depth one of them, drawn from the commit.</summary>
 	public static TheoryData<string> Found()
 	{
-		return new TheoryData<string>(
-			"forwarders", "transparent", "rebindings", "readers", "ends twice", "look cut in two", "segment");
+		string[] all = ["forwarders", "transparent", "rebindings", "readers", "ends twice", "look cut in two", "segment"];
+
+		return [.. TestDepth.Some($"{nameof(DeepChainTests)}.{nameof(A_chain_a_review_found_compiles_on_a_small_stack)}", all, push: 1, "chains")];
 	}
 
 	static string Descending(int depth, Func<int, string> level, string bottom, string tail)

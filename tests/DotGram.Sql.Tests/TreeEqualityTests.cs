@@ -25,6 +25,7 @@ namespace DotGram.Sql.Tests;
 /// middle of a list — where a hash that skipped elements would collide — and the recursion to a tree
 /// deeper than any stack.
 /// </remarks>
+[Trait("Stack", "small")]
 public sealed class TreeEqualityTests
 {
 	/// <summary>

@@ -15,6 +15,7 @@ namespace DotGram.Sql.Tests;
 /// Run alone: the limits are the process's, and a PostgreSQL test beside these would read them.
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class PostgreSqlLimitsTests
 {
 	/// <summary>

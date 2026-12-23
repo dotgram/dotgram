@@ -17,11 +17,18 @@ namespace DotGram.Language.Tests;
 /// The editor reads a chain of calls ten thousand long on a stack of one megabyte: a
 /// <c>.gram</c> document, and a grammar in the C# document of its host (<see cref="DeepChains"/>).
 /// </summary>
+[Trait("Stack", "small")]
 public sealed class DeepChainAnalysisTests
 {
+	/// <summary>Every shape; at push depth four of them, drawn from the commit.</summary>
+	public static TheoryData<string> Names()
+	{
+		return [.. TestDepth.Some($"{nameof(DeepChainAnalysisTests)}.{nameof(A_long_chain_of_calls_is_analyzed_on_a_small_stack)}", [.. DeepChains.Shapes.Keys], push: 4, "shapes")];
+	}
+
 	/// <summary>A standalone document: binding, classification, symbols, diagnostics.</summary>
 	[Theory]
-	[MemberData(nameof(DeepChains.Names), MemberType = typeof(DeepChains))]
+	[MemberData(nameof(Names))]
 	public void A_long_chain_of_calls_is_analyzed_on_a_small_stack(string shape)
 	{
 		var grammar  = DeepChains.Shapes[shape](DeepChains.Depth);
