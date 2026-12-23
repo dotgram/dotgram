@@ -21,13 +21,14 @@ namespace DotGram.Tests;
 /// <para>
 /// <b>What push keeps.</b> A matrix is reduced by covering, not by dropping: every value of every dimension is read at
 /// least once, and every pair of values of two dimensions (<see cref="Cells{T}"/>). Which cells cover them is drawn from
-/// <c>DOTGRAM_TEST_SEED</c> — the scripts and the workflow set it to the commit — so that a different commit reads
-/// different cells and a week of pushes reads them all, as the nightly does every night. A count of inputs or rounds is
-/// cut to its push size (<see cref="Count"/>) and drawn from the same seed.
+/// <c>DOTGRAM_TEST_SEED</c> — the scripts and the workflow set it to the commit — so that a different commit is likely
+/// to read different cells; only the nightly run is sure to read them all. A count of inputs, lengths or rounds is cut
+/// to its push size (<see cref="Count"/>): the smaller ones, the same on every push, the rest read only at night.
 /// </para>
 /// <para>
 /// <b>What it says.</b> Every reduced test says what it ran — <c>depth push, seed …: n of m cells</c> — in its output
-/// and in <c>TestDepth.txt</c> beside the assembly, which the workflow prints, so that a green run says what it covered.
+/// and in <c>TestDepth.txt</c> beside the assembly (written afresh by every run), which the workflow prints, so that a
+/// green run says what it covered.
 /// Set the same <c>DOTGRAM_TEST_SEED</c> and <c>DOTGRAM_TEST_DEPTH=push</c> to read the same cells again.
 /// </para>
 /// </remarks>
@@ -131,10 +132,12 @@ static class TestDepth
 
 		for (var i = 0; i < values.Length; i++)
 		{
-			covered.Add($"{i}={values[i]}");
+			// A value can be any text, a grammar's included: the parts of a key are joined by control characters
+			// that no value holds, so two different pairs never make the same key.
+			covered.Add($"{i}\u0002{values[i]}");
 
 			for (var j = i + 1; j < values.Length; j++)
-				covered.Add($"{i}={values[i]}|{j}={values[j]}");
+				covered.Add($"{i}\u0002{values[i]}\u0001{j}\u0002{values[j]}");
 		}
 
 		return covered;
@@ -173,6 +176,8 @@ static class TestDepth
 
 	static readonly HashSet<string> _said = new(StringComparer.Ordinal);
 
+	static bool _begun;
+
 	static void Said(string test, int ran, int of, string what)
 	{
 		Said(test, $"{ran} of {of} {what}");
@@ -195,7 +200,17 @@ static class TestDepth
 			if (!_said.Add(line))
 				return;
 
-			File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "TestDepth.txt"), line + Environment.NewLine);
+			var path = Path.Combine(AppContext.BaseDirectory, "TestDepth.txt");
+
+			// A run's file is its own: what an earlier run read is not left beside it.
+			if (!_begun)
+			{
+				File.Delete(path);
+
+				_begun = true;
+			}
+
+			File.AppendAllText(path, line + Environment.NewLine);
 		}
 	}
 }
