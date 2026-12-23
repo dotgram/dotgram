@@ -24,6 +24,11 @@ FIXED
 
 - The generator stops a compile the build or the editor has cancelled: the token Roslyn hands the generator now reaches the compile, which asks it between its stages and in the loops that can be long (the analyses of the graph, the compilation of each rule). A grammar that took tens of seconds to compile, such as a tower of a dozen left-recursive precedence levels, went on to the end after an edit had replaced it, and every edit started another; it now ends within moments of the cancel. A cancelled compile is not kept in the compile cache. The editors (Visual Studio, the language server) cancel the analysis of a grammar they no longer show the same way.
 
+FASTER
+
+- A repetition of a choice whose turns are mostly characters of a class reads such a turn straight through a call of a rule that only recognizes, as it read a class written in place: (Pchar | '/' | '?')*, with Pchar a choice of classes, a percent escape and single characters, reads a run of path or query characters in one loop instead of a call a character. A URL with a long path or query reads in 25 to 73 % fewer instructions (DotGram.Web Rfc3986). Answers, places and messages are unchanged.
+- Where every character that ends such a run is ASCII and more than five of them do, as a JSON string's text ends at a control character, the quote or the backslash, the end is found with one vectorized search (SearchValues) on .NET 8 and later; it was looked for a character at a time. A JSON document of long strings reads in 77 % fewer instructions, a large mixed one in 5 % fewer. netstandard2.0 and .NET Framework keep the loop. Answers, places and messages are unchanged.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0, except where a line names what 0.4.0 itself brought, such as GRAM5021 and the counted rules, which 0.3.0 did not have. A CORRECTED line says what holds where a published 0.4.0 entry does not.
