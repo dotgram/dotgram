@@ -1952,6 +1952,10 @@ cost O(n), and the reader grew n^3.7 where the engine grew n^2.9 (k = 3). Now a 
 reads where a giving-back run ended, and steps over the turns of a repetition whose body
 only recognizes (no value, capture, guard, look or mark), off the tape, so the reader grows
 as the engine does, a constant three to four times above it (`ReaderGiveBackGrowthTests`).
+That holds where a turn opens ways of its own too — an attribute whose optional value begins
+with the space the next attribute begins with: a tag of n such attributes that never reaches
+its `>` was refused in n(n+1)/2 entries of the attribute rule, and is now refused in n
+(`OpeningTurnStepTests`).
 What still costs more than the engine: a replayed choice calls its alternative again, and a
 construct in front of the moved way that is neither of the two (a literal, a rule called
 before it, a turn that builds a value) is read again, so a long head before the

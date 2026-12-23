@@ -4373,7 +4373,8 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where each way's reading stood, two integers a way beside <see cref="Items"/>: for a run,
 			/// where it ended; for a turn, where it began, and for the first turn of a repetition the
-			/// last way the repetition took.
+			/// last way the repetition took — or, where its turns open ways of their own, the last
+			/// turn's way, and beside every later turn's place the way of the turn before it.
 			/// </summary>
 			/// <remarks>
 			/// <para>
