@@ -616,6 +616,8 @@ namespace DotGram.Snapshots
 					p++;
 				}
 
+				RefusedSet_DotGram(ref failure, p, 4);
+
 				return p;
 			}
 

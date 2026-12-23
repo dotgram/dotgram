@@ -2066,6 +2066,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
+					if (!failure.Quiet && p == turn1 && expected != null) RecognizeTied_DotGram_Row(ref failure, p, lookahead, entries, call, p == turn0 ? ExpectedSet_DotGram(12) : expected);
 					p = turn1;
 				}
 
@@ -2240,6 +2241,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
+					if (!failure.Quiet && p == turn1 && expected != null) RecognizeTied_DotGram_Row(ref failure, p, lookahead, entries, call, p == turn0 ? ExpectedSet_DotGram(12) : expected);
 					p = turn1;
 					goto S25;
 				}

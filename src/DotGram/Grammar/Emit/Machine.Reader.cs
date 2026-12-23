@@ -6030,6 +6030,20 @@ sealed partial class Machine
 
 			code.Line();
 
+			// A run of a rule, stopped where a turn could not begin, says the rule beside what
+			// follows, as the engine's turn of it does at the door it leaves by
+			// (Machine.RecordGivenBack): `'"' & CookieOctet* & '"'` on `"bc;` wants `CookieOctet
+			// or '"'`. Not a run of a class, which the engine scans without a door; not inside a
+			// rule that reads one lexeme, which is not asked what it would have taken next; and
+			// not in the seam or what it calls, which record nothing there.
+			if (body is Node.Call && !machine.ReadsOneLexeme(owner) && !machine.SeamReached.Contains(owner) && Seamed is null)
+			{
+				// A run stopped by its most was not refused: nothing more was wanted there.
+				machine._expectedUsed.Add(name);
+				code.Line(max is null ? Refusal(name) : $"if (p - {mark} < {max}) {Refusal(name)}");
+				code.Line();
+			}
+
 			if (min is not null)
 			{
 				using (code.Block($"if (p < {mark} + {min})"))

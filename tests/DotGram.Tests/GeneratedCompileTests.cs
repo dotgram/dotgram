@@ -602,6 +602,8 @@ public sealed class GeneratedCompileTests
 	[InlineData("Inner on fail \"Expected inner.\" = \"ab\"\nStart = Inner", true, "a", "x", "ab", "")]
 	[InlineData("Inner : @int on fail \"Expected inner.\" = t: ['a'..'z']+ => @(t.Length)\nStart : @int = i: Inner & '!' => @(i)", true, "!", "ab!", "ab", "")]
 	[InlineData("Inner on fail \"Expected inner.\" = ['0'..'9']+\nOuter = Inner & '!'\nStart = Outer & eof", true, "x", "1!", "1x", "")]
+	[InlineData(Cookies, true, "a=\"bc; d=e", "a=\"bc", "a=b; c=\"d", "a=b", "a=\"b\"; c=d", "a=b;")]
+	[InlineData(Quoted, true, "a=\"bc", "a=\"b;c=d", "a=b;c=\"\\", "a=\"b\"", "a=\"b\\c\";d=e", "a=")]
 	public void A_parse_answers_the_same_in_every_form(string grammar, bool messages, params string[] inputs)
 	{
 		var said = new System.Collections.Generic.Dictionary<string, (string Form, string Answer)>();
@@ -648,6 +650,28 @@ public sealed class GeneratedCompileTests
 				$"{match.GetType().GetProperty("Error")!.GetValue(match)} {(value is byte[] bytes ? Encoding.ASCII.GetString(bytes) : value)}";
 		}
 	}
+
+	/// <summary>
+	/// A run of a rule inside a rule that can match nothing, refused where a turn could not begin: the
+	/// rule is named beside what follows it, by methods as on the engine (<c>Expected Octet or '"'</c>).
+	/// </summary>
+	const string Cookies =
+		"Octet = ['!' | '#'..'+' | '-'..':' | '<'..'[' | ']'..'~']\n" +
+		"Value = '\"' & Octet* & '\"' | Octet*\n" +
+		"Name = { ['a'..'z']+ }\n" +
+		"Pair = Name & '=' & Value\n" +
+		"Start = Pair & (\"; \" & Pair)* & eof";
+
+	/// <summary>
+	/// Turns of a rule that reads one lexeme, refused where one could not begin before the lexeme ended: what
+	/// it is made of is named, the turns beside the closing quote, by methods as on the engine, whose scan of
+	/// the lexeme refused and fell back to reading it in place.
+	/// </summary>
+	const string Quoted =
+		"Quoted = '\"' & ([' ' | '!' | '#'..'[' | ']'..'~'] | '\\\\' & ['!'..'~'])* & '\"'\n" +
+		"Name = { ['a'..'z']+ }\n" +
+		"Param = Name & '=' & (Name | Quoted)\n" +
+		"Start = Param & (';' & Param)* & eof";
 
 	/// <summary>
 	/// What a refusal says where the forms do not yet agree, kept red for the change that makes them:

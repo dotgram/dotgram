@@ -1535,7 +1535,7 @@ sealed partial class Machine
 		_saying[door] = outward;
 		_fail         = door;
 
-		_namingDoors.Add((start, named));
+		_namingDoors.Add((start, named, ReferenceEquals(_readInPlace, call)));
 
 		var read = compile();
 
@@ -1572,9 +1572,10 @@ sealed partial class Machine
 
 	/// <summary>
 	/// The doors of the lexemes read in place that the states being compiled are inside, outermost first: where each
-	/// began, and what it says there (<see cref="CompileNaming"/>, <see cref="TiedCall"/>).
+	/// began, what it says there (<see cref="CompileNaming"/>, <see cref="TiedCall"/>), and whether it is the reading a
+	/// refused scan fell back to (<see cref="ScansFirst"/>), which is read only where the lexeme did not simply match.
 	/// </summary>
-	readonly List<(string Start, string Named)> _namingDoors = [];
+	readonly List<(string Start, string Named, bool Scanned)> _namingDoors = [];
 
 	/// <summary>The call being compiled as the reading in place a scan falls back to (<see cref="ScansFirst"/>), or null.</summary>
 	Node? _readInPlace;
@@ -7501,8 +7502,11 @@ sealed partial class Machine
 		RecordFurther(writer, $"p > {start}", "p", "expected");
 
 		// Not inside a lexeme: one that read and matched is not asked what it would have taken next where it
-		// ended (docs/syntax.md §7.5), `Digit+` its next digit.
-		if (_seamRule && Sentinel is not null || _namingDoors.Count > 0)
+		// ended (docs/syntax.md §7.5), `Digit+` its next digit. But inside the reading a scan that refused falls
+		// back to (ScansFirst), what the lexeme wanted further in is said by what it is made of, as the reader
+		// says it: `'"' & qdtext* & '"'` on `"ab` wants `qdtext or '"'`. Not in a lowered method, which joins what
+		// was wanted at one place through its own locals (RecordFlatFailure) and says the lexeme as it always did.
+		if (_seamRule && Sentinel is not null || _namingDoors.Exists(static door => !door.Scanned) || _lowering && _namingDoors.Count > 0)
 			return;
 
 		if (_withinLexeme && !_lowering)
