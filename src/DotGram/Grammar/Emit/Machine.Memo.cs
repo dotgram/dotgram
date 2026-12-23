@@ -1109,6 +1109,7 @@ sealed partial class Machine
 		if (ChecksVersioned)
 		{
 			file.Line($"var memoHit = {asked};");
+			file.Line("if (memoHit) MemoChecked_DotGram++;");
 		}
 		else
 		{
@@ -1346,6 +1347,9 @@ sealed partial class Machine
 		{
 			header.Line("/// <summary>How many rules the memo would have answered as failed went on to succeed: none, where the context counts its changes.</summary>");
 			header.Line("internal static long MemoBroken_DotGram;");
+			header.Line();
+			header.Line("/// <summary>The answers the memo would have given, each read again.</summary>");
+			header.Line("internal static long MemoChecked_DotGram;");
 		}
 
 		if (Keeps)

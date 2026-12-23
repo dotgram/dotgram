@@ -48,7 +48,9 @@ sealed partial class Machine
 	/// The rules whose endings are remembered: those the lexer measures the rest of a terminal by, and
 	/// those that reach one of them and are called where nothing reads their value — a token that holds
 	/// another, read inside a third. Only where the engine builds a value for the rule, which is what an
-	/// entry of the arena tells its rule by.
+	/// entry of the arena tells its rule by; and none at all where no rule that measures a token is read
+	/// inside one that does: only a token inside a token is measured again, and an ending is written down
+	/// only there.
 	/// </summary>
 	IReadOnlyList<RuleSymbol> ExtentRules
 	{
@@ -60,8 +62,9 @@ sealed partial class Machine
 				var reaching  = new Dictionary<RuleSymbol, bool>();
 				var called    = new HashSet<RuleSymbol>();
 
+				// A rule handed something by its call ends where what it is handed lets it, which a rule and a place do not say.
 				foreach (var node in Unread)
-					if (node is Node.Call(var rule, _))
+					if (node is Node.Call(var rule, { Count: 0 }))
 						called.Add(rule);
 
 				_extentRules = [];
@@ -72,6 +75,36 @@ sealed partial class Machine
 					{
 						_extentRules.Add(rule);
 					}
+
+				if (!Nested())
+					_extentRules.Clear();
+
+				// Whether a rule that measures a token is read inside one that does: a token inside a token.
+				bool Nested()
+				{
+					var entered = new HashSet<RuleSymbol>();
+					var pending = new Stack<RuleSymbol>(_extentRules.Where(measuring.Contains));
+
+					while (pending.Count > 0)
+					{
+						if (!_graph.Bodies.TryGetValue(pending.Pop(), out var body))
+							continue;
+
+						foreach (var node in NodeWalk.Descendants(body))
+						{
+							if (node is not Node.Call(var inner, _))
+								continue;
+
+							if (measuring.Contains(inner) && _extentRules.Contains(inner))
+								return true;
+
+							if (entered.Add(inner))
+								pending.Push(inner);
+						}
+					}
+
+					return false;
+				}
 
 				bool Reaches(RuleSymbol rule)
 				{
@@ -104,10 +137,12 @@ sealed partial class Machine
 
 	/// <summary>
 	/// Whether this machine's engine remembers where its measuring rules ended: asked for, with a source
-	/// to keep the answers by and a quiet reading to tell from one whose refusal is read.
+	/// to keep the answers by and a quiet reading to tell from one whose refusal is read. Not where a rule's
+	/// ending depends on more than the rule, the place and the text: a context, which of the grammar's
+	/// readings is being made, or a hook that is handed the reader's own state.
 	/// </summary>
 	internal bool RemembersExtents => _settings.RemembersExtents && Tracing is null && Quiets && UsesInput &&
-		!UsesContext && !BufferedInput && !OverKinds && ExtentRules.Count > 0;
+		!UsesContext && !UsesReading && !ReadsState && !BufferedInput && !OverKinds && ExtentRules.Count > 0;
 
 	/// <summary>Whether an answer found is read again and held to the reading.</summary>
 	bool ChecksExtents => RemembersExtents && _settings.ChecksRemembered;
@@ -118,14 +153,19 @@ sealed partial class Machine
 	/// <summary>A measuring rule's number in the tests of an entry's rule.</summary>
 	string ExtentIndexes => string.Join(" or ", ExtentRules.Select(rule => ValueRule(rule).ToString(CultureInfo.InvariantCulture)));
 
-	/// <summary>The engine's own: how far the reading stood, and the store where the reading is quiet.</summary>
+	/// <summary>
+	/// The engine's own: how far the reading stood, and the store of the source where the reading is quiet and
+	/// the source has one. A source gets its store with the first ending written, so a text with no token inside
+	/// a token never has one.
+	/// </summary>
 	void ExtentLocals(Writer file)
 	{
 		if (!RemembersExtents)
 			return;
 
 		file.Line("var high = pos;");
-		file.Line($"var extents = failure.Quiet ? {ExtentStore}.Of(parserInput) : null;");
+		file.Line("var remembers = failure.Quiet;");
+		file.Line($"var extents = remembers ? {ExtentStore}.Find(parserInput) : null;");
 	}
 
 	/// <summary>Keeps how far the reading stood, where it is about to stand somewhere else.</summary>
@@ -275,8 +315,9 @@ sealed partial class Machine
 	/// <summary>
 	/// Written at <c>Return:</c>: a measuring rule's first ending is an answer. The entry still says a call
 	/// the first time its rule ends, and a completed one every time after, which is what tells the first.
-	/// The root's is one too unless the reading had to end the text, where what it read around the rule is
-	/// not the rule's.
+	/// Only of a rule read inside the one the reading began with: that is the token inside a token, which is
+	/// what is measured again. The outermost one's ending would be asked for only by a second reading of the
+	/// same window, and writing it down would cost every plain token a record nothing reads.
 	/// </summary>
 	void ExtentReturned(Writer file)
 	{
@@ -285,8 +326,8 @@ sealed partial class Machine
 
 		file.Line("if (p > high) high = p;");
 		file.Line(
-			$"if (extents != null && returned.Kind == ParserEntry.Call && returned.RuleIndex is {ExtentIndexes} && (call != 0 || !whole)) " +
-			"extents.Write(returned.RuleIndex, returned.Position, p, high, text.Length);");
+			$"if (remembers && call != 0 && returned.Kind == ParserEntry.Call && returned.RuleIndex is {ExtentIndexes}) " +
+			$"(extents ??= {ExtentStore}.Of(parserInput)).Write(returned.RuleIndex, returned.Position, p, high, text.Length);");
 	}
 
 	HashSet<Node>? _unread;
@@ -404,7 +445,7 @@ sealed partial class Machine
 
 		var index = ValueRule(root).ToString(CultureInfo.InvariantCulture);
 
-		file.Line($"if (failure.Quiet && {ExtentStore}.Of(parserInput).Read({index}, pos, text.Length, out var extentEnd, out _))");
+		file.Line($"if (failure.Quiet && {ExtentStore}.Find(parserInput) is {{ }} extents && extents.Read({index}, pos, text.Length, out var extentEnd, out _))");
 
 		using (file.Block(""))
 		{
@@ -462,7 +503,17 @@ sealed partial class Machine
 			}
 
 			file.Line();
-			file.Line("/// <summary>The store of <paramref name=\"input\"/>: the one this thread read last, or a new one.</summary>");
+			file.Line("/// <summary>The store of <paramref name=\"input\"/> where it is the one this thread wrote to last, or null.</summary>");
+
+			using (file.Block($"internal static {ExtentStore}? Find(string input)"))
+			{
+				file.Line("var extents = last;");
+				file.Line();
+				file.Line("return extents != null && extents.source.TryGetTarget(out var known) && global::System.Object.ReferenceEquals(known, input) ? extents : null;");
+			}
+
+			file.Line();
+			file.Line("/// <summary>The store of <paramref name=\"input\"/>: the one this thread wrote to last, or a new one.</summary>");
 
 			using (file.Block($"internal static {ExtentStore} Of(string input)"))
 			{
@@ -483,7 +534,7 @@ sealed partial class Machine
 				file.Line("ExtentsAsked++;");
 				file.Line("#endif");
 
-				using (file.Block("if (ends.Count != 0 && ends.TryGetValue((long)rule << 32 | (uint)at, out var one) && one.High <= length && length <= one.Length)"))
+				using (file.Block("if (ends.TryGetValue((long)rule << 32 | (uint)at, out var one) && one.High <= length && length <= one.Length)"))
 				{
 					file.Line("#if DOTGRAM_COUNTS");
 					file.Line("ExtentsFound++;");
