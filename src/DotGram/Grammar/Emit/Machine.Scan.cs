@@ -1430,31 +1430,36 @@ sealed partial class Machine
 			head.Write(written);
 			head.Line();
 
-			// A scan that succeeded still has to say whether it was cut short, and until
-			// this it did not: the furthest it reached was reported on a refusal and
-			// thrown away on a match. So a rule reading `18.25` out of a window that ends
-			// at `18.` matched `18`, and the caller's failure on the `.` that followed
-			// looked like an ordinary mismatch one short of the end rather than what it
-			// was — a record the window had cut in half. A stream then closed a repetition
-			// that had not ended and refused the input at the next thing (docs/internal/next.md).
-			//
-			// Only where something streams, because only a stream can do anything with the
-			// answer, and asking costs a store on a path that is otherwise free.
-			if (starves)
+			// What is written may end in a refusal nothing can skip (`?!none`, which always matches): the
+			// match's way out is then unreachable code (CS0162) in the consumer's build.
+			if (Falls(written))
 			{
-				head.Line(
-					written.Contains("furthest", StringComparison.Ordinal)
-						? "if (p >= text.Length || furthest >= text.Length) failure.Starved = true;"
-						: "if (p >= text.Length) failure.Starved = true;");
-				head.Line();
+				// A scan that succeeded still has to say whether it was cut short, and until
+				// this it did not: the furthest it reached was reported on a refusal and
+				// thrown away on a match. So a rule reading `18.25` out of a window that ends
+				// at `18.` matched `18`, and the caller's failure on the `.` that followed
+				// looked like an ordinary mismatch one short of the end rather than what it
+				// was — a record the window had cut in half. A stream then closed a repetition
+				// that had not ended and refused the input at the next thing (docs/internal/next.md).
+				//
+				// Only where something streams, because only a stream can do anything with the
+				// answer, and asking costs a store on a path that is otherwise free.
+				if (starves)
+				{
+					head.Line(
+						written.Contains("furthest", StringComparison.Ordinal)
+							? "if (p >= text.Length || furthest >= text.Length) failure.Starved = true;"
+							: "if (p >= text.Length) failure.Starved = true;");
+					head.Line();
+				}
+
+				// A body that never moves the furthest mark (a scan of `eof` reads nothing) declares none,
+				// and then the place it ended is the furthest it reached.
+				if (reports)
+					head.Line(written.Contains("furthest", StringComparison.Ordinal) ? "reachedAt = furthest;" : "reachedAt = p;");
+
+				head.Line("return p;");
 			}
-
-			// A body that never moves the furthest mark (a scan of `eof` reads nothing) declares none,
-			// and then the place it ended is the furthest it reached.
-			if (reports)
-				head.Line(written.Contains("furthest", StringComparison.Ordinal) ? "reachedAt = furthest;" : "reachedAt = p;");
-
-			head.Line("return p;");
 
 			// A look's refusal, in the seam: reaching nowhere (Quiet), refused where the look stood,
 			// which a caller of a rule the grammar calls too records where the grammar called it.
