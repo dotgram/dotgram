@@ -118,133 +118,269 @@ int dotgram_list_add(dotgram_arena *arena, dotgram_list *list, void *item)
 
 /* -- The input ---------------------------------------------------------------------------------- */
 
-int dotgram_text_from_utf8(dotgram_arena *arena, const char *bytes, size_t length, dotgram_text *text, size_t *bad)
+size_t dotgram_utf8_check(const char *bytes, size_t length)
+{
+	size_t   at = 0;
+	uint32_t unit;
+
+	while (at < length)
+	{
+		uint32_t width = dotgram_utf8_step(bytes, length, at, &unit);
+
+		if (width == 0)
+			return at;
+
+		at += width;
+	}
+
+	return length;
+}
+
+/* How many bytes of an ill-formed place one U+FFFD stands for: the lead byte and what goes on after it
+   as a well-formed character would, short of a whole one (the maximal subpart of Unicode's chapter 3,
+   which .NET's decoders replace); a byte that begins nothing alone. */
+static size_t illFormedPart(const unsigned char *in, size_t left)
+{
+	uint32_t lead = in[0];
+	size_t   need;
+	uint32_t low  = 0x80;
+	uint32_t high = 0xBF;
+
+	if (lead >= 0xC2 && lead <= 0xDF)
+		need = 2;
+	else if (lead >= 0xE0 && lead <= 0xEF)
+	{
+		need = 3;
+		low  = lead == 0xE0 ? 0xA0 : 0x80;
+		high = lead == 0xED ? 0x9F : 0xBF;
+	}
+	else if (lead >= 0xF0 && lead <= 0xF4)
+	{
+		need = 4;
+		low  = lead == 0xF0 ? 0x90 : 0x80;
+		high = lead == 0xF4 ? 0x8F : 0xBF;
+	}
+	else
+		return 1;
+
+	size_t part = 1;
+
+	while (part < need && part < left && in[part] >= low && in[part] <= high)
+	{
+		part++;
+		low  = 0x80;
+		high = 0xBF;
+	}
+
+	return part;
+}
+
+int dotgram_utf8_repair(dotgram_arena *arena, const char *bytes, size_t length, dotgram_repaired *repaired)
 {
 	const unsigned char *in = (const unsigned char *)bytes;
 
-	/* No more units than bytes: every sequence of n bytes is at most n units. */
-	char16_t *units = length > SIZE_MAX / sizeof(char16_t) ? NULL : dotgram_arena_alloc(arena, (length == 0 ? 1 : length) * sizeof(char16_t));
+	/* How long the copy is and how many parts are replaced, so that each is allocated once. */
+	size_t   size  = 0;
+	size_t   parts = 0;
+	size_t   at    = 0;
+	uint32_t unit;
 
-	if (units == NULL)
+	while (at < length)
+	{
+		uint32_t width = dotgram_utf8_step(bytes, length, at, &unit);
+
+		if (width > 0)
+		{
+			size += width;
+			at   += width;
+			continue;
+		}
+
+		/* A part is one byte or more, and its U+FFFD three: the copy is at most three times the text. */
+		if (size > SIZE_MAX - 3)
+			return 0;
+
+		size += 3;
+		parts++;
+		at   += illFormedPart(in + at, length - at);
+	}
+
+	char   *copy  = dotgram_arena_alloc(arena, size == 0 ? 1 : size);
+	size_t *seams = parts > SIZE_MAX / (2 * sizeof(size_t)) ? NULL : dotgram_arena_alloc(arena, (parts == 0 ? 1 : parts) * 2 * sizeof(size_t));
+
+	if (copy == NULL || seams == NULL)
+		return 0;
+
+	size_t made = 0;
+	size_t seam = 0;
+
+	at = 0;
+
+	while (at < length)
+	{
+		uint32_t width = dotgram_utf8_step(bytes, length, at, &unit);
+
+		if (width > 0)
+		{
+			memcpy(copy + made, bytes + at, width);
+			made += width;
+			at   += width;
+			continue;
+		}
+
+		at += illFormedPart(in + at, length - at);
+
+		copy[made++] = (char)0xEF;
+		copy[made++] = (char)0xBF;
+		copy[made++] = (char)0xBD;
+
+		seams[seam++] = made;
+		seams[seam++] = at;
+	}
+
+	repaired->text.bytes  = copy;
+	repaired->text.length = made;
+	repaired->seams       = seams;
+	repaired->count       = parts;
+
+	return 1;
+}
+
+size_t dotgram_repaired_offset(const dotgram_repaired *repaired, size_t position)
+{
+	/* The last seam at or before the position: past it the copy and the original go byte for byte. */
+	size_t low  = 0;
+	size_t high = repaired->count;
+
+	while (low < high)
+	{
+		size_t middle = low + (high - low) / 2;
+
+		if (repaired->seams[middle * 2] <= position)
+			low = middle + 1;
+		else
+			high = middle;
+	}
+
+	if (low == 0)
+		return position;
+
+	const size_t *seam = repaired->seams + (low - 1) * 2;
+
+	return seam[1] + (position - seam[0]);
+}
+
+int dotgram_text_from_utf16(
+	dotgram_arena *arena, const char16_t *units, size_t length, dotgram_ill_formed ill_formed, dotgram_text *text, size_t *bad)
+{
+	/* How long the copy is, and where the first lone surrogate stands. No more than three bytes a unit:
+	   a pair is four bytes for two. */
+	if (length > SIZE_MAX / 3)
+	{
+		*bad = SIZE_MAX;
+		return 0;
+	}
+
+	size_t size = 0;
+
+	for (size_t at = 0; at < length; at++)
+	{
+		char16_t unit = units[at];
+
+		if (unit < 0x80)
+			size += 1;
+		else if (unit < 0x800)
+			size += 2;
+		else if (unit >= 0xD800 && unit <= 0xDBFF && at + 1 < length && units[at + 1] >= 0xDC00 && units[at + 1] <= 0xDFFF)
+		{
+			size += 4;
+			at++;
+		}
+		else if (unit >= 0xD800 && unit <= 0xDFFF && ill_formed != DOTGRAM_ILL_FORMED_REPLACE)
+		{
+			*bad = at;
+			return 0;
+		}
+		else
+			size += 3;
+	}
+
+	char *copy = dotgram_arena_alloc(arena, size == 0 ? 1 : size);
+
+	if (copy == NULL)
 	{
 		*bad = SIZE_MAX;
 		return 0;
 	}
 
 	size_t made = 0;
-	size_t at   = 0;
 
-	while (at < length)
+	for (size_t at = 0; at < length; at++)
 	{
-		unsigned char first = in[at];
+		uint32_t scalar = units[at];
 
-		if (first < 0x80)
-		{
-			units[made++] = first;
-			at++;
-			continue;
-		}
+		if (scalar >= 0xD800 && scalar <= 0xDBFF && at + 1 < length && units[at + 1] >= 0xDC00 && units[at + 1] <= 0xDFFF)
+			scalar = 0x10000 + ((scalar - 0xD800) << 10 | (uint32_t)(units[++at] - 0xDC00));
+		else if (scalar >= 0xD800 && scalar <= 0xDFFF)
+			scalar = 0xFFFD;
 
-		/* The trailing bytes a lead byte promises, and the least scalar that may be written so (no overlong form). */
-		int      more;
-		uint32_t scalar;
-		uint32_t least;
-
-		if (first >= 0xC2 && first <= 0xDF)
+		if (scalar < 0x80)
+			copy[made++] = (char)scalar;
+		else if (scalar < 0x800)
 		{
-			more   = 1;
-			scalar = first & 0x1F;
-			least  = 0x80;
+			copy[made++] = (char)(0xC0 | scalar >> 6);
+			copy[made++] = (char)(0x80 | (scalar & 0x3F));
 		}
-		else if (first >= 0xE0 && first <= 0xEF)
+		else if (scalar < 0x10000)
 		{
-			more   = 2;
-			scalar = first & 0x0F;
-			least  = 0x800;
-		}
-		else if (first >= 0xF0 && first <= 0xF4)
-		{
-			more   = 3;
-			scalar = first & 0x07;
-			least  = 0x10000;
+			copy[made++] = (char)(0xE0 | scalar >> 12);
+			copy[made++] = (char)(0x80 | (scalar >> 6 & 0x3F));
+			copy[made++] = (char)(0x80 | (scalar & 0x3F));
 		}
 		else
 		{
-			*bad = at;
-			return 0;
+			copy[made++] = (char)(0xF0 | scalar >> 18);
+			copy[made++] = (char)(0x80 | (scalar >> 12 & 0x3F));
+			copy[made++] = (char)(0x80 | (scalar >> 6 & 0x3F));
+			copy[made++] = (char)(0x80 | (scalar & 0x3F));
 		}
-
-		if (length - at <= (size_t)more)
-		{
-			*bad = at;
-			return 0;
-		}
-
-		for (int i = 1; i <= more; i++)
-		{
-			unsigned char next = in[at + (size_t)i];
-
-			if ((next & 0xC0) != 0x80)
-			{
-				*bad = at;
-				return 0;
-			}
-
-			scalar = scalar << 6 | (next & 0x3F);
-		}
-
-		if (scalar < least || scalar > 0x10FFFF || (scalar >= 0xD800 && scalar <= 0xDFFF))
-		{
-			*bad = at;
-			return 0;
-		}
-
-		if (scalar >= 0x10000)
-		{
-			scalar -= 0x10000;
-			units[made++] = (char16_t)(0xD800 + (scalar >> 10));
-			units[made++] = (char16_t)(0xDC00 + (scalar & 0x3FF));
-		}
-		else
-			units[made++] = (char16_t)scalar;
-
-		at += (size_t)more + 1;
 	}
 
-	text->units  = units;
+	text->bytes  = copy;
 	text->length = made;
 
 	return 1;
 }
 
-size_t dotgram_utf8_offset(const dotgram_text *text, size_t position)
+size_t dotgram_utf8_units(const char *bytes, size_t length)
 {
-	size_t bytes = 0;
-	size_t at    = 0;
+	/* A character is a unit where it begins, and one more where it takes four bytes. */
+	size_t units = 0;
 
-	if (position > text->length)
-		position = text->length;
-
-	while (at < position)
+	for (size_t at = 0; at < length; at++)
 	{
-		char16_t unit = text->units[at];
+		uint32_t byte = (unsigned char)bytes[at];
 
-		if (unit >= 0xD800 && unit <= 0xDBFF && at + 1 < text->length && text->units[at + 1] >= 0xDC00 && text->units[at + 1] <= 0xDFFF)
-		{
-			/* A position between the two halves of a pair is the character's: where its four bytes begin. */
-			if (at + 1 == position)
-				break;
-
-			bytes += 4;
-			at    += 2;
-			continue;
-		}
-
-		bytes += unit < 0x80 ? 1 : unit < 0x800 ? 2 : 3;
-		at++;
+		units += (byte & 0xC0) != 0x80;
+		units += byte >= 0xF0;
 	}
 
-	return bytes;
+	return units;
+}
+
+const char *dotgram_text_copy(dotgram_arena *arena, const char *bytes, size_t length)
+{
+	char *copy = length == SIZE_MAX ? NULL : dotgram_arena_alloc(arena, length + 1);
+
+	if (copy == NULL)
+		return NULL;
+
+	if (length > 0)
+		memcpy(copy, bytes, length);
+
+	copy[length] = '\0';
+
+	return copy;
 }
 
 /* -- The match ---------------------------------------------------------------------------------- */
@@ -258,7 +394,7 @@ struct dotgram_match
 	void           *value;
 
 	/* A refusal's record: the sets said, by number in the parser's table, and the rule it names
-	   where they name nothing; or, for input that is not UTF-8, neither (notText). */
+	   where they name nothing; or, for input that is not UTF-8 (notText 8) or not UTF-16 (16), neither. */
 	const dotgram_set *sets;
 	int32_t           *said;
 	size_t             count;
@@ -336,7 +472,17 @@ dotgram_match *dotgram_match_not_utf8(dotgram_arena *arena, size_t position)
 	dotgram_match *match = made(arena, DOTGRAM_NO_MATCH, position, 0, NULL);
 
 	if (match != NULL)
-		match->notText = 1;
+		match->notText = 8;
+
+	return match;
+}
+
+dotgram_match *dotgram_match_not_utf16(dotgram_arena *arena, size_t position)
+{
+	dotgram_match *match = made(arena, DOTGRAM_NO_MATCH, position, 0, NULL);
+
+	if (match != NULL)
+		match->notText = 16;
 
 	return match;
 }
@@ -539,9 +685,9 @@ static char *spoken(const dotgram_match *match)
 {
 	words out = { NULL, 0, 0, 0 };
 
-	if (match->notText)
+	if (match->notText != 0)
 	{
-		sayz(&out, "Input is not UTF-8.");
+		sayz(&out, match->notText == 8 ? "Input is not UTF-8." : "Input is not UTF-16.");
 		return written(&out);
 	}
 

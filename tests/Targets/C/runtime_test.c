@@ -325,64 +325,289 @@ static void arenas(void)
 
 /* -- The input ---------------------------------------------------------------------------------- */
 
-static int unitsAre(const dotgram_text *text, const char16_t *units, size_t length)
+/* Bytes in a block of exactly their length, so that the address sanitizer sees any read past it. */
+static char *exactly(const char *bytes, size_t length)
 {
-	return text->length == length && memcmp(text->units, units, length * sizeof(char16_t)) == 0;
+	char *copy = malloc(length == 0 ? 1 : length);
+
+	if (copy != NULL && length > 0)
+		memcpy(copy, bytes, length);
+
+	return copy;
 }
 
-static void utf8(void)
+/* Every well-formed form at the edges of its length, and every ill-formed form of RFC 3629. */
+static const struct
+{
+	const char *bytes;
+	size_t      length;
+	uint32_t    width; /* 0: ill-formed at the first byte */
+	uint32_t    unit;
+} forms[] =
+{
+	{ "\x00",             1, 1, 0x0000 },
+	{ "A",                1, 1, 0x0041 },
+	{ "\x7F",             1, 1, 0x007F },
+	{ "\xC2\x80",         2, 2, 0x0080 },
+	{ "\xC3\xA9",         2, 2, 0x00E9 },
+	{ "\xDF\xBF",         2, 2, 0x07FF },
+	{ "\xE0\xA0\x80",     3, 3, 0x0800 },
+	{ "\xE2\x82\xAC",     3, 3, 0x20AC },
+	{ "\xED\x9F\xBF",     3, 3, 0xD7FF },
+	{ "\xEE\x80\x80",     3, 3, 0xE000 },
+	{ "\xEF\xBF\xBD",     3, 3, 0xFFFD },
+	{ "\xEF\xBF\xBF",     3, 3, 0xFFFF },
+	{ "\xF0\x90\x80\x80", 4, 4, 0 },      /* U+10000 */
+	{ "\xF0\x9F\x98\x80", 4, 4, 0 },      /* U+1F600 */
+	{ "\xF4\x8F\xBF\xBF", 4, 4, 0 },      /* U+10FFFF */
+	{ "\x80",             1, 0, 0 },      /* a trailing byte alone */
+	{ "\xBF",             1, 0, 0 },
+	{ "\xC0\x80",         2, 0, 0 },      /* overlong NUL */
+	{ "\xC1\xBF",         2, 0, 0 },      /* overlong U+007F */
+	{ "\xE0\x80\x80",     3, 0, 0 },      /* overlong in three bytes */
+	{ "\xE0\x9F\xBF",     3, 0, 0 },
+	{ "\xF0\x80\x80\x80", 4, 0, 0 },      /* overlong in four bytes */
+	{ "\xF0\x8F\xBF\xBF", 4, 0, 0 },
+	{ "\xED\xA0\x80",     3, 0, 0 },      /* a surrogate, U+D800 */
+	{ "\xED\xBF\xBF",     3, 0, 0 },      /* U+DFFF */
+	{ "\xF4\x90\x80\x80", 4, 0, 0 },      /* past U+10FFFF */
+	{ "\xF5\x80\x80\x80", 4, 0, 0 },
+	{ "\xF8\x88\x80\x80", 4, 0, 0 },      /* five bytes */
+	{ "\xFE",             1, 0, 0 },
+	{ "\xFF",             1, 0, 0 },
+	{ "\xC3",             1, 0, 0 },      /* cut short by the end */
+	{ "\xE2\x82",         2, 0, 0 },
+	{ "\xF0\x9F\x98",     3, 0, 0 },
+	{ "\xC3\x41",         2, 0, 0 },      /* cut short by another character */
+	{ "\xE2\x82\x41",     3, 0, 0 },
+	{ "\xF0\x9F\x98\x41", 4, 0, 0 },
+	{ "\xE2\xC3\xA9",     3, 0, 0 },
+};
+
+static void decoding(void)
+{
+	for (size_t i = 0; i < sizeof forms / sizeof forms[0]; i++)
+	{
+		char    *text  = exactly(forms[i].bytes, forms[i].length);
+		uint32_t unit  = 0xFFFFFFFF;
+		uint32_t width = dotgram_utf8_step(text, forms[i].length, 0, &unit);
+
+		CHECK(width == forms[i].width, "the decode step says how wide a character is, or that it is ill-formed");
+		CHECK(width == 0 || width == 4 || unit == forms[i].unit, "and its unit");
+		CHECK(width != 4 || unit == 0xFFFFFFFF, "a character of four bytes writes no unit");
+		CHECK(dotgram_utf8_check(text, forms[i].length) == (forms[i].width == 0 ? 0 : forms[i].length), "the check stops where the step does");
+		CHECK(dotgram_utf8_ascii(text, forms[i].length, 0) == (forms[i].width == 1 ? (int32_t)forms[i].unit : -1), "the ASCII test takes a byte that is a character");
+
+		/* The same after well-formed text: the check says where it stops. */
+		char  prefixed[16] = "a\xC3\xA9";
+		size_t length      = 3 + forms[i].length;
+
+		memcpy(prefixed + 3, forms[i].bytes, forms[i].length);
+
+		char *after = exactly(prefixed, length);
+
+		CHECK(dotgram_utf8_check(after, length) == (forms[i].width == 0 ? 3 : length), "the check says where well-formed text stops being so");
+		CHECK(dotgram_utf8_step(after, length, 3, &unit) == forms[i].width, "the step reads at an offset");
+
+		free(after);
+		free(text);
+	}
+
+	CHECK(dotgram_utf8_check("", 0) == 0, "the empty text is well-formed");
+	CHECK(dotgram_utf8_check("a\0b", 3) == 3, "a NUL is a character like any other");
+}
+
+/* How far a literal agrees: to the start of the character where it parts from the text, never into it. */
+static void literals(void)
+{
+	static const char key[]   = "\xD0\xBA\xD0\xBB\xD1\x8E\xD1\x87"; /* ключ */
+	static const char sh[]    = "\xD0\xBA\xD0\xBB\xD1\x8E\xD1\x88"; /* клюш: the last letters share their first byte */
+	static const char k[]     = "\xD0\xBA\xD0\xBB\xD1\x8E\xD0\xBA"; /* клюк: they share none */
+	static const char euro[]  = "\xE2\x82\xAC";                     /* € */
+	static const char kip[]   = "\xE2\x82\xAD";                     /* ₭: two bytes of three shared */
+	static const char short_[] = "\xD0\xBA\xD0\xBB\xD1\x8E\xD1";    /* клю and a cut letter */
+
+	char *text = exactly(sh, 8);
+
+	CHECK(!dotgram_utf8_starts(text, 8, 0, key, 8), "клюш does not begin with ключ");
+	CHECK(dotgram_utf8_agree(text, 8, 0, key, 8) == 6, "they agree up to the letter where they part");
+	free(text);
+
+	text = exactly(k, 8);
+	CHECK(dotgram_utf8_agree(text, 8, 0, key, 8) == 6, "the same where the letters share no byte");
+	free(text);
+
+	text = exactly(key, 8);
+	CHECK(dotgram_utf8_starts(text, 8, 0, key, 8) && dotgram_utf8_agree(text, 8, 0, key, 8) == 8, "a match agrees in full");
+	CHECK(dotgram_utf8_starts(text, 8, 8, "", 0) && !dotgram_utf8_starts(text, 8, 8, "a", 1), "at the end only the empty literal begins");
+	CHECK(dotgram_utf8_agree(text, 8, 8, key, 8) == 0, "and nothing agrees");
+	free(text);
+
+	text = exactly(kip, 3);
+	CHECK(dotgram_utf8_agree(text, 3, 0, euro, 3) == 0, "₭ and € part in their first character");
+	free(text);
+
+	text = exactly(short_, 7);
+	CHECK(dotgram_utf8_agree(text, 7, 0, key, 8) == 6, "a text that ends inside a letter agrees up to that letter");
+	CHECK(!dotgram_utf8_starts(text, 7, 0, key, 8), "and does not match");
+	free(text);
+
+	text = exactly("xabd", 4);
+	CHECK(dotgram_utf8_agree(text, 4, 1, "abc", 3) == 2, "ASCII agrees byte for byte");
+	free(text);
+
+	/* Ignoring case: the spellings of each character, which may differ in length. */
+	static const char lower[] = "\xD0\xBA\xD0\xBB\xD1\x8E\xD1\x87"; /* ключ */
+	static const char upper[] = "\xD0\x9A\xD0\x9B\xD0\xAE\xD0\xA7"; /* КЛЮЧ */
+	size_t            taken   = 99;
+
+	text = exactly("\xD0\x9A\xD0\xBB\xD0\xAE\xD1\x88", 8); /* КлЮш */
+	CHECK(dotgram_utf8_agree_folded(text, 8, 0, lower, upper, lower, 4, &taken) == 3 && taken == 6, "КлЮш agrees with ключ ignoring case up to its last letter");
+	free(text);
+
+	text = exactly("\xD0\x9A\xD0\x9B\xD0\xAE\xD0\xA7", 8);
+	CHECK(dotgram_utf8_agree_folded(text, 8, 0, lower, upper, lower, 4, &taken) == 4 && taken == 8, "КЛЮЧ matches it");
+	free(text);
+
+	/* "sk" read as s, S or ſ (two bytes), then k, K or the Kelvin sign (three): the input takes what it holds. */
+	static const char one[]   = "sk";
+	static const char two[]   = "SK";
+	static const char three[] = "\xC5\xBF\xE2\x84\xAA";
+
+	text = exactly("\xC5\xBF\xE2\x84\xAAx", 6);
+	CHECK(dotgram_utf8_agree_folded(text, 6, 0, one, two, three, 2, &taken) == 2 && taken == 5, "a spelling longer than the literal is taken whole");
+	free(text);
+
+	text = exactly("S\xE2\x84", 3);
+	CHECK(dotgram_utf8_agree_folded(text, 3, 0, one, two, three, 2, &taken) == 1 && taken == 1, "a spelling cut short by the end is not taken");
+	free(text);
+}
+
+/* Each ill-formed part one U+FFFD, as .NET's decoder replaces it, and positions given back. */
+static void repairs(void)
+{
+	static const struct
+	{
+		const char *bytes;
+		size_t      length;
+		const char *repaired;
+		size_t      parts;
+	} cases[] =
+	{
+		{ "abc",                  3, "abc",                                0 },
+		{ "a\x80" "b",            3, "a\xEF\xBF\xBD" "b",                  1 },
+		{ "\xE0\x80",             2, "\xEF\xBF\xBD\xEF\xBF\xBD",           2 }, /* E0 wants A0 to BF next: two parts */
+		{ "\xF0\x9F\x98x",        4, "\xEF\xBF\xBDx",                      1 }, /* three bytes cut short: one part */
+		{ "\xED\xA0\x80",         3, "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD", 3 }, /* a surrogate: three */
+		{ "\xC3",                 1, "\xEF\xBF\xBD",                       1 },
+		{ "\xF4\x90\x80\x80",     4, "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBD", 4 },
+		{ "\xE2\x82\xE2\x82\xAC", 5, "\xEF\xBF\xBD\xE2\x82\xAC",           1 },
+		{ "",                     0, "",                                   0 },
+	};
+
+	for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++)
+	{
+		dotgram_arena   *arena = dotgram_arena_new();
+		dotgram_repaired repaired;
+		char            *text  = exactly(cases[i].bytes, cases[i].length);
+
+		CHECK(dotgram_utf8_repair(arena, text, cases[i].length, &repaired), "a repair is made");
+		CHECK(repaired.text.length == strlen(cases[i].repaired) && memcmp(repaired.text.bytes, cases[i].repaired, repaired.text.length) == 0, "each ill-formed part one U+FFFD");
+		CHECK(repaired.count == cases[i].parts, "and as many as there are parts");
+		CHECK(dotgram_utf8_check(repaired.text.bytes, repaired.text.length) == repaired.text.length, "the copy is well-formed");
+		CHECK(dotgram_repaired_offset(&repaired, 0) == 0, "its start is the text's");
+		CHECK(dotgram_repaired_offset(&repaired, repaired.text.length) == cases[i].length, "and its end the text's end");
+
+		free(text);
+		dotgram_arena_free(arena);
+	}
+
+	/* "a", a bad byte, "é", two bad bytes: each place after a replacement given back in the text's bytes. */
+	dotgram_arena   *arena = dotgram_arena_new();
+	dotgram_repaired repaired;
+
+	CHECK(dotgram_utf8_repair(arena, "a\xFF\xC3\xA9\xC0\xC1z", 7, &repaired), "a repair is made");
+
+	static const size_t copy[]     = { 0, 1, 4, 6, 9, 12, 13 };
+	static const size_t original[] = { 0, 1, 2, 4, 5, 6, 7 };
+
+	for (size_t i = 0; i < sizeof copy / sizeof copy[0]; i++)
+		CHECK(dotgram_repaired_offset(&repaired, copy[i]) == original[i], "a place in the copy is the place in the text");
+
+	dotgram_arena_free(arena);
+}
+
+static void utf16(void)
 {
 	dotgram_arena *arena = dotgram_arena_new();
 	dotgram_text   text;
 	size_t         bad;
 
 	/* "a", "é" (2 bytes), "€" (3), "😀" (4: a surrogate pair). */
-	static const char     good[]      = "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
-	static const char16_t goodUnits[] = { 'a', 0xE9, 0x20AC, 0xD83D, 0xDE00 };
+	static const char16_t good[]      = { 'a', 0xE9, 0x20AC, 0xD83D, 0xDE00 };
+	static const char     goodBytes[] = "a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
 
-	CHECK(dotgram_text_from_utf8(arena, good, sizeof good - 1, &text, &bad), "well-formed UTF-8 is read");
-	CHECK(unitsAre(&text, goodUnits, 5), "as its UTF-16 units");
+	CHECK(dotgram_text_from_utf16(arena, good, 5, DOTGRAM_ILL_FORMED_REFUSE, &text, &bad), "well-formed UTF-16 is turned into UTF-8");
+	CHECK(text.length == 10 && memcmp(text.bytes, goodBytes, 10) == 0, "byte for byte");
 
-	static const size_t offsets[] = { 0, 1, 3, 6, 6, 10 };
+	/* A position in the copy, in units: where each character begins, and the end. */
+	static const size_t bytes[] = { 0, 1, 3, 6, 10 };
+	static const size_t units[] = { 0, 1, 2, 3, 5 };
 
-	for (size_t position = 0; position <= 5; position++)
-		CHECK(dotgram_utf8_offset(&text, position) == offsets[position], "a unit's position is given back in bytes");
+	for (size_t i = 0; i < sizeof bytes / sizeof bytes[0]; i++)
+		CHECK(dotgram_utf8_units(text.bytes, bytes[i]) == units[i], "a position in the copy is given back in units");
 
-	CHECK(dotgram_text_from_utf8(arena, "", 0, &text, &bad) && text.length == 0, "the empty input is well-formed");
+	CHECK(dotgram_text_from_utf16(arena, good, 0, DOTGRAM_ILL_FORMED_REFUSE, &text, &bad) && text.length == 0, "the empty input is well-formed");
 
-	/* Each ill-formed input, and the byte where it stops being UTF-8. */
+	/* Lone surrogates, refused at the first; replaced, each one U+FFFD. */
 	static const struct
 	{
-		const char *bytes;
-		size_t      length;
-		size_t      bad;
-	} ill[] =
+		char16_t units[4];
+		size_t   length;
+		size_t   bad;
+		size_t   replacedLength;
+	} lone[] =
 	{
-		{ "ab\x80",             3, 2 }, /* a trailing byte alone */
-		{ "a\xC0\xAF",          3, 1 }, /* an overlong '/' */
-		{ "\xE0\x80\xAF",       3, 0 }, /* overlong in three bytes */
-		{ "x\xED\xA0\x80",      4, 1 }, /* a surrogate, U+D800 */
-		{ "\xF4\x90\x80\x80",   4, 0 }, /* past U+10FFFF */
-		{ "ok\xE2\x82",         4, 2 }, /* cut short */
-		{ "\xF8\x88\x80\x80\x80", 5, 0 }, /* five bytes */
-		{ "\xFF",               1, 0 },
+		{ { 'a', 0xD800 },               2, 1, 4 }, /* a high half at the end */
+		{ { 0xDC00, 'a' },               2, 0, 4 }, /* a low half first */
+		{ { 0xD83D, 'x', 0xDE00 },       3, 0, 7 }, /* halves apart */
+		{ { 0xDE00, 0xD83D },            2, 0, 6 }, /* in the wrong order */
+		{ { 'a', 0xD83D, 0xDE00, 0xDFFF }, 4, 3, 8 },
 	};
 
-	for (size_t i = 0; i < sizeof ill / sizeof ill[0]; i++)
+	for (size_t i = 0; i < sizeof lone / sizeof lone[0]; i++)
 	{
 		size_t at = 99;
 
-		CHECK(!dotgram_text_from_utf8(arena, ill[i].bytes, ill[i].length, &text, &at), "ill-formed UTF-8 is refused");
-		CHECK(at == ill[i].bad, "where it stops being UTF-8");
+		CHECK(!dotgram_text_from_utf16(arena, lone[i].units, lone[i].length, DOTGRAM_ILL_FORMED_REFUSE, &text, &at), "a lone surrogate is refused");
+		CHECK(at == lone[i].bad, "at the first");
+		CHECK(dotgram_text_from_utf16(arena, lone[i].units, lone[i].length, DOTGRAM_ILL_FORMED_REPLACE, &text, &at), "or replaced");
+		CHECK(text.length == lone[i].replacedLength && dotgram_utf8_check(text.bytes, text.length) == text.length, "each by U+FFFD, three bytes");
+		CHECK(dotgram_utf8_units(text.bytes, text.length) == lone[i].length, "a unit for a unit");
 	}
 
 	/* A length no copy can be made for is no memory, never an offset. */
-	CHECK(!dotgram_text_from_utf8(arena, "", SIZE_MAX, &text, &bad) && bad == SIZE_MAX, "no memory is SIZE_MAX");
+	CHECK(!dotgram_text_from_utf16(arena, good, SIZE_MAX, DOTGRAM_ILL_FORMED_REFUSE, &text, &bad) && bad == SIZE_MAX, "no memory is SIZE_MAX");
 
-	/* A NUL is a character like any other: the length is given, not found. */
-	CHECK(dotgram_text_from_utf8(arena, "a\0b", 3, &text, &bad) && text.length == 3 && text.units[1] == 0, "NUL is read");
+	/* A NUL is a character like any other. */
+	static const char16_t nul[] = { 'a', 0, 'b' };
+
+	CHECK(dotgram_text_from_utf16(arena, nul, 3, DOTGRAM_ILL_FORMED_REFUSE, &text, &bad) && text.length == 3 && text.bytes[1] == 0, "NUL is turned too");
+
+	/* A value's text kept: a copy of its own, ended by a NUL. */
+	const char *kept = dotgram_text_copy(arena, "a\0bc", 3);
+
+	CHECK(kept != NULL && memcmp(kept, "a\0b", 3) == 0 && kept[3] == '\0', "a value's text is copied into the arena");
+	CHECK(dotgram_text_copy(arena, "", SIZE_MAX) == NULL, "a length no copy can be made for is no memory");
 
 	dotgram_arena_free(arena);
+
+	dotgram_match *match = dotgram_match_not_utf16(dotgram_arena_new(), 4);
+
+	CHECK(strcmp(dotgram_match_error(match), "Input is not UTF-16.") == 0, "input that is not UTF-16 is said so");
+	CHECK(strcmp(dotgram_match_message(match), "Input is not UTF-16 at 4.") == 0, "and where");
+
+	dotgram_match_free(match);
 }
 
 int main(int argc, char **argv)
@@ -398,7 +623,10 @@ int main(int argc, char **argv)
 	messages();
 	many();
 	arenas();
-	utf8();
+	decoding();
+	literals();
+	repairs();
+	utf16();
 
 	if (failures > 0)
 	{
