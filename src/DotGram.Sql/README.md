@@ -180,7 +180,7 @@ generated parser's own contract, not something this package adds
 ## Taking one
 
 ```xml
-<PackageReference Include="DotGram.Sql" Version="0.4.0" />
+<PackageReference Include="DotGram.Sql" Version="0.4.1" />
 ```
 
 There is no companion runtime package, and no generator to install alongside it: the parsers

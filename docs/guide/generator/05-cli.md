@@ -29,7 +29,7 @@ dotnet dotgram --version
 ```
 
 ```text
-dotnet-dotgram 0.4.0 (generator 0.4.0)
+dotnet-dotgram 0.4.1 (generator 0.4.1)
 ```
 
 The tool's version is the version of the generator it carries. It runs on .NET 8 and later, on the

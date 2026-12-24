@@ -33,7 +33,7 @@ A grammar is read in one of two modes. **Character-level** parsing has no separa
 ## Getting started
 
 ```xml
-<PackageReference Include="DotGram" Version="0.4.0"
+<PackageReference Include="DotGram" Version="0.4.1"
                   PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
