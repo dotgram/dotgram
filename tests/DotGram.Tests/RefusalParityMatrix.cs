@@ -122,7 +122,16 @@ static class RefusalParityMatrix
 		var trees   = sources
 			.Select(source => CSharpSyntaxTree.ParseText(File.ReadAllText(source), parse, source, cancellationToken: TestContext.Current.CancellationToken))
 			.Append(CSharpSyntaxTree.ParseText(Usings, parse, "Usings.cs", cancellationToken: TestContext.Current.CancellationToken))
-			.ToArray();
+			.ToList();
+
+		// What the package's build adds from the repository's one source (Directory.Build.targets) where the package walks deep.
+		if (File.ReadAllText(Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.csproj").Single()).Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal))
+		{
+			var shared = Path.Combine(SourceRoot.Directory, "src", "Shared", "WalkStack.cs");
+
+			trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared, cancellationToken: TestContext.Current.CancellationToken));
+		}
+
 		var files   = Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.gram", SearchOption.AllDirectories)
 			.Order(StringComparer.Ordinal)
 			.Select(static path => (AdditionalText)new GrammarFile(path))
