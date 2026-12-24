@@ -1251,62 +1251,11 @@ sealed partial class Machine
 						file.Line();
 					}
 
-					// The marks standing over the walk's start: those opened before it and not
-					// yet closed. Nothing else before the start is read — and that only where a
-					// record the walk may build hands its factory the marks. A guard builds a few
-					// records at the end of a long log, once per reading of it: walking the whole
-					// log in front of it every time was the tape's time growing with the square of
-					// the input (an expression of a thousand terms, 1.46 from a hundred).
-					var asking = parts
-						.SelectMany(static part => part)
-						.Where(one => !_factories.TryGetValue(one.Rule, out var made) || one.Factory < 0 || one.Factory >= made.Count ||
-							CSharpEmitter.Asks(_graph, made[one.Factory], "parserState") || CSharpEmitter.Asks(_graph, made[one.Factory], "parserMarks"))
-						.Select(one => DirectArm(one.Rule, one.Factory))
-						.Distinct()
-						.OrderBy(static arm => arm)
-						.ToList();
-
+					// Only the walk at the end of a parse is straight, and it begins at the start of the log
+					// (`since` is default there): no mark stands over it, and the marks are the ones its own
+					// records open.
 					file.Line("var marked = 0;");
 					file.Line();
-
-					// Where the grammar recovers, its failure factories are arms of their own this does
-					// not look into, and the walk from the start stays on every call: a known limit. No
-					// grammar shipped or among the examples has recovery, a guard and a state together.
-					if (asking.Count > 0 || _recoveryReads.Count > 0)
-					{
-						var asked = _recoveryReads.Count > 0
-							? "from > 0"
-							: "from > 0 && " + Tag.Named("MaterializeDirectAsksMarks") + "(log, from, ways.LogCount)";
-
-						using (file.Block($"if ({asked})"))
-						{
-							// The marks the reader HAS open, not the log replayed to find them. They are a stack,
-							// so one opened later sits deeper, so their positions rise with the depth — and the
-							// ones standing over this walk are therefore a PREFIX of it, those opened before the
-							// walk begins. The rest were opened inside what this walk covers and are none of its
-							// business, exactly as the old pass stopping at `from` decided.
-							//
-							// This costs the NESTING DEPTH where the pass it replaces cost the whole log in front
-							// of the walk, which on n bracketing constructs was 1 + 2 + ... + n.
-							file.Line("var standing = ways.MarkOpen;");
-							file.Line();
-
-							using (file.Block("for (var open = 0; open < ways.MarkDepth && standing[open] < from; open++)"))
-							{
-								file.Line("var at = standing[open];");
-								file.Line("#if DOTGRAM_COUNTS");
-								file.Line("Ways_DotGram.CountMarkSteps++;");
-								file.Line("#endif");
-								file.Line();
-								DirectMarkOpen(file);
-							}
-						}
-
-						file.Line();
-
-						if (_recoveryReads.Count == 0)
-							_marksAsked = asking;
-					}
 				}
 
 				using (file.Block(selected
@@ -1500,31 +1449,6 @@ sealed partial class Machine
 					after.Line("built[slot] = true;");
 					after.Line("pending[count++] = slot;");
 				}
-			}
-
-			// Whether a record between two places in the log hands its factory the marks.
-			if (_marksAsked is { } arms)
-			{
-				after.Line();
-				after.Line("// Whether a record the walk may build from here on is handed the marks standing over it.");
-
-				using (after.Block($"static bool {Tag.Named("MaterializeDirectAsksMarks")}(int[] log, int from, int end)"))
-				{
-					using (after.Block("for (var at = from; at < end; at += log[at])"))
-					{
-						after.Line("switch (log[at + 1])");
-
-						using (after.Block(""))
-						{
-							after.Line(string.Concat(arms.Select(static arm => $"case {arm}: ")) + "return true;");
-						}
-					}
-
-					after.Line();
-					after.Line("return false;");
-				}
-
-				_marksAsked = null;
 			}
 		}
 
@@ -1868,9 +1792,6 @@ sealed partial class Machine
 		return tables;
 	}
 
-	/// <summary>The arms whose factories are handed the marks, for the walk being rendered.</summary>
-	List<int>? _marksAsked;
-
 	/// <summary>
 	/// The arms of a direct walk, in as few groups as will each keep inside the budget.
 	/// </summary>
@@ -2033,30 +1954,6 @@ sealed partial class Machine
 			file.Line("ways.MarkKept   = marked;");
 			file.Line("ways.MarkLowest = int.MaxValue;");
 		}
-	}
-
-	/// <summary>What a standing mark hands the walk: only the opening half, since only opens stand.</summary>
-	void DirectMarkOpen(Writer file)
-	{
-		if (NamesMarks(_graph))
-		{
-			using (file.Block("if (marked == values.MarkState.Length)"))
-			{
-				file.Line("global::System.Array.Resize(ref values.MarkState, marked * 2);");
-				file.Line("global::System.Array.Resize(ref values.MarkAt, marked * 2);");
-			}
-
-			file.Line();
-			file.Line($"values.MarkAt[marked] = {At("log[at + 3]")};");
-		}
-		else
-		{
-			file.Line("if (marked == values.MarkState.Length)");
-			file.Then("global::System.Array.Resize(ref values.MarkState, marked * 2);");
-			file.Line();
-		}
-
-		file.Line($"values.MarkState[marked++] = {MarkValue("log[at + 2]")};");
 	}
 
 	/// <summary>
