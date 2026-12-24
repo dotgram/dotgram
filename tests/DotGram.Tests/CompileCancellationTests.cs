@@ -210,6 +210,7 @@ public sealed class CompileCancellationTests
 		using var cancellation = new CancellationTokenSource();
 
 		var grammar = Ladder(kind);
+		var bound   = Bound(grammar);
 		var stopped = new Stopwatch();
 		var reads   = 0;
 
@@ -227,7 +228,7 @@ public sealed class CompileCancellationTests
 
 		Assert.Equal(CancelAt, reads);
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
-		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop, and saw it {Thrower(thrown)}.");
+		Assert.True(stopped.Elapsed < bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop, and saw it {Thrower(thrown)}; the bound was {bound.TotalSeconds:F1} s.");
 		Assert.StartsWith("at DotGram.Grammar.", Thrower(thrown), StringComparison.Ordinal);
 		Assert.Null(Ambient.Current.Emission);
 		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
