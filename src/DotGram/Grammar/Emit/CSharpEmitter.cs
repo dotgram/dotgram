@@ -1322,10 +1322,15 @@ static partial class CSharpEmitter
 				(tracing is not null ? FailureFields.Trace : 0)));
 			file.Line();
 
-			// The thread's list for a reading's ties, where some machine writes ties at all.
+			// The thread's list for a reading's ties, where some machine writes ties at all. Ties are taken back past
+			// the first so many by a reader by methods, of a reading it replays, and by the engine that reads tokens
+			// again, of a reading it begins again with the endings of its calls (Machine.CallEnds.cs).
 			if (moreField)
 			{
-				file.Write(Region(Region(Region(Region(TiesSupport, "tied", tracing is not null), "handed", tracing is null), "counted", options.CountRules), "direct", machines.Exists(static compiled => compiled.Direct)));
+				var direct = machines.Exists(static compiled => compiled.Direct);
+				var untied = direct || valuing is { RemembersCallEnds: true };
+
+				file.Write(Region(Region(Region(Region(Region(TiesSupport, "tied", tracing is not null), "handed", tracing is null), "counted", options.CountRules), "direct", direct), "untied", untied));
 				file.Line();
 			}
 
