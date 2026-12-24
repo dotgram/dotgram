@@ -5917,6 +5917,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				int fold;
 				var ceiling = int.MaxValue;
 				var ceiled  = ceiling;
@@ -6005,6 +6006,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Sum(int pos, ref int fold, int power, int ceiling, ref int ceiled)
 			{
 				var p = pos;
+				var text = this.text;
 				int r1;
 				if (1 < power || 1 >= ceiling)
 					return -1;
@@ -6046,6 +6048,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Sum(int pos, int power)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Sum(p, power);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -8039,6 +8042,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -11185,7 +11189,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEILNPTWY\u005B\u005D\u005FaAaCaEaGaIaMaOaQaSaUaWaYa\u005Ba\u005Da\u005FbAbDbFbHbJbLbNbPbRbTbWbZb\u005Dc@cCcFcIcLBABBDCDECCDBDBEDDCECDCBFBCBGBHBIBJBKBLBMDKLMBNBOBPBQBRBSBTBUBVBWCVWBXBYBZB\u005BB\u005CB\u005DB\u005EB\u005FBa@BaABaBBaCBaDBaEBaFBaGCaFaG";
+			var data = "BDFJMOQUXZbBbDbFbHbJbLbNbPbTbVbXbZcBcDcFcHcJcLcNcQcScUcXdAdDdGdJdMdPdSdVdYeBeEeHeKCBCCEDEFDDECECFEEDFDEDCGCDCHCICJCKCLCMCNELMNCOCPCQCRCSCTCUCVCWCXDWXCYCZCbACbBCbCCbDCbECbFCbGCbHCbICbJCbKCbLCbMCbNDbMbN";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[46], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -11241,8 +11245,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -11255,8 +11259,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -11264,8 +11268,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

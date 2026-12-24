@@ -936,6 +936,7 @@ namespace DotGram.Snapshots
 
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					int r0;
@@ -1048,6 +1049,7 @@ namespace DotGram.Snapshots
 
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1154,6 +1156,7 @@ namespace DotGram.Snapshots
 				public int ReadPart0_Term(int pos, Ways_DotGram.Snapshot lmark, int r1)
 				{
 					var p = pos;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					int r2;
 					var q0 = Read_trivia(p);
@@ -1218,6 +1221,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					while (true)
 					{
 						if ((uint)p >= (uint)text.Length)
@@ -1240,6 +1244,7 @@ namespace DotGram.Snapshots
 
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var rb = ways.RefsCount;
 					int a0;
 					int b0;
@@ -1300,6 +1305,7 @@ namespace DotGram.Snapshots
 					failure.Trace?.Enter(2, pos);
 
 					var p = pos;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					int r0;
 					if ((uint)p >= (uint)text.Length || text[p] != '+')
@@ -1347,6 +1353,7 @@ namespace DotGram.Snapshots
 				public int RecWholeReadBody_Sum(int pos)
 				{
 					var p = pos;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var q0 = Read_trivia(p);
@@ -5353,7 +5360,7 @@ namespace DotGram.Snapshots
 
 			static string[] ExpectedDecoded_DotGram(int id)
 			{
-				var data = "ACEGIKMOQTVBABBBCBDBEBFBGBHCEGBIBJ";
+				var data = "BDFHJLNPRUWCBCCCDCECFCGCHCIDFHCJCK";
 				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[11], null) ?? ExpectedBuilt_DotGram!;
 				var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 					{
@@ -5380,8 +5387,8 @@ namespace DotGram.Snapshots
 					{
 						value = 0;
 						while (data[at] >= 0x60)
-							value = value << 5 | data[at++] & 0x1F;
-						value = (value << 5 | data[at++] & 0x1F) - 1;
+							value = value * 26 + data[at++] - 'a';
+						value = value * 26 + data[at++] - 'A' - 1;
 						starts[i] = value;
 					}
 
@@ -5394,8 +5401,8 @@ namespace DotGram.Snapshots
 				at = starts[id];
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 
 				var set = new string[value];
 
@@ -5403,8 +5410,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					set[i] = items[value];
 				}
 

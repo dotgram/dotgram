@@ -1879,6 +1879,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int a0;
 				int b0;
@@ -2008,6 +2009,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -2097,6 +2099,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_List_With1_Part2(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				int a0;
 				int b0;
 				int a1;
@@ -2126,6 +2129,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -2179,6 +2183,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_List_With1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List_With1(p);
 				if (q0 < 0) return -1;
@@ -2343,6 +2348,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int a0;
 				int b0;
@@ -2472,6 +2478,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -2561,6 +2568,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_List_Part1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				int a0;
 				int b0;
 				int a1;
@@ -2589,6 +2597,7 @@ namespace DotGram.Snapshots
 			public int Read_Sep(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ',')
 				{
 					RefusedSet_DotGram(ref failure, p, 5);
@@ -2636,6 +2645,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_List(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List(p);
 				if (q0 < 0) return -1;
@@ -2802,6 +2812,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				int? r0 = default;
 				if ((uint)p >= (uint)text.Length)
 				{
@@ -2935,6 +2946,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -3003,6 +3015,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -3091,6 +3104,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Small(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Small(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -3282,6 +3296,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -3336,6 +3351,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int fold;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -3392,9 +3408,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_Call(int pos, ref int fold)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram_Primary(text, p, "()", false, !failure.Quiet, true, ref failure);
@@ -3418,6 +3436,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -3484,6 +3503,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Primary(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Primary(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -5389,11 +5409,18 @@ namespace DotGram.Snapshots
 			internal void Push0(string item)
 			{
 				if (Count0 == Stack0.Length)
+				{
 					global::System.Array.Resize(ref Stack0, Count0 * 2);
+					Room += Count0;
+				}
 
 				Stack0[Count0++] = item;
 
-				if (Count0 > High0) High0 = Count0;
+				if (Count0 > High0)
+				{
+					High0 = Count0;
+					_used++;
+				}
 			}
 
 			internal string[] Take0(int from)
@@ -5427,6 +5454,10 @@ namespace DotGram.Snapshots
 				return taken;
 			}
 
+
+			internal long Room = 8;
+
+			int _used;
 
 			[global::System.ThreadStatic]
 			static ImmediateValues_DotGram? _spare;
@@ -5490,20 +5521,24 @@ namespace DotGram.Snapshots
 
 			internal static void Return(ImmediateValues_DotGram values)
 			{
-				var used = 0L + values.High0;
+				var used = 0L + values._used;
 
-				if (values.High0 > 0)
+				if (used != 0)
 				{
-					global::System.Array.Clear(values.Stack0, 0, values.High0);
-					values.Count0 = values.High0 = 0;
-				}
+					if (values.High0 > 0)
+					{
+						global::System.Array.Clear(values.Stack0, 0, values.High0);
+						values.Count0 = values.High0 = 0;
+					}
 
+					values._used = 0;
+				}
 
 				// Past the bound the store is not thrown away - that was a cliff
 				// and not a bound - it is kept while the work keeps wanting it, and handed
 				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 				// first, above: what is kept is the room, never what was built in it.
-				if (0L + values.Stack0.Length > 1048576)
+				if (0L + values.Room > 1048576)
 				{
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -5512,7 +5547,7 @@ namespace DotGram.Snapshots
 					// room counts three hundred value tables and the use counted only records, so
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
-					if (!(0L + values.Stack0.Length > 4L * used))
+					if (!(0L + values.Room > 4L * used))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -5536,7 +5571,7 @@ namespace DotGram.Snapshots
 				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
 				// wants the room straight back still gets it, while one that does not has stopped
 				// holding it against everybody else.
-				if (!(0L + values.Stack0.Length > 4L * used))
+				if (!(0L + values.Room > 4L * used))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -5963,7 +5998,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGJLNPRTVY\u005B\u005D\u005FBABBBCCDEBFBDBGBHBIBJCIABKBLBMBN";
+			var data = "BDFHKMOQSUWZbBbDbFCBCCCDDEFCGCECHCICJCKDJBCLCMCNCO";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[15], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -5994,8 +6029,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -6008,8 +6043,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -6017,8 +6052,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

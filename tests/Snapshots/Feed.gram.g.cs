@@ -749,6 +749,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_2 = values.Count2;
 				global::DotGram.Snapshots.Feed.Header r0 = default!;
 				global::DotGram.Snapshots.Feed.Trailer r2 = default!;
@@ -879,6 +880,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Header(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				int a0;
 				int b0;
 				if ((uint)p >= (uint)text.Length || text[p] != 'H')
@@ -910,6 +912,7 @@ namespace DotGram.Snapshots
 			public int Read_Sep(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '|')
 				{
 					RefusedSet_DotGram(ref failure, p, 7);
@@ -923,6 +926,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var m0 = p;
 				while (true)
 				{
@@ -1012,6 +1016,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 11);
@@ -1051,6 +1056,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 2);
@@ -1109,9 +1115,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eol(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram_Feed(text, p, "\r\n", false, !failure.Quiet, true, ref failure);
@@ -1129,9 +1137,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_eol(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\r')
 				{
 					RefusedSet_DotGram(ref failure, p, 9);
@@ -1180,6 +1190,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Row(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				int a0;
 				int b0;
 				int a1;
@@ -1245,6 +1256,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var m0 = p;
 				while (true)
 				{
@@ -1294,6 +1306,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var m0 = p;
 				while (true)
 				{
@@ -1370,6 +1383,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '.')
 				{
 					RefusedSet_DotGram(ref failure, p, 13);
@@ -1441,6 +1455,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Trailer(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				int a0;
 				int b0;
 				if ((uint)p >= (uint)text.Length || text[p] != 'T')
@@ -1472,6 +1487,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var m0 = p;
 				while (true)
 				{
@@ -1511,10 +1527,12 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -1563,6 +1581,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Feed(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_2 = values.Count2;
 				var q0 = Read_Feed(p);
 				if (q0 < 0) return -1;
@@ -4190,11 +4209,18 @@ namespace DotGram.Snapshots
 			internal void Push2(global::DotGram.Snapshots.Feed.Row item)
 			{
 				if (Count2 == Stack2.Length)
+				{
 					global::System.Array.Resize(ref Stack2, Count2 * 2);
+					Room += Count2;
+				}
 
 				Stack2[Count2++] = item;
 
-				if (Count2 > High2) High2 = Count2;
+				if (Count2 > High2)
+				{
+					High2 = Count2;
+					_used++;
+				}
 			}
 
 			internal global::DotGram.Snapshots.Feed.Row[] Take2(int from)
@@ -4228,6 +4254,10 @@ namespace DotGram.Snapshots
 				return taken;
 			}
 
+
+			internal long Room = 8;
+
+			int _used;
 
 			[global::System.ThreadStatic]
 			static ImmediateValues_DotGram? _spare;
@@ -4291,20 +4321,24 @@ namespace DotGram.Snapshots
 
 			internal static void Return(ImmediateValues_DotGram values)
 			{
-				var used = 0L + values.High2;
+				var used = 0L + values._used;
 
-				if (values.High2 > 0)
+				if (used != 0)
 				{
-					global::System.Array.Clear(values.Stack2, 0, values.High2);
-					values.Count2 = values.High2 = 0;
-				}
+					if (values.High2 > 0)
+					{
+						global::System.Array.Clear(values.Stack2, 0, values.High2);
+						values.Count2 = values.High2 = 0;
+					}
 
+					values._used = 0;
+				}
 
 				// Past the bound the store is not thrown away - that was a cliff
 				// and not a bound - it is kept while the work keeps wanting it, and handed
 				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 				// first, above: what is kept is the room, never what was built in it.
-				if (0L + values.Stack2.Length > 1048576)
+				if (0L + values.Room > 1048576)
 				{
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -4313,7 +4347,7 @@ namespace DotGram.Snapshots
 					// room counts three hundred value tables and the use counted only records, so
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
-					if (!(0L + values.Stack2.Length > 4L * used))
+					if (!(0L + values.Room > 4L * used))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -4337,7 +4371,7 @@ namespace DotGram.Snapshots
 				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
 				// wants the room straight back still gets it, while one that does not has stopped
 				// holding it against everybody else.
-				if (!(0L + values.Stack2.Length > 4L * used))
+				if (!(0L + values.Room > 4L * used))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -4706,7 +4740,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEILNPRTVXZ\u005C\u005Ea@aBaDaFaHaJBABBDCDECCEBCBDBFBGBHBEBIBJBKBLBMBNBOBPBQBR";
+			var data = "BDFJMOQSUWYbAbCbEbGbIbKbMbObQCBCCEDEFDDFCDCECGCHCICFCJCKCLCMCNCOCPCQCRCS";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[20], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -4741,8 +4775,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -4755,8 +4789,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -4764,8 +4798,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

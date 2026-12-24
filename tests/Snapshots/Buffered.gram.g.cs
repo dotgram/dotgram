@@ -668,6 +668,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					var o1 = (uint)p < (uint)text.Length;
@@ -737,6 +738,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Record(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != 'R')
 				{
 					RefusedSet_DotGram(ref failure, p, 7);
@@ -771,6 +773,7 @@ namespace DotGram.Snapshots
 			public int Read_Sep(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ':')
 				{
 					RefusedSet_DotGram(ref failure, p, 5);
@@ -784,6 +787,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var m0 = p;
 				while (true)
 				{
@@ -812,6 +816,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 12);
@@ -831,6 +836,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					if ((uint)p >= (uint)text.Length)
@@ -871,6 +877,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -929,9 +936,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eol(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram_Feed(text, p, "\r\n", false, !failure.Quiet, true, ref failure);
@@ -949,9 +958,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_eol(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\r')
 				{
 					RefusedSet_DotGram(ref failure, p, 9);
@@ -977,10 +988,12 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -1013,6 +1026,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Feed(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Feed(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -1723,6 +1737,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eol(int pos)
 			{
 				var p = pos;
@@ -1743,6 +1758,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_eol(int pos)
 			{
 				var p = pos;
@@ -1771,6 +1787,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
@@ -2145,6 +2162,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eol(int pos)
 			{
 				var p = pos;
@@ -2165,6 +2183,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_eol(int pos)
 			{
 				var p = pos;
@@ -2193,6 +2212,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
@@ -5517,7 +5537,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACGJLNPRTVXZ\u005CBADBCDCBDBBBCBEBFBGBHBDBIBJBK";
+			var data = "BDHKMOQSUWYbAbCCBECDEDCECCCDCFCGCHCICECJCKCL";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[13], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -5545,8 +5565,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -5559,8 +5579,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -5568,8 +5588,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

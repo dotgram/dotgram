@@ -181,7 +181,8 @@ static partial class GramCompiler
 
 		var graph = GrammarNormalizer.NormalizeIn(
 			model, language, options.PositionalFollow, options.PositionalFollowSplit, options.CollapseForwarders, settle,
-			options.NarrowBehindWords, options.CommitClimbCalls && !options.Lexical);
+			options.NarrowBehindWords, commitClimbs: options.CommitClimbCalls && !options.Lexical,
+			seamStops: options.NarrowSeamStops);
 
 		cancellation.ThrowIfCancellationRequested();
 

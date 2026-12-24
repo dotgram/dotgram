@@ -341,6 +341,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				while (true)
 				{
@@ -393,6 +394,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var a0 = -1;
 				var b0 = -1;
@@ -508,9 +510,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_Item(int pos, int start)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				int a4;
 				int b4;
@@ -549,6 +553,7 @@ namespace DotGram.Snapshots
 			public int Read_Token_Heredoc(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				if ((uint)p >= (uint)text.Length || text[p] != '\a')
 				{
@@ -564,6 +569,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Items(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var q0 = Read_Items(p);
 				if (q0 < 0) return -1;
@@ -1553,11 +1559,68 @@ namespace DotGram.Snapshots
 
 		internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)
 		{
-			var state = 0;
-			var end   = pos;
-			var found = 0;
-			var p     = pos;
+			// A place before the text is left to the loop that reads it there, and is refused by the text.
+			if (pos < 0)
+				return Lex_DotGram_On(text, pos, 0, pos, 0, out kind);
 
+			var states    = Lex_DotGram_States;
+			var cells     = Lex_DotGram_Cells;
+			var accepting = Lex_DotGram_Accepts;
+			var running   = Lex_DotGram_Running;
+			var state     = 0;
+			var end       = pos;
+			var found     = 0;
+			var p         = pos;
+
+			while ((uint)p < (uint)text.Length)
+			{
+				var c = text[p];
+
+				// A character its state's row does not hold: the reading goes on where a state may ask anything of it.
+				if (c >= 128)
+					return Lex_DotGram_On(text, p, state, end, found, out kind);
+
+				var next = cells[(int)states[state] + c];
+
+				if (next < 0)
+					break;
+
+				p++;
+
+				// A run of one class, which the row above already decided.
+				if (next == state)
+				{
+					var over = Lex_DotGram_Runs[state] << 8;
+
+					while ((uint)p < (uint)text.Length)
+					{
+						var ahead = text[p];
+
+						if (ahead > 255 || running[over + ahead] == 0)
+							break;
+
+						p++;
+					}
+				}
+				else
+					state = next;
+
+				var accepts = accepting[state];
+
+				if (accepts != 0)
+				{
+					end   = p;
+					found = accepts;
+				}
+			}
+
+			kind = found;
+
+			return end;
+		}
+
+		static int Lex_DotGram_On(global::System.ReadOnlySpan<char> text, int p, int state, int end, int found, out int kind)
+		{
 			while (p < text.Length)
 			{
 				var c    = text[p];
@@ -1718,11 +1781,68 @@ namespace DotGram.Snapshots
 
 		static int Lex_DotGram_Unbound(global::System.ReadOnlySpan<char> text, int pos, out int kind)
 		{
-			var state = 0;
-			var end   = pos;
-			var found = 0;
-			var p     = pos;
+			// A place before the text is left to the loop that reads it there, and is refused by the text.
+			if (pos < 0)
+				return Lex_DotGram_Unbound_On(text, pos, 0, pos, 0, out kind);
 
+			var states    = Lex_DotGram_Unbound_States;
+			var cells     = Lex_DotGram_Unbound_Cells;
+			var accepting = Lex_DotGram_Unbound_Accepts;
+			var running   = Lex_DotGram_Unbound_Running;
+			var state     = 0;
+			var end       = pos;
+			var found     = 0;
+			var p         = pos;
+
+			while ((uint)p < (uint)text.Length)
+			{
+				var c = text[p];
+
+				// A character its state's row does not hold: the reading goes on where a state may ask anything of it.
+				if (c >= 128)
+					return Lex_DotGram_Unbound_On(text, p, state, end, found, out kind);
+
+				var next = cells[(int)states[state] + c];
+
+				if (next < 0)
+					break;
+
+				p++;
+
+				// A run of one class, which the row above already decided.
+				if (next == state)
+				{
+					var over = Lex_DotGram_Unbound_Runs[state] << 8;
+
+					while ((uint)p < (uint)text.Length)
+					{
+						var ahead = text[p];
+
+						if (ahead > 255 || running[over + ahead] == 0)
+							break;
+
+						p++;
+					}
+				}
+				else
+					state = next;
+
+				var accepts = accepting[state];
+
+				if (accepts != 0)
+				{
+					end   = p;
+					found = accepts;
+				}
+			}
+
+			kind = found;
+
+			return end;
+		}
+
+		static int Lex_DotGram_Unbound_On(global::System.ReadOnlySpan<char> text, int p, int state, int end, int found, out int kind)
+		{
 			while (p < text.Length)
 			{
 				var c    = text[p];
@@ -1822,18 +1942,25 @@ namespace DotGram.Snapshots
 			var c = '\0';
 
 			L0_turn:
+			var throughEnd2 = text.Length - 1;
+			while (p < throughEnd2)
+			{
+				c = text[p];
+				if (!(c == '\n' || c == ' ')) break;
+				p++;
+			}
 			if ((uint)p >= (uint)text.Length) goto L1_done;
 			c = text[p];
 			if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L1_done;
-			if (!((c == '\n' || c == ' '))) goto L3_or;
+			if (!((c == '\n' || c == ' '))) goto L4_or;
 			p++;
 			goto L0_turn;
-			L3_or: ;
+			L4_or: ;
 			if (text.Length - p < 2 || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("--")))
 				goto L1_done;
 			p += 2;
-			var found6 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '\n');
-			p = found6 < 0 ? text.Length : p + found6;
+			var found7 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '\n');
+			p = found7 < 0 ? text.Length : p + found7;
 			goto L0_turn;
 			L1_done:
 			;
@@ -4273,10 +4400,27 @@ namespace DotGram.Snapshots
 
 			while (true)
 			{
-				var skipped = ScanSeam_DotGram_trivia(text, p);
+				while ((uint)p < (uint)text.Length)
+				{
+					var ahead = text[p];
 
-				if (skipped > p)
-					p = skipped;
+					if (ahead == '\n' || ahead == ' ')
+					{
+						p++;
+
+						continue;
+					}
+
+					if (ahead >= 128 || ahead == '-')
+					{
+						var skipped = ScanSeam_DotGram_trivia(text, p);
+
+						if (skipped > p)
+							p = skipped;
+					}
+
+					break;
+				}
 
 				if (p >= text.Length)
 					break;
@@ -4285,81 +4429,84 @@ namespace DotGram.Snapshots
 
 				var limit = text.Length;
 
-				if (kind == 4)
+				if ((uint)(kind - 4) <= 3u)
 				{
-					var failure  = new Failure { Quiet = true };
-					var measured = Measure_DotGram_Token_Raw(text, p, ref failure);
-
-					if (measured > end)
+					if (kind == 4)
 					{
-						kind = 4;
-						end  = measured;
-					}
-					else if (measured >= 0 && kind == 4)
-						end = measured;
-					else if (measured != end)
-					{
-						end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
+						var failure  = new Failure { Quiet = true };
+						var measured = Measure_DotGram_Token_Raw(text, p, ref failure);
 
-						if (kind == 0 && measured < 0)
+						if (measured > end)
 						{
-							var again = new Failure();
+							kind = 4;
+							end  = measured;
+						}
+						else if (measured >= 0 && kind == 4)
+							end = measured;
+						else if (measured != end)
+						{
+							end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
 
-							Measure_DotGram_Token_Raw(text, p, ref again);
+							if (kind == 0 && measured < 0)
+							{
+								var again = new Failure();
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+								Measure_DotGram_Token_Raw(text, p, ref again);
+
+								kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							}
 						}
 					}
-				}
-				else if (kind == 6)
-				{
-					var failure  = new Failure { Quiet = true };
-					var measured = Measure_DotGram_Token_Long(text, p, ref failure);
-
-					if (measured > end)
+					else if (kind == 6)
 					{
-						kind = 6;
-						end  = measured;
-					}
-					else if (measured >= 0 && kind == 6)
-						end = measured;
-					else if (measured != end)
-					{
-						end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
+						var failure  = new Failure { Quiet = true };
+						var measured = Measure_DotGram_Token_Long(text, p, ref failure);
 
-						if (kind == 0 && measured < 0)
+						if (measured > end)
 						{
-							var again = new Failure();
+							kind = 6;
+							end  = measured;
+						}
+						else if (measured >= 0 && kind == 6)
+							end = measured;
+						else if (measured != end)
+						{
+							end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
 
-							Measure_DotGram_Token_Long(text, p, ref again);
+							if (kind == 0 && measured < 0)
+							{
+								var again = new Failure();
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+								Measure_DotGram_Token_Long(text, p, ref again);
+
+								kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							}
 						}
 					}
-				}
-				else if (kind == 7)
-				{
-					var failure  = new Failure { Quiet = true };
-					var measured = Measure_DotGram_Token_Heredoc(text, p, ref failure, out _);
-
-					if (measured > end)
+					else if (kind == 7)
 					{
-						kind = 7;
-						end  = measured;
-					}
-					else if (measured >= 0 && kind == 7)
-						end = measured;
-					else if (measured != end)
-					{
-						end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
+						var failure  = new Failure { Quiet = true };
+						var measured = Measure_DotGram_Token_Heredoc(text, p, ref failure, out _);
 
-						if (kind == 0 && measured < 0)
+						if (measured > end)
 						{
-							var again = new Failure();
+							kind = 7;
+							end  = measured;
+						}
+						else if (measured >= 0 && kind == 7)
+							end = measured;
+						else if (measured != end)
+						{
+							end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
 
-							Measure_DotGram_Token_Heredoc(text, p, ref again, out _);
+							if (kind == 0 && measured < 0)
+							{
+								var again = new Failure();
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+								Measure_DotGram_Token_Heredoc(text, p, ref again, out _);
+
+								kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							}
 						}
 					}
 				}
@@ -5475,7 +5622,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQXZ\u005C\u005Ea@aBaFaHaJaLaQaSaUaWaYa\u005Ba\u005Da\u005FbAbCbEbGbIbKbMBABBBCBDBEBFBGBHGDEFGBCBIBJBKBLBMDMLKBNBOBPEPMLKBBBQBRBHBSBABTBCBUBVBWBXBJBYCZY";
+			var data = "BDFHJLNPRYbAbCbEbGbIbMbObQbSbXbZcBcDcFcHcJcLcNcPcRcTcVcXcZCBCCCDCECFCGCHCIHEFGHCDCJCKCLCMCNENMLCOCPCQFQNMLCCCRCSCICTCBCUCDCVCWCXCYCKCZDbAZ";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[34], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -5518,8 +5665,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -5532,8 +5679,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -5541,8 +5688,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

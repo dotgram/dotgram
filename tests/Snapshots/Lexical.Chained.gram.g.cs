@@ -853,6 +853,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var rb_1 = values.Count1;
 					while (true)
 					{
@@ -905,10 +906,12 @@ namespace DotGram.Snapshots
 					return p;
 				}
 
+				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 				public int ReadPart1_Program(int pos, int refs_1)
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					if ((uint)p >= (uint)text.Length)
 					{
 						RefusedSet_DotGram(ref failure, p, 1);
@@ -923,6 +926,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					int a0;
 					int b0;
 					string r1;
@@ -973,6 +977,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var a0 = -1;
 					var b0 = -1;
 					var a2 = -1;
@@ -998,7 +1003,18 @@ namespace DotGram.Snapshots
 								a0 = p;
 								p += 1;
 								b0 = p;
-								var q0 = ReadPart0_Expression(p, a0, b0);
+								var open0 = (uint)p < (uint)text.Length;
+
+								if (open0)
+								{
+									c = text[p];
+								}
+
+								var q0 = -1;
+								if ((open0 && (c == '\u0006')) || (!failure.Quiet && p >= failure.Doors))
+								{
+									q0 = ReadPart0_Expression(p, a0, b0);
+								}
 								if (q0 < 0)
 								{
 									if (unbuilt == 0) last1 = New1_DotGram_Expression((a0 < 0 ? null : Text_DotGram(parserSource, parserStarts, parserLengths, a0, b0 - a0))!);
@@ -1014,9 +1030,11 @@ namespace DotGram.Snapshots
 					return p;
 				}
 
+				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 				public int ReadPart0_Expression(int pos, int a0, int b0)
 				{
 					var p = pos;
+					var text = this.text;
 					int a1;
 					int b1;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0006')
@@ -1040,6 +1058,7 @@ namespace DotGram.Snapshots
 				public int RecWholeRead_Program(int pos)
 				{
 					var p = pos;
+					var text = this.text;
 					var rb_1 = values.Count1;
 					var q0 = Read_Program(p);
 					if (q0 < 0) return -1;
@@ -1906,11 +1925,68 @@ namespace DotGram.Snapshots
 
 			internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)
 			{
-				var state = 0;
-				var end   = pos;
-				var found = 0;
-				var p     = pos;
+				// A place before the text is left to the loop that reads it there, and is refused by the text.
+				if (pos < 0)
+					return Lex_DotGram_On(text, pos, 0, pos, 0, out kind);
 
+				var states    = Lex_DotGram_States;
+				var cells     = Lex_DotGram_Cells;
+				var accepting = Lex_DotGram_Accepts;
+				var running   = Lex_DotGram_Running;
+				var state     = 0;
+				var end       = pos;
+				var found     = 0;
+				var p         = pos;
+
+				while ((uint)p < (uint)text.Length)
+				{
+					var c = text[p];
+
+					// A character its state's row does not hold: the reading goes on where a state may ask anything of it.
+					if (c >= 128)
+						return Lex_DotGram_On(text, p, state, end, found, out kind);
+
+					var next = cells[(int)states[state] + c];
+
+					if (next < 0)
+						break;
+
+					p++;
+
+					// A run of one class, which the row above already decided.
+					if (next == state)
+					{
+						var over = Lex_DotGram_Runs[state] << 8;
+
+						while ((uint)p < (uint)text.Length)
+						{
+							var ahead = text[p];
+
+							if (ahead > 255 || running[over + ahead] == 0)
+								break;
+
+							p++;
+						}
+					}
+					else
+						state = next;
+
+					var accepts = accepting[state];
+
+					if (accepts != 0)
+					{
+						end   = p;
+						found = accepts;
+					}
+				}
+
+				kind = found;
+
+				return end;
+			}
+
+			static int Lex_DotGram_On(global::System.ReadOnlySpan<char> text, int p, int state, int end, int found, out int kind)
+			{
 				while (p < text.Length)
 				{
 					var c    = text[p];
@@ -2008,18 +2084,25 @@ namespace DotGram.Snapshots
 				var c = '\0';
 
 				L0_turn:
+				var throughEnd2 = text.Length - 1;
+				while (p < throughEnd2)
+				{
+					c = text[p];
+					if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) break;
+					p++;
+				}
 				if ((uint)p >= (uint)text.Length) goto L1_done;
 				c = text[p];
 				if (!(c <= 255 && RecognizeClassSeam1_DotGram[c] != 0)) goto L1_done;
-				if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L3_or;
+				if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L4_or;
 				p++;
 				goto L0_turn;
-				L3_or: ;
+				L4_or: ;
 				if (text.Length - p < 2 || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("--")))
 					goto L1_done;
 				p += 2;
-				var found6 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '\n');
-				p = found6 < 0 ? text.Length : p + found6;
+				var found7 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '\n');
+				p = found7 < 0 ? text.Length : p + found7;
 				goto L0_turn;
 				L1_done:
 				;
@@ -2258,10 +2341,27 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
-					var skipped = ScanSeam_DotGram_trivia(text, p);
+					while ((uint)p < (uint)text.Length)
+					{
+						var ahead = text[p];
 
-					if (skipped > p)
-						p = skipped;
+						if ((ahead >= '\t' && ahead <= '\n') || ahead == '\r' || ahead == ' ')
+						{
+							p++;
+
+							continue;
+						}
+
+						if (ahead >= 128 || ahead == '-')
+						{
+							var skipped = ScanSeam_DotGram_trivia(text, p);
+
+							if (skipped > p)
+								p = skipped;
+						}
+
+						break;
+					}
 
 					if (p >= text.Length)
 						break;
@@ -2856,11 +2956,18 @@ namespace DotGram.Snapshots
 				internal void Push1(string item)
 				{
 					if (Count1 == Stack1.Length)
+					{
 						global::System.Array.Resize(ref Stack1, Count1 * 2);
+						Room += Count1;
+					}
 
 					Stack1[Count1++] = item;
 
-					if (Count1 > High1) High1 = Count1;
+					if (Count1 > High1)
+					{
+						High1 = Count1;
+						_used++;
+					}
 				}
 
 				internal string[] Take1(int from)
@@ -2894,6 +3001,10 @@ namespace DotGram.Snapshots
 					return taken;
 				}
 
+
+				internal long Room = 8;
+
+				int _used;
 
 				[global::System.ThreadStatic]
 				static ImmediateValues_DotGram? _spare;
@@ -2957,20 +3068,24 @@ namespace DotGram.Snapshots
 
 				internal static void Return(ImmediateValues_DotGram values)
 				{
-					var used = 0L + values.High1;
+					var used = 0L + values._used;
 
-					if (values.High1 > 0)
+					if (used != 0)
 					{
-						global::System.Array.Clear(values.Stack1, 0, values.High1);
-						values.Count1 = values.High1 = 0;
-					}
+						if (values.High1 > 0)
+						{
+							global::System.Array.Clear(values.Stack1, 0, values.High1);
+							values.Count1 = values.High1 = 0;
+						}
 
+						values._used = 0;
+					}
 
 					// Past the bound the store is not thrown away - that was a cliff
 					// and not a bound - it is kept while the work keeps wanting it, and handed
 					// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 					// first, above: what is kept is the room, never what was built in it.
-					if (0L + values.Stack1.Length > 1048576)
+					if (0L + values.Room > 1048576)
 					{
 						// The same question the ordinary slot asks below: is the room far larger than
 						// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -2979,7 +3094,7 @@ namespace DotGram.Snapshots
 						// room counts three hundred value tables and the use counted only records, so
 						// a parse that had just filled a seventeen-megabyte store read as idle and the
 						// eighth STEADY parse of the same document threw the store away and rebuilt it.
-						if (!(0L + values.Stack1.Length > 4L * used))
+						if (!(0L + values.Room > 4L * used))
 							_largeIdle = 0;
 						else if (++_largeIdle >= LargeIdle)
 						{
@@ -3003,7 +3118,7 @@ namespace DotGram.Snapshots
 					// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
 					// wants the room straight back still gets it, while one that does not has stopped
 					// holding it against everybody else.
-					if (!(0L + values.Stack1.Length > 4L * used))
+					if (!(0L + values.Room > 4L * used))
 						_spareIdle = 0;
 					else if (++_spareIdle >= SpareIdle)
 					{
@@ -3055,7 +3170,7 @@ namespace DotGram.Snapshots
 
 			static string[] ExpectedDecoded_DotGram(int id)
 			{
-				var data = "ACIKMOQSUWZ\u005C\u005EBAFBCDEFBEBGBDBBBHBCBFCBCBIBJCIJ";
+				var data = "BDJLNPRTVXbAbCbECBGCDEFGCFCHCECCCICDCGDCDCJCKDJK";
 				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[13], null) ?? ExpectedBuilt_DotGram!;
 				var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 					{
@@ -3082,8 +3197,8 @@ namespace DotGram.Snapshots
 					{
 						value = 0;
 						while (data[at] >= 0x60)
-							value = value << 5 | data[at++] & 0x1F;
-						value = (value << 5 | data[at++] & 0x1F) - 1;
+							value = value * 26 + data[at++] - 'a';
+						value = value * 26 + data[at++] - 'A' - 1;
 						starts[i] = value;
 					}
 
@@ -3096,8 +3211,8 @@ namespace DotGram.Snapshots
 				at = starts[id];
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 
 				var set = new string[value];
 
@@ -3105,8 +3220,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					set[i] = items[value];
 				}
 

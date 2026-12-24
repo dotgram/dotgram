@@ -3933,7 +3933,10 @@ public sealed class GeneratorDriverTests
 		// handed after the literal.
 		static int Cells(string source)
 		{
-			var at = source.IndexOf("\"u8, ", StringComparison.Ordinal);
+			// The cells' own table: the lexer's other tables are UTF-8 literals too, and
+			// far smaller (a state's row, what it accepts).
+			var from = source.IndexOf("_Cells = ", StringComparison.Ordinal);
+			var at   = from < 0 ? -1 : source.IndexOf("\"u8, ", from, StringComparison.Ordinal);
 
 			if (at < 0)
 				return 0;
