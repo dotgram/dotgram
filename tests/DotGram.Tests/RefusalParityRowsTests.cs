@@ -313,8 +313,7 @@ public sealed class RefusalParityRowsTests
 		[("optional spacing", RefusalParityMatrix.Engine)] = "no@9 Expected ';' or end of input.",
 		[("future address", RefusalParityMatrix.Methods)] = "starved@10 Expected '.'.",
 		[("future address read on", RefusalParityMatrix.Engine)] = "starved@12 Expected Unreserved, SubDelims, ':' or ']'.",
-		[("quoted file name", RefusalParityMatrix.Engine)]
- = "starved@24 Expected '\"'.",
+		[("quoted file name", RefusalParityMatrix.Engine)] = "starved@24 Expected '\"'.",
 		[("quoted weight", RefusalParityMatrix.Engine)] = "starved@16 Expected '\"'.",
 		[("variant read on", RefusalParityMatrix.Methods)] = "no@16 Expected '-' or end of input.",
 		[("variant read on", RefusalParityMatrix.Engine)] = "no@16 Expected Alphanum, '-' or end of input.",

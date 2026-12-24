@@ -38,6 +38,8 @@ sealed partial class Machine
 
 		HashSet<RuleSymbol> _beginNothing = [];
 
+		long _steps;
+
 		public RefusalPlaces Places()
 		{
 			_beginNothing = BeginNothing();
@@ -94,7 +96,7 @@ sealed partial class Machine
 					turns[_graph.Original(node)] = [.. begun.Distinct()];
 				}
 
-			return new RefusalPlaces(_places, _byNode, numbers, turns, scopes, _beginNothing);
+			return new RefusalPlaces(_places, _byNode, numbers, turns, scopes, _beginNothing) { BeginNothingSteps = _steps };
 		}
 
 		/// <summary>
@@ -188,10 +190,8 @@ sealed partial class Machine
 			if (machine.ReadsOneLexeme(rule))
 				return new RefusalPlace(id, call, RefusalPlaceKind.Lexeme, machine.LexemeSaid(call, rule), BeginsWithSpacing(rule));
 
-
 			return new RefusalPlace(id, call, RefusalPlaceKind.Call, [], false);
 		}
-
 
 		/// <summary>
 		/// Adds to <paramref name="begun"/> the places an attempt of <paramref name="node"/> records where it begins, and
@@ -371,10 +371,14 @@ sealed partial class Machine
 			{
 				grown = false;
 
+				// What a node leaves depends on what its calls leave, which a pass may grow: a node is worked out once a
+				// pass, for each kind it is entered at.
+				var known = new Dictionary<Node, int>(NodeIdentity.Instance);
+
 				foreach (var pair in _graph.Bodies)
 					for (var from = 1; from <= 2; from++)
 					{
-						var to = Leaves(pair.Value, from, leaves);
+						var to = Leaves(pair.Value, from, leaves, known);
 
 						if ((leaves[pair.Key][from] | to) != leaves[pair.Key][from])
 						{
@@ -382,24 +386,55 @@ sealed partial class Machine
 							grown = true;
 						}
 					}
-
 			}
 
 			return [.. leaves.Where(static one => (one.Value[1] | one.Value[2]) == 0).Select(static one => one.Key)];
 		}
 
-		/// <summary>The kinds of place a node may leave a reading at, entered at the kinds in <paramref name="from"/>.</summary>
-		int Leaves(Node node, int from, Dictionary<RuleSymbol, int[]> leaves)
+		/// <summary>
+		/// The kinds of place a node may leave a reading at, entered at the kinds in <paramref name="from"/>: what it leaves
+		/// entered at each kind, joined, since a reading entered at either goes on from there alone.
+		/// </summary>
+		/// <remarks>
+		/// Each kind is worked out once a pass and kept in <paramref name="known"/> (three bits a kind, the highest saying
+		/// it is known): a repetition asks its body up to five times, so without it the work grew as five to the power of
+		/// how deeply repetitions nest.
+		/// </remarks>
+		int Leaves(Node node, int from, Dictionary<RuleSymbol, int[]> leaves, Dictionary<Node, int> known)
+		{
+			const int End       = 1;
+			const int Character = 2;
+
+			_steps++;
+
+			if (from == 0)
+				return 0;
+
+			if (from == (End | Character))
+				return Leaves(node, End, leaves, known) | Leaves(node, Character, leaves, known);
+
+			var shift = from == End ? 0 : 3;
+
+			if (known.TryGetValue(node, out var both) && (both >> shift & 4) != 0)
+				return both >> shift & 3;
+
+			var left = LeavesOnce(node, from, leaves, known);
+
+			known.TryGetValue(node, out both);
+			known[node] = both | (left | 4) << shift;
+
+			return left;
+		}
+
+		/// <summary>What <see cref="Leaves"/> works out for one kind, from what the node's parts leave.</summary>
+		int LeavesOnce(Node node, int from, Dictionary<RuleSymbol, int[]> leaves, Dictionary<Node, int> known)
 		{
 			const int End       = 1;
 			const int Character = 2;
 
 			// Follows the body only, so it is as deep as the rule is written (DeepStack).
 			if (DeepStack.Low)
-				return DeepStack.Run(() => Leaves(node, from, leaves));
-
-			if (from == 0)
-				return 0;
+				return DeepStack.Run(() => LeavesOnce(node, from, leaves, known));
 
 			switch (node)
 			{
@@ -411,7 +446,7 @@ sealed partial class Machine
 					var at = from;
 
 					foreach (var part in parts)
-						at = Leaves(part, at, leaves);
+						at = Leaves(part, at, leaves, known);
 
 					return at;
 				}
@@ -421,7 +456,7 @@ sealed partial class Machine
 					var all = 0;
 
 					foreach (var alternative in alternatives)
-						all |= Leaves(alternative, from, leaves);
+						all |= Leaves(alternative, from, leaves, known);
 
 					return all;
 				}
@@ -433,24 +468,24 @@ sealed partial class Machine
 					var at = from;
 
 					for (var i = 0; i < min && at != 0; i++)
-						at = Leaves(body, at, leaves);
+						at = Leaves(body, at, leaves, known);
 
 					var all = at;
 
 					for (var i = 0; i < 4 && at != 0; i++)
 					{
-						at   = Leaves(body, at, leaves);
+						at   = Leaves(body, at, leaves, known);
 						all |= at;
 					}
 
 					return all;
 				}
 
-				case Node.Atomic(var body):       return Leaves(body, from, leaves);
-				case Node.Capture(_, var body):   return Leaves(body, from, leaves);
-				case Node.Construct(var body, _): return Leaves(body, from, leaves);
-				case Node.Marked(var body, _):    return Leaves(body, from, leaves);
-				case Node.Bind(_, var body, _):   return Leaves(body, from, leaves);
+				case Node.Atomic(var body):       return Leaves(body, from, leaves, known);
+				case Node.Capture(_, var body):   return Leaves(body, from, leaves, known);
+				case Node.Construct(var body, _): return Leaves(body, from, leaves, known);
+				case Node.Marked(var body, _):    return Leaves(body, from, leaves, known);
+				case Node.Bind(_, var body, _):   return Leaves(body, from, leaves, known);
 
 				// A look at one character: positive, it holds only where one stands; negative, only at the end.
 				case Node.Lookahead(var positive, var looked) when IsAny(looked, _graph.Segmented):
@@ -497,7 +532,6 @@ sealed partial class Machine
 				return DeepStack.Run(() => Terminals(node, first, entered));
 
 			switch (node)
-
 			{
 				case Node.Literal { Text.Length: > 0 } or Node.Element:
 					first.Add(node);

@@ -82,6 +82,12 @@ sealed class RefusalPlaces
 	/// <summary>The rules no text reads as: never named, whatever they record inside.</summary>
 	public IReadOnlyCollection<RuleSymbol> BeginNothing { get; }
 
+	/// <summary>
+	/// How many steps working out <see cref="BeginNothing"/> took: what a test holds to the size of the grammar, so that
+	/// the work stays linear in how deeply it nests.
+	/// </summary>
+	public long BeginNothingSteps { get; init; }
+
 	/// <summary>The place of a node, or null where it is none; a copy is asked for as its original.</summary>
 	public RefusalPlace? Of(RecognitionGraph graph, Node node)
 	{
@@ -99,7 +105,6 @@ sealed class RefusalPlaces
 /// <param name="Items">What the place names where it refuses, as a refusal says it; empty where it names nothing.</param>
 /// <param name="Spacing">Whether what it names can begin only with a space, a tab or a line break.</param>
 sealed record RefusalPlace(int ID, Node? Node, RefusalPlaceKind Kind, IReadOnlyList<string> Items, bool Spacing);
-
 
 /// <summary>What records at a place.</summary>
 enum RefusalPlaceKind

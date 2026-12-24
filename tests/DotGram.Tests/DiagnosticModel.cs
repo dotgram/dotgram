@@ -115,7 +115,6 @@ static class DiagnosticModel
 		/// <summary>Where the turn of <see cref="Stopped"/> that made it began.</summary>
 		public int TurnAt { get; set; }
 
-
 		/// <summary>The innermost lexeme it was made inside, or null.</summary>
 		public RuleSymbol? Lexeme { get; init; }
 
@@ -467,7 +466,6 @@ static class DiagnosticModel
 		{
 			trace?.Record(at, place, at >= text.Length);
 
-
 			if (context.Negative)
 				return;
 
@@ -636,7 +634,6 @@ static class DiagnosticModel
 							Record(context, at, "", node, silent: true);
 						}
 					}
-
 
 					break;
 				}
@@ -885,12 +882,9 @@ static class DiagnosticModel
 
 			var starved = made.Any(static one => one.Starved);
 
-			// Inside a rule that can begin nothing, the name is kept for the place as its insides were, and not said.
-			var fate = context.Never ? Fate.Never : Fate.Alive;
-
 			if (says is not null)
 			{
-				Add(new Record { Position = start, Item = says, Scope = context.Scope, Starved = starved, Spoken = true, Lexeme = context.Lexeme, Place = call, Fate = fate });
+				Add(new Record { Position = start, Item = says, Scope = context.Scope, Starved = starved, Spoken = true, Lexeme = context.Lexeme, Place = call });
 
 				yield break;
 			}
@@ -899,7 +893,7 @@ static class DiagnosticModel
 				Add(new Record
 				{
 					Position = start, Item = name, Scope = context.Scope, Starved = starved, Lexeme = context.Lexeme, Naming = true,
-					Space = lexemes.Spaces(called), Place = call, Fate = fate,
+					Space = lexemes.Spaces(called), Place = call,
 				});
 		}
 

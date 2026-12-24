@@ -414,7 +414,6 @@ public sealed class RefusalRecorderTests
 
 	static readonly Dictionary<string, Wording> WebWordings = [];
 
-
 	static Wording WebWording(string host)
 	{
 		lock (WebWordings)

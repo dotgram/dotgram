@@ -149,6 +149,114 @@ public sealed class RefusalPlacesTests
 	}
 
 	/// <summary>
+	/// The rules that can begin nothing, worked out over repetitions nested ever deeper (each turn a literal, then a
+	/// repetition, then a literal): the steps grow as the grammar does, twice as many for twice as deep, and not as
+	/// the turns a repetition is asked for to the power of how deeply they nest.
+	/// </summary>
+	[Theory]
+	[InlineData("*")]
+	[InlineData("+")]
+	public void Working_out_what_begins_nothing_is_linear_in_how_deeply_repetitions_nest(string repetition)
+	{
+		var steps = new List<(int Depth, long Steps)>();
+
+		for (var depth = 2; depth <= 2048; depth *= 2)
+		{
+			var text = new System.Text.StringBuilder("Row = ");
+
+			for (var i = 0; i < depth; i++)
+				text.Append("('a' & (");
+
+			text.Append("'b'");
+
+			for (var i = 0; i < depth; i++)
+				text.Append(")").Append(repetition).Append(" & 'c')");
+
+			steps.Add((depth, Places(RefusalRecorderTests.Graph(text + "\nparse Row")).BeginNothingSteps));
+
+			// Held as each depth is read, so that work that grows faster stops the ladder before the next, deeper rung.
+			if (steps.Count > 1)
+				Assert.True(
+					steps[^1].Steps <= steps[^2].Steps * 5 / 2,
+					$"{steps[^1].Steps} steps at depth {steps[^1].Depth}, {steps[^2].Steps} at {steps[^2].Depth}");
+		}
+	}
+
+	/// <summary>
+	/// The calls a machine does not read through a call of their own, over a spread of the web package's inputs and the
+	/// pinned rows: the calls of rules it writes in place (inlined), the calls it reads with a scan, and the calls in a
+	/// publication it lowers to one flat method. Each such call the model reads as a lexeme's carries the scope mark the
+	/// model reads it with: the marks are the graph's, and inlining, scanning and lowering read the same nodes.
+	/// </summary>
+	/// <remarks>
+	/// That the record sites a machine writes for these calls carry the mark is the machine's to show, where it records
+	/// through the shared recorder.
+	/// </remarks>
+	[Fact]
+	public void A_scope_mark_stands_on_every_call_a_machine_inlines_scans_or_lowers()
+	{
+		var wrong = new HashSet<string>(StringComparer.Ordinal);
+		var asked = new Dictionary<string, int>(StringComparer.Ordinal) { ["inlined"] = 0, ["scanned"] = 0, ["lowered"] = 0 };
+
+		var readings = RefusalParity.Web
+			.Select(static entry => (entry.File, Graph: RefusalParityTests.WebGraph(entry.File), entry.Method, Inputs: RefusalParityCorpus.Spread(RefusalParity.Inputs(entry.Seeds, 5000), 300)))
+			.Concat(RefusalParityRowsTests.Rows.Select(static row => (File: row.Key, Graph: RefusalRecorderTests.Graph(row.Value.Grammar), row.Value.Method, Inputs: (IReadOnlyList<string>)[row.Value.Input])));
+
+		foreach (var (file, graph, method, inputs) in readings)
+		{
+			var machine = new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings());
+			var places  = machine.RefusalPlaces();
+			var inPlace = ExecutionPlan.Of(graph).WrittenInPlace;
+			var rule    = RefusalParity.Published(graph, method);
+			var lowered = machine.CanLower(rule, whole: true) || machine.CanLowerValued(rule, whole: true);
+
+			foreach (var input in inputs)
+			{
+				DiagnosticModel.Answer model;
+
+				try
+				{
+					model = DiagnosticModel.Read(graph, rule, input, guardsHold: true);
+				}
+				catch (DiagnosticModel.CannotInterpret)
+				{
+					continue;
+				}
+
+				foreach (var (call, opened) in model.Calls)
+				{
+					var called = ((Node.Call)call).Rule;
+					var how    = new List<string>();
+
+					if (inPlace.Contains(called))
+						how.Add("inlined");
+
+					if (machine.ScansFirst(called))
+						how.Add("scanned");
+
+					if (lowered)
+						how.Add("lowered");
+
+					var mark = places.Scopes.TryGetValue(graph.Original(call), out var told) ? told : LexemeScope.None;
+
+					foreach (var one in how)
+					{
+						asked[one]++;
+
+						if (mark != LexemeScope.Both && mark != (opened ? LexemeScope.Opens : LexemeScope.Nested))
+							wrong.Add($"{file}: {one} {call} {(opened ? "opened" : "opened no")} scope, the mark is {mark}");
+					}
+				}
+			}
+		}
+
+		TestContext.Current.TestOutputHelper?.WriteLine(string.Join(", ", asked.Select(static one => $"{one.Key} {one.Value}")));
+
+		Assert.All(asked, static one => Assert.True(one.Value > 0, $"no call {one.Key}"));
+		Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(40)));
+	}
+
+	/// <summary>
 	/// A publication whose rules come from an included grammar and from the grammar of the class its host derives from,
 	/// compiled with its files, its trees and its attributes listed in one order and then in the other: the same places,
 	/// the same numbers.
@@ -261,7 +369,6 @@ public sealed class RefusalPlacesTests
 	{
 		return System.Text.RegularExpressions.Regex.Replace(said, @"_Settled(_[0-9]+)?\b", "");
 	}
-
 
 	/// <summary>Two publications of one grammar that reach a shared rule in another order each number it by their own walk.</summary>
 	[Fact]
@@ -493,7 +600,7 @@ public sealed class RefusalPlacesTests
 						var first  = numbers[i];
 						var second = numbers[j];
 						var both   = shared
-.Where(place => first[place.ID] >= 0 && second[place.ID] >= 0).OrderBy(place => first[place.ID]).Select(place => second[place.ID]).ToArray();
+							.Where(place => first[place.ID] >= 0 && second[place.ID] >= 0).OrderBy(place => first[place.ID]).Select(place => second[place.ID]).ToArray();
 
 						flipped += Inversions(both);
 					}
