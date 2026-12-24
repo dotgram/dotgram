@@ -134,16 +134,16 @@ public sealed class SqlParserApiLimitsTests
 		switch (dialect)
 		{
 			case "PostgreSql":
-				PostgreSqlParser.Limits = PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				PostgreSqlParser.Limits = stacks == int.MaxValue ? PostgreSqlParser.ParserLimits.Default : PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 			case "StandardSql":
-				SqlStandardParser.Limits = SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				SqlStandardParser.Limits = stacks == int.MaxValue ? SqlStandardParser.ParserLimits.Default : SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 			case "Sql92":
-				Sql92Parser.Limits = Sql92Parser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				Sql92Parser.Limits = stacks == int.MaxValue ? Sql92Parser.ParserLimits.Default : Sql92Parser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 			default:
-				TransactSqlParser.Limits = TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				TransactSqlParser.Limits = stacks == int.MaxValue ? TransactSqlParser.ParserLimits.Default : TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 		}
 	}
