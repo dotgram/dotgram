@@ -270,6 +270,10 @@ sealed partial class Machine
 		/// </remarks>
 		bool RunsOut(Node node, HashSet<RuleSymbol> inside)
 		{
+			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(static state => state.Walk.RunsOut(state.Node, state.Inside), (Walk: this, Node: node, Inside: inside));
+
 			switch (Bare(node))
 			{
 				case Node.Atomic(var kept):
@@ -296,6 +300,10 @@ sealed partial class Machine
 		/// </summary>
 		bool ByTextAlone(Node node, HashSet<RuleSymbol> inside)
 		{
+			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(static state => state.Walk.ByTextAlone(state.Node, state.Inside), (Walk: this, Node: node, Inside: inside));
+
 			foreach (var each in NodeWalk.Descendants(node))
 				switch (each)
 				{
