@@ -2210,10 +2210,12 @@ static partial class CSharpEmitter
 			}
 
 			/*CACHE_TRUNCATE*/
+			/*HELD_RUNTIME*/
 			internal void Reset()
 			{
 				Entries.Clear();
 				/*LOCATED_RESET*/
+				/*HELD_RESET*/
 				/*ORIGIN_RESET*/
 				/*ORIGIN_LINES_RESET*/
 				/*EXPECTED_RESET*/
@@ -2651,7 +2653,7 @@ static partial class CSharpEmitter
 	internal static string ParserRuntime(
 		bool powers, bool caches, bool marks, IReadOnlyList<string> valueTypes, bool locating = false,
 		bool explaining = false, bool turns = false, bool origin = false, bool originLines = false,
-		IReadOnlyCollection<string>? engineTypes = null)
+		IReadOnlyCollection<string>? engineTypes = null, bool holds = false)
 	{
 		var fields = new StringBuilder();
 		var resize = new StringBuilder();
@@ -2712,6 +2714,34 @@ static partial class CSharpEmitter
 			"internal void Reopen(int call, ParserArena_DotGram entries)\n{\n\t// A choice resumed inside a call that had returned opens that call again, and every\n\t// call it returned into: a value a guard built for one of them was built for the\n\t// reading being given up. An open call's callers are open too, so the walk stops there.\n\twhile (call >= 0 && entries[call].Kind == ParserEntry.Completed)\n\t{\n\t\tif (call < _built.Length)\n\t\t\t_built[call] = false;\n\n\t\tcall = entries[call].CallIndex;\n\t}\n}\n", caches);
 		runtime = CacheRuntime(runtime, "CACHE_RESET",
 			"global::System.MemoryExtensions.AsSpan(_built, 0, used).Clear();", caches);
+
+		// What a construction the engine built where it was read threw, where the grammar says its constructions
+		// may throw (Machine.BuildsInOrder): held in the value table where its value would be, marked built so
+		// that nothing runs it again, and given back with the reading as a built value is. One at a time: while
+		// one is held nothing more is built where it is read.
+		runtime = CacheRuntime(runtime, "HELD_RUNTIME",
+			"/// <summary>What a construction built where it was read threw, where its value would be.</summary>\n" +
+			"internal sealed class Fault\n{\n" +
+			"\tinternal readonly global::System.Runtime.ExceptionServices.ExceptionDispatchInfo Thrown;\n\n" +
+			"\tinternal Fault(global::System.Exception thrown)\n\t{\n" +
+			"\t\tThrown = global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(thrown);\n\t}\n}\n\n" +
+			"int _heldAt = -1;\n\n" +
+			"/// <summary>\n" +
+			"/// What building the value at <paramref name=\"at\"/> threw, held there and marked built; what the walk had marked\n" +
+			"/// from <paramref name=\"from\"/> on and not reached is unmarked, so that no later walk builds it unasked.\n" +
+			"/// </summary>\n" +
+			"internal void Hold(int at, int from, global::System.Exception thrown, int count)\n{\n" +
+			"\tfor (var i = from; i < count; i++)\n" +
+			"\t\tif (global::System.Object.ReferenceEquals(_values[i], this) && !_built[i])\n" +
+			"\t\t\t_values[i] = null;\n\n" +
+			"\t_values[at] = new Fault(thrown);\n" +
+			"\t_built[at]  = true;\n" +
+			"\t_heldAt     = at;\n}\n\n" +
+			"/// <summary>The fault the reading still stands on, or null: one past the arena, or in a call opened again, went with its reading.</summary>\n" +
+			"internal Fault? Held(int count)\n{\n" +
+			"\tvar at = _heldAt;\n\n" +
+			"\treturn at >= 0 && at < count && at < _valuesUsed && _built[at] && _values[at] is Fault fault ? fault : null;\n}\n", holds);
+		runtime = CacheRuntime(runtime, "HELD_RESET", "_heldAt = -1;", holds);
 
 		// Where the recovered elements of this parse are: counted on from one to the next.
 		runtime = CacheRuntime(runtime, "LOCATED_FIELD", "internal Located_DotGram Located;", locating);

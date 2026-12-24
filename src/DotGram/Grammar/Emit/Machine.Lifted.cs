@@ -23,6 +23,9 @@ sealed partial class Machine
 	/// <summary>The frame the rule being compiled writes its captures under: its own call, or the one it lends to.</summary>
 	string _frame = "call";
 
+	/// <summary>The rule whose call <see cref="_frame"/> is: the rule being compiled, or the one it lends its captures to.</summary>
+	RuleSymbol? _frameOwner;
+
 	/// <summary>
 	/// The call a rule's captures are written under, as an expression over <c>call</c>: one step out
 	/// for every lift out of an element between it and the rule whose value they are part of.

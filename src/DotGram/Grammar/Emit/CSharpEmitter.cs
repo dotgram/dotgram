@@ -1644,7 +1644,8 @@ static partial class CSharpEmitter
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.KeepsTurns),
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.Places),
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.PlacesLines),
-				EngineTypes(machines, valuing)));
+				EngineTypes(machines, valuing),
+				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.HoldsOrdered)));
 
 		// What is said about the carrier, said here: which carrier a machine took is settled by what
 		// it turned out to hold, and nothing before the readers are written knows.
@@ -6878,6 +6879,11 @@ file.Line("return spare;");
 	/// the option where it does not.
 	/// </para>
 	/// </remarks>
+	/// <summary>What a machine read by the engine whose constructions use the context is told it does (Machine.ContextBuilders).</summary>
+	const string Ordered =
+		"The engine builds the constructions that use `context` ahead of a hook that reads it as they are read, as the " +
+		"methods would, and the rest after the parse is accepted.";
+
 	static void Told(
 		ICollection<GramDiagnostic> diagnostics, CarrierKind requested, CarrierKind carrier, List<Compiled> machines,
 		RecognitionGraph graph, bool overKinds, bool constructionsMayThrow)
@@ -6894,32 +6900,44 @@ file.Line("return spare;");
 			// by name is one somebody means to measure or rely on.
 			var reader  = machines.Exists(static one => one.Direct);
 			var carried = machines.Exists(static one => one.Direct && one.Plan.Carrier?.Immediate == true);
-			var refused = new List<(string Why, List<string> Read)>();
+			var refused = new List<(string Why, bool Ordered, List<string> Read)>();
 
 			foreach (var compiled in machines)
 			{
-				var why = compiled.Plan.Carrier?.Refusal ??
-					(reader ? null : Unread(compiled, graph, overKinds));
+				// A machine whose constructions the engine builds as they are read is not carried deferred: the
+				// engine keeps the immediate order where a hook reads the context, and says why it reads it. Told
+				// beside methods only where that order is why it is not read by them; a machine on the engine for
+				// a reason of its own beside methods is GRAM5005's.
+				var ordered = !compiled.Direct && !compiled.Flat && compiled.Machine.OrdersContext &&
+					(compiled.Machine.RefusedForOrder || !reader);
+				var why     = ordered && compiled.Machine.Refusal is var (rule, because)
+					? (rule is null ? because : $"'{graph.Origin(rule).Name}' cannot be read by methods because {because}")
+					: compiled.Plan.Carrier?.Refusal ?? (reader ? null : Unread(compiled, graph, overKinds));
 
 				if (why is null)
 					continue;
 
-				var at = refused.FindIndex(one => one.Why == why);
+				var at = refused.FindIndex(one => one.Why == why && one.Ordered == ordered);
 
 				if (at < 0)
-					refused.Add((why, [Read(compiled)]));
+					refused.Add((why, ordered, [Read(compiled)]));
 				else if (!refused[at].Read.Contains(Read(compiled)))
 					refused[at].Read.Add(Read(compiled));
 			}
 
-			foreach (var (why, read) in refused)
+			foreach (var (why, ordered, read) in refused)
 				diagnostics.Add(new GramDiagnostic(
 					GramCompiler.CarrierRefused,
-					reader
-						? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred rather than as " +
-							$"Immediate: {why}." + (carried ? " The rest of the grammar is Immediate." : "")
-						: $"This grammar is carried deferred rather than as {carrier}: {why}. " +
-							"The parser is the one it would have been without the request.",
+					ordered
+						? (reader
+							? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} read by the engine rather than by methods: {why}. "
+							: $"This grammar is read by the engine rather than by methods: {why}. ") +
+							Ordered + (carried ? " The rest of the grammar is Immediate." : "")
+						: reader
+							? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred rather than as " +
+								$"Immediate: {why}." + (carried ? " The rest of the grammar is Immediate." : "")
+							: $"This grammar is carried deferred rather than as {carrier}: {why}. " +
+								"The parser is the one it would have been without the request.",
 					0,
 					0,
 					GramSeverity.Warning));
@@ -6940,7 +6958,7 @@ file.Line("return spare;");
 		// grammar says, or by a recovery the methods do not read yet. Over kinds GRAM5005 has said it
 		// already, and a machine that builds nothing has nothing to build later.
 		var direct = machines.Exists(static one => one.Direct);
-		var fell   = new List<(RuleSymbol? Rule, string Why, bool Engine, List<string> Read)>();
+		var fell   = new List<(RuleSymbol? Rule, string Why, bool Engine, bool Ordered, List<string> Read)>();
 
 		foreach (var compiled in machines)
 		{
@@ -6958,18 +6976,20 @@ file.Line("return spare;");
 				refusals.Add((rule, rule is null ? why : $"'{graph.Origin(rule).Name}' cannot be read by methods because {why}", true));
 			}
 
+			var ordered = !compiled.Direct && compiled.Machine.OrdersContext;
+
 			foreach (var (rule, why, engine) in refusals)
 			{
-				var known = fell.FindIndex(one => one.Rule == rule && one.Why == why && one.Engine == engine);
+				var known = fell.FindIndex(one => one.Rule == rule && one.Why == why && one.Engine == engine && one.Ordered == ordered);
 
 				if (known < 0)
-					fell.Add((rule, why, engine, [Read(compiled)]));
+					fell.Add((rule, why, engine, ordered, [Read(compiled)]));
 				else if (!fell[known].Read.Contains(Read(compiled)))
 					fell[known].Read.Add(Read(compiled));
 			}
 		}
 
-		foreach (var (rule, why, engine, read) in fell)
+		foreach (var (rule, why, engine, ordered, read) in fell)
 		{
 			// A recognizer of the host is a rule nobody declared: said at the first rule that calls it.
 			var at = rule is null ? null : graph.Origin(rule);
@@ -6986,16 +7006,22 @@ file.Line("return spare;");
 			var subject = $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")}";
 			var change  = rule is null ? "change what is named" : $"change '{graph.Origin(rule).Name}'";
 
+			var methods = valued ? " (a recognizer of the host that only moves the position, with no out value, is read by methods)" : "";
+
 			diagnostics.Add(new GramDiagnostic(
 				GramCompiler.CarrierFallback,
-				(engine
-					? $"{subject} read by the engine rather than by methods, and carried deferred instead of Immediate, " +
-						$"the default: {why}. The engine reads more slowly, and builds the values after the parse is accepted. " +
-						$"To get methods and Immediate, {change}" +
-						(valued ? " (a recognizer of the host that only moves the position, with no out value, is read by methods)" : "")
-					: $"{subject} carried deferred instead of Immediate, the default: {why}. The deferred carrier builds the " +
-						$"values after the parse is accepted, which is slower. To get Immediate, {change}") +
-					"; to stay deferred and silence this, write Carrier = GramCarrier.Deferred.",
+				ordered
+					? $"{subject} read by the engine rather than by methods, the default being Immediate: {why}. {Ordered} " +
+						$"The engine reads several times more slowly than methods. To get methods, {change}{methods}; writing " +
+						"Carrier = GramCarrier.Deferred silences this, and builds every construction after the parse is accepted, " +
+						"so that a hook no longer sees what a construction ahead of it wrote."
+					: (engine
+						? $"{subject} read by the engine rather than by methods, and carried deferred instead of Immediate, " +
+							$"the default: {why}. The engine reads more slowly, and builds the values after the parse is accepted. " +
+							$"To get methods and Immediate, {change}{methods}"
+						: $"{subject} carried deferred instead of Immediate, the default: {why}. The deferred carrier builds the " +
+							$"values after the parse is accepted, which is slower. To get Immediate, {change}") +
+						"; to stay deferred and silence this, write Carrier = GramCarrier.Deferred.",
 				span.Position,
 				span.Length,
 				GramSeverity.Info));
@@ -7006,10 +7032,11 @@ file.Line("return spare;");
 
 		if (reasons.Shared.Count > 0)
 			serious.Add(
-				$"what this grammar accepts, and the values it builds, can depend on the order in which the " +
-				$"constructions of {Three(reasons.Shared)} and its `when`/`switch`/recognizers that use `context` run: they " +
-				"share `context`, and the constructions now run as they are read, before the parse knows the reading " +
-				"stands, instead of after it");
+				$"what this grammar accepts, and the values it builds, depend on the order in which the " +
+				$"constructions of {Three(reasons.Shared)} and its `when`/`switch`/recognizers that use `context` run, which " +
+				"share it: carried immediately, a construction runs as it is read, also for a reading the parse then gives " +
+				"up, and a hook after it sees what it wrote; carried deferred, every construction runs once the parse is " +
+				"accepted, and no hook sees what any of them wrote");
 
 		if (reasons.Rebuilt.Count > 0)
 			serious.Add(
@@ -7024,9 +7051,15 @@ file.Line("return spare;");
 
 		if (reasons.Serious)
 		{
+			// Neither carrier is the safe one where the hooks share the context: each reads its own way, and
+			// which is meant is the author's to say. Deferred is the safer only for what a refusal costs.
+			var changes = reasons.Shared.Count == 0 ? "what a refused input costs"
+				: reasons.Rebuilt.Count == 0 ? "what it answers"
+				: "what it answers and what a refused input costs";
+
 			diagnostics.Add(new GramDiagnostic(
 				GramCompiler.CarrierCaution,
-				$"This grammar is carried as Immediate, and Deferred would be safer: {string.Join("; ", serious)}. {choose}",
+				$"This grammar is carried as Immediate, and the carrier changes {changes}: {string.Join("; ", serious)}. {choose}",
 				0,
 				0,
 				GramSeverity.Warning));

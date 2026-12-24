@@ -72,7 +72,7 @@ static partial class CSharpEmitter
 		"RecognizeSharpen{v}#", "RecognizeFurther{v}", "RecognizeTied{v}", "RecognizeBeside{v}", "RecognizeRanOut{v}", "RecognizeUnrecorded{v}",
 		"RecognizeAgreeing{v}", "RecognizeClass{v}#", "RecognizeBits{v}#", "RecognizeBit{v}", "RecognizeGroups{v}#",
 		"RecognizeSet{v}#", "RecognizeStops{v}#", "RecognizeIn{v}", "RecognizeFoldSoFar{v}#", "RecognizeReenters{v}",
-		"RecognizeReentries{v}", "RecognizeWord{v}", "Words{v}#",
+		"RecognizeReentries{v}", "RecognizeAsked{v}", "RecognizeWord{v}", "Words{v}#",
 		"Materialize{v}", "MaterializePart{v}#", "MaterializeConstruct{v}#Part#", "MaterializeDirect{v}",
 		"MaterializeDirectPart{v}#", "MaterializeDirectReach{v}", "MaterializeDirectReaches{v}#",
 		"MaterializeDirectAsksMarks{v}", "MaterializeDirectArm{v}#",
