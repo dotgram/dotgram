@@ -640,9 +640,13 @@ namespace DotGram.ExpressionLanguage;
 	// over the same `Core` for the few places C# refuses that erasure instead (`typeof`, a
 	// constructor or object initializer): there the mark says something C# has no answer for,
 	// rather than nothing C# needs an answer to.
+	//
+	// A rank is read by that loop and is no level of the reading, so a type of any rank costs no stack to read,
+	// and the runtime cannot so much as name one some hundreds of ranks deep on a small stack. What each rank
+	// makes is held to the reading's `MaxDepth` (State.Within), as the rules that nest are.
 	Type : @Type on fail "Expected a type."
 		= t: Type & "[]" & nulled: Marked?
-		  => @(nulled == true ? ExpressionParser.Nulled(t.MakeArrayType()) : t.MakeArrayType())
+		  => @(nulled == true ? ExpressionParser.Nulled(context.Within(t.MakeArrayType())) : context.Within(t.MakeArrayType()))
 		| c: Core & nulled: Marked?
 		  => @(nulled == true ? ExpressionParser.Nulled(c) : c)
 
@@ -660,7 +664,7 @@ namespace DotGram.ExpressionLanguage;
 	// `NulledStrict`.
 	Strict : @Type on fail "Expected a type."
 		= t: Strict & "[]" & nulled: Marked?
-		  => @(nulled == true ? ExpressionParser.NulledStrict(t.MakeArrayType()) : t.MakeArrayType())
+		  => @(nulled == true ? ExpressionParser.NulledStrict(context.Within(t.MakeArrayType())) : context.Within(t.MakeArrayType()))
 		| c: Core & nulled: Marked?
 		  => @(nulled == true ? ExpressionParser.NulledStrict(c) : c)
 
@@ -692,7 +696,7 @@ namespace DotGram.ExpressionLanguage;
 	// no answer for an annotation that carries none.
 	Tested : @Type on fail "Expected a type."
 		= t: Tested & "[]" & nulled: TestedMarked?
-		  => @(nulled == true ? ExpressionParser.NulledStrict(t.MakeArrayType()) : t.MakeArrayType())
+		  => @(nulled == true ? ExpressionParser.NulledStrict(context.Within(t.MakeArrayType())) : context.Within(t.MakeArrayType()))
 		| c: Core & nulled: TestedMarked?
 		  => @(nulled == true ? ExpressionParser.NulledStrict(c) : c)
 
@@ -1527,20 +1531,24 @@ namespace DotGram.ExpressionLanguage;
 	// own, inside `Expression.Call`, takes an argument only of its parameter's exact type or
 	// assignable to it by reference: `Math.Sqrt(x)` over an `int` finds nothing there, and
 	// `Console.WriteLine(s)` finds two and refuses both.
+	//
+	// A chain is a loop as well, and a step of it may give back a type one level deeper than its target —
+	// `.Select(x => new[] { x })` written again and again — so what each step gives back is held to the
+	// reading's `MaxDepth` (State.Within).
 	Postfix : @Expression
-		= target: Postfix & '.' & member: Identifier & args: Arguments => @(context.Here(parserSpan).Calling(target, member, args))
-		| target: Postfix & '.' & member: Identifier                   => @(ExpressionParser.Member(target, member, context.Here(parserSpan).Reach))
+		= target: Postfix & '.' & member: Identifier & args: Arguments => @(context.Within(context.Here(parserSpan).Calling(target, member, args)))
+		| target: Postfix & '.' & member: Identifier                   => @(context.Within(ExpressionParser.Member(target, member, context.Here(parserSpan).Reach)))
 
 		// An index is a list, so a two-dimensional array and an indexer of two arguments are
 		// both written without another rule.
-		| target: Postfix & at: Indices => @(ExpressionParser.Indexed(target, at, context.Here(parserSpan).Reach))
+		| target: Postfix & at: Indices => @(context.Within(ExpressionParser.Indexed(target, at, context.Here(parserSpan).Reach)))
 
 		// `?.`, which reads the rest of the chain rather than one step of it. In C# the guard
 		// protects everything written after it — `a?.b.c` is `a == null ? null : a.b.c` and
 		// not `(a == null ? null : a.b).c`, which would read `.c` off a null — and a fold
 		// builds as it goes, so by the time `.c` is reached `a?.b` is already a tree. So the
 		// tail is read as data and handed over whole, and `Chained` builds it inside the test.
-		| target: Postfix & chain: Guarded => @(ExpressionParser.Chained(target, chain, context.Here(parserSpan)))
+		| target: Postfix & chain: Guarded => @(context.Within(ExpressionParser.Chained(target, chain, context.Here(parserSpan))))
 
 		// An element of a name, which is the one element `Assignment` writes to: read here with
 		// its name, as a head of its own, so that what it was is known where a `=` follows. The
@@ -1797,7 +1805,7 @@ namespace DotGram.ExpressionLanguage;
 
 	// And the body of a lambda whose parameters say no types, read again once they have one.
 	private positional parse HeldBody as ParseBody
-	""", Lexical = true, Carrier = GramCarrier.Immediate, ConstructionsMayThrow = true)]
+	""", Lexical = true, Carrier = GramCarrier.Immediate, ConstructionsMayThrow = true, MaxDepth = int.MaxValue)]
 
 // The same grammar with every construction run after the parse is accepted, on the tape
 // (§6.5). It is here to be measured and to be held against the reading above: the two must
@@ -1911,12 +1919,13 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static LambdaExpression Parse(string text, ResolutionScope scope, Type? target, Type? delegated = null)
 	{
-		var state = new State(scope) { Text = text, Target = target, Delegated = delegated };
+		var limits = Limits;
+		var state  = new State(scope) { Text = text, Target = target, Delegated = delegated, MaxDepth = limits.MaxDepth };
 		Match<LambdaExpression> match;
 
 		try
 		{
-			match = TryParseLambda(text, state);
+			match = LimitedTry_DotGram_ParseLambda(limits, text, state);
 		}
 		catch (Exception thrown) when (IsRefusal(thrown) && state.Overread is { } overread)
 		{
@@ -1979,12 +1988,13 @@ public static partial class ExpressionParser
 	/// </summary>
 	public static Match<LambdaExpression> TryParse(string text, ResolutionScope scope)
 	{
-		var state = new State(scope) { Text = text };
+		var limits = Limits;
+		var state  = new State(scope) { Text = text, MaxDepth = limits.MaxDepth };
 		Match<LambdaExpression> match;
 
 		try
 		{
-			match = TryParseLambda(text, state);
+			match = LimitedTry_DotGram_ParseLambda(limits, text, state);
 		}
 		catch (Exception thrown) when (IsRefusal(thrown))
 		{
@@ -4118,6 +4128,101 @@ public static partial class ExpressionParser
 		/// whole syntactic half off its methods (GRAM5005).
 		/// </remarks>
 		internal string? Text { get; set; }
+
+		/// <summary>
+		/// How deep a type this reading makes may nest (<c>ParserLimits.MaxDepth</c>), the same number the
+		/// reading's nesting is held to; <c>int.MaxValue</c>, where nothing set it, asks nothing.
+		/// </summary>
+		internal int MaxDepth { get; init; } = int.MaxValue;
+
+		/// <summary>How deep each type <see cref="Within(Type)"/> was asked about nests, so that a type is walked once.</summary>
+		Dictionary<Type, int>? _depths;
+
+		/// <summary>
+		/// The type, where it nests no deeper than <see cref="MaxDepth"/>: one level for an array's element, a
+		/// pointer's or a reference's, and one for the arguments of a generic type, a tuple's included.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Asked where the text makes a type in a loop rather than by nesting — a rank, a step of a chain —
+		/// since what nests is held to the limit by the reading itself. Past it, the type is refused with the
+		/// exception the reading throws past its own: the runtime names, compares and compiles such a type
+		/// by recursion of its own, and a few hundred levels end the process on a small stack, in the message
+		/// of an operator it does not have as much as anywhere.
+		/// </para>
+		/// <para>
+		/// The walk is a loop over a stack of its own and not a recursion, for the same reason, and what it
+		/// learned is kept: a chain asks of a type one level deeper than the one before.
+		/// </para>
+		/// </remarks>
+		internal Type Within(Type type)
+		{
+			if (MaxDepth == int.MaxValue)
+				return type;
+
+			var depths  = _depths ??= [];
+			var pending = new Stack<Type>();
+
+			pending.Push(type);
+
+			while (pending.Count > 0)
+			{
+				var top = pending.Peek();
+
+				if (depths.ContainsKey(top))
+				{
+					pending.Pop();
+					continue;
+				}
+
+				var deepest = 0;
+				var known   = true;
+
+				foreach (var part in PartsOf(top))
+				{
+					if (depths.TryGetValue(part, out var depth))
+					{
+						deepest = Math.Max(deepest, depth + 1);
+					}
+					else
+					{
+						pending.Push(part);
+						known = false;
+					}
+				}
+
+				if (!known)
+					continue;
+
+				if (deepest > MaxDepth)
+					throw new InsufficientExecutionStackException(
+						"The text makes a type that nests deeper than MaxDepth allows (" +
+						MaxDepth.ToString(CultureInfo.InvariantCulture) + " levels).");
+
+				depths[top] = deepest;
+				pending.Pop();
+			}
+
+			return type;
+		}
+
+		/// <summary>The expression, where its type nests no deeper than <see cref="MaxDepth"/> (<see cref="Within(Type)"/>).</summary>
+		internal Expression Within(Expression made)
+		{
+			if (MaxDepth != int.MaxValue)
+				Within(made.Type);
+
+			return made;
+		}
+
+		/// <summary>What a type is one level over: an element, or the arguments of a generic type.</summary>
+		static Type[] PartsOf(Type type)
+		{
+			if (type.HasElementType)
+				return [type.GetElementType()!];
+
+			return type.IsConstructedGenericType ? type.GenericTypeArguments : [];
+		}
 
 		/// <summary>A block's extent, which is the whole of what a scope is.</summary>
 		readonly record struct Scope(int From, int To);

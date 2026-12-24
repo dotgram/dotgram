@@ -245,6 +245,12 @@ var total = ExpressionParser.Compile<Func<int[], int>>(
    not control.
 5. Treating the text as sandboxed. It can call any public member of any type its scope
    reaches — file system, process, reflection. Parse only text you would run as code.
+6. Reading a text from outside with no depth limit. A few hundred levels of nesting, or of a type
+   the text makes (`default(int[][]…[])`, a tuple inside a tuple), can end the process with a stack
+   overflow in the runtime's own code. Set the limit once, at start-up:
+   `ExpressionParser.Limits = ExpressionParser.Limits.WithMaxDepth(128);` — past it, `Parse`,
+   `TryParse` and `Compile` throw `InsufficientExecutionStackException`, which `TryParse` does not
+   turn into a failed match.
 
 ## Cold start
 
