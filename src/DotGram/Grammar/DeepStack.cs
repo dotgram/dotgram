@@ -55,6 +55,30 @@ static class DeepStack
 	[ThreadStatic]
 	static int _polls;
 
+	/// <summary>
+	/// Reads the compile's token at one call in <see cref="PollEvery"/>, and throws
+	/// <see cref="OperationCanceledException"/> when it is cancelled.
+	/// </summary>
+	/// <remarks>
+	/// For the walks that ask it at every step: <see cref="Low"/>, which every recursive walk asks, and
+	/// <see cref="Model.NodeWalk.Descendants(Model.Node)"/>, which the walks that do not recurse go through.
+	/// </remarks>
+	public static void Poll()
+	{
+		if ((++_polls & (PollEvery - 1)) == 0)
+		{
+			Ambient.Current.Cancellation.ThrowIfCancellationRequested();
+
+			Polled.Value?.Invoke();
+		}
+	}
+
+	/// <summary>
+	/// For the tests: called after every read of the token that found it not cancelled, so that a test
+	/// can cancel at a counted read rather than at a moment, and know the stage it cancels in by count.
+	/// </summary>
+	internal static readonly AsyncLocal<Action?> Polled = new();
+
 	/// <summary>Whether the stack this runs on is too low to go deeper on it.</summary>
 	/// <remarks>
 	/// <para>
@@ -73,8 +97,7 @@ static class DeepStack
 	{
 		get
 		{
-			if ((++_polls & (PollEvery - 1)) == 0)
-				Ambient.Current.Cancellation.ThrowIfCancellationRequested();
+			Poll();
 
 			if (Always.Value)
 				return ++_asked % 2 == 0;

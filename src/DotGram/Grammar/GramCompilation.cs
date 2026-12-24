@@ -330,6 +330,10 @@ sealed partial class GramCompilerOptions
 	/// the stages and in the loops of them that can be long (<see cref="Ambient.Cancellation"/>). None by
 	/// default.
 	/// </summary>
+	/// <remarks>
+	/// Best effort: a cancel that comes after the last place the token is asked is not seen, and the
+	/// compile ends with its full result.
+	/// </remarks>
 	public CancellationToken CancellationToken { get; set; }
 
 	/// <summary>
