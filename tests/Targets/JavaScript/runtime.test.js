@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 
 import { CUT_SET, Match, ParseError, readUtf8, refusal, refusalWords, textOf, valueOrThrow } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
 
@@ -158,8 +159,9 @@ test("the UTF-8 door takes a Uint8Array and the options it knows, and nothing el
 	assert.equal(readUtf8(new Uint8Array([0x5B, 0x31, 0x5D]), undefined, whole).value, "[1]");
 	assert.equal(readUtf8(new Uint8Array(0), { illFormed: "replace" }, whole).value, "");
 	assert.equal(readUtf8(Buffer.from("ж", "utf8"), {}, whole).value, "ж", "a Buffer is a Uint8Array");
+	assert.equal(readUtf8(runInNewContext("new Uint8Array([0x61])"), {}, whole).value, "a", "and one of another realm");
 
-	for (const wrong of [null, undefined, "[1]", [0x5B], new ArrayBuffer(1), new Uint16Array(1)])
+	for (const wrong of [null, undefined, "[1]", [0x5B], new ArrayBuffer(1), new Uint16Array(1), new Int8Array(1), new Uint8ClampedArray(1), new DataView(new ArrayBuffer(1))])
 		assert.throws(() => readUtf8(wrong, undefined, whole), TypeError);
 
 	for (const wrong of ["keep", "Refuse", 1, false])

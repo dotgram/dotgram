@@ -4,6 +4,9 @@
 //
 //     export function parseJson(text: string): Json;              // throws ParseError
 //     export function tryParseJson(text: string): Match<Json>;
+//
+// and, once the printer writes a UTF-8 form, will declare it so too:
+//
 //     export function parseJsonUtf8(bytes: Uint8Array, options?: Utf8Options): Json;
 //     export function tryParseJsonUtf8(bytes: Uint8Array, options?: Utf8Options): Match<Json>;
 //

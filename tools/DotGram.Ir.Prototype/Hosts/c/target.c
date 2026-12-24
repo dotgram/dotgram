@@ -106,7 +106,11 @@ static dotgram_ill_formed illFormed(const dotgram_options *options)
 }
 
 /* The UTF-8 form: the caller's bytes read where they lie, positions in bytes. Replaced, ill-formed text
-   is read from a repaired copy in the match's arena, and positions are given back in the caller's bytes. */
+   is read from a repaired copy in the match's arena, and positions are given back in the caller's bytes.
+   Refused, text that is not UTF-8 is answered so at its first ill-formed byte, unless the grammar refuses
+   in front of it: a reading that came to the byte stopped there, though it may have come only in a look
+   that would have failed, so the text is then read again repaired, and a refusal in front of the byte
+   stands. Well-formed text is read once, with no pass over it before. */
 static dotgram_match *publication_utf8(const char *bytes, size_t length, const dotgram_options *options)
 {
 	dotgram_arena   *arena    = dotgram_arena_new();
@@ -121,19 +125,34 @@ static dotgram_match *publication_utf8(const char *bytes, size_t length, const d
 		return NULL;
 	}
 
-	reading r = readOnce(&parser, repaired.text.bytes, repaired.text.length);
+	reading r     = readOnce(&parser, repaired.text.bytes, repaired.text.length);
+	size_t  stops = length;
 
 	if (r.notUtf8 >= 0)
-		return dotgram_match_not_utf8(arena, (size_t)r.notUtf8);
+	{
+		stops = dotgram_utf8_check(bytes, length);
+
+		if (!dotgram_utf8_repair(arena, bytes, length, &repaired))
+		{
+			dotgram_arena_free(arena);
+			return NULL;
+		}
+
+		r = readOnce(&parser, repaired.text.bytes, repaired.text.length);
+	}
 
 	/* A place between the halves of a character of four bytes is given where the character begins. */
-	const char *read = repaired.text.bytes;
-	size_t      size = repaired.text.length;
+	const char *read     = repaired.text.bytes;
+	size_t      size     = repaired.text.length;
+	size_t      position = dotgram_repaired_offset(&repaired, dotgram_utf8_character_start(read, size, (size_t)(r.end >= 0 ? r.end : r.at)));
+
+	if (stops < length && (r.end >= 0 || position >= stops))
+		return dotgram_match_not_utf8(arena, stops);
 
 	if (r.end >= 0)
-		return answer(&parser, arena, r, 0, dotgram_repaired_offset(&repaired, dotgram_utf8_character_start(read, size, (size_t)r.end)));
+		return answer(&parser, arena, r, 0, position);
 
-	return answer(&parser, arena, r, dotgram_repaired_offset(&repaired, dotgram_utf8_character_start(read, size, (size_t)r.at)), 0);
+	return answer(&parser, arena, r, position, 0);
 }
 
 /* The UTF-16 form: the units turned into UTF-8 in the match's arena and read so, positions in units. */

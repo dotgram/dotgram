@@ -23,11 +23,36 @@ static class TextGrammars
 		Exact  : @V = t: "ключ" & eof  => @(Twin.C(5, t))
 		Folded : @V = t: "ключ"i & eof => @(Twin.C(6, t))
 		Euro   : @V = t: "€" & eof     => @(Twin.C(7, t))
+		Look   : @V = ?!('a' & any & 'z') & t: 'b' & eof => @(Twin.C(8, t))
 
 		parse Start
 		parse Exact
 		parse Folded
 		parse Euro
+		parse Look
+		""";
+
+	/// <summary>
+	/// A run of literals refused as one, the deepest agreeing where the last fails, read as the plan's readers record
+	/// it: literals that share their first unit and go on in letters of two bytes. How far each agrees is in bytes.
+	/// </summary>
+	public const string Runs = """
+		Start : @V = w: Word & eof            => @(Twin.C(0, w))
+		Word  : @V
+			= '(' & w: Word & ')'            => @(Twin.C(1, w))
+			| t: ("выбор" | "вывод" | "вес")  => @(Twin.C(2, t))
+
+		parse Start
+		""";
+
+	/// <summary>The same over literals that share a high half, one of them a half alone.</summary>
+	public const string HalfRuns = """
+		Start : @V = w: Word & eof            => @(Twin.C(0, w))
+		Word  : @V
+			= '(' & w: Word & ')'            => @(Twin.C(1, w))
+			| t: ("😀a" | "😁b" | "\uD83Dx")  => @(Twin.C(2, t))
+
+		parse Start
 		""";
 
 	/// <summary>
@@ -60,3 +85,7 @@ static class TextGrammars
 [Gram(TextGrammars.Unicode, Carrier = GramCarrier.Immediate)] static partial class UnicodeParser;
 
 [Gram(TextGrammars.Halves, Carrier = GramCarrier.Immediate)] static partial class HalvesParser;
+
+[Gram(TextGrammars.Runs, Carrier = GramCarrier.Immediate)] static partial class RunsParser;
+
+[Gram(TextGrammars.HalfRuns, Carrier = GramCarrier.Immediate)] static partial class HalfRunsParser;

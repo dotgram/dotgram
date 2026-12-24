@@ -150,12 +150,15 @@ export function textOf(input)
  * "replace": each ill-formed part one U+FFFD, as TextDecoder replaces it. Refusing, bytes that are not
  * UTF-8 are answered "Input is not UTF-8." at the first that is not, unless the grammar refuses in
  * front of it, as the C target answers reading them in place: there the reading never came to it.
- * A byte order mark is text like any other, as in the C target. Anything but a Uint8Array is a
- * TypeError, an option that is neither a RangeError, before any reading.
+ * Refusing such bytes, the text replaced is read for that, so the reading's actions and guards see a
+ * U+FFFD where the bytes are ill-formed, before the answer says the input is not UTF-8.
+ * A byte order mark is text like any other, as in the C target. Anything but a Uint8Array (one of
+ * any realm, a Buffer among them) is a TypeError, an option that is neither a RangeError, before any
+ * reading.
  */
 export function readUtf8(bytes, options, read)
 {
-	if (!(bytes instanceof Uint8Array))
+	if (Object.prototype.toString.call(bytes) !== "[object Uint8Array]")
 		throw new TypeError("The input is not a Uint8Array.");
 
 	const illFormed = options?.illFormed ?? "refuse";
