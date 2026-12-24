@@ -210,7 +210,9 @@ public sealed class CompileCancellationTests
 		using var cancellation = new CancellationTokenSource();
 
 		var grammar = Ladder(kind);
-		var bound   = Bound(grammar);
+		// The machine's pace read off the long statement list: a ladder is a few lines, read and bound in
+		// a moment that says nothing of how far apart the checkpoints of its walks are.
+		var bound   = Bound(Statements(3000));
 		var stopped = new Stopwatch();
 		var reads   = 0;
 
