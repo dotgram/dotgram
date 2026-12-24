@@ -237,7 +237,7 @@ public sealed class RestartTests(ITestOutputHelper output)
 				inputs.AddRange(Ladders.Shapes.Where(shape => shape.Fixture == name).SelectMany(static shape => new[] { shape.Input(10), shape.Input(40) }));
 
 				if (name == "Json")
-					inputs.AddRange(HostTests.JsonCorpus().Select(static one => one.Text));
+					inputs.AddRange(HostTests.JsonCorpusInC().Select(static one => one.Text));
 
 				var program  = Reading.Program(fixture.Grammar);
 				var expected = new List<SliceAnswer>();

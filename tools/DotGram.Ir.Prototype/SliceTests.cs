@@ -114,7 +114,7 @@ public sealed class SliceTests
 	public void JsonOnItsCorpus_CReadsAsTheEvaluator()
 	{
 		var fixture = Cases.Fixtures["Json"];
-		var inputs  = HostTests.JsonCorpus().Select(static one => one.Text).ToList();
+		var inputs  = HostTests.JsonCorpusInC().Select(static one => one.Text).ToList();
 
 		var (program, expected, answers) = Expected(fixture, inputs);
 

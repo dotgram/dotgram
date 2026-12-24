@@ -182,10 +182,13 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	[Fact]
 	public void ThePrintedParsersReadTheUnguardedShippedGrammarsAsTheEvaluator()
 	{
-		var (read, apart) = Printed(Unguarded, static (_, _) => null);
+		var (read, apart, heldOut) = Printed(Unguarded, static (_, _) => null);
 
 		Assert.True(read > 60_000, "read " + read);
 		Assert.True(apart.Count == 0, string.Join("\n", apart));
+
+		// The C parser is not given a text that holds a surrogate yet: one, a lone half that RFC 8259's tests write as an escape.
+		Assert.Equal(1, heldOut);
 	}
 
 	/// <summary>
@@ -198,18 +201,23 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	[Fact]
 	public void ThePrintedParsersReadTheGuardedShippedGrammarsAsTheEvaluator()
 	{
-		var (read, apart) = Printed(Guarded, static (program, name) => ShippedHost.Bind(program, name + ".cs"));
+		var (read, apart, heldOut) = Printed(Guarded, static (program, name) => ShippedHost.Bind(program, name + ".cs"));
 
 		Assert.True(read > 20_000, "read " + read);
 		Assert.True(apart.Count == 0, string.Join("\n", apart));
+		Assert.Equal(0, heldOut);
 	}
 
-	/// <summary>Every publication lowered whole printed three ways and read over the texts of its grammar; how many readings, and the ones that differ from the evaluator.</summary>
+	/// <summary>
+	/// Every publication lowered whole printed three ways and read over the texts of its grammar; how many readings, the
+	/// ones that differ from the evaluator, and how many texts the C parser is not given yet (one that holds a surrogate).
+	/// </summary>
 	/// <param name="hosts">The shipped parser's own host for a grammar; the recording host, whose guards are never asked, where null.</param>
-	(int Read, List<string> Apart) Printed(string[] names, Func<IrProgram, string, ShippedHost.Binding?> hosts)
+	(int Read, List<string> Apart, int HeldOut) Printed(string[] names, Func<IrProgram, string, ShippedHost.Binding?> hosts)
 	{
-		var apart = new List<string>();
-		var read  = 0;
+		var apart   = new List<string>();
+		var read    = 0;
+		var heldOut = 0;
 
 		foreach (var name in names)
 		{
@@ -232,27 +240,35 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 				var title = "Shipped-" + name + "-" + entry;
 
-				foreach (var (target, printed) in new[]
+				foreach (var (target, printed) in new (string, IReadOnlyList<SliceAnswer?>)[]
 				{
 					("TypeScript",             Slices.TypeScript(title, program, entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true)),
 					("TypeScript in machines", Slices.TypeScript(title, program, entry, inputs, guardAnswers: answers, frames: SliceFrames.All, said: true)),
-					("C",                      Slices.InC(title, program, entry, inputs, guardAnswers: answers, said: true)),
+					("C",                      Slices.InCWhereReadable(inputs, readable => Slices.InC(title, program, entry, readable, guardAnswers: answers, said: true))),
 				})
 				{
 					Assert.Equal(expected.Count, printed.Count);
 
 					for (var i = 0; i < expected.Count; i++)
-						if (RecorderContractTests.Printed(program, printed[i]) is var said && said != expected[i] && apart.Count < 40)
+					{
+						if (printed[i] is not { } one)
+						{
+							heldOut++;
+							continue;
+						}
+
+						if (RecorderContractTests.Printed(program, one) is var said && said != expected[i] && apart.Count < 40)
 							apart.Add($"{name}.{entry} {Twin.Quoted(inputs[i])} in {target}: {said}, the evaluator {expected[i]}");
 
-					read += expected.Count;
+						read++;
+					}
 				}
 			}
 		}
 
 		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"read {read}"));
 
-		return (read, apart);
+		return (read, apart, heldOut);
 	}
 
 	/// <summary>

@@ -1,15 +1,17 @@
 /* A printed parser answered through the product's C runtime (src/DotGram/Targets/C, copied beside
    this file): the reading as the prototype reads it, its answer made the dotgram_match a published
-   C parser returns, from UTF-8 input and from UTF-16. The entries here are written by hand as the
-   printer will write them; TargetRuntimeTests holds what they say to the C# parser.
+   C parser returns, through the two forms a publication has. The forms are written here by hand as
+   the printer will write them, publication_utf8 and publication_utf16 standing for a publication's
+   own names; TargetRuntimeTests holds what they say to the C# parser.
 
      target <entry> <rule> <batch>
 
-   A batch is a count, then for each input its length in bytes and its UTF-8 bytes, little-endian.
-   Of each input, read as UTF-8 and again as the UTF-16 it decodes to: O the outcome, P the position,
-   N the length (in bytes for UTF-8, in units for UTF-16), then V the value as the host writes it, or
-   E the error and X the message, each as its bytes in hex. U what the UTF-16 reading answered, where
-   it differs in anything but its units.
+   A batch is a count, then for each input: the forms to read it through (a bit each: 1 UTF-8, 2 UTF-8
+   with ill-formed parts replaced, 4 UTF-16, 8 UTF-16 with lone surrogates replaced), its length in
+   bytes and its bytes, its length in units and its units, all little-endian. Of each form, under its
+   mark ("", R, U, W): O the outcome, P the position, N the length (in bytes for UTF-8, in units for
+   UTF-16), then V the value as the host writes it, or E the error and X the message, each as its
+   bytes in hex, and S the sets the reading said there, by number. A line "." ends the input.
 
    The value lives in the prototype parser's own arena, until the next reading: this printer's
    parsers allocate there. A printer of the product allocates from the match's arena. */
@@ -26,36 +28,54 @@
 static const char *entry;
 static const char *rule;
 
-/* How a reading ended: where it stopped or how far it read, whether it ran out of input, and the
-   sets it said there. */
+/* The prototype's reading, which the forms share: they are called one at a time. */
+static Parser parser;
+
+/* How a reading ended: where it stopped or how far it read, whether it ran out of input, the sets it
+   said there, and where it met text that is not UTF-8 (-1 where it did not). */
 typedef struct reading
 {
 	int32_t end;
 	int32_t at;
 	int     starved;
 	size_t  count;
+	int32_t notUtf8;
 } reading;
 
 static int32_t said[RT_TIE_CAP + 2];
 
 /* What the printed entry of a publication does: a quiet reading, and where it refuses a second
-   reading for what the refusal says, with nothing built. */
-static reading readOnce(Parser *P, const char16_t *units, size_t length)
+   reading for what the refusal says, with nothing built. A reading that met text that is not UTF-8
+   stopped there, whatever it then answered; one that refused for its own reasons has the place of the
+   refusal decoded once, which may be where the text stops being UTF-8. */
+static reading readOnce(Parser *P, const char *bytes, size_t length)
 {
-	reading r = { 0, 0, 0, 0 };
+	reading r = { 0, 0, 0, 0, -1 };
 
-	rt_begin(P, units, (int32_t)length);
+	rt_begin(P, bytes, (int32_t)length);
 	host_begin(P, NULL, NULL);
 	P->silent = true;
 	r.end     = parse(P, entry);
 	P->silent = false;
 
+	if (P->illFormed >= 0)
+	{
+		r.notUtf8 = P->illFormed;
+		return r;
+	}
+
 	if (r.end >= 0)
 		return r;
 
-	rt_begin(P, units, (int32_t)length);
+	rt_begin(P, bytes, (int32_t)length);
 	P->unbuilt = 1;
 	parse(P, entry);
+
+	if (P->illFormed >= 0)
+	{
+		r.notUtf8 = P->illFormed;
+		return r;
+	}
 
 	r.at      = P->refusedAt;
 	r.starved = P->outOfInput == P->refusedAt + 1 || P->refusedAt >= (int32_t)length;
@@ -63,6 +83,11 @@ static reading readOnce(Parser *P, const char16_t *units, size_t length)
 	for (int32_t j = 0; j < P->saidCount && r.count < sizeof said / sizeof said[0]; j++)
 		if (P->said[j] != RT_NOTHING)
 			said[r.count++] = P->said[j];
+
+	uint32_t unit;
+
+	if ((size_t)r.at < length && dotgram_utf8_step(bytes, length, (size_t)r.at, &unit) == 0)
+		r.notUtf8 = r.at;
 
 	return r;
 }
@@ -73,19 +98,43 @@ static dotgram_match *answer(Parser *P, dotgram_arena *arena, reading r, size_t 
 	if (r.end >= 0)
 		return dotgram_match_success(arena, P->rv.ptr, position, length);
 
-	return dotgram_match_refused(arena, r.starved ? DOTGRAM_STARVED : DOTGRAM_NO_MATCH, position, json_sets, said, r.count, rule);
+	return dotgram_match_refused(arena, r.starved ? DOTGRAM_STARVED : DOTGRAM_NO_MATCH, position, target_sets, said, r.count, rule);
 }
 
-/* Over UTF-16: positions in units. */
-static dotgram_match *try_parse_utf16(Parser *P, dotgram_arena *arena, const char16_t *units, size_t length)
+static dotgram_ill_formed illFormed(const dotgram_options *options)
 {
-	reading r = readOnce(P, units, length);
-
-	return r.end >= 0 ? answer(P, arena, r, 0, (size_t)r.end) : answer(P, arena, r, (size_t)r.at, 0);
+	return options == NULL ? DOTGRAM_ILL_FORMED_REFUSE : options->ill_formed;
 }
 
-/* Over UTF-8: the text checked and turned into UTF-16 in the match's arena, positions in bytes. */
-static dotgram_match *try_parse_utf8(Parser *P, const char *bytes, size_t length)
+/* The UTF-8 form: the caller's bytes read where they lie, positions in bytes. Replaced, ill-formed text
+   is read from a repaired copy in the match's arena, and positions are given back in the caller's bytes. */
+static dotgram_match *publication_utf8(const char *bytes, size_t length, const dotgram_options *options)
+{
+	dotgram_arena   *arena    = dotgram_arena_new();
+	dotgram_repaired repaired = { { bytes, length }, NULL, 0 };
+
+	if (arena == NULL)
+		return NULL;
+
+	if (illFormed(options) == DOTGRAM_ILL_FORMED_REPLACE && dotgram_utf8_check(bytes, length) < length && !dotgram_utf8_repair(arena, bytes, length, &repaired))
+	{
+		dotgram_arena_free(arena);
+		return NULL;
+	}
+
+	reading r = readOnce(&parser, repaired.text.bytes, repaired.text.length);
+
+	if (r.notUtf8 >= 0)
+		return dotgram_match_not_utf8(arena, (size_t)r.notUtf8);
+
+	if (r.end >= 0)
+		return answer(&parser, arena, r, 0, dotgram_repaired_offset(&repaired, (size_t)r.end));
+
+	return answer(&parser, arena, r, dotgram_repaired_offset(&repaired, (size_t)r.at), 0);
+}
+
+/* The UTF-16 form: the units turned into UTF-8 in the match's arena and read so, positions in units. */
+static dotgram_match *publication_utf16(const char16_t *units, size_t length, const dotgram_options *options)
 {
 	dotgram_arena *arena = dotgram_arena_new();
 	dotgram_text   text;
@@ -94,7 +143,7 @@ static dotgram_match *try_parse_utf8(Parser *P, const char *bytes, size_t length
 	if (arena == NULL)
 		return NULL;
 
-	if (!dotgram_text_from_utf8(arena, bytes, length, &text, &bad))
+	if (!dotgram_text_from_utf16(arena, units, length, illFormed(options), &text, &bad))
 	{
 		if (bad == SIZE_MAX)
 		{
@@ -102,15 +151,15 @@ static dotgram_match *try_parse_utf8(Parser *P, const char *bytes, size_t length
 			return NULL;
 		}
 
-		return dotgram_match_not_utf8(arena, bad);
+		return dotgram_match_not_utf16(arena, bad);
 	}
 
-	reading r = readOnce(P, text.units, text.length);
+	reading r = readOnce(&parser, text.bytes, text.length);
 
 	if (r.end >= 0)
-		return answer(P, arena, r, 0, dotgram_utf8_offset(&text, (size_t)r.end));
+		return answer(&parser, arena, r, 0, dotgram_utf8_units(text.bytes, (size_t)r.end));
 
-	return answer(P, arena, r, dotgram_utf8_offset(&text, (size_t)r.at), 0);
+	return answer(&parser, arena, r, dotgram_utf8_units(text.bytes, (size_t)r.at), 0);
 }
 
 static void hex(const char *text)
@@ -139,6 +188,14 @@ static void say(Parser *P, dotgram_match *match, const char *prefix)
 		hex(dotgram_match_error(match));
 		printf("\n%sX ", prefix);
 		hex(dotgram_match_message(match));
+		printf("\n%sS ", prefix);
+
+		/* The sets of the last reading's refusal; none for input that is not text. */
+		if (strncmp(dotgram_match_error(match), "Input is not UTF-", 17) != 0)
+			for (size_t j = 0; j < (size_t)P->saidCount; j++)
+				if (P->said[j] != RT_NOTHING)
+					printf(j == 0 ? "%d" : ",%d", P->said[j]);
+
 		printf("\n");
 	}
 }
@@ -171,46 +228,54 @@ int main(int argc, char **argv)
 
 	fclose(file);
 
-	Parser   P     = { 0 };
 	int32_t  count;
-	uint8_t *at    = batch + 4;
+	uint8_t *at = batch + 4;
 
 	memcpy(&count, batch, 4);
 
+	static const dotgram_options replace = { DOTGRAM_ILL_FORMED_REPLACE };
+	static const char *const     marks[] = { "", "R", "U", "W" };
+
 	for (int32_t i = 0; i < count; i++)
 	{
-		int32_t length;
+		int32_t forms, bytes, units;
 
-		memcpy(&length, at, 4);
+		memcpy(&forms, at, 4);
+		memcpy(&bytes, at + 4, 4);
+		at += 8;
+
+		const char *text = (const char *)at;
+
+		at += bytes > 0 ? bytes : 0;
+		memcpy(&units, at, 4);
 		at += 4;
 
-		dotgram_match *match = try_parse_utf8(&P, (const char *)at, (size_t)length);
+		/* The units may stand at any byte: copied where they are aligned for char16_t. */
+		char16_t *wide = malloc(sizeof(char16_t) * (size_t)(units > 0 ? units : 1));
 
-		if (match == NULL)
+		if (wide == NULL)
 			return 3;
 
-		say(&P, match, "");
+		memcpy(wide, at, sizeof(char16_t) * (size_t)(units > 0 ? units : 0));
+		at += (size_t)(units > 0 ? units : 0) * 2;
 
-		/* The same text as UTF-16, where it is UTF-8 at all: the same answer, in units. */
-		dotgram_arena *arena = dotgram_arena_new();
-		dotgram_text   text;
-		size_t         bad;
-
-		if (dotgram_text_from_utf8(arena, (const char *)at, (size_t)length, &text, &bad))
+		for (int form = 0; form < 4; form++)
 		{
-			dotgram_match *units = try_parse_utf16(&P, arena, text.units, text.length);
+			if ((forms & 1 << form) == 0)
+				continue;
 
-			if (units == NULL)
+			const dotgram_options *options = form % 2 == 1 ? &replace : NULL;
+			dotgram_match         *match   = form < 2 ? publication_utf8(text, (size_t)bytes, options) : publication_utf16(wide, (size_t)units, options);
+
+			if (match == NULL)
 				return 3;
 
-			say(&P, units, "U");
-			dotgram_match_free(units);
+			say(&parser, match, marks[form]);
+			dotgram_match_free(match);
+			host_end(&parser);
 		}
-		else
-			dotgram_arena_free(arena);
 
-		dotgram_match_free(match);
-		at += length;
+		free(wide);
 		printf(".\n");
 	}
 

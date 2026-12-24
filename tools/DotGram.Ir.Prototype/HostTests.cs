@@ -55,6 +55,26 @@ public sealed class HostTests
 		return corpus;
 	}
 
+	/// <summary>
+	/// The inputs of <see cref="JsonCorpus"/> the C reader is not given yet: each holds a character of four bytes, which
+	/// is two items of a grammar, and what an item is on such a character is not settled for C.
+	/// </summary>
+	static readonly string[] JsonHeldOutOfC =
+	[
+		"n_object_emoji.json", "n_string_escaped_emoji.json", "y_string_nonCharacterInUTF-8_U+10FFFF.json",
+		"y_string_reservedCharacterInUTF-8_U+1BFFF.json", "y_string_utf8.json",
+	];
+
+	/// <summary>The JSON corpus as the C reader is given it: less <see cref="JsonHeldOutOfC"/>, which are counted and named.</summary>
+	internal static List<(string Name, string Text)> JsonCorpusInC()
+	{
+		var corpus = JsonCorpus();
+
+		Assert.Equal(JsonHeldOutOfC, corpus.Where(static one => !Slices.ReadableInC(one.Text)).Select(static one => one.Name));
+
+		return [.. corpus.Where(static one => Slices.ReadableInC(one.Text))];
+	}
+
 	static IrProgram Json => Reading.Program(Graphs.WebGrammar("Rfc8259.cs"));
 
 	static List<SliceAnswer> JsonExpected(List<(string Name, string Text)> corpus)
@@ -112,7 +132,7 @@ public sealed class HostTests
 	[Fact]
 	public void CBuildsTheJsonTheShippedParserBuilds()
 	{
-		var corpus = JsonCorpus();
+		var corpus = JsonCorpusInC();
 
 		Same([.. corpus.Select(static one => one.Name)], JsonExpected(corpus),
 			Slices.InC("JsonHost", Json, "ParseJson", [.. corpus.Select(static one => one.Text)], host: "json.c"));

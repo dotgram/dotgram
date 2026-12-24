@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -18,10 +18,10 @@ namespace DotGram.Ir.Prototype;
 /// to the shipped C# parser's everywhere. The words of a refusal are held to what the C# parser's own
 /// <c>Match&lt;T&gt;.Error</c> says over the sets the reading recorded, everywhere; to the shipped parser's
 /// words where the tree records the sets that parser does (all but <see cref="WordedOtherwise"/>); and
-/// the thrown message to the words with where. The C parser is read from UTF-8, its positions in bytes,
-/// and from UTF-16, in units; the suite's files that are not UTF-8 are refused where .NET's strict
-/// decoder stops. The cases of tests/Targets/refusal-words.txt, which the runtimes' own tests read, are
-/// held to the C# parser's words too.
+/// the thrown message to the words with where. The C parser reads UTF-8 where it lies: through its UTF-8
+/// form, its positions in bytes, and through its UTF-16 form, in units; text that is not well-formed is
+/// refused where .NET's strict decoder stops, or read as .NET's replacing decoder reads it. The cases of
+/// tests/Targets/refusal-words.txt, which the runtimes' own tests read, are held to the C# parser's words too.
 /// </summary>
 /// <remarks>
 /// What prints and reads here is the prototype's: its printer and its runtime under the product's
@@ -54,6 +54,18 @@ public sealed class TargetRuntimeTests
 		return corpus;
 	}
 
+	/// <summary>
+	/// The inputs of the corpus the C reader is not given yet: each holds a character of four bytes, which is two items
+	/// of a grammar, and what an item is on such a character is not settled for C. Their count is pinned so that it
+	/// can only go to nought.
+	/// </summary>
+	static readonly string[] HeldOutOfC =
+	[
+		"n_object_emoji.json", "n_string_escaped_emoji.json", "y_string_nonCharacterInUTF-8_U+10FFFF.json",
+		"y_string_reservedCharacterInUTF-8_U+1BFFF.json", "y_string_utf8.json",
+		"wide then wrong", "pair then comma", "open wide string", "wide value",
+	];
+
 	static readonly MethodInfo TryParseJson =
 		typeof(JsonValue).Assembly.GetType("DotGram.Web.Rfc8259", throwOnError: true)!
 			.GetMethod("TryParseJson", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, [typeof(string)])!;
@@ -61,8 +73,23 @@ public sealed class TargetRuntimeTests
 	/// <summary>The shipped parser's answer: its Match read by reflection (the type is internal), and what Parse throws.</summary>
 	static Answer Reference(string text)
 	{
-		var match = TryParseJson.Invoke(null, [text])!;
-		var type  = match.GetType();
+		var answer = Matched(TryParseJson.Invoke(null, [text])!, static value => value!.ToString()!);
+
+		if (answer.Error is not null)
+		{
+			var thrown = Assert.Throws<FormatException>(() => JsonValue.Parse(text));
+
+			// The thrown message is the sentence with where it was said before its full stop.
+			Assert.Equal(answer.Message, thrown.Message);
+		}
+
+		return answer;
+	}
+
+	/// <summary>A generated parser's Match, read by reflection, its value written by <paramref name="written"/>.</summary>
+	static Answer Matched(object match, Func<object?, string> written)
+	{
+		var type = match.GetType();
 
 		object? Get(string name)
 		{
@@ -74,15 +101,11 @@ public sealed class TargetRuntimeTests
 		var length   = (long)(int)Get("Length")!;
 
 		if (outcome == "Success")
-			return new Answer(outcome, position, length, Get("Value")!.ToString(), null, null);
+			return new Answer(outcome, position, length, written(Get("Value")), null, null);
 
 		var error = (string)Get("Error")!;
-		var thrown = Assert.Throws<FormatException>(() => JsonValue.Parse(text));
 
-		// The thrown message is the sentence with where it was said before its full stop.
-		Assert.Equal(Said(error, position), thrown.Message);
-
-		return new Answer(outcome, position, length, null, error, thrown.Message);
+		return new Answer(outcome, position, length, null, error, Said(error, position));
 	}
 
 	static string Said(string error, long position)
@@ -101,6 +124,24 @@ public sealed class TargetRuntimeTests
 		return Encoding.UTF8.GetByteCount(text.AsSpan(0, at));
 	}
 
+	/// <summary>An answer of the C# parser over a text, its positions given in the bytes each unit of the text came from.</summary>
+	static Answer InBytes(Answer answer, Func<long, long> bytes)
+	{
+		var at = bytes(answer.Position);
+
+		return answer with
+		{
+			Position = at,
+			Length   = bytes(answer.Position + answer.Length) - at,
+			Message  = answer.Error is null ? null : Said(answer.Error, at),
+		};
+	}
+
+	static string Utf8(string hex)
+	{
+		return Strict.GetString(Convert.FromHexString(hex));
+	}
+
 	static string Units(string hex)
 	{
 		var text = new StringBuilder();
@@ -111,58 +152,158 @@ public sealed class TargetRuntimeTests
 		return text.ToString();
 	}
 
-	static string Utf8(string hex)
-	{
-		return Strict.GetString(Convert.FromHexString(hex));
-	}
-
-	/// <summary>A value as the C host writes it: text, as it is.</summary>
-	static string Written(string text)
-	{
-		return text;
-	}
-
-	static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+	static readonly UTF8Encoding Strict    = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+	static readonly UTF8Encoding Replacing = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
 	/// <summary>
-	/// The answers a driver wrote, an input each, from its lines that begin with <paramref name="prefix"/> and one letter;
-	/// the sets each refusal said, by number, where the driver says them (S).
+	/// The text .NET's replacing decoder makes of bytes, and the byte each of its units comes from, with the end after
+	/// them: a rune at a time, each ill-formed part one U+FFFD over the bytes it takes, which is held to the decoder itself.
 	/// </summary>
-	static (List<Answer> Answers, List<int[]?> Said) Answers(string output, string prefix, Func<string, string> text, Func<string, string> value)
+	static (string Text, long[] Sources) Replaced(byte[] bytes)
 	{
-		var answers = new List<Answer>();
-		var said    = new List<int[]?>();
-		var fields  = new Dictionary<char, string>();
+		var text    = new StringBuilder();
+		var sources = new List<long>();
+
+		for (var at = 0; at < bytes.Length;)
+		{
+			System.Text.Rune.DecodeFromUtf8(bytes.AsSpan(at), out var rune, out var taken);
+
+			for (var unit = 0; unit < rune.Utf16SequenceLength; unit++)
+				sources.Add(at);
+
+			text.Append(rune.ToString());
+			at += taken;
+		}
+
+		sources.Add(bytes.Length);
+
+		Assert.Equal(Replacing.GetString(bytes), text.ToString());
+
+		return (text.ToString(), [.. sources]);
+	}
+
+	/// <summary>The forms of a C publication an input is read through, as target.c numbers them.</summary>
+	[Flags]
+	enum Forms
+	{
+		Utf8         = 1,
+		Utf8Replace  = 2,
+		Utf16        = 4,
+		Utf16Replace = 8,
+		All          = 15,
+	}
+
+	/// <summary>An input of the C target: its bytes for the UTF-8 forms, its units for the UTF-16 ones.</summary>
+	sealed record Input(Forms Forms, byte[]? Bytes, string? Units);
+
+	/// <summary>What each form of the C target answered for one input, by its mark, with the sets said where it refused.</summary>
+	sealed class Answered : Dictionary<string, (Answer Answer, int[]? Said)>;
+
+	/// <summary>
+	/// The answers target.c wrote, an input each: by the mark of the form ("" UTF-8, R UTF-8 replacing, U UTF-16, W
+	/// UTF-16 replacing), each from that form's lines.
+	/// </summary>
+	static List<Answered> Answers(string output, Func<string, string> value)
+	{
+		var answers = new List<Answered>();
+		var current = new Answered();
+		var fields  = new Dictionary<string, Dictionary<char, string>>(StringComparer.Ordinal);
 
 		foreach (var line in output.Split('\n'))
 		{
-			// An input with nothing under this prefix (UTF-8 that is not, read as UTF-16) is no answer.
-			if (line == "." && fields.Count == 0)
-				continue;
-
 			if (line == ".")
 			{
-				answers.Add(new Answer(
-					fields['O'],
-					long.Parse(fields['P'], CultureInfo.InvariantCulture),
-					long.Parse(fields['N'], CultureInfo.InvariantCulture),
-					fields.TryGetValue('V', out var built) ? value(built) : null,
-					fields.TryGetValue('E', out var error) ? text(error) : null,
-					fields.TryGetValue('X', out var message) ? text(message) : null));
+				foreach (var (form, one) in fields)
+					current[form] = (
+						new Answer(
+							one['O'],
+							long.Parse(one['P'], CultureInfo.InvariantCulture),
+							long.Parse(one['N'], CultureInfo.InvariantCulture),
+							one.TryGetValue('V', out var built) ? value(built) : null,
+							one.TryGetValue('E', out var error) ? Utf8(error) : null,
+							one.TryGetValue('X', out var message) ? Utf8(message) : null),
+						one.TryGetValue('S', out var sets) ? [.. sets.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(static set => int.Parse(set, CultureInfo.InvariantCulture))] : null);
 
-				said.Add(fields.TryGetValue('S', out var sets)
-					? [.. sets.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(static one => int.Parse(one, CultureInfo.InvariantCulture))]
-					: null);
+				answers.Add(current);
+				current = [];
 				fields.Clear();
+				continue;
 			}
-			else if (line.Length > prefix.Length + 2 && line.StartsWith(prefix, StringComparison.Ordinal) && line[prefix.Length + 1] == ' ' && (prefix.Length > 0 || line[0] != 'U'))
-				fields[line[prefix.Length]] = line[(prefix.Length + 2)..];
+
+			// A field: the form's mark, one letter, a space. The recording host's log lines (L) are no answer.
+			var space = line.IndexOf(' ', StringComparison.Ordinal);
+
+			if (space < 1 || line[space - 1] == 'L')
+				continue;
+
+			var mark = line[..(space - 1)];
+
+			if (!fields.TryGetValue(mark, out var named))
+				fields.Add(mark, named = []);
+
+			named[line[space - 1]] = line[(space + 1)..];
 		}
 
-		return (answers, said);
+		return answers;
 	}
 
-	/// <summary>The C# parser's Match&lt;T&gt;, as DotGram.Web's generated code declares it (internal), and its refusal's factory.</summary>
+	/// <summary>
+	/// The program printed in C and read through target.c and the product runtime, every input through the forms it
+	/// names; host: the host's sources besides (json.c, or the recording host's).
+	/// </summary>
+	static List<Answered> InC(string name, IrProgram program, string entry, string rule, IReadOnlyList<Input> inputs, bool recording)
+	{
+		var gcc       = Slices.Gcc;
+		var directory = Slices.Workspace(name, "c");
+
+		try
+		{
+			File.WriteAllText(Path.Combine(directory, "parser.c"), SlicePrinter.Print(program, SliceLanguage.C));
+			File.WriteAllText(Path.Combine(directory, "parser.h"), SlicePrinter.PrintHeaderInC(program));
+			File.WriteAllText(Path.Combine(directory, "sets.h"), SetsInC(program, "target_sets"));
+
+			List<string> host = recording ? ["fragments.c", "recording.c"] : ["json.c"];
+
+			if (recording)
+				File.WriteAllText(Path.Combine(directory, "fragments.c"), SlicePrinter.PrintRecordingHostInC(program));
+
+			using (var writer = new BinaryWriter(File.Create(Path.Combine(directory, "batch.bin"))))
+			{
+				writer.Write(inputs.Count);
+
+				foreach (var input in inputs)
+				{
+					writer.Write((int)input.Forms);
+					writer.Write(input.Bytes?.Length ?? -1);
+					writer.Write(input.Bytes ?? []);
+					writer.Write(input.Units?.Length ?? -1);
+
+					foreach (var unit in input.Units ?? "")
+						writer.Write((ushort)unit);
+				}
+			}
+
+			var (built, _, complaints) = Slices.Run(gcc, ["-std=gnu11", "-O2", "-D_GNU_SOURCE", "-o", "target", "target.c", "parser.c", .. host, "dotgram.c"], directory);
+
+			Assert.True(built == 0, "gcc: " + complaints);
+
+			var (exit, output, error) = Slices.Run(Path.Combine(directory, "target"), [entry, rule, "batch.bin"], directory);
+
+			Assert.True(exit == 0, "the C parser: exit " + exit.ToString(CultureInfo.InvariantCulture) + " " + error);
+
+			var answers = Answers(output, static text => text);
+
+			Assert.Equal(inputs.Count, answers.Count);
+
+			return answers;
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	/// <summary>The C# parser's <c>Match&lt;T&gt;</c>, as DotGram.Web's generated code declares it (internal), and its refusal's factory.</summary>
 	static readonly MethodInfo Failed =
 		typeof(JsonValue).Assembly.GetTypes().First(static type => type.Name == "Match`1" && type.Namespace == "DotGram.Web")
 			.MakeGenericType(typeof(object))
@@ -181,6 +322,29 @@ public sealed class TargetRuntimeTests
 	static IEnumerable<string[]> SetsOf(IrProgram program, int[] said)
 	{
 		return said.Select(one => one == -3 ? ["\u0001"] : program.ExpectedItems[one].ToArray());
+	}
+
+	/// <summary>Every refusal the C target said over sets in the words the C# parser's renderer says over the same sets.</summary>
+	static void WordsAreTheRenderers(IrProgram program, string rule, IEnumerable<(string Name, string Mark, Answer Answer, int[]? Said)> answers)
+	{
+		var wrong = new List<string>();
+		var held  = 0;
+
+		foreach (var (name, mark, answer, said) in answers)
+		{
+			if (answer.Error is null || answer.Error.StartsWith("Input is not UTF-", StringComparison.Ordinal))
+				continue;
+
+			var words = CSharpWords(answer.Outcome == "Starved", rule, SetsOf(program, said!));
+
+			if (words != answer.Error)
+				wrong.Add($"{name} ({mark}): the runtime says {answer.Error}, the C# renderer {words}");
+
+			held++;
+		}
+
+		Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+		Assert.True(held > 0, "no refusal said over sets");
 	}
 
 	/// <summary>
@@ -217,27 +381,39 @@ public sealed class TargetRuntimeTests
 	/// </summary>
 	const int WordedOtherwise = 134;
 
-	/// <summary>The JavaScript answers, read once for both tests: the C runtime's words are held to them.</summary>
-	static readonly Lazy<(List<Answer> Answers, List<int[]?> Said)> JavaScript = new(ReadInJavaScript);
+	/// <summary>
+	/// Of <see cref="WordedOtherwise"/>, those among the inputs <see cref="HeldOutOfC"/>: the rest are worded otherwise
+	/// by the C parser too. The difference is in how the tree names lexemes, not in how text is read, so the two
+	/// counts add up to the corpus's, and the C parser says every other refusal in the shipped parser's words.
+	/// </summary>
+	static readonly string[] HeldOutWordedOtherwise = ["n_object_emoji.json", "wide then wrong", "pair then comma"];
 
-	static (List<Answer> Answers, List<int[]?> Said) ReadInJavaScript()
+	/// <summary>The JavaScript answers, read once for both tests: the C runtime's words are held to them.</summary>
+	static readonly Lazy<List<(Answer Answer, int[]? Said)>> JavaScript = new(ReadInJavaScript);
+
+	/// <summary>What the JavaScript runtime is given: the corpus, then the texts .NET's replacing decoder makes of the suite's files that are not UTF-8.</summary>
+	static List<string> JavaScriptTexts()
+	{
+		return [.. Corpus().Select(static one => one.Text), .. InvalidUtf8().Select(static one => Replaced(one.Bytes).Text)];
+	}
+
+	static List<(Answer Answer, int[]? Said)> ReadInJavaScript()
 	{
 		var (node, environment) = Slices.Node;
-		var corpus    = Corpus();
 		var directory = Slices.Workspace("TargetJson", "ts");
 
 		try
 		{
 			File.Copy(Path.Combine(AppContext.BaseDirectory, "Targets", "JavaScript", "runtime.js"), Path.Combine(directory, "dotgram-runtime.js"));
 			File.WriteAllText(Path.Combine(directory, "parser.ts"), SlicePrinter.Print(Json, SliceLanguage.TypeScript, SliceFrames.Recursive));
-			Slices.WriteBatch(Path.Combine(directory, "batch.bin"), [.. corpus.Select(static one => one.Text)]);
+			Slices.WriteBatch(Path.Combine(directory, "batch.bin"), JavaScriptTexts());
 
 			var (exit, output, error) = Slices.Run("node", [.. node, "target.ts", "parser.ts", "json.ts", "ParseJson", Rule, "batch.bin"], directory, environment);
 
 			Assert.True(exit == 0, "node: " + error);
 			Assert.Contains("D TypeError", output.Split('\n'));
 
-			return Answers(output, "", Units, Units);
+			return JavaScriptAnswers(output);
 		}
 		finally
 		{
@@ -245,32 +421,60 @@ public sealed class TargetRuntimeTests
 		}
 	}
 
+	/// <summary>The answers target.ts wrote, an input each: its fields, the sets said where it says them (S).</summary>
+	static List<(Answer Answer, int[]? Said)> JavaScriptAnswers(string output)
+	{
+		var answers = new List<(Answer, int[]?)>();
+		var fields  = new Dictionary<char, string>();
+
+		foreach (var line in output.Split('\n'))
+		{
+			if (line == ".")
+			{
+				answers.Add((
+					new Answer(
+						fields['O'],
+						long.Parse(fields['P'], CultureInfo.InvariantCulture),
+						long.Parse(fields['N'], CultureInfo.InvariantCulture),
+						fields.TryGetValue('V', out var built) ? Units(built) : null,
+						fields.TryGetValue('E', out var error) ? Units(error) : null,
+						fields.TryGetValue('X', out var message) ? Units(message) : null),
+					fields.TryGetValue('S', out var sets) ? [.. sets.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(static one => int.Parse(one, CultureInfo.InvariantCulture))] : null));
+				fields.Clear();
+			}
+			else if (line.Length > 2 && line[1] == ' ')
+				fields[line[0]] = line[2..];
+		}
+
+		return answers;
+	}
+
 	[Fact]
 	public void TheJavaScriptRuntimeAnswersAsTheShippedParser()
 	{
-		var corpus            = Corpus();
-		var expected          = corpus.Select(static one => Reference(one.Text)).ToList();
-		var (answers, said)   = JavaScript.Value;
-		var refusals          = 0;
+		var corpus   = Corpus();
+		var expected = corpus.Select(static one => Reference(one.Text)).ToList();
+		var answers  = JavaScript.Value.Take(corpus.Count).ToList();
+		var refusals = 0;
 
 		// The runtime's words over the sets the reading recorded: the C# parser's renderer's over the same, every one.
 		for (var i = 0; i < corpus.Count; i++)
 		{
-			if (answers[i].Error is null)
+			if (answers[i].Answer.Error is null)
 				continue;
 
-			var words = CSharpWords(answers[i].Outcome == "Starved", Rule, SetsOf(Json, said[i]!));
+			var words = CSharpWords(answers[i].Answer.Outcome == "Starved", Rule, SetsOf(Json, answers[i].Said!));
 
-			Assert.True(answers[i].Error == words, $"{corpus[i].Name}: the runtime says {answers[i].Error}, C# says {words}");
+			Assert.True(answers[i].Answer.Error == words, $"{corpus[i].Name}: the runtime says {answers[i].Answer.Error}, C# says {words}");
 			refusals++;
 		}
 
 		Assert.True(refusals > 150, "refusals in the corpus: " + refusals.ToString(CultureInfo.InvariantCulture));
 
 		// And everything else the shipped parser's; its words where the tree records the sets it does.
-		var otherwise = Enumerable.Range(0, corpus.Count).Where(i => answers[i].Error != expected[i].Error).ToList();
+		var otherwise = Enumerable.Range(0, corpus.Count).Where(i => answers[i].Answer.Error != expected[i].Error).ToList();
 
-		Same(corpus, expected, answers, "JavaScript", i => !otherwise.Contains(i));
+		Same(corpus, expected, [.. answers.Select(static one => one.Answer)], "JavaScript", i => !otherwise.Contains(i));
 		Assert.Equal(WordedOtherwise, otherwise.Count);
 	}
 
@@ -329,92 +533,542 @@ public sealed class TargetRuntimeTests
 		Assert.True(cases >= 17, "cases: " + cases.ToString(CultureInfo.InvariantCulture));
 	}
 
+	/// <summary>
+	/// Texts a C# string holds and UTF-16 does not: a lone surrogate. The UTF-16 form refuses each at its first, where
+	/// the C# parser reads it as a unit (a stated difference), and replacing, reads what C# reads over the text with each
+	/// replaced by U+FFFD.
+	/// </summary>
+	static readonly (string Name, string Text, long First)[] LoneSurrogates =
+	[
+		("lone high in a string", "[\"a\uD800b\"]", 3),
+		("lone low alone", "\uDC00", 0),
+		("high at the end", "[1,\"x\uD83D", 5),
+		("halves in the wrong order", "\"\uDE00\uD83D\"", 1),
+	];
+
 	[Fact]
 	public void TheCRuntimeAnswersAsTheShippedParserFromUtf8AndUtf16()
 	{
-		var gcc        = Slices.Gcc;
 		var corpus     = Corpus();
 		var reference  = corpus.Select(static one => Reference(one.Text)).ToList();
-		var javascript = JavaScript.Value.Answers;
-		var directory  = Slices.Workspace("TargetJson", "c");
+		var javascript = JavaScript.Value;
+
+		// The inputs that hold a character of four bytes are not given to the C reader yet: counted, and named.
+		var held     = Enumerable.Range(0, corpus.Count).Where(i => !Slices.ReadableInC(corpus[i].Text)).ToList();
+		var readable = Enumerable.Range(0, corpus.Count).Where(i => Slices.ReadableInC(corpus[i].Text)).ToList();
+
+		Assert.Equal(HeldOutOfC, held.Select(i => corpus[i].Name));
+		Assert.Equal(293, readable.Count);
+
+		// The suite's files that are not UTF-8; one written here; and texts with a lone surrogate, which only the UTF-16 form is given.
+		var broken = InvalidUtf8();
+
+		Assert.True(broken.Count == 25, "JSONTestSuite's files that are not UTF-8: " + broken.Count.ToString(CultureInfo.InvariantCulture));
+
+		byte[] cut = [(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']'];
+
+		// A file whose repaired text holds a character of four bytes is not read replaced yet.
+		var repairedHeld = broken.Where(static one => !Slices.ReadableInC(Replaced(one.Bytes).Text)).Select(static one => one.Name).ToList();
+
+		var inputs = new List<Input>();
+
+		inputs.AddRange(readable.Select(i => new Input(Forms.All, Strict.GetBytes(corpus[i].Text), corpus[i].Text)));
+		inputs.Add(new Input(Forms.Utf8 | Forms.Utf8Replace, cut, null));
+		inputs.AddRange(broken.Select(one => new Input(Forms.Utf8 | (repairedHeld.Contains(one.Name) ? 0 : Forms.Utf8Replace), one.Bytes, null)));
+		inputs.AddRange(LoneSurrogates.Select(static one => new Input(Forms.Utf16 | Forms.Utf16Replace, null, one.Text)));
+
+		var answers = InC("TargetJson", Json, "ParseJson", Rule, inputs, recording: false);
+
+		// Every refusal said over sets, in the words of the C# parser's renderer over the same sets.
+		WordsAreTheRenderers(Json, Rule, Enumerable.Range(0, inputs.Count).SelectMany(i => answers[i].Select(form => ($"input {i}", form.Key, form.Value.Answer, form.Value.Said))));
+
+		// The corpus through both forms: the shipped parser's answers, in units through UTF-16 and in bytes through
+		// UTF-8; the words the JavaScript runtime's over the same sets; replacing, on well-formed text, as refusing.
+		var otherwise = 0;
+
+		foreach (var (i, at) in readable.Select(static (i, at) => (i, at)))
+		{
+			var one   = answers[at];
+			var name  = corpus[i].Name;
+			var words = javascript[i].Answer.Error;
+			var worded = reference[i] with { Error = words, Message = words is null ? null : Said(words, reference[i].Position) };
+
+			Assert.True(one[""].Answer.Error == words, $"{name}: C from UTF-8 says {one[""].Answer.Error}, JavaScript {words}");
+			Assert.True(one["U"].Answer.Error == words, $"{name}: C from UTF-16 says {one["U"].Answer.Error}, JavaScript {words}");
+			Same([corpus[i]], [worded], [one["U"].Answer], "C from UTF-16");
+			Same([corpus[i]], [InBytes(worded, position => Bytes(corpus[i].Text, position))], [one[""].Answer], "C from UTF-8");
+			Assert.True(
+				one["R"].Answer == one[""].Answer && one["W"].Answer == one["U"].Answer && Same(one["R"].Said, one[""].Said) && Same(one["W"].Said, one["U"].Said),
+				$"{name}: replacing, well-formed text is read as refusing reads it");
+
+			if (words != reference[i].Error)
+				otherwise++;
+		}
+
+		// The difference in words is the tree's, not the reading's: it does not move with the text the C reader takes.
+		var heldOtherwise = held.Where(i => javascript[i].Answer.Error != reference[i].Error).Select(i => corpus[i].Name).ToList();
+
+		Assert.Equal(HeldOutWordedOtherwise, heldOtherwise);
+		Assert.Equal(WordedOtherwise - HeldOutWordedOtherwise.Length, otherwise);
+
+		// A string cut by a byte that begins nothing: refused there; replacing, read as the C# parser reads it replaced.
+		var cutAnswer = answers[readable.Count];
+
+		Assert.Equal(new Answer("NoMatch", 2, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at 2."), cutAnswer[""].Answer);
+		Assert.Equal(ReadReplaced(cut, cutAnswer["R"].Answer), cutAnswer["R"].Answer);
+
+		// The suite's files that are not UTF-8, refusing: where .NET's strict decoder stops, or earlier where the C# parser
+		// refuses earlier over the text replaced (the grammar's refusal, in front of the byte). Replacing: as the C# parser
+		// reads the text .NET's replacing decoder makes.
+		var earlier  = new List<string>();
+		var accepted = 0;
+
+		for (var j = 0; j < broken.Count; j++)
+		{
+			var one = answers[readable.Count + 1 + j];
+			var (text, sources) = Replaced(broken[j].Bytes);
+			var replaced = InBytes(Reference(text), position => sources[position]);
+
+			if (replaced.Error is not null && replaced.Position < broken[j].At)
+			{
+				Assert.True(replaced with { Error = one[""].Answer.Error, Message = one[""].Answer.Message } == one[""].Answer, $"{broken[j].Name}: expected {replaced}, answered {one[""].Answer}");
+				earlier.Add(broken[j].Name);
+			}
+			else
+			{
+				var at = broken[j].At.ToString(CultureInfo.InvariantCulture);
+
+				Assert.True(
+					new Answer("NoMatch", broken[j].At, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at " + at + ".") == one[""].Answer,
+					$"{broken[j].Name}: expected a refusal at {at}, answered {one[""].Answer}");
+			}
+
+			if (one.TryGetValue("R", out var read))
+			{
+				Assert.Equal(ReadReplaced(broken[j].Bytes, read.Answer), read.Answer);
+
+				if (read.Answer.Outcome == "Success")
+					accepted++;
+			}
+		}
+
+		Assert.Equal(
+			(string.Join(", ", RefusedByTheGrammarFirst), string.Join(", ", RepairedHeldOut), AcceptedReplaced),
+			(string.Join(", ", earlier), string.Join(", ", repairedHeld), accepted));
+
+		// Texts with a lone surrogate, through UTF-16: refused at the first; replacing, read as C# reads them replaced.
+		for (var j = 0; j < LoneSurrogates.Length; j++)
+		{
+			var (name, text, first) = LoneSurrogates[j];
+			var one = answers[readable.Count + 1 + broken.Count + j];
+			var at  = first.ToString(CultureInfo.InvariantCulture);
+
+			Assert.Equal(new Answer("NoMatch", first, 0, null, "Input is not UTF-16.", "Input is not UTF-16 at " + at + "."), one["U"].Answer);
+
+			var replaced = Reference(Lone(text));
+
+			Assert.True(replaced with { Error = one["W"].Answer.Error, Message = one["W"].Answer.Error is null ? null : Said(one["W"].Answer.Error!, replaced.Position) } == one["W"].Answer, $"{name}: expected {replaced}, answered {one["W"].Answer}");
+		}
+	}
+
+	static bool Same(int[]? one, int[]? other)
+	{
+		return one is null ? other is null : other is not null && one.SequenceEqual(other);
+	}
+
+	/// <summary>A text with each lone surrogate replaced by U+FFFD, as the UTF-16 form replaces it.</summary>
+	static string Lone(string text)
+	{
+		var replaced = new StringBuilder();
+
+		for (var at = 0; at < text.Length; at++)
+		{
+			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
+			{
+				replaced.Append(text, at, 2);
+				at++;
+			}
+			else
+				replaced.Append(char.IsSurrogate(text[at]) ? '\uFFFD' : text[at]);
+		}
+
+		return replaced.ToString();
+	}
+
+	/// <summary>What the UTF-8 form answers replacing: the C# parser over the text .NET's replacing decoder makes, in the bytes each unit came from; its words held apart, to the renderer.</summary>
+	static Answer ReadReplaced(byte[] bytes, Answer answered)
+	{
+		var (text, sources) = Replaced(bytes);
+		var expected        = InBytes(Reference(text), position => sources[position]);
+
+		return answered.Error is null ? expected : expected with { Error = answered.Error, Message = Said(answered.Error, expected.Position) };
+	}
+
+	/// <summary>The suite's files that are not UTF-8 where the C# parser, reading them replaced, refuses in front of the first ill-formed byte: the grammar's refusal stands.</summary>
+	static readonly string[] RefusedByTheGrammarFirst = ["i_string_utf16BE_no_BOM.json", "i_string_utf16LE_no_BOM.json", "n_array_a_invalid_utf8.json"];
+
+	/// <summary>The suite's files that are not UTF-8 whose repaired text holds a character of four bytes: not read replaced yet.</summary>
+	static readonly string[] RepairedHeldOut = [];
+
+	/// <summary>How many of the suite's files that are not UTF-8 the JSON grammar accepts, read replaced.</summary>
+	const int AcceptedReplaced = 10;
+
+	/// <summary>
+	/// The texts the Unicode grammar is read on (<see cref="TextGrammars.Unicode"/>), by entry: written here, then each with
+	/// a character taken out and each with a character put in place of another, from letters of both cases and of one to
+	/// three bytes, digits and the grammar's own marks.
+	/// </summary>
+	static List<(string Entry, string Text)> UnicodeTexts()
+	{
+		(string Entry, string[] Texts)[] written =
+		[
+			("ParseStart", [
+				"ключ:Слово1;ЁЖ=ёжЁЖ хвост.", "КЛЮЧ:Ab;Q=xQ.", "ȺȾ:Ω;ΣΣ=σςΣΣ.", "ⱥⱦ:ø;Ä=€Ä.", "€uro:x;A=€A.", "КлЮч:слово;Я=яЯ;.",
+				"клюш:a;A=aA.", "€urp:a;A=aA.", "ключ:;A=aA.", "ключ:a;ЁЖ=ёжЁЗ.", "ключ:a;ЁЖ=ё", "ключ:a;Ж=5Ж.", "ключ:a;Ж=ж5Ж.",
+				"ключ:a;Ж=жЖ", "ⱥȾ:a;Ж=жЖ.", "ⱥ:a;Ж=жЖ.", ""]),
+			("ParseExact", ["ключ", "клюш", "клюк", "клю", "кл", "", "ключи", "КЛЮЧ"]),
+			("ParseFolded", ["КЛЮЧ", "КлЮш", "клюК", "ключ", "КЛЮ", "клюк"]),
+			("ParseEuro", ["€", "₭", "€€", "", "e"]),
+		];
+
+		string[] pool = ["я", "Я", "ё", "€", "₭", "a", "A", "5", ";", ".", "=", ":", "ß", "Ⱥ", "ⱥ", " "];
+
+		var texts = new List<(string, string)>();
+
+		foreach (var (entry, each) in written)
+		{
+			foreach (var text in each)
+			{
+				texts.Add((entry, text));
+
+				if (entry != "ParseStart")
+					continue;
+
+				for (var at = 0; at < text.Length; at++)
+				{
+					texts.Add((entry, text.Remove(at, 1)));
+					texts.Add((entry, text.Remove(at, 1).Insert(at, pool[(at * 7 + text.Length) % pool.Length])));
+				}
+			}
+		}
+
+		return [.. texts.Distinct()];
+	}
+
+	/// <summary>
+	/// A grammar over text beyond ASCII, through both forms of the C target and the recording host: what the C#
+	/// parser answers, outcome, position, length and value, in bytes through UTF-8 and in units through UTF-16.
+	/// </summary>
+	[Fact]
+	public void TheCTargetReadsTextBeyondAsciiAsTheCSharpParser()
+	{
+		var program = Reading.Program(TextGrammars.Unicode);
+		var texts   = UnicodeTexts();
+		var checks  = 0;
+
+		Assert.True(texts.All(static one => Slices.ReadableInC(one.Text)));
+
+		foreach (var entry in texts.Select(static one => one.Entry).Distinct())
+		{
+			var mine     = texts.Where(one => one.Entry == entry).Select(static one => one.Text).ToList();
+			var inputs   = mine.Select(static text => new Input(Forms.Utf8 | Forms.Utf16, Strict.GetBytes(text), text)).ToList();
+			var answers  = InC("TargetUnicode-" + entry, program, entry, entry[5..], inputs, recording: true);
+			var method   = typeof(UnicodeParser).GetMethod("Try" + entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
+
+			WordsAreTheRenderers(program, entry[5..], Enumerable.Range(0, mine.Count).SelectMany(i => answers[i].Select(form => (Twin.Quoted(mine[i]), form.Key, form.Value.Answer, form.Value.Said))));
+
+			for (var i = 0; i < mine.Count; i++)
+			{
+				var text     = mine[i];
+				var expected = Matched(method.Invoke(null, [text])!, Twin.Canon);
+
+				// The words are the renderer's over the tree's sets (held above); the rest is the C# parser's.
+				Answer Worded(Answer one, Answer answered)
+				{
+					return answered.Error is null ? one : one with { Error = answered.Error, Message = Said(answered.Error, one.Position) };
+				}
+
+				var units = answers[i]["U"].Answer;
+				var bytes = answers[i][""].Answer;
+
+				Assert.True(Worded(expected, units) == units, $"{entry} on {Twin.Quoted(text)}, from UTF-16: expected {expected}, answered {units}");
+
+				var inBytes = InBytes(expected, position => Bytes(text, position));
+
+				Assert.True(Worded(inBytes, bytes) == bytes, $"{entry} on {Twin.Quoted(text)}, from UTF-8: expected {inBytes}, answered {bytes}");
+				checks++;
+			}
+		}
+
+		Assert.True(checks > 300, "texts read: " + checks.ToString(CultureInfo.InvariantCulture));
+	}
+
+	/// <summary>
+	/// What the C printer refuses until a character of four bytes is read as its two items: a literal that holds a
+	/// surrogate, alone or in a pair, refused with a message that names it, and no C printed. A class whose ranges
+	/// cover the surrogates is printed as it is, and reads every text that holds no such character as the evaluator.
+	/// </summary>
+	[Fact]
+	public void TheCPrinterRefusesALiteralThatHoldsASurrogate()
+	{
+		foreach (var (grammar, literal) in new[] { ("Start = 'a' & '\\uD83D' & eof\n\nparse Start", "\\ud83d"), ("Start = \"a😀\" & eof\n\nparse Start", "a\\ud83d\\ude00") })
+		{
+			var program = Reading.Program(grammar);
+			var refused = Assert.Throws<NotSupportedException>(() => SlicePrinter.Print(program, SliceLanguage.C));
+
+			Assert.Contains(literal, refused.Message, StringComparison.Ordinal);
+		}
+
+		var wide   = Reading.Program("Start = [^ 'x']* & 'x' & eof\n\nparse Start");
+		var inputs = new List<string> { "", "a", "x", "ax", "ж€x", "\uFFFF\uE000x", "a\uD7FFx", "xx" };
+
+		Assert.Contains("rt_decode", SlicePrinter.Print(wide, SliceLanguage.C), StringComparison.Ordinal);
+
+		var expected = inputs.Select(input => Slices.Evaluated(wide, "ParseStart", input, null)).ToList();
+		var read     = Slices.InC("WideClass", wide, "ParseStart", inputs);
+
+		for (var i = 0; i < inputs.Count; i++)
+			Assert.True(expected[i].Head == read[i].Head, $"On {Twin.Quoted(inputs[i])}: expected {expected[i].Head}, read {read[i].Head}");
+	}
+
+	/// <summary>Short texts of bytes, from a fixed seed: random bytes biased to the edges of UTF-8, and well-formed text mutated.</summary>
+	static List<byte[]> RandomTexts(int seed, int count)
+	{
+		var random = new Random(seed);
+		var texts  = new List<byte[]>();
+
+		byte[] edges = [0x00, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xF8, 0xFE, 0xFF];
+		string[] words = ["a", "é", "€", "ж", "\uFFFF", "\uD7FF", "\uE000", "😀", "\U0010FFFF", "\u0800", "\u07FF", "\u0080"];
+
+		for (var i = 0; i < count; i++)
+		{
+			var length = random.Next(0, 13);
+			var text   = new List<byte>();
+
+			if (i % 2 == 0)
+			{
+				for (var j = 0; j < length; j++)
+					text.Add(random.Next(3) == 0 ? (byte)random.Next(256) : edges[random.Next(edges.Length)]);
+			}
+			else
+			{
+				for (var j = 0; j < length / 2 + 1; j++)
+					text.AddRange(Strict.GetBytes(words[random.Next(words.Length)]));
+
+				// One to three mutations: a byte changed, taken out or put in.
+				for (var j = random.Next(1, 4); j > 0 && text.Count > 0; j--)
+				{
+					var at = random.Next(text.Count);
+
+					switch (random.Next(3))
+					{
+						case 0:  text[at] = edges[random.Next(edges.Length)]; break;
+						case 1:  text.RemoveAt(at); break;
+						default: text.Insert(at, edges[random.Next(edges.Length)]); break;
+					}
+				}
+			}
+
+			texts.Add([.. text]);
+		}
+
+		return texts;
+	}
+
+	/// <summary>
+	/// The product runtime's UTF-8 against .NET's decoders over random bytes, every length of character included: the
+	/// check stops where the strict decoder does; the decode step at every offset is what <see cref="System.Text.Rune"/>
+	/// decodes there (a unit and a width for one to three bytes, a width of four for a character of four, nothing where
+	/// it is ill-formed); and the repaired copy is the text the replacing decoder makes, each of its characters at the
+	/// byte .NET read it from. A failure names its seed.
+	/// </summary>
+	[Fact]
+	public void TheCRuntimeDecodesAsDotNet()
+	{
+		const int Seed = 3629;
+
+		var gcc       = Slices.Gcc;
+		var texts     = RandomTexts(Seed, 20000);
+		var directory = Slices.Workspace("TargetUtf8", "c");
 
 		try
 		{
-			foreach (var file in new[] { "dotgram.h", "dotgram.c" })
-				File.Copy(Path.Combine(AppContext.BaseDirectory, "Targets", "C", file), Path.Combine(directory, file));
+			using (var writer = new BinaryWriter(File.Create(Path.Combine(directory, "batch.bin"))))
+			{
+				writer.Write(texts.Count);
 
-			File.WriteAllText(Path.Combine(directory, "parser.c"), SlicePrinter.Print(Json, SliceLanguage.C));
-			File.WriteAllText(Path.Combine(directory, "parser.h"), SlicePrinter.PrintHeaderInC(Json));
-			File.WriteAllText(Path.Combine(directory, "sets.h"), SetsInC(Json, "json_sets"));
+				foreach (var text in texts)
+				{
+					writer.Write(text.Length);
+					writer.Write(text);
+				}
+			}
 
-			// After the corpus, input that is not UTF-8, which only the C parser can be given: one written here,
-			// then the suite's own files that the corpus leaves out for it.
-			var broken = InvalidUtf8();
-
-			Assert.True(broken.Count >= 24, "JSONTestSuite's files that are not UTF-8: " + broken.Count.ToString(CultureInfo.InvariantCulture));
-
-			WriteBytes(Path.Combine(directory, "batch.bin"), [
-				.. corpus.Select(static one => Strict.GetBytes(one.Text)),
-				[(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']'],
-				.. broken.Select(static one => one.Bytes)]);
-
-			var (built, _, complaints) = Slices.Run(gcc, ["-std=gnu11", "-O2", "-D_GNU_SOURCE", "-o", "target", "target.c", "parser.c", "json.c", "dotgram.c"], directory);
+			var (built, _, complaints) = Slices.Run(gcc, ["-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", "utf8", "utf8.c", "dotgram.c"], directory);
 
 			Assert.True(built == 0, "gcc: " + complaints);
 
-			var (exit, output, error) = Slices.Run(Path.Combine(directory, "target"), ["ParseJson", Rule, "batch.bin"], directory);
+			var (exit, output, error) = Slices.Run(Path.Combine(directory, "utf8"), ["batch.bin"], directory);
 
-			Assert.True(exit == 0, "the C parser: exit " + exit.ToString(CultureInfo.InvariantCulture) + " " + error);
+			Assert.True(exit == 0, "utf8: exit " + exit.ToString(CultureInfo.InvariantCulture) + " " + error);
 
-			var fromUtf8  = Answers(output, "", Utf8, Written).Answers;
-			var fromUtf16 = Answers(output, "U", Utf8, Written).Answers;
+			var records = output.Split(".\n", StringSplitOptions.RemoveEmptyEntries);
 
-			Assert.Equal(corpus.Count + 1 + broken.Count, fromUtf8.Count);
-			Assert.Equal(new Answer("NoMatch", 2, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at 2."), fromUtf8[corpus.Count]);
+			Assert.Equal(texts.Count, records.Length);
 
-			// Each refused where .NET's strict decoder stops: the byte where the input stops being UTF-8.
-			for (var i = 0; i < broken.Count; i++)
+			for (var i = 0; i < texts.Count; i++)
 			{
-				var at = broken[i].At.ToString(CultureInfo.InvariantCulture);
+				var bytes  = texts[i];
+				var fields = records[i].Split('\n', StringSplitOptions.RemoveEmptyEntries).ToDictionary(static line => line[0], static line => line.Length > 1 ? line[2..] : "");
+				var what   = $"seed {Seed}, text {i} ({Convert.ToHexString(bytes)})";
 
-				Assert.True(
-					new Answer("NoMatch", broken[i].At, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at " + at + ".") == fromUtf8[corpus.Count + 1 + i],
-					$"{broken[i].Name}: expected a refusal at {at}, answered {fromUtf8[corpus.Count + 1 + i]}");
-			}
+				long stops;
 
-			// The words: the JavaScript runtime's over the same sets, in the C parser's own positions.
-			for (var i = 0; i < corpus.Count; i++)
-			{
-				Assert.True(fromUtf16[i].Error == javascript[i].Error, $"{corpus[i].Name}: C says {fromUtf16[i].Error}, JavaScript {javascript[i].Error}");
-				Assert.True(fromUtf8[i].Error == javascript[i].Error, $"{corpus[i].Name}: C from UTF-8 says {fromUtf8[i].Error}, JavaScript {javascript[i].Error}");
-			}
-
-			// From UTF-16, the shipped parser's answers as they are; from UTF-8, every position in bytes.
-			var inBytes = new List<Answer>();
-
-			for (var i = 0; i < corpus.Count; i++)
-			{
-				var text = corpus[i].Text;
-				var one  = reference[i] with { Error = javascript[i].Error, Message = javascript[i].Error is null ? null : Said(javascript[i].Error!, reference[i].Position) };
-				var at   = Bytes(text, one.Position);
-
-				Same([corpus[i]], [one], [fromUtf16[i]], "C from UTF-16");
-
-				inBytes.Add(one with
+				try
 				{
-					Position = at,
-					Length   = Bytes(text, one.Position + one.Length) - at,
-					Message  = one.Error is null ? null : Said(one.Error, at),
-				});
-			}
+					Strict.GetString(bytes);
+					stops = bytes.Length;
+				}
+				catch (DecoderFallbackException refused)
+				{
+					stops = refused.Index;
+				}
 
-			Same(corpus, inBytes, fromUtf8[..corpus.Count], "C from UTF-8");
+				Assert.True(stops == long.Parse(fields['C'], CultureInfo.InvariantCulture), $"{what}: the check says {fields['C']}, the strict decoder {stops}");
+
+				var steps = new List<string>();
+
+				for (var at = 0; at < bytes.Length; at++)
+				{
+					var status = System.Text.Rune.DecodeFromUtf8(bytes.AsSpan(at), out var rune, out var taken);
+
+					steps.Add(status != System.Buffers.OperationStatus.Done ? "0" : taken == 4 ? "4" : $"{taken}:{rune.Value:x}");
+				}
+
+				Assert.True(string.Join(" ", steps) == fields['D'], $"{what}: the decode step says {fields['D']}, .NET {string.Join(" ", steps)}");
+
+				var (text, sources) = Replaced(bytes);
+				var starts          = new List<long>();
+
+				for (var unit = 0; unit < text.Length; unit += char.IsHighSurrogate(text[unit]) ? 2 : 1)
+					starts.Add(sources[unit]);
+
+				Assert.True(Convert.ToHexString(Strict.GetBytes(text)).Equals(fields['R'], StringComparison.OrdinalIgnoreCase), $"{what}: repaired {fields['R']}, .NET {Convert.ToHexString(Strict.GetBytes(text))}");
+				Assert.True(string.Join(" ", starts) == fields['M'], $"{what}: the copy's characters stand at {fields['M']}, .NET read them at {string.Join(" ", starts)}");
+			}
 		}
 		finally
 		{
 			Directory.Delete(directory, recursive: true);
 		}
 	}
+
+	/// <summary>
+	/// The JSON grammar over texts of the corpus mutated into ill-formed UTF-8, from a fixed seed, through the UTF-8 form
+	/// both ways. Refusing: where the C# parser, over the text replaced, refuses in front of the first ill-formed byte,
+	/// that refusal; otherwise "Input is not UTF-8." at the byte where .NET's strict decoder stops. Replacing: what the C#
+	/// parser answers over the text the replacing decoder makes, in the bytes each unit came from. A text that a
+	/// character of four bytes would be read in is left out (counted).
+	/// </summary>
+	[Fact]
+	public void TheCTargetReadsIllFormedUtf8AsDotNetDecodesIt()
+	{
+		const int Seed = 8259;
+
+		var random = new Random(Seed);
+		var corpus = Corpus().Where(static one => Slices.ReadableInC(one.Text) && one.Text.Length < 400).Select(static one => Strict.GetBytes(one.Text)).ToList();
+		var texts  = new List<byte[]>();
+		var left   = 0;
+
+		byte[] edges = [0x80, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xED, 0xEF, 0xF0, 0xF4, 0xF5, 0xFF];
+
+		while (texts.Count < 3000)
+		{
+			var text = new List<byte>(corpus[random.Next(corpus.Count)]);
+
+			for (var j = random.Next(1, 3); j > 0; j--)
+			{
+				var at = random.Next(text.Count + 1);
+
+				if (random.Next(2) == 0 && at < text.Count)
+					text[at] = edges[random.Next(edges.Length)];
+				else
+					text.Insert(at, edges[random.Next(edges.Length)]);
+			}
+
+			byte[] bytes = [.. text];
+
+			// Replaced, the reading may come to any character of the text; refusing, to none past the first ill-formed byte.
+			if (!Slices.ReadableInC(Replaced(bytes).Text))
+			{
+				left++;
+				continue;
+			}
+
+			texts.Add(bytes);
+		}
+
+		var answers = InC("TargetMutated", Json, "ParseJson", Rule, [.. texts.Select(static bytes => new Input(Forms.Utf8 | Forms.Utf8Replace, bytes, null))], recording: false);
+		var wrong   = new List<string>();
+		var earlier = 0;
+		var illFormed = 0;
+
+		for (var i = 0; i < texts.Count; i++)
+		{
+			var bytes = texts[i];
+			var what  = $"seed {Seed}, text {i} ({Convert.ToHexString(bytes)})";
+
+			long stops;
+
+			try
+			{
+				Strict.GetString(bytes);
+				stops = bytes.Length;
+			}
+			catch (DecoderFallbackException refused)
+			{
+				stops = refused.Index;
+				illFormed++;
+			}
+
+			var (text, sources) = Replaced(bytes);
+			var replaced        = InBytes(Reference(text), position => sources[position]);
+			var refusing        = answers[i][""].Answer;
+			var replacing       = answers[i]["R"].Answer;
+
+			Answer expected;
+
+			if (stops == bytes.Length || replaced.Error is not null && replaced.Position < stops)
+			{
+				expected = replaced;
+				earlier += stops == bytes.Length ? 0 : 1;
+			}
+			else
+				expected = new Answer("NoMatch", stops, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at " + stops.ToString(CultureInfo.InvariantCulture) + ".");
+
+			if ((expected.Error is null || refusing.Error is null || expected.Error.StartsWith("Input is not", StringComparison.Ordinal) ? expected : expected with { Error = refusing.Error, Message = refusing.Message }) != refusing)
+				wrong.Add($"{what}, refusing: expected {expected}, answered {refusing}");
+
+			if ((replacing.Error is null ? replaced : replaced with { Error = replacing.Error, Message = replacing.Message }) != replacing)
+				wrong.Add($"{what}, replacing: expected {replaced}, answered {replacing}");
+
+			// A matched text is well-formed in every byte.
+			if (refusing.Outcome == "Success" && stops != bytes.Length)
+				wrong.Add($"{what}: refusing, an ill-formed text matched");
+		}
+
+		Assert.True(wrong.Count == 0, $"{wrong.Count} differ:\n" + string.Join("\n", wrong.Take(20)));
+		Assert.True(illFormed > 2000, "ill-formed texts: " + illFormed.ToString(CultureInfo.InvariantCulture));
+
+		WordsAreTheRenderers(Json, Rule, Enumerable.Range(0, texts.Count).SelectMany(i => answers[i].Select(form => ($"seed {Seed}, text {i}", form.Key, form.Value.Answer, form.Value.Said))));
+
+		// The seed is fixed, so what the run read is too: how many the grammar refused in front of the ill-formed byte, and
+		// how many were left out for a character of four bytes.
+		Assert.Equal((MutatedRefusedFirst, MutatedLeftOut), (earlier, left));
+	}
+
+	const int MutatedRefusedFirst = 506;
+	const int MutatedLeftOut      = 0;
 
 	/// <summary>
 	/// JSONTestSuite's files that are not UTF-8 (the corpus leaves them out: a C# string cannot hold them), each with
@@ -439,20 +1093,6 @@ public sealed class TargetRuntimeTests
 		}
 
 		return broken;
-	}
-
-	/// <summary>The inputs as the C driver reads them: a count, then each input's length in bytes and its bytes.</summary>
-	static void WriteBytes(string path, IReadOnlyList<byte[]> inputs)
-	{
-		using var writer = new BinaryWriter(File.Create(path));
-
-		writer.Write(inputs.Count);
-
-		foreach (var input in inputs)
-		{
-			writer.Write(input.Length);
-			writer.Write(input);
-		}
 	}
 
 	/// <summary>

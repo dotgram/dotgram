@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include "runtime.h"
+#include "dotgram.h"
 
 typedef struct Text
 {
@@ -55,9 +56,15 @@ static void canon(Parser *P, Text *text, Val value)
 		case V_TEXT:
 			puts_(text, "\"");
 
-			for (int32_t i = value.from; i < value.to; i++)
+			/* The text as the C# side spells it, a unit at a time: each character decoded. */
+			for (int32_t i = value.from, width; i < value.to; i += width)
 			{
-				uint16_t unit = P->text[i];
+				uint32_t unit = 0;
+
+				width = (int32_t)dotgram_utf8_step(P->text, (size_t)value.to, (size_t)i, &unit);
+
+				if (width == 0 || width == 4)
+					rt_unread("a text of the reading that is no character of one to three bytes");
 
 				if (unit == '"' || unit == '\\' || unit < 0x20 || unit > 0x7e)
 				{
