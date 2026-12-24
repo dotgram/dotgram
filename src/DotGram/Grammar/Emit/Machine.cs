@@ -3423,9 +3423,10 @@ sealed partial class Machine
 					{
 						// A call still open fails here, and one that returned is taken back.
 						if (Tracing is not null) file.Line("failure.Trace?.Popped(last);");
-
-						EndsPopped(file);
 						if (CountsSeam)          file.Line("if (entry.RuleIndex == -2) seaming--;");
+
+						// What a reading remembers of the call, or how many calls it has taken back (Machine.CallEnds.cs).
+						EndsPopped(file);
 
 						file.Line("call   = entry.CallIndex;");
 						file.Line("atomic = entry.AtomicIndex;");

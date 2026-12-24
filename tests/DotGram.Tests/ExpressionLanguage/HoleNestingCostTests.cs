@@ -88,6 +88,7 @@ public sealed class HoleNestingCostTests
 	static string Text(string shape, int length)
 	{
 		var (open, middle, close) = Shapes[shape];
+
 		var levels = Math.Max(1, (length - 12) / (open.Length + close.Length));
 
 		return Nest(open, middle, close, levels);
@@ -154,6 +155,7 @@ public sealed class HoleNestingCostTests
 	public void Without_the_endings_every_level_multiplies_the_cost(string shape, int fewer, int more)
 	{
 		var (open, middle, close) = Shapes[shape];
+
 		var few  = Steps(Nest(open, middle, close, fewer), after: int.MaxValue);
 		var many = Steps(Nest(open, middle, close, more), after: int.MaxValue);
 

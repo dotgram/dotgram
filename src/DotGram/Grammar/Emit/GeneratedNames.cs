@@ -80,6 +80,9 @@ static partial class CSharpEmitter
 		"PrefixMembers{v}#", "PrefixExpected{v}#", "PrefixMiss{v}#", "Reach{v}", "Letters{v}", "TokenAt{v}", "Text{v}", "Span{v}",
 		"Offer{v}", "Locate{v}", "Searched{v}", "PassedOver{v}", "TurnWalked{v}", "Scanned{v}", "Stepped{v}",
 
+		// A machine's store of where its recursive calls ended, within one reading (Machine.CallEnds.cs).
+		"CallEnds{v}",
+
 		// Helpers of one each: the call a located factory hands the author's C# to, which records where it was
 		// written; and a machine's, with its variant: what a lexeme's call is said by where it is refused inside
 		// it, and the trivia a joined string reads between two tokens.
