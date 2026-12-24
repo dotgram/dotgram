@@ -372,28 +372,9 @@ static class EmittedCode
 		return [.. positions];
 	}
 
-	/// <summary>Every assembly this process has loaded, which is what a test compilation may name.</summary>
+	/// <summary>Every assembly this process has loaded, which is what a test compilation may name (<see cref="LoadedAssemblies"/>).</summary>
 	internal static ImmutableArray<MetadataReference> References { get; } =
 	[
-		.. Loaded().Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path)),
+		.. LoadedAssemblies.Referable().Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
 	];
-
-	/// <summary>The files of the assemblies this process has loaded into its default context, as it has them now.</summary>
-	/// <remarks>
-	/// Not those of other contexts: a test of the same process may load another copy of an assembly into a context of its
-	/// own (the published DotGram, or this build's afresh), and two references of one simple name are an error (CS1704).
-	/// The .NET Framework, which the Visual Studio tests run on, has no load contexts: there it is the domain's.
-	/// </remarks>
-	internal static IEnumerable<string> Loaded()
-	{
-#if NETFRAMEWORK
-		var loaded = AppDomain.CurrentDomain.GetAssemblies();
-#else
-		var loaded = System.Runtime.Loader.AssemblyLoadContext.Default.Assemblies;
-#endif
-
-		return loaded
-			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-			.Select(static assembly => assembly.Location);
-	}
 }

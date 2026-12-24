@@ -195,8 +195,7 @@ public sealed class GenerationReportTests
 	static GeneratorDriverRunResult Run(string source, string level, bool designTime = false)
 	{
 		var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
-		var references = AppDomain.CurrentDomain.GetAssemblies()
-			.Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+		var references = LoadedAssemblies.Referable()
 			.Select(assembly => MetadataReference.CreateFromFile(assembly.Location));
 		var compilation = CSharpCompilation.Create("GenerationReport", [CSharpSyntaxTree.ParseText(source, parseOptions)], references,
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));

@@ -242,7 +242,7 @@ static class RefusalParityMatrix
 
 		var framework = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
 		var paths     = Directory.EnumerateFiles(framework, "*.dll")
-			.Concat(EmittedCode.Loaded())
+			.Concat(LoadedAssemblies.Referable().Select(static assembly => assembly.Location))
 			.Where(path => Path.GetFileNameWithoutExtension(path) is var name && name != package && name != "DotGram.Examples" && IsManaged(path))
 			.Distinct(StringComparer.Ordinal);
 

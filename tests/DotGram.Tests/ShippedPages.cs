@@ -196,9 +196,7 @@ static class ShippedPages
 
 		return
 		[
-			.. AppDomain.CurrentDomain
-				.GetAssemblies()
-				.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+			.. LoadedAssemblies.Referable()
 				.Select(static assembly => Referenced(assembly)),
 		];
 	}

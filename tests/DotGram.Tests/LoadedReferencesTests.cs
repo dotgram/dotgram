@@ -35,9 +35,9 @@ public sealed class LoadedReferencesTests
 				{
 					context.LoadFromAssemblyPath(copy);
 
-					var named = EmittedCode.Loaded().GroupBy(static path => AssemblyName.GetAssemblyName(path).Name).Where(static group => group.Count() > 1);
+					var named = LoadedAssemblies.Referable().GroupBy(static assembly => assembly.GetName().Name).Where(static group => group.Count() > 1);
 
-					Assert.Empty(named.Select(static group => string.Join(", ", group)));
+					Assert.Empty(named.Select(static group => string.Join(", ", group.Select(static assembly => assembly.Location))));
 				});
 		}
 		finally
