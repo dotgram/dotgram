@@ -554,6 +554,7 @@ call came from — write nothing in them that assumes it is.
 	Carrier               = GramCarrier.Deferred, // run no construction for a parse that fails (§3.7)
 	ConstructionsMayThrow = true,                 // on Immediate, throw only what Deferred would; ignored by Deferred (§7.5)
 	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; int.MaxValue (the default) is no limit, 0 is none
+	MaxDepth              = 256,                  // how many levels a reading may nest; written, it is counted (int.MaxValue: no limit); left out, nothing is
 	TargetMethodPartSize  = 120,                  // target size of a divided recognizer's parts, in estimated basic blocks; 0 is the measured default
 	DefaultAlias          = "Lex",                // the name an including grammar gets without `Alias`
 	ExportGrammar         = false,                // do not carry the grammar text in the assembly
@@ -575,7 +576,13 @@ division, a lookup) can stay immediate with `ConstructionsMayThrow = true`: what
 held and thrown only where the deferred carrier would have thrown it, so a reading given up or a refused
 parse throws nothing. It costs every construction a little; leave it off where none throws.
 
-`MaxExtraStacks` and `MaxBufferedInputLength` are only where the limits start. Every generated
+`MaxDepth` counts the calls that go back into a rule the reading is still inside — a bracket, a
+parenthesis, a prefix operator — and not a repetition or left recursion; the call past it throws
+`InsufficientExecutionStackException`, as `MaxExtraStacks` does. Only a grammar that writes it counts,
+and its `ParserLimits` then has `MaxDepth` and `WithMaxDepth`. Write it on a grammar that reads a
+stranger's text.
+
+`MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are only where the limits start. Every generated
 class has a static `Limits` holding an immutable `ParserLimits`, which a program facing input it
 did not write sets once, at start-up (`Brackets.Limits = …` from outside the class):
 

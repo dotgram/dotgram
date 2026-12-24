@@ -161,6 +161,12 @@ sealed record MachineSettings
 	public bool CountsRules { get; init; }
 
 	/// <summary>
+	/// Whether the reader counts how deep the reading nests, for <c>ParserLimits.MaxDepth</c>
+	/// (<see cref="GramCompilerOptions.Depth"/>).
+	/// </summary>
+	public bool Depth { get; init; }
+
+	/// <summary>
 	/// Whether a construction of the grammar may throw on a reading the parse gives up
 	/// (<see cref="GramCompilerOptions.ConstructionsMayThrow"/>).
 	/// </summary>

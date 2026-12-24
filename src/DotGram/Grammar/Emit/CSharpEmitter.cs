@@ -376,6 +376,7 @@ static partial class CSharpEmitter
 			Tracing               = tracing,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
+			Depth                 = options.Depth is not null,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
 			RemembersRunEnds      = options.RememberRunEnds,
 			SettlesNullableLast   = options.SettleNullableLast,
@@ -1412,7 +1413,7 @@ static partial class CSharpEmitter
 
 		if (limitsNeeded && !limitsShared)
 		{
-			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered));
+			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered, options.Depth));
 			file.Line();
 		}
 
@@ -6350,8 +6351,9 @@ file.Line("return spare;");
 	/// <param name="inputDeclared">And of the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).</param>
 	/// <param name="maxRetained">The default of the limits the readings that share them read (<see cref="SharedNeeds.Limits"/>).</param>
 	/// <param name="stacks">The same, of the extra stacks.</param>
+	/// <param name="depth">The same, of the depth, where the readings count it; null where they do not.</param>
 	internal static string SharedTypes(
-		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks)
+		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks, int? depth)
 	{
 		var file  = new Writer(0);
 		var scope = new Stack<IDisposable>();
@@ -6387,7 +6389,7 @@ file.Line("return spare;");
 
 		if ((needs & SharedNeeds.Limits) != 0)
 		{
-			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0));
+			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0, depth));
 			file.Line();
 		}
 

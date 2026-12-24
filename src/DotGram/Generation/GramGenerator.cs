@@ -1370,8 +1370,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <param name="InputDeclared">And of the view of the input a recognizer takes.</param>
 	/// <param name="MaxRetained">The default of the limits this reading reads from the host, where it shares them.</param>
 	/// <param name="Stacks">The same, of the extra stacks.</param>
+	/// <param name="Depth">The same, of the depth, where the readings count it; null where they do not.</param>
 	readonly record struct SharedTypesOf(
-		string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, bool InputDeclared, int MaxRetained, int Stacks);
+		string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, bool InputDeclared, int MaxRetained, int Stacks, int? Depth);
 
 	/// <summary>
 	/// The files of the hosts with several readings: each host's types, each written where one of
@@ -1394,7 +1395,7 @@ sealed class GramGenerator : IIncrementalGenerator
 
 			if (needs != SharedNeeds.None)
 				files.Add(new GeneratedSource(
-					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, first.InputDeclared, limits.MaxRetained, limits.Stacks)));
+					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, first.InputDeclared, limits.MaxRetained, limits.Stacks, limits.Depth)));
 		}
 
 		return new EquatableArray<GeneratedSource>(files.ToImmutable());
@@ -1557,6 +1558,16 @@ sealed class GramGenerator : IIncrementalGenerator
 				continue;
 
 			reports.Add(Report.Of(Diagnostics.BufferOptionOutOfRange, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture), " reads no input; it has to be at least 1"));
+
+			return new Grammar(host, null, null, default, default, Values(reports));
+		}
+
+		// A depth of nought reads nothing a rule that reaches itself is entered for, not even once.
+		if (host.Options.MaxDepth is < 1 and var depth)
+		{
+			reports.Add(Report.Of(
+				Diagnostics.BufferOptionOutOfRange, Site.Attribute, nameof(GramHostOptions.MaxDepth),
+				depth.ToString(System.Globalization.CultureInfo.InvariantCulture), " reads no nesting; it has to be at least 1"));
 
 			return new Grammar(host, null, null, default, default, Values(reports));
 		}
@@ -1879,7 +1890,8 @@ sealed class GramGenerator : IIncrementalGenerator
 					host.SpanDeclared && !host.AccessUnstated.Items.Contains("SourceSpan"),
 					host.InputDeclared && !host.AccessUnstated.Items.Contains("ParserInput"),
 					host.Options.MaxBufferedInputLength,
-					host.Options.MaxExtraStacks)
+					host.Options.MaxExtraStacks,
+					host.Options.MaxDepth)
 				: null);
 	}
 
@@ -2162,7 +2174,12 @@ sealed class GramGenerator : IIncrementalGenerator
 	{
 		var carrier = ((CarrierKind)options.Carrier).ToString();
 
-		return string.Join(", ",
+		// The depth only where it was asked for, so that the report of a grammar that does not count it
+		// reads as it always did.
+		string[] depth = options.MaxDepth is { } counted ? ["MaxDepth=" + counted.ToString(CultureInfo.InvariantCulture)] : [];
+
+		string[] parts =
+		[
 			"Lexical="                + options.Lexical,
 			"Carrier="                + carrier,
 			"ConstructionsMayThrow="  + options.ConstructionsMayThrow,
@@ -2172,10 +2189,14 @@ sealed class GramGenerator : IIncrementalGenerator
 			"InitialBufferSize="      + options.InitialBufferSize.ToString(CultureInfo.InvariantCulture),
 			"MaxBufferedInputLength=" + options.MaxBufferedInputLength.ToString(CultureInfo.InvariantCulture),
 			"MaxExtraStacks="         + options.MaxExtraStacks.ToString(CultureInfo.InvariantCulture),
+			.. depth,
 			"TargetMethodPartSize="   + options.TargetMethodPartSize.ToString(CultureInfo.InvariantCulture),
 			"LocationType="           + (options.LocationType ?? "none"),
 			"ExportGrammar="          + options.ExportGrammar,
-			"Trace="                  + options.Trace);
+			"Trace="                  + options.Trace,
+		];
+
+		return string.Join(", ", parts);
 	}
 
 	/// <summary>
@@ -2365,7 +2386,8 @@ sealed class GramGenerator : IIncrementalGenerator
 						// first's: one setting bounds them all (CSharpHostShape.SharesLimits).
 						SharesLimits = readings.Count > 1 &&
 							options.MaxBufferedInputLength == firstOptions.MaxBufferedInputLength &&
-							options.MaxExtraStacks         == firstOptions.MaxExtraStacks,
+							options.MaxExtraStacks         == firstOptions.MaxExtraStacks &&
+							options.MaxDepth               == firstOptions.MaxDepth,
 					},
 					site));
 			}

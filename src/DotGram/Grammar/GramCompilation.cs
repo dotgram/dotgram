@@ -321,6 +321,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.Stacks"/>
 	public int Stacks { get => Author.Stacks; set => Author.Stacks = value; }
 
+	/// <inheritdoc cref="AuthorOptions.Depth"/>
+	public int? Depth { get => Author.Depth; set => Author.Depth = value; }
+
 	/// <inheritdoc cref="GrammarOptions.Own"/>
 	public int? Own { get => Grammar.Own; set => Grammar.Own = value; }
 
@@ -764,6 +767,19 @@ sealed class AuthorOptions
 	/// instead, which is what it did before it could carry on at all.
 	/// </remarks>
 	public int Stacks { get; set; } = int.MaxValue;
+
+	/// <summary>
+	/// How deep one reading may nest — how many calls back into a rule it is still reading may be open at
+	/// once — where the author asked for the count; null, the default, compiles no count at all.
+	/// </summary>
+	/// <remarks>
+	/// Asking is writing <c>MaxDepth</c> on <c>[Gram]</c>: the reader then counts its calls along the back
+	/// edges of its calls (<c>Machine.CountsDepth</c>), the class's <c>ParserLimits</c> gains <c>MaxDepth</c>
+	/// with this as its default, and a reading past it fails with <c>InsufficientExecutionStackException</c>.
+	/// <c>int.MaxValue</c> counts without a limit, for a library whose callers set one. Not asked, nothing of
+	/// it is written.
+	/// </remarks>
+	public int? Depth { get; set; }
 }
 
 /// <summary>
