@@ -23,14 +23,15 @@ static class SourceRoot
 
 	/// <summary>
 	/// The sources of <c>src/Shared</c> that <c>Directory.Build.targets</c> adds to the compilation of the project in
-	/// that directory (from the repository's root), by the switch its project file sets: what a test that compiles the
-	/// project's own sources has to add, or its names bind to the copy internal to another package it references.
+	/// that directory (from the repository's root, or a full path), by the switch its project file sets: what a test that
+	/// compiles the project's own sources has to add, or its names bind to the copy internal to another package it
+	/// references. A directory that holds no project adds nothing.
 	/// </summary>
 	public static IReadOnlyList<string> AddedByBuild(string project)
 	{
-		var file = System.IO.Directory.EnumerateFiles(Path.Combine(Directory, project), "*.csproj").Single();
+		var file = System.IO.Directory.EnumerateFiles(Path.Combine(Directory, project), "*.csproj").SingleOrDefault();
 
-		return File.ReadAllText(file).Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal)
+		return file is not null && File.ReadAllText(file).Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal)
 			? [Path.Combine(Directory, "src", "Shared", "WalkStack.cs")]
 			: [];
 	}
