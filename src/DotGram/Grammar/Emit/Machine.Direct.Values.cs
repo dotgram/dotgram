@@ -967,20 +967,21 @@ sealed partial class Machine
 			var strays   = DirectStrays(rules);
 			var placed   = DirectPositions(rules);
 			// Wherever a guard builds, a guard's walk follows references from its root, whatever the
-			// size of the grammar and whether or not records can stray. A guard walks
-			// from its rule's mark, and the log is written children first, so for a guard at every level
-			// of a nest "since the mark" is the whole nest below: a walk that lists or steps over the log
-			// from there costs the nest at every level, and the nest the square of its depth — over
-			// characters and over kinds alike, small grammars and padded ones (a watermark of everything
-			// built below stops at the first record nobody asked for, a sibling read at every level).
-			// This one reads a record twice at most over a whole parse (DirectReach).
+			// size of the grammar, whether or not records can stray, and whether marks stand or a
+			// recovery reads. A guard walks from its rule's mark, and the log is written children first,
+			// so for a guard at every level of a nest "since the mark" is the whole nest below: a walk
+			// that lists or steps over the log from there costs the nest at every level, and the nest the
+			// square of its depth — over characters and over kinds alike, small grammars and padded ones
+			// (a watermark of everything built below stops at the first record nobody asked for, a
+			// sibling read at every level). This one reads a record twice at most over a whole parse
+			// (DirectReach).
 			//
 			// The walk at the end of a parse is the straight one, a method of its own (below), and so is
-			// the only walk where no guard builds. Marks still need every record visited in order. A
-			// recovery's arms are not in the switch that says what a record references, so a machine
-			// that reads one keeps the straight walk unless it is divided and records stray, where the
-			// one walk always followed references.
-			var selected = twice && !UsesMarks && (strays && parts.Count > 1 || _recoveryReads.Count == 0);
+			// the only walk where no guard builds. A record the walk reaches is handed the marks standing
+			// over it from the journal of marks (MarkStanding), not from the records stepped over before
+			// it; a recovered element references nothing, so its arm needs no case in the switch that
+			// says what a record references.
+			var selected = twice;
 
 			// Rendered whole first and in parts only where that is too large, so the last rendering
 			// is the one kept, and what it says is what the store is written for.
@@ -1218,8 +1219,38 @@ sealed partial class Machine
 
 				file.Line();
 
-				if (UsesMarks)
+				// The marks a record's factory is handed, where the walk follows references: which records
+				// ask for them, every record where a recovery reads, its factories being arms of their own.
+				List<int>? marksAt = null;
+
+				if (UsesMarks && selected)
 				{
+					marksAt = _recoveryReads.Count > 0
+						? []
+						: parts
+							.SelectMany(static part => part)
+							.Where(one => !_factories.TryGetValue(one.Rule, out var made) || one.Factory < 0 || one.Factory >= made.Count ||
+								CSharpEmitter.Asks(_graph, made[one.Factory], "parserState") || CSharpEmitter.Asks(_graph, made[one.Factory], "parserMarks"))
+							.Select(one => DirectArm(one.Rule, one.Factory))
+							.Distinct()
+							.OrderBy(static arm => arm)
+							.ToList();
+
+					file.Line("var marked   = 0;");
+					file.Line("var markedAt = -2;");
+					file.Line();
+				}
+
+				if (UsesMarks && !selected)
+				{
+					// This walk pushes and pops the store's stack of marks as it passes their records, so what
+					// a walk that follows references kept there stands no more.
+					if (twice)
+					{
+						file.Line("ways.MarkKept = 0;");
+						file.Line();
+					}
+
 					// The marks standing over the walk's start: those opened before it and not
 					// yet closed. Nothing else before the start is read — and that only where a
 					// record the walk may build hands its factory the marks. A guard builds a few
@@ -1289,8 +1320,34 @@ sealed partial class Machine
 						file.Line("var slot = pending[next];");
 						file.Line("var at   = starts[slot];");
 						file.Line();
+
+						if (marksAt is not null && (_recoveryReads.Count > 0 || marksAt.Count > 0))
+						{
+							if (_recoveryReads.Count > 0)
+								DirectMarksAt(file);
+							else
+							{
+								file.Line("switch (log[at + 1])");
+
+								using (file.Block(""))
+								{
+									foreach (var arm in marksAt)
+										file.Line($"case {arm}:");
+
+									using (file.Indent())
+									{
+										DirectMarksAt(file);
+										file.Line("break;");
+									}
+								}
+							}
+
+							file.Line();
+						}
 					}
-					if (UsesMarks)
+
+					// A walk that follows references reaches no mark: nothing captures one.
+					if (UsesMarks && !selected)
 					{
 						using (file.Block("if (log[at + 1] < 0)"))
 						{
@@ -1344,15 +1401,15 @@ sealed partial class Machine
 			// more to put them in order, and a call a record. Where the walk is divided and records stray,
 			// the walk that follows references was the only one, measured as cheap there, and its switches
 			// over the parts are the ones the straight walk would call by the same names: it stays, and the
-			// walk at the end calls it — as it does where the guard's walk is the straight one itself.
-			if (WholeWalk)
+			// walk at the end calls it.
+			if (twice)
 			{
 				after.Line();
 				after.Line("/// <summary>Builds the values of a parse that has accepted: the walk at its end (Machine.Direct.Values.cs).</summary>");
 
 				using (after.Block(Signature(WholeMaterializer)))
 				{
-					if (selected && !(strays && parts.Count > 1))
+					if (!(strays && parts.Count > 1))
 						Walk(after, selected: false);
 					else
 						after.Line(
@@ -1861,21 +1918,14 @@ sealed partial class Machine
 	string DirectMaterializer => Tag.Named("MaterializeDirect");
 
 	/// <summary>
-	/// What the walk at the end of a parse calls: a method of its own where a guard's walk may follow references
-	/// (<see cref="WholeWalk"/>), the walk a guard calls otherwise.
-	/// </summary>
-	internal string WholeMaterializer => WholeWalk ? Tag.Named("MaterializeDirectWhole") : DirectMaterializer;
-
-	/// <summary>
-	/// Whether the walk at the end of a parse is a method of its own: wherever a guard builds and no recovery
-	/// reads a rule, where a guard's walk follows references from its root (DirectReach) unless marks stand over it.
+	/// What the walk at the end of a parse calls: a method of its own wherever a guard builds, the guard's walk
+	/// then following references from its root (DirectReach); the one walk there is otherwise.
 	/// </summary>
 	/// <remarks>
-	/// Asked where the readers are written, before the walk is, and so of nothing the writing of them adds to: the
-	/// marks are counted as their sites are written, and where they stand over the walk, the method only calls the
-	/// guard's, which is the straight walk then (RenderDirectWalk).
+	/// Asked where the readers are written, before the walk is, and so of nothing the writing of them adds to:
+	/// the marks, for one, are counted as their sites are written.
 	/// </remarks>
-	bool WholeWalk => _directBuilds && _recoveryReads.Count == 0;
+	internal string WholeMaterializer => _directBuilds ? Tag.Named("MaterializeDirectWhole") : DirectMaterializer;
 
 	/// <summary>The signature of a walk: the guard's and the one at the end of a parse take the same.</summary>
 	string Signature(string name)
@@ -1915,6 +1965,74 @@ sealed partial class Machine
 
 		file.Line("else");
 		file.Then("marked--;");
+	}
+
+	/// <summary>
+	/// The marks standing over the record at <c>at</c>, for a walk that follows references: read off the journal
+	/// of marks (MarkStanding), and only where they differ from those standing over the record built before it.
+	/// </summary>
+	/// <remarks>
+	/// That walk builds a few records strewn over a stretch of the log and steps over nothing between them, so
+	/// the marks cannot be pushed and popped as their records pass. The chain goes up from the innermost and
+	/// stops at the first depth the store's stack already holds for the same entry (Ways.MarkEntries), kept
+	/// from one walk to the next: on a nest with a mark at every level, a level's record has one mark more than
+	/// the one before, and rewriting the whole chain was the depth of the nest at every level.
+	/// </remarks>
+	void DirectMarksAt(Writer file)
+	{
+		var names = NamesMarks(_graph);
+
+		file.Line("var markStanding = ways.MarkStanding(at);");
+		file.Line();
+
+		using (file.Block("if (markStanding != markedAt)"))
+		{
+			file.Line("markedAt = markStanding;");
+			file.Line("marked   = markStanding < 0 ? 0 : ways.MarkLog[markStanding + 4] + 1;");
+			file.Line();
+
+			using (file.Block("if (marked > values.MarkState.Length)"))
+			{
+				file.Line("global::System.Array.Resize(ref values.MarkState, marked * 2);");
+
+				if (names)
+					file.Line("global::System.Array.Resize(ref values.MarkAt, marked * 2);");
+			}
+
+			file.Line();
+			file.Line("if (marked > ways.MarkEntries.Length)");
+			file.Then("global::System.Array.Resize(ref ways.MarkEntries, marked * 2);");
+			file.Line();
+			file.Line("var depth = marked;");
+			file.Line();
+
+			using (file.Block("for (var open = markStanding; open >= 0; open = ways.MarkLog[open + 3])"))
+			{
+				file.Line("depth--;");
+				file.Line();
+				// The same entry at the same depth, written before anything was put back over it: it and
+				// every mark under it are on the stack already.
+				file.Line("if (depth < ways.MarkKept && open < ways.MarkLowest && ways.MarkEntries[depth] == open)");
+				file.Then("break;");
+				file.Line();
+				file.Line("var mark = ways.MarkLog[open];");
+				file.Line("#if DOTGRAM_COUNTS");
+				file.Line("Ways_DotGram.CountMarkSteps++;");
+				file.Line("#endif");
+				file.Line();
+				file.Line($"values.MarkState[depth] = {MarkValue("log[mark + 2]")};");
+
+				if (names)
+					file.Line($"values.MarkAt[depth] = {At("log[mark + 3]")};");
+
+				// Last, so that a mark's value that throws leaves no depth claiming what it does not hold.
+				file.Line("ways.MarkEntries[depth] = open;");
+			}
+
+			file.Line();
+			file.Line("ways.MarkKept   = marked;");
+			file.Line("ways.MarkLowest = int.MaxValue;");
+		}
 	}
 
 	/// <summary>What a standing mark hands the walk: only the opening half, since only opens stand.</summary>
