@@ -197,9 +197,10 @@ typedef struct Parser
 	int32_t tripped, fullLen, lastRefusedAt;
 	int64_t tripHost, callsAfterTrip;
 
-	/* Where the reading met text that is not UTF-8, or -1: it stopped there (len is poisoned to nought, as for a
-	   reading given up), and the publication answers so. */
-	int32_t illFormed;
+	/* Where the reading met text that is not UTF-8, or a character of four bytes, which it does not read yet; -1
+	   where it did not. It stopped there (len is poisoned to nought, as for a reading given up: see rt_notUtf8),
+	   and the publication answers so. */
+	int32_t illFormed, notRead;
 } Parser;
 
 #define VAL_NONE ((Val){ V_NONE, 0, 0, NULL })
@@ -383,6 +384,7 @@ RT_INLINE void rt_begin(Parser *P, const char *text, int32_t len)
 	P->fullLen       = len;
 	P->lastRefusedAt = -1;
 	P->illFormed     = -1;
+	P->notRead       = -1;
 
 	if (P->keyCount > 0)
 	{
@@ -1013,8 +1015,10 @@ static __attribute__((noinline, cold, noreturn, unused)) void rt_unread(const ch
 	abort();
 }
 
-/* The reading met text that is not UTF-8 at `at`: it stops - the length poisoned to nought, so that every
-   inspection after fails at once - and the publication answers so, at the first place met. */
+/* The reading met text that is not UTF-8 at `at`: the publication answers so, at the first place met, whatever
+   the reading answers. The length is poisoned to nought, so that a function entered after fails at once; the
+   frames already open read on with the length they took, which keeps their reads within the text, and what
+   makes the answer right is the place recorded first, not the poisoning: nothing past it is taken. */
 static __attribute__((noinline, cold, unused)) void rt_notUtf8(Parser *P, int32_t at)
 {
 	if (P->illFormed < 0)
@@ -1024,7 +1028,17 @@ static __attribute__((noinline, cold, unused)) void rt_notUtf8(Parser *P, int32_
 }
 
 /* The character at p, below the length: its unit in *c and how many bytes it takes; 0 where the text is not
-   UTF-8 there, and the reading stops. What a character of four bytes gives a reading is not built yet. */
+   UTF-8 there, or a character of four bytes, which the reading does not read yet: it stops either way. */
+/* The reading came to a character of four bytes, which it does not read yet: it stops as it does on text that is
+   not UTF-8, and the publication answers so, at the first such place met. */
+static __attribute__((noinline, cold, unused)) void rt_notRead(Parser *P, int32_t at)
+{
+	if (P->notRead < 0)
+		P->notRead = at;
+
+	P->len = 0;
+}
+
 RT_INLINE int32_t rt_decode(Parser *P, int32_t len, int32_t p, int32_t *c)
 {
 	uint32_t unit  = 0;
@@ -1037,7 +1051,10 @@ RT_INLINE int32_t rt_decode(Parser *P, int32_t len, int32_t p, int32_t *c)
 	}
 
 	if (width == 4)
-		rt_unread("a character of four bytes");
+	{
+		rt_notRead(P, p);
+		return 0;
+	}
 
 	*c = (int32_t)unit;
 

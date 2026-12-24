@@ -608,6 +608,14 @@ static void utf16(void)
 	CHECK(strcmp(dotgram_match_message(match), "Input is not UTF-16 at 4.") == 0, "and where");
 
 	dotgram_match_free(match);
+
+	match = dotgram_match_not_read(dotgram_arena_new(), 7);
+
+	CHECK(dotgram_match_outcome(match) == DOTGRAM_NO_MATCH && dotgram_match_position(match) == 7, "a character not read yet is a refusal where it stands");
+	CHECK(strcmp(dotgram_match_error(match), "Input holds a character of four bytes, which this parser does not read yet.") == 0, "said so");
+	CHECK(strcmp(dotgram_match_message(match), "Input holds a character of four bytes, which this parser does not read yet at 7.") == 0, "and where");
+
+	dotgram_match_free(match);
 }
 
 int main(int argc, char **argv)

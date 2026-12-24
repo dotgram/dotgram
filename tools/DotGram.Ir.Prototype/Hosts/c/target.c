@@ -32,7 +32,8 @@ static const char *rule;
 static Parser parser;
 
 /* How a reading ended: where it stopped or how far it read, whether it ran out of input, the sets it
-   said there, and where it met text that is not UTF-8 (-1 where it did not). */
+   said there, where it met text that is not UTF-8 and where a character of four bytes, which it does
+   not read yet (-1 where it did not). */
 typedef struct reading
 {
 	int32_t end;
@@ -40,7 +41,19 @@ typedef struct reading
 	int     starved;
 	size_t  count;
 	int32_t notUtf8;
+	int32_t notRead;
 } reading;
+
+/* Whether the reading stopped on text it does not read: its answer is that, not what it read. */
+static int stopped(Parser *P, reading *r)
+{
+	if (P->illFormed >= 0 && (P->notRead < 0 || P->illFormed < P->notRead))
+		r->notUtf8 = P->illFormed;
+	else if (P->notRead >= 0)
+		r->notRead = P->notRead;
+
+	return r->notUtf8 >= 0 || r->notRead >= 0;
+}
 
 static int32_t said[RT_TIE_CAP + 2];
 
@@ -50,7 +63,7 @@ static int32_t said[RT_TIE_CAP + 2];
    refusal decoded once, which may be where the text stops being UTF-8. */
 static reading readOnce(Parser *P, const char *bytes, size_t length)
 {
-	reading r = { 0, 0, 0, 0, -1 };
+	reading r = { 0, 0, 0, 0, -1, -1 };
 
 	rt_begin(P, bytes, (int32_t)length);
 	host_begin(P, NULL, NULL);
@@ -58,24 +71,15 @@ static reading readOnce(Parser *P, const char *bytes, size_t length)
 	r.end     = parse(P, entry);
 	P->silent = false;
 
-	if (P->illFormed >= 0)
-	{
-		r.notUtf8 = P->illFormed;
-		return r;
-	}
-
-	if (r.end >= 0)
+	if (stopped(P, &r) || r.end >= 0)
 		return r;
 
 	rt_begin(P, bytes, (int32_t)length);
 	P->unbuilt = 1;
 	parse(P, entry);
 
-	if (P->illFormed >= 0)
-	{
-		r.notUtf8 = P->illFormed;
+	if (stopped(P, &r))
 		return r;
-	}
 
 	r.at      = P->refusedAt;
 	r.starved = P->outOfInput == P->refusedAt + 1 || P->refusedAt >= (int32_t)length;
@@ -127,6 +131,9 @@ static dotgram_match *publication_utf8(const char *bytes, size_t length, const d
 	if (r.notUtf8 >= 0)
 		return dotgram_match_not_utf8(arena, (size_t)r.notUtf8);
 
+	if (r.notRead >= 0)
+		return dotgram_match_not_read(arena, dotgram_repaired_offset(&repaired, (size_t)r.notRead));
+
 	if (r.end >= 0)
 		return answer(&parser, arena, r, 0, dotgram_repaired_offset(&repaired, (size_t)r.end));
 
@@ -155,6 +162,9 @@ static dotgram_match *publication_utf16(const char16_t *units, size_t length, co
 	}
 
 	reading r = readOnce(&parser, text.bytes, text.length);
+
+	if (r.notRead >= 0)
+		return dotgram_match_not_read(arena, dotgram_utf8_units(text.bytes, (size_t)r.notRead));
 
 	if (r.end >= 0)
 		return answer(&parser, arena, r, 0, dotgram_utf8_units(text.bytes, (size_t)r.end));
@@ -190,8 +200,8 @@ static void say(Parser *P, dotgram_match *match, const char *prefix)
 		hex(dotgram_match_message(match));
 		printf("\n%sS ", prefix);
 
-		/* The sets of the last reading's refusal; none for input that is not text. */
-		if (strncmp(dotgram_match_error(match), "Input is not UTF-", 17) != 0)
+		/* The sets of the last reading's refusal; none for input that is not text, or not read. */
+		if (strncmp(dotgram_match_error(match), "Input is not UTF-", 17) != 0 && strncmp(dotgram_match_error(match), "Input holds", 11) != 0)
 			for (size_t j = 0; j < (size_t)P->saidCount; j++)
 				if (P->said[j] != RT_NOTHING)
 					printf(j == 0 ? "%d" : ",%d", P->said[j]);

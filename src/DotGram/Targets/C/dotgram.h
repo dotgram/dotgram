@@ -3,8 +3,8 @@
    Hand-written, once for every grammar; the generator writes it beside the parsers it prints. A C++
    program includes this header as it is.
 
-   The input. A parser reads UTF-8 where it lies: the bytes the caller gave, with no pass over them
-   before the reading and no copy. A grammar's elements are still UTF-16 code units, as in every
+   The input. A parser reads UTF-8 where it lies: the bytes the caller gave, with no copy, and, where
+   ill-formed text is refused, with no pass over them before the reading. A grammar's elements are still UTF-16 code units, as in every
    target (docs/syntax.md, character classes), so that what a parser accepts is what the C# parser
    accepts: a literal is compared as its UTF-8 bytes, a class that holds only ASCII tests the byte,
    and any other class decodes the character where it stands and tests its unit. Inside the reading
@@ -139,7 +139,8 @@ size_t dotgram_repaired_offset(const dotgram_repaired *repaired, size_t position
 
 /* UTF-16 turned into UTF-8 in the arena. 1 where it is well-formed or where its lone surrogates are
    replaced; 0 where a lone surrogate is refused, with *bad the offset of the first, in units, or where
-   there is no memory, with *bad set to SIZE_MAX. */
+   there is no memory, with *bad set to SIZE_MAX. A length above SIZE_MAX / 3 units, whose UTF-8 could
+   not be measured in a size_t, is taken as no memory. */
 int dotgram_text_from_utf16(
 	dotgram_arena *arena, const char16_t *units, size_t length, dotgram_ill_formed ill_formed, dotgram_text *text, size_t *bad);
 
@@ -227,6 +228,10 @@ dotgram_match *dotgram_match_not_utf8(dotgram_arena *arena, size_t position);
 
 /* A refusal of input that is not UTF-16, at its first lone surrogate, taking the arena. */
 dotgram_match *dotgram_match_not_utf16(dotgram_arena *arena, size_t position);
+
+/* A refusal of input the parser does not read yet, at the character it came to, taking the arena: a
+   character of four bytes, which is two elements of a grammar, until the reader reads it as such. */
+dotgram_match *dotgram_match_not_read(dotgram_arena *arena, size_t position);
 
 /* The text primitives a printed parser reads with. Each takes the text, its length and a byte offset
    no greater than the length (below it, for the decode step and the ASCII test), reads nothing at or
