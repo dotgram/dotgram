@@ -7559,17 +7559,19 @@ sealed partial class Machine
 			if (_tape && machine._opens is { Count: > 0 })
 			{
 				// Replaying a decision inside the selected body must keep its selector's
-				// answer. A way before this switch discards this sealed entry on retry.
+				// answer. A way before this switch discards this sealed entry on retry. The answer is
+				// kept one above its value: a refusal answers -1, and a negative reach on the tape
+				// reads as the pointer of a spent stretch, which would end every retry at this entry.
 				call = $"selected{_ways++}";
 				code.Line($"int {call};");
 				using (code.Block("if (ways.Cursor < ways.Count)"))
-					code.Line($"{call} = ways.Items[ways.Cursor++ * 2];");
+					code.Line($"{call} = ways.Items[ways.Cursor++ * 2] - 1;");
 				code.Line("else");
 				using (code.Block(""))
 				{
 					var selector = EmitGuardCall(code, selection.Selector, selection);
 					code.Line($"{call} = {selector};");
-					code.Line($"ways.Open({call}, {call});");
+					code.Line($"ways.Open({call} + 1, {call} + 1);");
 				}
 			}
 			else

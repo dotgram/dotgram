@@ -415,6 +415,70 @@ public sealed class SwitchTests
 	}
 
 
+	[Theory]
+	[InlineData("abz", true, true)]
+	[InlineData("az", true, true)]
+	[InlineData("abb", false, true)]
+	[InlineData("ab", false, true)]
+	[InlineData("abz", true, false)]
+	[InlineData("az", true, false)]
+	[InlineData("abb", false, false)]
+	public void Refused_selector_answer_does_not_hide_the_earlier_ways(string input, bool accepted, bool direct)
+	{
+		// A selector with no matching case answers -1; kept on the tape as a way, it must not be read as a spent
+		// stretch's pointer, or a retry stops there and never reaches the choice before it.
+		var assembly = CompileDirect("""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' }""" + "\nparse Start", direct: direct);
+		Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+	}
+
+	[Theory]
+	[InlineData("abz", true)]
+	[InlineData("az", true)]
+	[InlineData("abc", false)]
+	public void Refused_selector_answer_after_an_optional_and_a_choice_in_one_rule(string input, bool accepted)
+	{
+		foreach (var direct in new[] { false, true })
+		{
+			var assembly = CompileDirect("""
+				Pick = ("ab" | "a")
+				Start = (y: Pick) & 'b'? & switch @(y) { case "a": 'z' case "q": 'c' }
+				parse Start
+				""", direct: direct);
+			Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+		}
+	}
+
+	[Theory]
+	[InlineData(11)]
+	[InlineData(23)]
+	[InlineData(47)]
+	[InlineData(101)]
+	public void Switch_after_choices_and_optionals_reads_the_same_directly_and_on_the_engine(int seed)
+	{
+		var random = new Random(seed);
+		string[] heads = ["(y: (\"ab\" | \"a\"))", "(y: (\"a\" | \"ab\"))", "(y: (\"a\" | \"b\" | \"ab\"))", "y: (\"ab\" | \"a\")"];
+		string[] middles = ["", " & 'b'?", " & ('b' | 'c')?", " & ('b' | \"bc\")", " & 'b'* "];
+		string[] selectors = ["y", "y + \"x\"", "y.Length > 1 ? \"ab\" : y"];
+		string[] cases = ["case \"a\": 'z'", "case \"a\": 'z' case \"ab\": 'y'", "case \"a\": ('z' | \"zq\") case \"b\": 'w'", "case \"a\": 'z' default: 'd'"];
+		string[] inputs = ["a", "ab", "b", "az", "abz", "abbz", "abd", "bd", "bw", "abzq", "azq", "aby", "acz", "abcz", "ay", "bbz"];
+
+		for (var round = 0; round < 6; round++)
+		{
+			var grammar = "Start = " + heads[random.Next(heads.Length)] + middles[random.Next(middles.Length)] +
+				" & switch @(" + selectors[random.Next(selectors.Length)] + ") { " + cases[random.Next(cases.Length)] + " } & eof\nparse Start";
+			var direct = CompileDirect(grammar, direct: true);
+			var engine = CompileDirect(grammar, direct: false);
+
+			foreach (var input in inputs)
+			{
+				Assert.True(
+					EmittedCode.Match(direct, "Grammar", "TryParseStart", input).IsSuccess ==
+					EmittedCode.Match(engine, "Grammar", "TryParseStart", input).IsSuccess,
+					grammar + " on " + input);
+			}
+		}
+	}
+
 	[Fact]
 	public void Lexical_computed_selection_keeps_committed_rule_calls()
 	{
