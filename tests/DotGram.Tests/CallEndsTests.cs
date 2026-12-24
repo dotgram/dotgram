@@ -65,6 +65,83 @@ public sealed class CallEndsTests
 		"Start : @string = n: Lexical.Nest & eof => @(n)\n" +
 		"parse Start\n";
 
+	/// <summary>
+	/// A guard over the value of the nest inside: <c>C</c> takes only a nest <c>B</c> or a name built, and reads the
+	/// value to say so, while the text is read. A call answered from the endings has built no value yet.
+	/// </summary>
+	const string GuardReading =
+		"trivia = { ' '* }\n" +
+		"namespace Lexical\n" +
+		"{\n" +
+		"\ttrivia = none\n" +
+		"\tNest : @string = \"#\" & a: A => @(a)\n" +
+		"\tA : @string = b: B => @(b) | c: C => @(c) | n: Name => @(n)\n" +
+		"\tB : @string = '(' & a: A & ')' & '+' => @(\"B\" + a)\n" +
+		"\tC : @string = '(' & a: A & when @(!a.StartsWith(\"C\")) & ')' & ('+' | '-') => @(\"C\" + a)\n" +
+		"\tName : @string = ['a'..'z']+\n" +
+		"}\n" +
+		"Start : @string = n: Lexical.Nest & eof => @(n)\n" +
+		"parse Start\n";
+
+	/// <summary>The same guard comparing the value, which reads nothing of it: a value missing is refused, not thrown at.</summary>
+	const string GuardComparing =
+		"trivia = { ' '* }\n" +
+		"namespace Lexical\n" +
+		"{\n" +
+		"\ttrivia = none\n" +
+		"\tNest : @string = \"#\" & a: A => @(a)\n" +
+		"\tA : @string = b: B => @(b) | c: C => @(c) | n: Name => @(n)\n" +
+		"\tB : @string = '(' & a: A & ')' & '+' => @(\"B\" + a)\n" +
+		"\tC : @string = '(' & a: A & when @(a != \"a\") & ')' & ('+' | '-') => @(\"C\" + a)\n" +
+		"\tName : @string = ['a'..'z']+\n" +
+		"}\n" +
+		"Start : @string = n: Lexical.Nest & eof => @(n)\n" +
+		"parse Start\n";
+
+	/// <summary>A guard in the rule that reaches itself, over the value of its own call inside.</summary>
+	const string GuardInside =
+		"trivia = { ' '* }\n" +
+		"namespace Lexical\n" +
+		"{\n" +
+		"\ttrivia = none\n" +
+		"\tNest : @string = \"#\" & r: R => @(r)\n" +
+		"\tR : @string = '(' & r: R & ')' & when @(r.Length < 3) & '+' => @(\"p\" + r) | '(' & r: R & ')' & '-' => @(\"q\" + r) | 'a' => @(\"a\")\n" +
+		"}\n" +
+		"Start : @string = n: Lexical.Nest & eof => @(n)\n" +
+		"parse Start\n";
+
+	/// <summary>
+	/// The textbook shape with a guard in the rule that reaches itself over text alone, before the call: it reads no
+	/// value, and the endings are remembered.
+	/// </summary>
+	const string GuardOverText =
+		"trivia = { ' '* }\n" +
+		"namespace Lexical\n" +
+		"{\n" +
+		"\ttrivia = none\n" +
+		"\tNest : @string = \"#\" & a: A => @(a)\n" +
+		"\tA : @string = b: B => @(b) | c: C => @(c) | n: Name => @(n)\n" +
+		"\tB : @string = '(' & a: A & ')' & '+' => @(\"+\" + a)\n" +
+		"\tC : @string = o: '(' & when @(o.Length == 1) & a: A & ')' & '-' => @(\"-\" + a)\n" +
+		"\tName : @string = ['a'..'z']+\n" +
+		"}\n" +
+		"Start : @string = n: Lexical.Nest & eof => @(n)\n" +
+		"parse Start\n";
+
+	static string Grammar(string name)
+	{
+		return name switch
+		{
+			nameof(Textbook)       => Textbook,
+			nameof(Committed)      => Committed,
+			nameof(GuardReading)   => GuardReading,
+			nameof(GuardComparing) => GuardComparing,
+			nameof(GuardInside)    => GuardInside,
+			nameof(GuardOverText)  => GuardOverText,
+			_                      => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+		};
+	}
+
 	static string Nest(int depth, string sign)
 	{
 		return "#" + string.Concat(Enumerable.Repeat("(", depth)) + "a" + string.Concat(Enumerable.Repeat(")" + sign, depth));
@@ -124,9 +201,13 @@ public sealed class CallEndsTests
 	[Theory]
 	[InlineData(nameof(Textbook), "()+-a", 6)]
 	[InlineData(nameof(Committed), "()[]<>+-*!a", 4)]
+	[InlineData(nameof(GuardReading), "()+-a", 6)]
+	[InlineData(nameof(GuardComparing), "()+-a", 6)]
+	[InlineData(nameof(GuardInside), "()+-a", 6)]
+	[InlineData(nameof(GuardOverText), "()+-a", 6)]
 	public void The_endings_answer_what_the_engine_without_them_answers(string grammar, string alphabet, int every)
 	{
-		var text     = grammar == nameof(Textbook) ? Textbook : Committed;
+		var text     = Grammar(grammar);
 		var with     = Compiled(text, remembers: true, counts: true, checks: true);
 		var without  = Compiled(text, remembers: false);
 		var random   = new Random(20261223);
@@ -149,7 +230,7 @@ public sealed class CallEndsTests
 
 			foreach (var after in Afters)
 			{
-				var got = Read(with, input, after);
+				var got = Answered(with, input, after);
 
 				if (got != expected)
 					failures.Add($"{input} after {after?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "default"}: {got} against {expected}");
@@ -157,6 +238,44 @@ public sealed class CallEndsTests
 		}
 
 		Assert.True(failures.Count == 0, string.Join("\n", failures.Take(20)));
+	}
+
+	/// <summary>
+	/// A guard that reads a value reads it while the text is read, before a call answered from the endings is read
+	/// again for its value: the engine of such a grammar remembers nothing, and a parser built as a release is (no
+	/// <c>DOTGRAM_COUNTS</c>) answers deep nests, past the default count, as it answers without the request. One whose
+	/// guard reads only text remembers them.
+	/// </summary>
+	[Theory]
+	[InlineData(nameof(GuardReading))]
+	[InlineData(nameof(GuardComparing))]
+	[InlineData(nameof(GuardInside))]
+	public void A_guard_that_reads_a_value_is_answered_without_the_endings(string grammar)
+	{
+		var text     = Grammar(grammar);
+		var with     = Compiled(text, remembers: true);
+		var without  = Compiled(text, remembers: false);
+		var failures = new List<string>();
+
+		foreach (var depth in new[] { 4, 8, 12, 13, 14 })
+			foreach (var sign in new[] { "+", "-" })
+				foreach (var inner in new[] { "a", "(a)+", "(a)-" })
+				{
+					var input = "#" + string.Concat(Enumerable.Repeat("(", depth)) + inner + string.Concat(Enumerable.Repeat(")" + sign, depth));
+
+					foreach (var one in new[] { input, input[..^1], input + ")" })
+					{
+						var expected = Read(without, one, after: null);
+						var got      = Answered(with, one, after: null);
+
+						if (got != expected)
+							failures.Add($"{one}: {got} against {expected}");
+					}
+				}
+
+		Assert.True(failures.Count == 0, string.Join("\n", failures.Take(20)));
+		Assert.DoesNotContain("CallEnds", Source(text, remembers: true), StringComparison.Ordinal);
+		Assert.Contains("CallEnds", Source(GuardOverText, remembers: true), StringComparison.Ordinal);
 	}
 
 	/// <summary>Where nothing reaches itself, or the endings are not asked for, the engine is written as it was, without a store.</summary>
@@ -194,6 +313,19 @@ public sealed class CallEndsTests
 		foreach (var shorter in Every(alphabet, length - 1))
 			foreach (var one in alphabet)
 				yield return shorter + one;
+	}
+
+	/// <summary>What a reading answered, as <see cref="Read"/> says it, or what it threw.</summary>
+	static string Answered(Assembly assembly, string input, int? after)
+	{
+		try
+		{
+			return Read(assembly, input, after);
+		}
+		catch (Exception thrown) when ((thrown.InnerException ?? thrown) is NullReferenceException or InvalidCastException)
+		{
+			return "threw " + (thrown.InnerException ?? thrown).GetType().Name;
+		}
 	}
 
 	/// <summary>What a reading answered: success and value, or the refusal and where it stood.</summary>

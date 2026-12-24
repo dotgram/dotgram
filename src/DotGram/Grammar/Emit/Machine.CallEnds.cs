@@ -127,11 +127,20 @@ sealed partial class Machine
 
 	/// <summary>
 	/// Whether this machine's engine remembers the endings of its recursive calls: asked for, over characters,
-	/// and where a rule's ending depends on the rule, the place and the text alone.
+	/// where a rule's ending depends on the rule, the place and the text alone, and where no value is read before
+	/// the reading is accepted.
 	/// </summary>
-	/// <remarks>A store key holds a rule's number in sixteen bits, which no grammar comes near.</remarks>
+	/// <remarks>
+	/// <para>A store key holds a rule's number in sixteen bits, which no grammar comes near.</para>
+	/// <para>
+	/// A call answered from the store leaves nothing on the arena to build its value from: it is read again for
+	/// its value where the reading is accepted, before anything is built. A guard that reads a value
+	/// (<see cref="Caches"/>) builds it while the text is read, and would be handed nothing for such a call, or a
+	/// value built without it; so a machine with one remembers nothing, and reads as it did.
+	/// </para>
+	/// </remarks>
 	internal bool RemembersCallEnds => _settings.RemembersCallEnds && !OverKinds && Tracing is null && !BufferedInput &&
-		!UsesContext && !UsesReading && !ReadsState && EndsRules.Count is > 0 and < 65536;
+		!UsesContext && !UsesReading && !ReadsState && !_guardValues && EndsRules.Count is > 0 and < 65536;
 
 	/// <summary>The store's class.</summary>
 	string EndsStore => Tag.Named("CallEnds");
