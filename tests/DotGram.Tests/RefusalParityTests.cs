@@ -176,6 +176,8 @@ public sealed class RefusalParityTests
 		var lines  = new List<string> { "entry\treadings\trefused\tinterpreted\tnot interpreted\tchanged\tspacing\t" + string.Join("\t", RefusalParity.Shapes) + "\tguards taken to hold" };
 		var rows   = new List<string> { "entry\tinput\tshipped\tmodel\tshapes" };
 		var totals = new int[6 + RefusalParity.Shapes.Length];
+		var words  = new List<string> { Wording.Header };
+		var all    = new Wording();
 
 		foreach (var entry in RefusalParity.Web)
 		{
@@ -183,6 +185,7 @@ public sealed class RefusalParityTests
 			var rule    = RefusalParity.Published(graph, entry.Method);
 			var method  = typeof(DotGram.Web.Rfc9110).Assembly.GetType(entry.Host, throwOnError: true)!.GetMethod("Try" + entry.Method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
 			var counts  = new int[6 + RefusalParity.Shapes.Length];
+			var worded  = new Wording();
 
 			foreach (var input in RefusalParity.Inputs(entry.Seeds, most))
 			{
@@ -223,6 +226,9 @@ public sealed class RefusalParityTests
 				counts[2]++;
 				counts[5 + RefusalParity.Shapes.Length] += model.Assumed ? 1 : 0;
 
+				worded.Opener(model);
+				all.Opener(model);
+
 				var shapes = RefusalParity.Differences(model, shipped.Success, shipped.Outcome, shipped.Position, shipped.Error, out var space);
 
 				if (shapes.Count == 0)
@@ -231,6 +237,9 @@ public sealed class RefusalParityTests
 				counts[3]++;
 				counts[4] += space ? 1 : 0;
 
+				worded.Changed(entry.File + "." + entry.Method, model, shipped.Error);
+				all.Changed(entry.File + "." + entry.Method, model, shipped.Error);
+
 				foreach (var shape in shapes)
 					counts[5 + Array.IndexOf(RefusalParity.Shapes, shape)]++;
 
@@ -238,22 +247,99 @@ public sealed class RefusalParityTests
 			}
 
 			lines.Add($"{entry.File}.{entry.Method}\t" + Columns(counts));
+			words.Add($"{entry.File}.{entry.Method}\t" + worded);
 
 			for (var i = 0; i < counts.Length; i++)
 				totals[i] += counts[i];
 		}
 
 		lines.Add("total\t" + Columns(totals));
+		words.Add("total\t" + all);
 
 		if (report is not null)
 		{
 			File.WriteAllLines(Path.Combine(report, "refusal-census.tsv"), lines);
 			File.WriteAllLines(Path.Combine(report, "refusal-census-rows.tsv"), rows);
+			File.WriteAllLines(Path.Combine(report, "refusal-census-wording.tsv"), words);
 		}
 
-		foreach (var line in lines)
+		foreach (var line in lines.Concat(words))
 			TestContext.Current.TestOutputHelper?.WriteLine(line);
 
+
 		Assert.True(totals[2] > 0, "the model interpreted nothing");
+	}
+
+	/// <summary>
+	/// How the messages the model words otherwise read, against the shipped ones: how many, how many distinct texts, how
+	/// many begin with spacing, how many name a quote first and then what a quoted text reads (a class or a backslash)
+	/// without the quote last, how many order the items both name (spacing aside) otherwise; and, over every refusal the
+	/// model interpreted, how many name <c>'('</c> (the opening of a comment in the mail grammars), and where it stands
+	/// in the list (1-based, of how many).
+	/// </summary>
+	sealed class Wording
+	{
+		public const string Header = "entry\tchanged\tdistinct texts\tspacing first\tquote before quoted content\tcontent reordered\tname '('\t'(' first\twhere '(' stands";
+
+		/// <summary>What a message names that is spacing, as its items are written.</summary>
+		static readonly System.Text.RegularExpressions.Regex Spacing = new(
+			@"^(Wsp|Ows|Fws|""\\r\\n""|' '|'\\t'|\[(?:'\\t'|' '|'\\n'|'\\r'|'\\t'\.\.'\\n'|\s|\|)+\])$");
+
+		readonly HashSet<string> _texts = new(StringComparer.Ordinal);
+
+		readonly SortedDictionary<string, int> _where = new(StringComparer.Ordinal);
+
+		int _changed, _spacingFirst, _quoteFirst, _reordered, _opener, _openerFirst;
+
+		public void Changed(string entry, DiagnosticModel.Answer model, string? shipped)
+		{
+			_changed++;
+			_texts.Add($"{entry}\t{shipped}\t{model.Message}");
+
+			var ours   = model.Expected;
+			var theirs = RefusalParity.Items(shipped, model.Vocabulary);
+
+			if (ours.Count > 0 && Spacing.IsMatch(ours[0]))
+				_spacingFirst++;
+
+			if (ours.Count > 1 && ours[0] == "'\"'" && ours[^1] != "'\"'" && ours.Skip(1).Any(static one => one.StartsWith('[') || one == "'\\\\'"))
+				_quoteFirst++;
+
+			if (ours.Count > 0 && theirs.Count > 0)
+			{
+				var common = theirs.Where(one => ours.Contains(one) && !Spacing.IsMatch(one)).ToList();
+
+				if (!common.SequenceEqual(ours.Where(common.Contains)))
+					_reordered++;
+			}
+		}
+
+		public void Opener(DiagnosticModel.Answer model)
+		{
+			if (model.IsSuccess)
+				return;
+
+			var at = -1;
+
+			for (var i = 0; i < model.Expected.Count; i++)
+				if (model.Expected[i] == "'('")
+					at = i;
+
+			if (at < 0)
+				return;
+
+			_opener++;
+			_openerFirst += at == 0 ? 1 : 0;
+
+			var key = $"{at + 1} of {model.Expected.Count}";
+
+			_where[key] = _where.TryGetValue(key, out var count) ? count + 1 : 1;
+		}
+
+		public override string ToString()
+		{
+			return $"{_changed}\t{_texts.Count}\t{_spacingFirst}\t{_quoteFirst}\t{_reordered}\t{_opener}\t{_openerFirst}\t" +
+				string.Join(", ", _where.Select(static one => $"{one.Key}: {one.Value}"));
+		}
 	}
 }
