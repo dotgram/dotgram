@@ -1,4 +1,10 @@
-﻿0.4.0
+﻿0.4.1
+
+FASTER
+
+- Interpolated strings nested in each other's holes, with a string in a hole that never closes or closes late, are read in time that grows with their length, where every level of the nest cost what all the levels inside it did, two to nine times over: $"a{$"""a" + $"a{$"""a" + … x}"}" was read once for every way of reading the holes around each raw string left open. A raw string inside a raw one, which can close at every quote of a hole, costs the square of the nesting. Other texts read as fast as they did, within a few per cent.
+
+0.4.0
 
 Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.
 

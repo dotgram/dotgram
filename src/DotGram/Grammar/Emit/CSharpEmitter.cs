@@ -619,6 +619,10 @@ static partial class CSharpEmitter
 					ExpectedSets = expectedSets,
 					// The failure of a trace build has no place for how far a quiet reading got.
 					KeepsDoors   = tracing is null,
+					CountsRules  = options.CountRules,
+
+					// The endings of a recursive call, remembered for the rest of one reading (Machine.CallEnds.cs).
+					RemembersCallEnds = options.RememberCallEnds && tracing is null,
 				})
 			: null;
 
@@ -7993,6 +7997,12 @@ file.Line("return spare;");
 		if (scanners.Length > 0)
 		{
 			file.Write(scanners);
+			file.Line();
+		}
+
+		if (valuing.RenderCallEnds() is { Length: > 0 } callEnds)
+		{
+			file.Write(callEnds);
 			file.Line();
 		}
 

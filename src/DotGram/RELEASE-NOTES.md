@@ -1,4 +1,10 @@
-﻿0.4.0
+﻿0.4.1
+
+FASTER (each takes effect once the parser is generated again)
+
+- In a grammar cut in two (Lexical = true), a token whose rest is read by a rule that reaches itself no longer costs time exponential in its nesting where two alternatives read the same nested text, each before it could be refused: the second read it again, at every level. The engine that reads such a token remembers, within one reading, every place each call of such a rule ended, and a later call of the rule at the same place is handed those endings and reads nothing. A reading pays only a count until it has taken back 4096 calls and four more for every character of its text, more than a nest that closes takes back however deep it runs; then it begins again, remembering from its start. A call that can end at many places hands each of them on, so a nest of such calls still costs the square of its depth. Defining DOTGRAM_NO_CALL_ENDS in the compilation generates the engine without it, for a comparison.
+
+0.4.0
 
 Since 0.3.0. A rule's value without => follows its declared type alone, a rule's value may be absent (@T?), a guard may say its own refusal (on fail), a C# type may be given a name in the header (@using R = …), and a program may set a parser's limits while it runs.
 

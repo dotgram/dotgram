@@ -187,6 +187,9 @@ sealed record MachineSettings
 	/// <summary>Whether the reader may remember where its rules succeeded (<see cref="GramCompilerOptions.MemoiseSuccesses"/>).</summary>
 	public bool MemoisesSuccesses { get; init; }
 
+	/// <summary>Whether a lexical machine's engine remembers the endings of its recursive calls (<see cref="GramCompilerOptions.RememberCallEnds"/>).</summary>
+	public bool RemembersCallEnds { get; init; }
+
 	/// <summary>
 	/// The choices the shared-recursion analysis found in the grammar (<see cref="SharedRecursion"/>);
 	/// null where the analysis was not run.

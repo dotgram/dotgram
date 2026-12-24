@@ -234,7 +234,8 @@ sealed class GramGenerator : IIncrementalGenerator
 		// parse options, which change when the symbols do and not on an edit.
 		// And one that defines DOTGRAM_NO_MEMO is compiled without the memo of failures, so that a
 		// test can hold the parser with it to the parser without it (GramCompilerOptions.MemoiseFailures);
-		// DOTGRAM_NO_SUCCESS_MEMO likewise for the memo of successes (GramCompilerOptions.MemoiseSuccesses).
+		// DOTGRAM_NO_SUCCESS_MEMO likewise for the memo of successes (GramCompilerOptions.MemoiseSuccesses), and
+		// DOTGRAM_NO_CALL_ENDS for the endings a lexical engine remembers (GramCompilerOptions.RememberCallEnds).
 		// And `DotGramTrace`: every grammar of the project compiled as a trace build, as if each of
 		// its readings said `Trace = true` (GramCompilerOptions.Trace). Off unless the property says
 		// `true`.
@@ -284,6 +285,7 @@ sealed class GramGenerator : IIncrementalGenerator
 				Steps         =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
 				MaybeNullWhen =  seen.MaybeNullWhen,
 				StringSyntax  =  seen.StringSyntax,
+				CallEnds      = !input.Left.PreprocessorSymbolNames.Contains(NoCallEndsSymbol),
 			};
 		});
 
@@ -622,6 +624,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <summary>The symbol under which a test compiles a parser without the memo of failures.</summary>
 	const string NoMemoSymbol = "DOTGRAM_NO_MEMO";
 
+	/// <summary>The symbol under which a test compiles a lexical engine that does not remember the endings of its recursive calls (GramCompilerOptions.RememberCallEnds).</summary>
+	const string NoCallEndsSymbol = "DOTGRAM_NO_CALL_ENDS";
+
 	/// <summary>The symbol under which a test compiles a parser without the memo of successes (GramCompilerOptions.MemoiseSuccesses).</summary>
 	const string NoSuccessMemoSymbol = "DOTGRAM_NO_SUCCESS_MEMO";
 
@@ -673,6 +678,9 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether the compilation sees <c>StringSyntaxAttribute</c> (GramCompilerOptions.StringSyntax).</summary>
 		public bool StringSyntax { get; init; }
+
+		/// <summary>Whether a lexical engine remembers the endings of its recursive calls (not <c>DOTGRAM_NO_CALL_ENDS</c>, GramCompilerOptions.RememberCallEnds).</summary>
+		public bool CallEnds { get; init; }
 	}
 
 	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
@@ -1736,6 +1744,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			CountRules         = counting.Counts,
 			MemoiseFailures    = counting.Memoises,
 			MemoiseSuccesses   = counting.Keeps,
+			RememberCallEnds   = counting.CallEnds,
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,
