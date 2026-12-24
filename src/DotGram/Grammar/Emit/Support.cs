@@ -3804,8 +3804,9 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// Every change to that stack, in log order, so a give-back can undo exactly the ones it
-			/// discards: the mark's log position, whether it opened or closed, and — for an open — the
-			/// slot value it overwrote.
+			/// discards: the mark's log position, whether it opened or closed, for an open the slot
+			/// value it overwrote, the entry of the mark innermost before it (<see cref="MarkInner"/>),
+			/// and for an open how many marks stood under it.
 			/// </summary>
 			/// <remarks>
 			/// <b>A bare stack is not exact here, and the case is reachable.</b> A mark brackets one node —
@@ -3843,11 +3844,41 @@ static partial class CSharpEmitter
 			/// reuses slot 0, and a give-back lands between A's open and its close. Undoing B has to put
 			/// A's position back before undoing A's close raises the depth over it.
 			/// </para>
+			/// <para>
+			/// The fourth integer makes the opens a tree: for an open, the open it was placed inside; for
+			/// a close, the open it closes. So the marks standing over any place in the log, and not only
+			/// over its end, are the chain up from one entry (<see cref="MarkStanding"/>): what a walk
+			/// that builds only the records a guard reaches reads, without stepping over the rest. The
+			/// fifth says how deep in that chain the open is.
+			/// </para>
 			/// </remarks>
-			internal int[] MarkLog = new int[24];
+			internal int[] MarkLog = new int[40];
 
-			/// <summary>How much of that journal is written; three integers an entry.</summary>
+			/// <summary>How much of that journal is written; five integers an entry.</summary>
 			internal int MarkLogCount;
+
+			/// <summary>The entry in <see cref="MarkLog"/> of the innermost mark open right now; -1 for none.</summary>
+			internal int MarkInner = -1;
+
+			/// <summary>
+			/// The entries whose marks the store's stack of marks holds, one a depth, as a walk that follows
+			/// references last put them there; <see cref="MarkKept"/> of them stand.
+			/// </summary>
+			/// <remarks>
+			/// So that the next record that asks for the marks rewrites only the depths where its chain
+			/// differs: on a nest with a mark at every level, the chain of each level's record is the one
+			/// before it with a mark more, and rewriting it whole was the depth of the nest at every level.
+			/// </remarks>
+			internal int[] MarkEntries = new int[8];
+
+			/// <summary>How many of <see cref="MarkEntries"/> the store's stack still holds.</summary>
+			internal int MarkKept;
+
+			/// <summary>
+			/// How far down the journal has been put back since <see cref="MarkEntries"/> were written: an
+			/// entry at or above this may be another mark's now.
+			/// </summary>
+			internal int MarkLowest;
 
 			// </marks>
 			// <memo>
@@ -4084,6 +4115,9 @@ static partial class CSharpEmitter
 				// <marks>
 				spare.MarkDepth    = 0;
 				spare.MarkLogCount = 0;
+				spare.MarkInner    = -1;
+				spare.MarkKept     = 0;
+				spare.MarkLowest   = 0;
 				// </marks>
 
 				return spare;
@@ -4547,11 +4581,12 @@ static partial class CSharpEmitter
 				Records++;
 
 				// <marks>
-				if (MarkLogCount + 3 > MarkLog.Length)
+				if (MarkLogCount + 5 > MarkLog.Length)
 					global::System.Array.Resize(ref MarkLog, MarkLog.Length * 2);
 
 				MarkLog[MarkLogCount]     = LogCount;
 				MarkLog[MarkLogCount + 1] = kind;
+				MarkLog[MarkLogCount + 3] = MarkInner;
 
 				if (kind == -1)
 				{
@@ -4559,14 +4594,17 @@ static partial class CSharpEmitter
 						global::System.Array.Resize(ref MarkOpen, MarkOpen.Length * 2);
 
 					MarkLog[MarkLogCount + 2] = MarkOpen[MarkDepth];
+					MarkLog[MarkLogCount + 4] = MarkDepth;
 					MarkOpen[MarkDepth++]     = LogCount;
+					MarkInner                 = MarkLogCount;
 				}
 				else
 				{
 					MarkDepth--;
+					MarkInner = MarkInner < 0 ? -1 : MarkLog[MarkInner + 3];
 				}
 
-				MarkLogCount += 3;
+				MarkLogCount += 5;
 
 				// </marks>
 				Log[LogCount++] = 5;
@@ -4584,9 +4622,10 @@ static partial class CSharpEmitter
 			/// </remarks>
 			internal void MarksBackTo(int logCount)
 			{
-				while (MarkLogCount > 0 && MarkLog[MarkLogCount - 3] >= logCount)
+				while (MarkLogCount > 0 && MarkLog[MarkLogCount - 5] >= logCount)
 				{
-					MarkLogCount -= 3;
+					MarkLogCount -= 5;
+					MarkInner     = MarkLog[MarkLogCount + 3];
 
 					if (MarkLog[MarkLogCount + 1] == -1)
 					{
@@ -4597,6 +4636,49 @@ static partial class CSharpEmitter
 						MarkDepth++;
 					}
 				}
+
+				if (MarkLogCount < MarkLowest)
+					MarkLowest = MarkLogCount;
+			}
+
+			/// <summary>
+			/// The entry of the innermost mark standing over the record that begins at <paramref name="position"/>:
+			/// opened before it and not closed before it; -1 for none.
+			/// </summary>
+			/// <remarks>
+			/// The journal is in log order, so the last entry before the record is found by halving, and
+			/// what stands after it is that open, or, after a close, the open the closed one was inside.
+			/// </remarks>
+			internal int MarkStanding(int position)
+			{
+				var low   = 0;
+				var high  = MarkLogCount / 5 - 1;
+				var found = -1;
+
+				while (low <= high)
+				{
+					var middle = (low + high) >> 1;
+
+					if (MarkLog[middle * 5] < position)
+					{
+						found = middle;
+						low   = middle + 1;
+					}
+					else
+						high = middle - 1;
+				}
+
+				if (found < 0)
+					return -1;
+
+				var entry = found * 5;
+
+				if (MarkLog[entry + 1] == -1)
+					return entry;
+
+				var closed = MarkLog[entry + 3];
+
+				return closed < 0 ? -1 : MarkLog[closed + 3];
 			}
 
 			// </marks>

@@ -47,6 +47,15 @@ public sealed class GuardedNestWalkTests
 
 		/// <summary>The tower read over tokens, where every valued call is captured and no record strays.</summary>
 		Tokens,
+
+		/// <summary>The tower whose leaf is read under a mark and hands its factory the marks standing over it.</summary>
+		Marks,
+
+		/// <summary>The tower as the statement of a repetition that recovers.</summary>
+		Recovery,
+
+		/// <summary>The tower under a mark at every level, every level's factory handed the marks standing over it.</summary>
+		NestedMarks,
 	}
 
 	/// <summary>
@@ -105,6 +114,28 @@ public sealed class GuardedNestWalkTests
 				W     : @string = '(' & w: W & ')' => @("<" + w + ">") | n: Lexical.Name => @(n)
 				parse Start
 				""",
+			Shape.Marks => """
+				state : @int
+				Start : @string = v: V & eof => @(v)
+				V     : @string = '(' & v: V & when @(Fine(v)) & ')' => @("(" + v + ")") | '(' & w: W & ')' => @("[" + w + "]") | w: Word => @(w)
+				W     : @string = '(' & w: W & ')' => @("<" + w + ">") | w: Word => @(w)
+				Word  : @string = t: ['a'..'z']+ with state @(1) => @(t + string.Join(",", parserState.ToArray()))
+				parse Start
+				""",
+			Shape.Recovery => """
+				Start : @string = items: Stmt* recover ';' => @("!") & eof => @(string.Join("|", items))
+				Stmt  : @string = v: V & ';' => @(v)
+				V     : @string = '(' & v: V & when @(Fine(v)) & ')' => @("(" + v + ")") | '(' & w: W & ')' => @("[" + w + "]") | 'a' => @("a")
+				W     : @string = '(' & w: W & ')' => @("<" + w + ">") | 'a' => @("a")
+				parse Start
+				""",
+			Shape.NestedMarks => """
+				state : @int
+				Start : @string = v: V & eof => @(v)
+				V     : @string = '(' & v: V with state @(1) & when @(Fine(v)) & ')' => @("(" + v + parserState.Length + ")") | '(' & w: W with state @(2) & ')' => @("[" + w + string.Join(",", parserState.ToArray()) + "]") | 'a' => @("a" + string.Join(",", parserState.ToArray()))
+				W     : @string = '(' & w: W & ')' => @("<" + w + ">") | 'a' => @("a" + string.Join(",", parserState.ToArray()))
+				parse Start
+				""",
 			_ => throw new ArgumentOutOfRangeException(nameof(shape)),
 		};
 	}
@@ -115,13 +146,14 @@ public sealed class GuardedNestWalkTests
 		{
 			Shape.Sibling or Shape.Padded => string.Concat(Enumerable.Repeat("(k", depth)) + "a" + new string(')', depth),
 			Shape.List                    => string.Concat(Enumerable.Repeat("a,", depth)) + "a",
+			Shape.Recovery                => new string('(', depth) + "a" + new string(')', depth) + ";",
 			_                             => new string('(', depth) + "a" + new string(')', depth),
 		};
 	}
 
 	/// <summary>
-	/// Twice the depth, at most a little over twice the records the walks list and reach: linear. The walk that listed the log
-	/// from the guard's mark listed four times as many at every doubling.
+	/// Twice the depth, at most a little over twice the records the walks list and reach, and the marks they put on the stack a
+	/// factory is shown: linear. The walk that listed the log from the guard's mark listed four times as many at every doubling.
 	/// </summary>
 	[Theory]
 	[InlineData(Shape.Tower)]
@@ -129,6 +161,9 @@ public sealed class GuardedNestWalkTests
 	[InlineData(Shape.Padded)]
 	[InlineData(Shape.List)]
 	[InlineData(Shape.Tokens)]
+	[InlineData(Shape.Marks)]
+	[InlineData(Shape.Recovery)]
+	[InlineData(Shape.NestedMarks)]
 	public void A_guarded_nest_on_the_deferred_carrier_lists_each_record_a_bounded_number_of_times(Shape shape)
 	{
 		var assembly = Compiled(shape, CarrierKind.Deferred, counts: true);
@@ -152,6 +187,9 @@ public sealed class GuardedNestWalkTests
 	[InlineData(Shape.Padded)]
 	[InlineData(Shape.List)]
 	[InlineData(Shape.Tokens)]
+	[InlineData(Shape.Marks)]
+	[InlineData(Shape.Recovery)]
+	[InlineData(Shape.NestedMarks)]
 	public void A_guarded_nest_on_the_deferred_carrier_reads_what_the_default_carrier_reads(Shape shape)
 	{
 		var deferred = Compiled(shape, CarrierKind.Deferred, counts: false);
@@ -224,7 +262,7 @@ public sealed class GuardedNestWalkTests
 	{
 		var counters = assembly.GetTypes()
 			.SelectMany(static type => type.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
-			.Where(static field => field.Name == "CountListed")
+			.Where(static field => field.Name is "CountListed" or "CountMarkSteps")
 			.ToList();
 
 		Assert.NotEmpty(counters);
