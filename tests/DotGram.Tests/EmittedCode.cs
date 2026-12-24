@@ -4,7 +4,6 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.Loader;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Emit;
@@ -383,10 +382,17 @@ static class EmittedCode
 	/// <remarks>
 	/// Not those of other contexts: a test of the same process may load another copy of an assembly into a context of its
 	/// own (the published DotGram, or this build's afresh), and two references of one simple name are an error (CS1704).
+	/// The .NET Framework, which the Visual Studio tests run on, has no load contexts: there it is the domain's.
 	/// </remarks>
 	internal static IEnumerable<string> Loaded()
 	{
-		return AssemblyLoadContext.Default.Assemblies
+#if NETFRAMEWORK
+		var loaded = AppDomain.CurrentDomain.GetAssemblies();
+#else
+		var loaded = System.Runtime.Loader.AssemblyLoadContext.Default.Assemblies;
+#endif
+
+		return loaded
 			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
 			.Select(static assembly => assembly.Location);
 	}
