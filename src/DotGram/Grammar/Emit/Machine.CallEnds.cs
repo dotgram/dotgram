@@ -641,8 +641,10 @@ sealed partial class Machine
 
 		file.Line();
 
+		// The product's high half: a table has fewer than 2^31 slots, so every slot is some key's first. A narrower
+		// slice leaves the upper slots of a large table no key's first, and every key goes on through the runs below.
 		using (file.Block("static int Slot(long key, int mask)"))
-			file.Line("return (int)((ulong)key * 0x9E3779B97F4A7C15UL >> 40) & mask;");
+			file.Line("return (int)((ulong)key * 0x9E3779B97F4A7C15UL >> 32) & mask;");
 
 		file.Line();
 		file.Line("/// <summary>A new record, nothing known of it.</summary>");

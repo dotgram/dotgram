@@ -278,6 +278,47 @@ public sealed class CallEndsTests
 		Assert.Contains("CallEnds", Source(GuardOverText, remembers: true), StringComparison.Ordinal);
 	}
 
+	/// <summary>
+	/// The store's open tables put a key first at a slot of the product's high half: over a table of 2^25 slots, the
+	/// keys of the places and the endings of a long text land in its upper half as often as in its lower. With fewer
+	/// bits the upper half of a table past 2^24 slots was no key's first, and every key went on through the runs below
+	/// it, a reading of 64 KB that filled one taking an hour.
+	/// </summary>
+	[Fact]
+	public void The_store_spreads_its_keys_over_every_slot_of_a_large_table()
+	{
+		var store = Compiled(Textbook, remembers: true).GetType("Grammar")!.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
+			.Single(static type => type.Name.StartsWith("CallEnds", StringComparison.Ordinal));
+		var slot  = store.GetMethod("Slot", BindingFlags.NonPublic | BindingFlags.Static)!.CreateDelegate<Func<long, int, int>>();
+		var mask  = (1 << 25) - 1;
+
+		// As Ask makes them, a rule's number under the place; and as Returned makes them, a reading's over the ending.
+		var places  = Enumerable.Range(0, 1 << 20).SelectMany(static at => Enumerable.Range(0, 4).Select(rule => ((long)at << 16 | (long)rule) + 1));
+		var endings = Enumerable.Range(0, 1 << 10).SelectMany(static round => Enumerable.Range(0, 1 << 12).Select(end => ((long)round << 32 | (uint)end) + 1));
+
+		foreach (var keys in new[] { places, endings })
+		{
+			var count   = 0;
+			var upper   = 0;
+			var outside = 0;
+
+			foreach (var key in keys)
+			{
+				var at = slot(key, mask);
+
+				count++;
+
+				if (at < 0 || at > mask)
+					outside++;
+				else if (at > mask >> 1)
+					upper++;
+			}
+
+			Assert.Equal(0, outside);
+			Assert.InRange((double)upper / count, 0.45, 0.55);
+		}
+	}
+
 	/// <summary>Where nothing reaches itself, or the endings are not asked for, the engine is written as it was, without a store.</summary>
 	[Fact]
 	public void Without_a_recursive_token_or_the_request_nothing_is_written()
