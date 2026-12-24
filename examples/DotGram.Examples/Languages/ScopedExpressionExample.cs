@@ -42,8 +42,8 @@ namespace DotGram.Examples.Languages;
 // The grammar names its carrier, Deferred. What is said above of a `=>` is Deferred's: it holds
 // every construction back until the parse has accepted. Left to the generator, a grammar is
 // carried as Immediate, where a construction runs as its alternative is read — interleaved
-// with the `when`s that share its context — and the generator warns (GRAM5016) that Deferred
-// would be safer for a grammar whose constructions and guards share one. Here they do, and
+// with the `when`s that share its context — and the generator warns (GRAM5016) that the carrier
+// changes what a grammar whose constructions and guards share one answers. Here they do, and
 // that is the point of the example.
 
 /// <summary>What the reading works out: the names, and what each was bound to.</summary>

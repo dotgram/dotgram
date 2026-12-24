@@ -562,10 +562,11 @@ call came from — write nothing in them that assumes it is.
 
 `Carrier` left unset (`GramCarrier.Auto`) is `Immediate`: every construction runs where its
 alternative is read, also for readings the parse then gives up and for the prefix of a refused
-input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred, which is slower, and the build says so, `GRAM5024`, information naming what stands in the way — most often a recognizer that keeps a value (`out T value`); one that only moves the position keeps `Immediate`. Where `Deferred`
-would be safer the build warns, `GRAM5016`: constructions share `context` with a `when`, a
-`switch` selector or a recognizer (what is accepted and what is built can differ), or a refused
-input can rebuild a list on every turn given back. `GRAM5012`, information, names the other
+input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred, which is slower, and the build says so, `GRAM5024`, information naming what stands in the way — most often a recognizer that keeps a value (`out T value`); one that only moves the position keeps `Immediate`. Where the carrier
+changes what the grammar answers the build warns, `GRAM5016`: constructions share `context` with a
+`when`, a `switch` selector or a recognizer (what is accepted and what is built differ with the
+carrier, and the message says what each does), or a refused input can rebuild a list on every turn
+given back, for which `Deferred` is the safer. `GRAM5012`, information, names the other
 constructions that can run for text read another way or a second time. Answer either by naming
 the carrier: `Deferred` holds every construction until the parse is accepted (constructions that
 count, log, throw or share `context` with guards want it); `Immediate` says you have checked, and
@@ -1008,7 +1009,7 @@ runs each shape, refused and rewritten, and this grammar.
 | `GRAM5001` | a publication got no reader overload, and why |
 | `GRAM5002` | a repetition can begin with the same input as what follows it |
 | `GRAM5004` | `Lexical = true` asked for and the grammar cannot be cut in two: it is read over characters, correct and slower; the message names what stood in the way |
-| `GRAM5016` | constructions that share `context` with guards, on the default carrier: `Carrier = GramCarrier.Deferred` |
+| `GRAM5016` | constructions that share `context` with guards, on the default carrier: name the order meant, `Carrier = GramCarrier.Immediate` or `Deferred` |
 | `GRAM5021` | a rule comes back to itself past a hook that may not move: information where it is read safely, an error with the fixes where its cycle is no chain |
 | `GRAM5024` | the default carrier fell back to the slower `Deferred`, and why — often a recognizer with an `out` value: drop the value, or name `Carrier = GramCarrier.Deferred` |
 

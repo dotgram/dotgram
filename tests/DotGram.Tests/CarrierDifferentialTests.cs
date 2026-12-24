@@ -80,7 +80,7 @@ public sealed class CarrierDifferentialTests
 	/// </summary>
 	sealed record Shipped(string File, string Class, string Namespace, bool MayThrow = false);
 
-	static string Examples { get; } = Path.GetFullPath(Path.Combine(Here(), "..", "..", "examples", "DotGram.Examples"));
+	internal static string Examples { get; } = Path.GetFullPath(Path.Combine(Here(), "..", "..", "examples", "DotGram.Examples"));
 
 	static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "")
 	{
@@ -88,7 +88,7 @@ public sealed class CarrierDifferentialTests
 	}
 
 	/// <summary>The text of the first <c>[Gram("""…""")]</c> of a file, without the indent of its raw string.</summary>
-	static string GrammarOf(string text)
+	internal static string GrammarOf(string text)
 	{
 		var open  = text.IndexOf("[Gram(\"\"\"", StringComparison.Ordinal);
 		var start = text.IndexOf('\n', open) + 1;
@@ -570,7 +570,7 @@ public sealed class CarrierDifferentialTests
 	/// What the generator wrote, beside the example it was written for, which is ordinary modern C#
 	/// where the generated code is held to the floor: compiled as a project would, at the latest version.
 	/// </summary>
-	static Assembly CompileShipped(string generated, string example)
+	internal static Assembly CompileShipped(string generated, string example)
 	{
 		var parse = CSharpParseOptions.Default;
 
