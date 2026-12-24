@@ -193,6 +193,38 @@ public class RecordSiteTests
 				$"'{text}': the reader and the engine disagree");
 	}
 
+	/// <summary>
+	/// A choice that keeps a way and ends in literals, read with two continuations — a settled copy, where what follows
+	/// lets the literals be a run, and the rule's own reader, where it does not: the literal read as one of the run and
+	/// read on its own are two places, and both are held. The same class as the theory above, reached through a settled
+	/// copy; the first row is the grammar the generator was found throwing on.
+	/// </summary>
+	[Theory]
+	[InlineData("Start = '(' & Start & \"ab\"i* & '(' | R & R | \"ba\" | 'b'\nR = ('c'+)+\nparse Start")]
+	[InlineData("Start = '(' & Start & 'a' & ')' | R & R | \"ba\" | 'b'\nR = 'c'+\nparse Start")]
+	[InlineData("Start = '(' & Start & 'a' & ')' | R & R | \"bca\" | \"bc\" | 'b'\nR = 'c'+\nparse Start")]
+	public void A_literal_of_a_run_and_on_its_own_are_two_places(string grammar)
+	{
+		// Every place said again where it is printed, held to the plan's.
+		RecordSites.CheckedWhilePrinting = true;
+
+		try
+		{
+			var result = GramCompiler.Compile(grammar, Options(settle: true));
+
+			Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+
+			var sites = result.Plan!.Machines.Single(static one => one.Sites is not null).Sites!.All().ToList();
+
+			Assert.Contains(sites, static site => site.Site is RunMemberSite { Records: false });
+			Assert.Contains(sites, one => one.Site is TerminalSite && sites.Any(other => other.Site is RunMemberSite && ReferenceEquals(other.Node, one.Node)));
+		}
+		finally
+		{
+			RecordSites.CheckedWhilePrinting = false;
+		}
+	}
+
 	/// <summary>A place the plan does not hold throws when it is asked for, and one place is never answered two ways.</summary>
 	[Fact]
 	public void A_place_the_plan_does_not_hold_throws()
