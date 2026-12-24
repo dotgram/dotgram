@@ -73,6 +73,9 @@ static class MemoUnitGrammars
 			}
 		}
 
+		foreach (var shared in SourceRoot.AddedByBuild(Path.Combine("src", grammar.Package)))
+			trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared));
+
 		// What the process has loaded and the rest of the framework it runs on, which a package may name without this
 		// process having loaded it; not the package itself, every type of which is here in source.
 		var named      = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { grammar.Package };

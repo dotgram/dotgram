@@ -8,6 +8,8 @@ using System.Text;
 
 using DotGram.Grammar.Emit;
 
+using Microsoft.CodeAnalysis;
+
 using Xunit;
 
 namespace DotGram.Tests;
@@ -49,6 +51,11 @@ public sealed class MemoUnitTableTests(ITestOutputHelper output)
 		{
 			Machine.DoomAnalysesTold = null;
 		}
+
+		// A package of this grammar alone compiles whole, as its build compiles it: the slow tests run what they compile,
+		// and a source the package's build adds that the compilation lacks shows here, on a push.
+		if (MemoUnitGrammars.All.Count(one => one.Package == grammar.Package) == 1)
+			Assert.Empty(plain.Output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity == DiagnosticSeverity.Error).Take(20));
 
 		// Read over a lexer, every machine of the parser is over kinds: none is looked at for places
 		// (Machine.Doom.cs), not walked and not reported. The_count_of_place_analyses_reaches_the_generator

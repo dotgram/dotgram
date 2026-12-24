@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Emit;
@@ -375,9 +376,18 @@ static class EmittedCode
 	/// <summary>Every assembly this process has loaded, which is what a test compilation may name.</summary>
 	internal static ImmutableArray<MetadataReference> References { get; } =
 	[
-		.. AppDomain.CurrentDomain
-			.GetAssemblies()
-			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-			.Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
+		.. Loaded().Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path)),
 	];
+
+	/// <summary>The files of the assemblies this process has loaded into its default context, as it has them now.</summary>
+	/// <remarks>
+	/// Not those of other contexts: a test of the same process may load another copy of an assembly into a context of its
+	/// own (the published DotGram, or this build's afresh), and two references of one simple name are an error (CS1704).
+	/// </remarks>
+	internal static IEnumerable<string> Loaded()
+	{
+		return AssemblyLoadContext.Default.Assemblies
+			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+			.Select(static assembly => assembly.Location);
+	}
 }
