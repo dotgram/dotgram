@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -277,10 +278,10 @@ public sealed class SwitchTests
 	}
 
 
-	static Assembly CompileDirect(string grammar, string members = "", bool lexical = false, bool direct = true)
+	static Assembly CompileDirect(string grammar, string members = "", bool lexical = false, bool direct = true, CarrierKind carrier = CarrierKind.Auto)
 	{
 		var result = GramCompiler.Compile((lexical ? "trivia = { ' '* }\n" : "") + grammar,
-			new GramCompilerOptions { Direct = direct, Lexical = lexical, CSharpScanner = RoslynCSharpScanner.Instance });
+			new GramCompilerOptions { Direct = direct, Lexical = lexical, Carrier = carrier, CSharpScanner = RoslynCSharpScanner.Instance });
 		EmittedCode.Quiet(result.Diagnostics);
 		var source = Assert.Single(result.Sources).Text;
 		if (direct)
@@ -450,33 +451,62 @@ public sealed class SwitchTests
 		}
 	}
 
-	[Theory]
-	[InlineData(11)]
-	[InlineData(23)]
-	[InlineData(47)]
-	[InlineData(101)]
-	public void Switch_after_choices_and_optionals_reads_the_same_directly_and_on_the_engine(int seed)
-	{
-		var random = new Random(seed);
-		string[] heads = ["(y: (\"ab\" | \"a\"))", "(y: (\"a\" | \"ab\"))", "(y: (\"a\" | \"b\" | \"ab\"))", "y: (\"ab\" | \"a\")"];
-		string[] middles = ["", " & 'b'?", " & ('b' | 'c')?", " & ('b' | \"bc\")", " & 'b'* "];
-		string[] selectors = ["y", "y + \"x\"", "y.Length > 1 ? \"ab\" : y"];
-		string[] cases = ["case \"a\": 'z'", "case \"a\": 'z' case \"ab\": 'y'", "case \"a\": ('z' | \"zq\") case \"b\": 'w'", "case \"a\": 'z' default: 'd'"];
-		string[] inputs = ["a", "ab", "b", "az", "abz", "abbz", "abd", "bd", "bw", "abzq", "azq", "aby", "acz", "abcz", "ay", "bbz"];
+	static readonly string[] RefusedSelectorGrammars =
+	[
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' default: 'd' } & eof""",
+		"""Start = (y: ("ab" | "a")) & ('b' | "bz")? & switch @(y) { case "a": 'z' } & 'd'? & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'* & switch @(y) { case "a": 'z' } & switch @(y) { case "a": 'd' } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & { switch @(y) { case "a": 'z' } } & eof""",
+		"""Start = { (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": switch @(y) { case "ab": 'z' } } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "ab": 'c' case "a": switch @(y) { case "a": 'z' } } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & (switch @(y) { case "a": 'z' } | 'b' & 'z') & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & (switch @(y) { case "a": 'z' })? & 'd'? & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'+ & switch @(y) { case "a": 'z' } & eof | 'a' & 'b'? & 'z' & eof""",
+		"""Start = (y: ("ab" | "a")) & ('b' | 'c')* & switch @(y) { case "a": 'z' } & eof""",
+		"""
+		Start : @int = n: Sum & eof => @(n)
+		Sum : @int = 'c' => @(0) | n: Sum & (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } => @(n + 1)
+		""",
+		"""
+		Item = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' }
+		Start = Item+ & eof
+		""",
+		"""
+		trivia = { ' '* }
+		Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } & eof
+		""",
+	];
 
-		for (var round = 0; round < 6; round++)
+	[Theory]
+	[InlineData(CarrierKind.Immediate)]
+	[InlineData(CarrierKind.Deferred)]
+	public void Refused_selector_answer_reads_the_same_directly_and_on_the_engine(CarrierKind carrier)
+	{
+		// Every input over the alphabet up to length 5, on grammars that put a selector with no matching case
+		// after a way that can be tried again, in each place a switch can stand.
+		var alphabet = "abzdc";
+		var inputs = new List<string> { "" };
+
+		for (var start = 0; start < inputs.Count; start++)
 		{
-			var grammar = "Start = " + heads[random.Next(heads.Length)] + middles[random.Next(middles.Length)] +
-				" & switch @(" + selectors[random.Next(selectors.Length)] + ") { " + cases[random.Next(cases.Length)] + " } & eof\nparse Start";
-			var direct = CompileDirect(grammar, direct: true);
-			var engine = CompileDirect(grammar, direct: false);
+			if (inputs[start].Length < 5)
+				inputs.AddRange(alphabet.Select(letter => inputs[start] + letter));
+		}
+
+		foreach (var body in RefusedSelectorGrammars)
+		{
+			var grammar = body + "\nparse Start";
+			var direct = CompileDirect(grammar, direct: true, carrier: carrier);
+			var engine = CompileDirect(grammar, direct: false, carrier: carrier);
 
 			foreach (var input in inputs)
 			{
 				Assert.True(
 					EmittedCode.Match(direct, "Grammar", "TryParseStart", input).IsSuccess ==
 					EmittedCode.Match(engine, "Grammar", "TryParseStart", input).IsSuccess,
-					grammar + " on " + input);
+					carrier + ": " + grammar + " on \"" + input + "\"");
 			}
 		}
 	}
