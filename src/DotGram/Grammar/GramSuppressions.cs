@@ -68,14 +68,17 @@ static class GramSuppressions
 			if (!pragma.Once)
 				continue;
 
-			var next = Next(pragma, declarations);
+			var inside = declarations.Find(declaration =>
+				declaration is not Decl.Namespace && declaration.At.Position < pragma.At.Position && pragma.At.Position < declaration.At.End);
+			var next   = inside is null ? Next(pragma, declarations) : null;
 
 			once.Add(pragma, next is Decl.Rule ? next.At : null);
 
 			if (next is not Decl.Rule)
 				result.Add(new GramDiagnostic(
 					CannotAct,
-					"'disable once' covers the rule after it, and " + (next is null ? "no rule follows it here" : $"a {What(next)} follows it here") +
+					"'disable once' covers the rule after it, and " +
+					(inside is Decl.Rule rule ? $"it stands inside rule '{rule.Name}'" : inside is not null ? $"it stands inside a {What(inside)}" : next is null ? "no rule follows it here" : $"a {What(next)} follows it here") +
 					". Put it right above a rule, or write 'disable' and 'restore' around what is to be silenced.",
 					pragma.At.Position,
 					pragma.At.Length,

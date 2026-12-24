@@ -35,7 +35,8 @@ public sealed class GramPragmaTests
 	[InlineData("#pragma warning disable",                                  "#pragma warning disable at [0..23)")]
 	[InlineData("#pragma warning disable once",                             "#pragma warning disable once at [0..28)")]
 	[InlineData("#pragma warning disable GRAM4018 // the reason",           "#pragma warning disable GRAM4018 at [0..32)")]
-	[InlineData("#pragma warning disable GRAM4018 /* the\nreason */",       "#pragma warning disable GRAM4018 at [0..32)")]
+	[InlineData("#pragma warning disable GRAM4018 /* the */ /* reason */ // and more", "#pragma warning disable GRAM4018 at [0..32)")]
+	[InlineData("#pragma warning restore onceA",                            "#pragma warning restore onceA at [0..29)")]
 	[InlineData("  \t#pragma warning restore GRAM4018",                     "#pragma warning restore GRAM4018 at [3..35)")]
 	public void A_pragma_line_is_read_beside_the_tokens(string line, string read)
 	{
@@ -47,7 +48,7 @@ public sealed class GramPragmaTests
 	}
 
 	[Theory]
-	[InlineData("#pragma",                                     "names nothing")]
+	[InlineData("#pragma region",                              "'#pragma region'")]
 	[InlineData("#pragma warn disable GRAM4018",               "'#pragma warn'")]
 	[InlineData("#pragma warning",                             "says nothing")]
 	[InlineData("#pragma warning enable GRAM4018",             "'#pragma warning enable'")]
@@ -59,6 +60,8 @@ public sealed class GramPragmaTests
 	[InlineData("#pragma warning disable 4018",                "'4018' is not an identifier")]
 	[InlineData("#pragma warning disable GRAM4018 R = 'b'",    "'R = 'b'' stands after the identifiers")]
 	[InlineData("#pragma warning disable GRAM4018; // why",    "'; // why' stands after the identifiers")]
+	[InlineData("#pragma warning disable GRAM4018 /* why */ B = 'y'", "'B = 'y'' stands after the comment")]
+	[InlineData("#pragma warning disable GRAM4018 /* the\nreason */", "A block comment after a #pragma closes on its line")]
 	[InlineData("Q = 'b' #pragma warning disable GRAM4018",    "A #pragma stands at the start of its line")]
 	[InlineData("/* */ #pragma warning disable GRAM4018",      "A #pragma stands at the start of its line")]
 	public void A_malformed_line_is_refused_whole(string line, string said)
@@ -74,12 +77,17 @@ public sealed class GramPragmaTests
 
 	/// <summary>
 	/// <c>#pragma</c> right after <c>#</c> is also how a count names the length of a text bound to
-	/// <c>$pragma</c>, and stays that wherever no blank follows it.
+	/// <c>$pragma</c>, and stays that wherever no word follows it on its line: at the start of a line too.
 	/// </summary>
-	[Fact]
-	public void A_length_named_pragma_is_still_a_length()
+	[Theory]
+	[InlineData("R = $pragma: 'x'+ & '-' & 'y'{#pragma}\nparse R\n")]
+	[InlineData("R = $pragma: 'x'+ & '-' & 'y'{ #pragma }\nparse R\n")]
+	[InlineData("R = $pragma: 'x'+ & '-' & 'y'{\n  #pragma }\nparse R\n")]
+	[InlineData("R = $pragma: 'x'+ & '-' & 'y'{\n#pragma\n}\nparse R\n")]
+	[InlineData("R = $pragma: 'x'+ & '-' & 'y'{\r\n#pragma\t}\r\nparse R\r\n")]
+	public void A_length_named_pragma_is_still_a_length(string grammar)
 	{
-		var compiled = Compile("R = $pragma: 'x'+ & '-' & 'y'{#pragma}\nparse R\n");
+		var compiled = Compile(grammar);
 
 		Assert.DoesNotContain(compiled.Diagnostics, static one => one.Severity == GramSeverity.Error);
 	}
@@ -150,6 +158,7 @@ public sealed class GramPragmaTests
 	[InlineData("#pragma warning disable once GRAM4018\nparse A\nA = 'x'\nB = 'y'\n",           "a publication follows it here")]
 	[InlineData("#pragma warning disable once GRAM4018\nnamespace N\n{\n\tA = 'x'\n}\nB = 'y'\n", "a namespace block follows it here")]
 	[InlineData("B = 'y'\n#pragma warning disable once GRAM4018\n",                             "no rule follows it here")]
+	[InlineData("A = 'x'\n#pragma warning disable once GRAM4018\n  | 'y'\nB = 'z'\nC = 'w'\n",     "it stands inside rule 'A'")]
 	public void A_disable_once_before_anything_but_a_rule_covers_nothing_and_says_so(string text, string said)
 	{
 		var compiled = Compile(Rules + text);
@@ -369,6 +378,14 @@ public sealed class GramPragmaTests
 	[InlineData("R = 'a'\n#pragma warning disable GRAM4018 /* why */\n  | 'b'\n", true)]
 	[InlineData("// head\r\n#pragma warning restore GRAM4018\r\nR = 'a'\r\n", true)]
 	[InlineData("R = $pragma: 'x'+ & 'y'{#pragma}\n", true)]
+	[InlineData("R = $pragma: 'x'+ & 'y'{\n  #pragma }\n", true)]
+	[InlineData("R = ['a'\n#pragma warning disable GRAM4018\n  | 'b']\n", true)]
+	[InlineData("R = $pragma: 'x'+ & 'y'{\n#pragma\n}\n", true)]
+	[InlineData("R = 'a'\n#pragma warning disable GRAM4018 /* why */ // and why\nS = 'b'\n", true)]
+	[InlineData("R = 'a'\n#pragma warning restore onceA\nS = 'b'\n", true)]
+	[InlineData("R = 'a'\n#pragma warning disable onceA\nS = 'b'\n", true)]
+	[InlineData("R = 'a'\n#pragma warning disable GRAM4018 /* why */ S = 'b'\n", false)]
+	[InlineData("R = 'a'\n#pragma warning disable GRAM4018 /* the\nreason */\nS = 'b'\n", false)]
 	[InlineData("#pragma warning enable GRAM4018\nR = 'a'\n", false)]
 	[InlineData("#pragma warn disable GRAM4018\nR = 'a'\n", false)]
 	[InlineData("#pragma warning restore once GRAM4018\nR = 'a'\n", false)]
