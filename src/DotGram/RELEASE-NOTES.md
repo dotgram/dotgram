@@ -13,7 +13,7 @@ NEW
 
 FIXED (each takes effect once the parser is generated again)
 
-- A switch whose selector answers that no case matches no longer ends the retries of what stands before it: a choice or an optional before the switch was not tried again, so (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } refused "abz" in a reader that reads the rule direct, where the same grammar written with when @(y == "a") read it. Takes effect once the parser is generated again.
+- A switch whose selector answers that no case matches no longer ends the retries of what stands before it: a choice or an optional before the switch was not tried again, so (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } refused "abz" in a reader that reads the rule direct, where the same grammar written with when @(y == "a") read it. The engine (Direct = false) read it right.
 - A grammar whose rule is read as one method with nothing kept between its steps, where a repetition stands inside another - two left-recursive rules under trivia = [' ']*, Start = Start & 'a' & R1 | R2 with R1 = R1 & "bb" & R2 | R2, or a left-recursive rule of a namespace with a trivia of its own - generates C# that compiles; it did not (CS0103 entries).
 - A choice whose last alternative may read nothing, at the end of braces, no longer refuses text the grammar accepts where an earlier alternative held only on a later reading of something inside it: { R } with R = 'a' & R & 'c' | 'c'? refused ac, read by methods. The engine (Direct = false) read it right.
 - Under trivia written without braces, braces that may read nothing standing between two seams no longer refuse text the grammar accepts where the space has to be read by the later seam: X = 'b' & { 'a'* } before & 'a' refused "b  a", read by methods.

@@ -7562,6 +7562,7 @@ sealed partial class Machine
 				// answer. A way before this switch discards this sealed entry on retry. The answer is
 				// kept one above its value: a refusal answers -1, and a negative reach on the tape
 				// reads as the pointer of a spent stretch, which would end every retry at this entry.
+				// A selection's stored answer must stay at or above zero: every answer the selector can give is.
 				call = $"selected{_ways++}";
 				code.Line($"int {call};");
 				using (code.Block("if (ways.Cursor < ways.Count)"))
