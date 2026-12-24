@@ -62,19 +62,13 @@ public sealed class DoomPlaceTests
 	/// </summary>
 	static readonly string[] Recurring =
 	[
-		"DotGram.Benchmarks.Climbing: Climbed [whole]: 1: Expr",
 		"DotGram.Compatibility.Settings: Nested [whole]: 1: Nest",
-		"DotGram.Examples.Expressions.Calculator.Tape: BuildTree [whole]: 1: Expr_With3",
-		"DotGram.Examples.Expressions.Calculator.Tape: EvaluateDecimal [whole]: 1: Expr_With2",
-		"DotGram.Examples.Expressions.Calculator.Tape: EvaluateInt [whole]: 1: Expr_With1",
 		"DotGram.Examples.Formats.XmlParser: ParseXml [whole]: 2: Content, Element",
 		"DotGram.Examples.Languages.Filter.Tape: ParseFilter [whole]: 1: Expr",
 		"DotGram.Examples.Languages.GramGrammar: ParseFile [whole]: 31: AllTest, Alternative, AnyTest, AnyTest_Settled, " +
 			"Argument, Body, Captured, Glued, Guard, GuardBody, Marking, Namespace, OneTest, Operand, Prefixed, Primary, " +
 			"Quantified, QuantifiedCore, QuantifiedCore_Settled, Rebinding_Settled, Rebindings, Recovery, RefOrCall, " +
 			"Reference_Settled, Sequence, TestLeft, TestRight, Type, TypeArgs, Value, With",
-		"DotGram.Tests.Calculators.OneRuleParser: Read [whole]: 1: Expr",
-		"DotGram.Tests.Calculators.StrengthCalculator: Evaluate [whole]: 1: Expr",
 		"DotGram.Web.Rfc5322: ParseAddressList, ParseMailboxList, ParseMailbox, ParseAddrSpec [whole]: 2: Ccontent, Comment",
 		"DotGram.Web.Rfc5322: ParseStrictAddrSpec [whole]: 2: Ccontent_With1, Comment_With1",
 		"DotGram.Web.Rfc5322: ParseStrictAddressList [whole]: 2: Ccontent_With4, Comment_With4",
