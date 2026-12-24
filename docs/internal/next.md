@@ -27016,7 +27016,13 @@ where the turn ends), and where something after the repetition may fail and have
 **A fold.** A step of a rule read at strengths moves the ceiling the next step begins under, so the ceiling a
 turn began under is written down beside the turn (`Ways_DotGram.Ceilings`) and taken up again by the replay
 that steps to it. It is the replay that writes it, as it writes the turn, so the first reading of a fold
-writes no ceiling. Steps that build are stepped over so by the replays of the immediate carrier that build
+writes no ceiling. The ceiling does not only fall along a chain: a postfix step lifts it, so the step after
+one may be of a strength the prefix the rule began with shut out. A replay that kept what the first operand
+left, instead of taking up what was written down, would refuse such a step though the first reading took it:
+with `'-' & Sum >> 4`, `Sum & '?' << 1` and `Sum & ' '? & '*' & Sum << 5`, the text `-a? *b ^c?!`, which
+stands only once the tail of `b ^c` is read back, would be refused at its last character
+(`FinishedTurnStepTests`, "a fold whose ceiling a postfix step lifts", and the same where the steps build).
+Steps that build are stepped over so by the replays of the immediate carrier that build
 nothing. Steps that only recognize are stepped over by every replay on both carriers, as other turns that
 only recognize are; until now no replay stepped over them, the fold being left out for want of the ceiling,
 and a chain of n such steps refused after the last was read in n²/2 calls. A fold that keeps no way per step
@@ -27039,13 +27045,15 @@ a mark is let in as well: there it is a count the reader keeps, put back where i
   each turn would restore where the log and the stack stood, not what stood in them; keeping that means
   copying every turn's records aside as they are written, on every reading, or a replay that resumes where
   a way was opened instead of at the rule's start, which is the engine.
-- *A grammar with a `context`*, which a hook may read and write as the text never is, and which may tell
-  how many times it was asked. *A grammar that recovers*, for which the count of readings that build nothing
-  is not kept.
+- *A turn that builds, in a grammar with a `context`*, which a hook may read and write as the text never is,
+  and which may tell how many times it was asked; *or in a grammar that recovers*, for which the count of
+  readings that build nothing is not kept. A turn that only recognizes is stepped over in such a grammar as
+  in any other, on both carriers: what reads the context is not such a turn (a recognizer of the host that
+  is handed it, a guard or a mark that names it), nor is one that holds a repetition that recovers.
 - *A turn something reads while the rule is read*: a call whose value is built for a guard whatever the
-  count says, or a member the turn captures that a guard or the text of a mark names. And any turn that
-  builds where the reader holds what a construction throws and some call is built for a guard: the
-  exceptions held are counted turn by turn.
+  count says, or a member the turn captures that a guard names (a mark names no capture, `GRAM4030`). And
+  any turn that builds where the reader holds what a construction throws and some call is built for a guard:
+  the exceptions held are counted turn by turn.
 - *A repetition with a most or an `until` it scans for, and any turn in a trace build*, as before. *A
   repetition with no way per turn whose turn may stand still*, which is given a way per turn, *or whose turn
   moves the ceiling*: what is written down beside such a repetition's own way is where each turn began and
@@ -27065,6 +27073,8 @@ the last, with the step and with every turn called again (`Machine.CallsOpeningT
 | a fold read at strengths | immediate | 47,102 | 8,415,242 |
 | a fold nothing asks a step back from | immediate | 39,937 | 6,316,042 |
 | a fold read at strengths whose steps only recognize | both | 43,010 | 8,415,242 |
+| a fold whose ceiling a postfix step lifts | both | 102,404 | 25,227,284 |
+| a fold whose ceiling a postfix step lifts and whose steps build | immediate | 110,588 | 25,227,284 |
 | turns that look, ask a guard and call themselves | both | 16,389 | 2,107,401 |
 | turns under a mark | immediate | 16,389 | 2,107,401 |
 | a guard that asks a value built before the turns | immediate | 26,626 | 4,210,696 |

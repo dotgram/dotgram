@@ -72,6 +72,11 @@ public sealed class FinishedTurnStepTests
 		"a", "+", "*", " ", "^", "?", "+b", "*c", " +b", " *c", " ^d", "^d", " +b*c", "*c +b", " +b ^c",
 	];
 
+	static readonly string[] PostfixPieces =
+	[
+		"-a", "a", "?", " *b", "*b", " ^c", "^c", " +d", "+d", "!", " ",
+	];
+
 	static readonly Row[] Rows =
 	[
 		// Every turn builds an item, and an item with a value comes back with a way still open: the
@@ -157,6 +162,39 @@ public sealed class FinishedTurnStepTests
 			Term  = Name & (' '? & '^' & Name)?
 			Name  : string = ['a'..'z']+
 			""", "a", " +b ^c", FoldPieces, ["", " ?", " ^", "^", " +", " ^d", "*", "^d"], " ?", "chain ceiling", "chain ceiling"),
+
+		// A postfix step lifts the ceiling: the step after it may be of a strength the prefix the rule
+		// began with shut out. A replay that steps to such a step takes up the ceiling the step began
+		// under; one that kept what the first operand left would refuse a step the first reading took,
+		// and with it "-a? *b ^c?!", which stands only once the tail of its last term is read back.
+		new("a fold whose ceiling a postfix step lifts", """
+			trivia = none
+
+			Start : string = Sum & eof | Sum & " ^" & Name & '?' & '!' & eof
+			Sum   : string = Sum & ' '? & '*' & Sum << 5
+			               | Sum & ' '? & '+' & Sum << 2
+			               | Sum & '?' << 1
+			               | '-' & Sum >> 4
+			               | Term
+			Term  = Name & (' '? & '^' & Name)?
+			Name  : string = ['a'..'z']+
+			""", "-a", "? *b ^c", PostfixPieces, ["", "?!", " ^c?!", "!", "?"], "!", "chain ceiling", "chain ceiling"),
+
+		// The same where the steps build. The reader that builds as it reads steps over them only once
+		// two ways are given back, the first being read building and the second writing the turns
+		// down, so the ending has two marks to give back before the tail.
+		new("a fold whose ceiling a postfix step lifts and whose steps build", """
+			trivia = none
+
+			Start : @string = s: Sum & eof => @(s) | s: Sum & " ^" & x: Name & '?' & '?' & '!' & eof => @(s + "|" + x)
+			Sum   : @string = left: Sum & ' '? & '*' & right: Sum << 5 => @("(" + left + "*" + right + ")")
+			              | left: Sum & ' '? & '+' & right: Sum << 2 => @("(" + left + "+" + right + ")")
+			              | left: Sum & '?' << 1 => @("(" + left + "?)")
+			              | '-' & operand: Sum >> 4 => @("-" + operand)
+			              | t: Term => @(t)
+			Term  : @string = n: Name & (' '? & '^' & e: Name)? => @(n + "^" + e)
+			Name  : string = ['a'..'z']+
+			""", "-a", "? *b ^c", PostfixPieces, ["", "??!", " ^c??!", "!", "?"], "!", "chain ceiling unbuilt", ""),
 
 		// A look, a guard that reads nothing of the parse, and a value that holds attributes of its
 		// own: such a turn leaves nothing behind, and every replay steps over it on both carriers.

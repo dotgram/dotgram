@@ -451,11 +451,13 @@ sealed partial class Machine
 	/// <para>
 	/// Not where something reads, while the rule is read, what the turn leaves: a call whose value
 	/// is built whatever the count says, for a guard that asks it
-	/// (<see cref="ImmediateCarrier.BuildsAsked"/>), or a guard or the text of a mark that names a
-	/// member the turn captures. Not in a grammar with a <c>context</c>, which a hook may read and
-	/// write as the text never is, nor in one that recovers, which the count is not kept for. Nor
-	/// where the reader holds what a construction throws and some call is built for a guard: the
-	/// exceptions held are counted turn by turn, and a turn stepped over would not have been counted.
+	/// (<see cref="ImmediateCarrier.BuildsAsked"/>), or a guard that names a member the turn
+	/// captures. The text of a mark is not asked, as it names no capture
+	/// (<see cref="GrammarNormalizer.MarkNamesCapture"/>). Not in a grammar with a <c>context</c>,
+	/// which a hook may read and write as the text never is, nor in one that recovers, which the
+	/// count is not kept for. Nor where the reader holds what a construction throws and some call is
+	/// built for a guard: the exceptions held are counted turn by turn, and a turn stepped over would
+	/// not have been counted.
 	/// </para>
 	/// <para>
 	/// The carrier that defers has no such reading. What a turn recorded stands in a log and a stack
@@ -487,17 +489,8 @@ sealed partial class Machine
 		var named = _graph.Results[owner].Where(member => member.Slots.Any(captured.Contains)).ToList();
 
 		foreach (var node in NodeWalk.Descendants(_graph.Bodies[owner]))
-		{
-			var text = node switch
-			{
-				Node.Guard guard   => guard.Text,
-				Node.Marked marked => marked.Text,
-				_                  => null,
-			};
-
-			if (text is not null && named.Exists(member => CSharpEmitter.Uses(_graph, text, member.Name)))
+			if (node is Node.Guard guard && named.Exists(member => CSharpEmitter.Uses(_graph, guard.Text, member.Name)))
 				return false;
-		}
 
 		return true;
 	}
@@ -2740,10 +2733,24 @@ sealed partial class Machine
 		public bool ObservedLive { get; private set; }
 
 		/// <summary>
+		/// Whether the method itself has opened a way, said where each one is written
+		/// (<see cref="Opening"/>, and the turns an <c>until</c> keeps to give back from): what
+		/// <see cref="ObservedLive"/> is of the method before its parts are counted in. The way a
+		/// repetition opens spent for itself is not one (<c>Ways_DotGram.OpenSpent</c>).
+		/// </summary>
+		bool _opened;
+
+		/// <summary>
 		/// Whether the part <see cref="Called"/> was last asked for may leave a way a retry can still
 		/// move: one it opens itself, or one a rule it calls leaves.
 		/// </summary>
 		bool _calledLive;
+
+		/// <summary>
+		/// Whether the part <see cref="Called"/> was last asked for is handed the ceiling it leaves
+		/// (<see cref="Handing"/>): a part that moves the ceiling, or hands it to one that does.
+		/// </summary>
+		bool _calledCeils;
 
 		bool _character;
 
@@ -2820,10 +2827,12 @@ sealed partial class Machine
 
 			code.Line(Succeeds("p"));
 
+			// What the method opened itself: what its parts opened was counted in where each was called.
+			ObservedLive |= _opened;
+
 			if (analyzing)
 			{
 				ObservedOpen |= code.Observed;
-				ObservedLive |= code.Observed;
 				return;
 			}
 
@@ -2831,8 +2840,6 @@ sealed partial class Machine
 			// at this method's start, leaving previously emitted methods untouched.
 			var written = code.Since(prefix);
 			var depth   = code.Depth;
-
-			ObservedLive |= written.Contains("ways.Open(", StringComparison.Ordinal);
 
 			Declare("var p = pos;");
 
@@ -5126,7 +5133,7 @@ sealed partial class Machine
 			code.Line("else");
 
 			using (code.Block(""))
-				code.Line($"{way} = ways.Open(0, {alternatives.Count - 1});");
+				code.Line($"{way} = {Opening($"0, {alternatives.Count - 1}")};");
 
 			code.Line();
 			code.Line($"var {tried} = -1;");
@@ -5292,7 +5299,8 @@ sealed partial class Machine
 		/// </returns>
 		(string Call, string Undo, bool Opens, bool Leaves) Called(Node part, FollowSets.Continuation following, bool quiet = false)
 		{
-			_calledBare = null;
+			_calledBare  = null;
+			_calledCeils = false;
 
 			var (captured, used) = Reaches(part);
 			var elsewhere        = Elsewhere(part);
@@ -5354,8 +5362,10 @@ sealed partial class Machine
 			// Asked by how each is used, not by the name alone, which a #line directive may carry
 			// as part of a path.
 			var ceilings = (
-				_ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
-				_ceils && Mentions("ceiled", written, apart.Parts));
+				Found: _ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
+				Left:  _ceils && Mentions("ceiled", written, apart.Parts));
+
+			_calledCeils = ceilings.Left;
 
 			// The rule's start and its log mark likewise, only to a part that reads them or hands them on:
 			// its own parts are written first, and hand them on only where they read them.
@@ -5449,6 +5459,20 @@ sealed partial class Machine
 		{
 			return written.Contains(local, StringComparison.Ordinal) ||
 				parts.Exists(one => one.Body.Contains(local, StringComparison.Ordinal));
+		}
+
+		/// <summary>
+		/// The call that opens a way, which says as it is written that this method opens one
+		/// (<see cref="_opened"/>). Every way a reader opens is written through here, but the one for
+		/// the turns an <c>until</c> passes over, which says so itself
+		/// (<see cref="Machine.EmitUntilSkip"/>): whether the method opened a way is then what it wrote,
+		/// and not what its text is found to hold.
+		/// </summary>
+		string Opening(string arguments)
+		{
+			_opened = true;
+
+			return $"ways.Open({arguments})";
 		}
 
 		/// <summary>The positions handed over, as a signature or as a call.</summary>
@@ -6321,10 +6345,10 @@ sealed partial class Machine
 					if (replays)
 					{
 						machine.KeepsPlaces = true;
-						code.Line($"ways.Open(0, p - {floor}, p);");
+						code.Line($"{Opening($"0, p - {floor}, p")};");
 					}
 					else
-						code.Line($"ways.Open(p - {floor});");
+						code.Line($"{Opening($"p - {floor}")};");
 				}
 
 				code.Line();
@@ -6892,6 +6916,9 @@ sealed partial class Machine
 			// Whether a turn that held may leave a way a retry can still move (Machine._leaves).
 			var live = _calledLive;
 
+			// Whether the turn is handed the ceiling it leaves, and so moves what the next one begins under.
+			var moves = _calledCeils;
+
 			// `(?!X & any)*` goes straight to where X may begin (Machine.UntilStops). Where a
 			// turn may be asked back, the turns passed over are one way, as a run's are
 			// (EmitRun); not where the fewest turns would have to be counted against it. The turns
@@ -6940,7 +6967,6 @@ sealed partial class Machine
 			// repetition whose turns open ways, so the first reading of a fold writes no ceiling.
 			var folded     = _ceils && repeat is not null && _graph.Folds.TryGetValue(owner, out var folding) && ReferenceEquals(folding.Loop, repeat);
 			var plain      = max is null && undo.Length == 0 && until is null && !analyzing && machine.Tracing is null;
-			var moves      = _ceils && call.Contains("ref ceiled", StringComparison.Ordinal);
 			var ceilinged  = folded || moves;
 			var recognizes = plain && machine.OnlyRecognizes(body);
 			var builds     = plain && !recognizes && !CallsOpeningTurnsAgain.Value && machine.StepsUnbuilt(owner, body);
@@ -7004,7 +7030,7 @@ sealed partial class Machine
 				if (until is not null)
 				{
 					_character = true;
-					machine.EmitUntilSkip(code, until, turns: turn, gave: settled ? null : $"d{_ways++}");
+					_opened   |= machine.EmitUntilSkip(code, until, turns: turn, gave: settled ? null : $"d{_ways++}");
 					code.Line();
 				}
 
@@ -7236,14 +7262,14 @@ sealed partial class Machine
 					if (head is not null && !chain)
 						using (code.Block(""))
 						{
-							code.Line($"w{way} = ways.Open(0, 1, p);");
+							code.Line($"w{way} = {Opening("0, 1, p")};");
 							code.Line();
 							code.Line($"if ({head} < 0)");
 							code.Then($"{head} = w{way};");
 						}
 					else
 						using (code.Block(""))
-							code.Line($"w{way} = ways.Open(1);");
+							code.Line($"w{way} = {Opening("1")};");
 
 					code.Line();
 					code.Line($"if (d{way} == 1)");
@@ -7971,7 +7997,7 @@ sealed partial class Machine
 				{
 					var selector = EmitGuardCall(code, selection.Selector, selection);
 					code.Line($"{call} = {selector};");
-					code.Line($"ways.Open({call}, {call});");
+					code.Line($"{Opening($"{call}, {call}")};");
 				}
 			}
 			else
