@@ -114,7 +114,7 @@ public sealed class ChoiceRunTests
 
 		// A turn that calls a rule that only recognizes is read as the rule's body: URI's
 		// `(Pchar | '/' | '?')*`, whose alternatives refuse before the class that reads.
-		new("called choice",
+		new("called choice beside characters",
 			"""
 			Pchar = ['a'..'z' | '0'..'9' | '-'] | Pct | ['!' | '$'] | ':' | '@'
 			Pct   = '%' & Hex & Hex
