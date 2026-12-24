@@ -1,4 +1,8 @@
-﻿0.4.0
+﻿0.4.1
+
+No change: the package is built with DotGram 0.4.1, which generates its parsers as 0.4.0 did.
+
+0.4.0
 
 Since 0.3.0. A fourth parser, PostgreSqlParser, reads PostgreSQL 18 into the same tree, and PostgreSqlWriter prints it back.
 

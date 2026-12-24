@@ -1,4 +1,10 @@
-﻿0.4.0
+﻿0.4.1
+
+FASTER (each takes effect once the parser is generated again)
+
+- dotnet dotgram generate and the native executable generate what DotGram 0.4.1 generates: in a grammar cut in two (Lexical = true), a token whose rest is read by a rule that reaches itself no longer costs time exponential in its nesting where two alternatives read the same nested text, each before it could be refused: the second read it again, at every level. The engine that reads such a token remembers, within one reading, every place each call of such a rule ended, and a later call of the rule at the same place is handed those endings and reads nothing; a reading that has taken back many calls begins again, remembering from its start. A call that can end at many places hands each of them on, so a nest of such calls still costs the square of its depth, in time and in memory. A lexer with a guard that reads a value (when @(…) over the name of a rule that builds one) remembers nothing, and is read as it was. The parsers of other grammars are generated as before.
+
+0.4.0
 
 Since 0.3.0. A native executable of the tool, for a .gram, beside the .NET tool.
 
