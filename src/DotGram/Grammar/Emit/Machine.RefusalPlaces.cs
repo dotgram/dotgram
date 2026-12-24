@@ -200,6 +200,10 @@ sealed partial class Machine
 		/// <param name="entered">The rules already gone into, whose places are added, and which are not gone into again.</param>
 		bool Begin(Node node, List<RefusalPlace> begun, HashSet<RuleSymbol> entered)
 		{
+			// Follows the body and the bodies it calls, so it is as deep as the grammar nests (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Begin(node, begun, entered));
+
 			switch (node)
 			{
 				case Node.Literal { Text.Length: 0 }:
@@ -390,6 +394,10 @@ sealed partial class Machine
 			const int End       = 1;
 			const int Character = 2;
 
+			// Follows the body only, so it is as deep as the rule is written (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Leaves(node, from, leaves));
+
 			if (from == 0)
 				return 0;
 
@@ -484,7 +492,12 @@ sealed partial class Machine
 		/// <summary>The literals and classes a node can begin with; true where it can match nothing and what follows begins too.</summary>
 		bool Terminals(Node node, List<Node> first, HashSet<RuleSymbol> entered)
 		{
+			// Follows the body and the bodies it calls, so it is as deep as the grammar nests (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Terminals(node, first, entered));
+
 			switch (node)
+
 			{
 				case Node.Literal { Text.Length: > 0 } or Node.Element:
 					first.Add(node);

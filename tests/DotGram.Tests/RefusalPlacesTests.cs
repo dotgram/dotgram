@@ -490,8 +490,10 @@ public sealed class RefusalPlacesTests
 				for (var i = 0; i < numbers.Count; i++)
 					for (var j = i + 1; j < numbers.Count; j++)
 					{
-						var (first, second) = (numbers[i], numbers[j]);
-						var both            = shared.Where(place => first[place.ID] >= 0 && second[place.ID] >= 0).OrderBy(place => first[place.ID]).Select(place => second[place.ID]).ToArray();
+						var first  = numbers[i];
+						var second = numbers[j];
+						var both   = shared
+.Where(place => first[place.ID] >= 0 && second[place.ID] >= 0).OrderBy(place => first[place.ID]).Select(place => second[place.ID]).ToArray();
 
 						flipped += Inversions(both);
 					}
