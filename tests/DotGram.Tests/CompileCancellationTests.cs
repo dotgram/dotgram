@@ -134,22 +134,73 @@ public sealed class CompileCancellationTests
 			}
 
 			default:
-			{
-				text.Append("context : @Ctx\nN : @string = 'n' & when @(context.Yes()) => @(\"+n\")\nQ : @string = 'q' => @(\"q\")\n");
-				text.Append("P0 : @string = e: E => @(e) | q: Q => @(q)\n");
-
-				for (var level = 0; level < 16; level++)
-					text.Append($"P{level + 1} : @string = x: P{level} => @(x) | y: P{level} => @(y)\n");
-
-				text.Append("E : @string = l: P16 & '+' & n: N => @(l + n) | 'n' => @(\"n\")\nStart : @string = e: E & eof => @(e)\nparse Start\n");
-
-				break;
-			}
+				return Diamond(16);
 		}
 
 		return text.ToString();
 	}
 
+	/// <summary>
+	/// Left recursion through a diamond of valued forwarders with a context: every level doubles the
+	/// alternatives the recursive rule is unfolded into, and every one of them builds its value.
+	/// </summary>
+	internal static string Diamond(int levels)
+	{
+		var text = new StringBuilder();
+
+		text.Append("context : @Ctx\nN : @string = 'n' & when @(context.Yes()) => @(\"+n\")\nQ : @string = 'q' => @(\"q\")\n");
+		text.Append("P0 : @string = e: E => @(e) | q: Q => @(q)\n");
+
+		for (var level = 0; level < levels; level++)
+			text.Append($"P{level + 1} : @string = x: P{level} => @(x) | y: P{level} => @(y)\n");
+
+		text.Append($"E : @string = l: P{levels} & '+' & n: N => @(l + n) | 'n' => @(\"n\")\nStart : @string = e: E & eof => @(e)\nparse Start\n");
+
+		return text.ToString();
+	}
+
+	static GramCompilerOptions LadderOptions(CancellationToken token)
+	{
+		return new GramCompilerOptions
+		{
+			ClassName         = "Probe",
+			SymbolResolver    = PermissiveSymbolResolver.Instance,
+			CSharpScanner     = RoslynCSharpScanner.Instance,
+			CancellationToken = token,
+		};
+	}
+
+	/// <summary>
+	/// Compiles a ladder with <paramref name="polled"/> called at every read of the token that finds it not
+	/// cancelled, and hands back what the compile threw.
+	/// </summary>
+	static OperationCanceledException CompiledPolled(string grammar, CancellationToken token, Action polled)
+	{
+		DeepStack.Polled.Value = polled;
+
+		try
+		{
+			return Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, LadderOptions(token)));
+		}
+		finally
+		{
+			DeepStack.Polled.Value = null;
+		}
+	}
+
+	/// <summary>The first frame of the generator's own in a stack trace: where the cancel was seen.</summary>
+	static string Thrower(OperationCanceledException thrown)
+	{
+		return thrown.StackTrace!.Split('\n')
+			.Select(static line => line.Trim())
+			.First(static line => !line.StartsWith("at System.", StringComparison.Ordinal));
+	}
+
+	/// <remarks>
+	/// The cancel comes at a counted read of the token (<see cref="DeepStack.Polled"/>) rather than at a
+	/// moment, so it lands at the same step of the compile on every machine; what is held is how long the
+	/// compile runs after it, and that the token seen is the caller's.
+	/// </remarks>
 	[Theory]
 	[InlineData("last")]
 	[InlineData("when-is")]
@@ -159,26 +210,49 @@ public sealed class CompileCancellationTests
 		using var cancellation = new CancellationTokenSource();
 
 		var grammar = Ladder(kind);
-		var stopped = Stopwatch.StartNew();
+		var stopped = new Stopwatch();
+		var reads   = 0;
 
-		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
+		// Far enough in to be past reading the grammar, and a moment before a ladder's walk runs away.
+		const int CancelAt = 64;
 
-		using var registration = cancellation.Token.Register(stopped.Restart);
-
-		var options = new GramCompilerOptions
+		var thrown = CompiledPolled(grammar, cancellation.Token, () =>
 		{
-			ClassName         = "Probe",
-			SymbolResolver    = PermissiveSymbolResolver.Instance,
-			CSharpScanner     = RoslynCSharpScanner.Instance,
-			CancellationToken = cancellation.Token,
-		};
+			if (++reads == CancelAt)
+			{
+				stopped.Start();
+				cancellation.Cancel();
+			}
+		});
 
-		var thrown = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, options));
-
+		Assert.Equal(CancelAt, reads);
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
-		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
+		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop, and saw it {Thrower(thrown)}.");
+		Assert.StartsWith("at DotGram.Grammar.", Thrower(thrown), StringComparison.Ordinal);
 		Assert.Null(Ambient.Current.Emission);
 		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
+	}
+
+	/// <summary>
+	/// The check that every <c>=&gt;</c> is on an alternative of its rule sees the token while it walks the
+	/// rule: a diamond unfolds its recursive rule into an alternative per path, each with a construction,
+	/// and the check once compared each construction with the alternatives one by one, for minutes,
+	/// without asking. Told to stop while it walks, the compile ends inside the checks.
+	/// </summary>
+	[Fact]
+	public void A_cancel_in_the_construction_check_ends_the_compile_there()
+	{
+		using var cancellation = new CancellationTokenSource();
+
+		var thrown = CompiledPolled(Diamond(8), cancellation.Token, () =>
+		{
+			if (!cancellation.IsCancellationRequested &&
+				new StackTrace().GetFrames().Any(static frame => frame.GetMethod()?.Name == "CheckConstruction"))
+				cancellation.Cancel();
+		});
+
+		Assert.Equal(cancellation.Token, thrown.CancellationToken);
+		Assert.Contains("at DotGram.Grammar.Model.GrammarNormalizer.Check", thrown.StackTrace, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -205,11 +279,7 @@ public sealed class CompileCancellationTests
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
 
 		// Thrown by the compiler between its stages, and by none of the loops below it.
-		var thrower = thrown.StackTrace!.Split('\n')
-			.Select(static line => line.Trim())
-			.First(static line => !line.StartsWith("at System.", StringComparison.Ordinal));
-
-		Assert.StartsWith("at DotGram.Grammar.GramCompiler.Compile(", thrower, StringComparison.Ordinal);
+		Assert.StartsWith("at DotGram.Grammar.GramCompiler.Compile(", Thrower(thrown), StringComparison.Ordinal);
 	}
 
 	[Fact]

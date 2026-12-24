@@ -294,8 +294,12 @@ sealed partial class GrammarNormalizer
 		// Over the bodies as the checks find them.
 		_leftCalls = null;
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var rule in _rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			// A Std.Nested refused for its arguments (GRAM4037) has said what is wrong with it;
 			// what follows from that inside the library's text is the same mistake told again.
 			if (_refusedPairs.Contains(rule))
@@ -341,10 +345,14 @@ sealed partial class GrammarNormalizer
 			if (alternative is Node.Construct)
 				building++;
 
+		// By value, as a list's Contains asked, and hashed: a rule unfolded into many alternatives
+		// offers as many constructions as it holds, and a scan of the list for each was quadratic.
+		var onOffer = new HashSet<Node>(offered);
+
 		// Typed group factories have already become internal rules. Any construction
 		// left inside this body has no independent value boundary.
 		foreach (var construct in Constructs(body))
-			if (!offered.Contains(construct))
+			if (!onOffer.Contains(construct))
 			{
 				Report(
 					UnbuiltConstruction,
@@ -696,14 +704,13 @@ sealed partial class GrammarNormalizer
 		return body is Node.Choice(var alternatives) { Selection: null } ? alternatives : [body];
 	}
 
+	/// <summary>Every construction in the tree, in the order it is written.</summary>
+	/// <remarks>Over <see cref="NodeWalk.Descendants(Node)"/>, which neither recurses nor misses the compile's token.</remarks>
 	static IEnumerable<Node> Constructs(Node node)
 	{
-		if (node is Node.Construct)
-			yield return node;
-
-		foreach (var child in node.Children)
-			foreach (var found in Constructs(child))
-				yield return found;
+		foreach (var each in NodeWalk.Descendants(node))
+			if (each is Node.Construct)
+				yield return each;
 	}
 
 	/// <summary>
