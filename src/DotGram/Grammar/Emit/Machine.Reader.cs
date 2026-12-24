@@ -504,9 +504,10 @@ sealed partial class Machine
 
 	/// <summary>
 	/// Whether a replay calls again every turn of a repetition it could step over, as it did before
-	/// it stepped over them (<c>EmitTurns</c>): the turns that open ways of their own, the turns
-	/// that build, and the turns of a repetition that keeps no way per turn. Set only by the tests
-	/// that hold the step to the calls it replaces, which compile the same grammar both ways.
+	/// it stepped over them (<c>EmitTurns</c>): the turns that open ways of their own, the steps of
+	/// a rule read at strengths, the turns that build, and the turns of a repetition that keeps no
+	/// way per turn. Set only by the tests that hold the step to the calls it replaces, which
+	/// compile the same grammar both ways.
 	/// </summary>
 	internal static readonly System.Threading.AsyncLocal<bool> CallsOpeningTurnsAgain = new();
 
@@ -5748,9 +5749,7 @@ sealed partial class Machine
 					EmitRun(code, body, test, min, max, settled);
 				}
 				else
-					EmitTurns(
-						code, repeat, inside, settled,
-						ends: following.Taught.Plain is { Stops: true, Anything: false, Ends: false, Ranges.Count: 0 });
+					EmitTurns(code, repeat, inside, settled, ends: Determinism.NeverFails(following.Taught.Plain));
 
 				return;
 			}
@@ -6837,7 +6836,7 @@ sealed partial class Machine
 		/// turn is owed and the loop writes nothing on the tape.
 		/// </param>
 		/// <param name="ends">
-		/// Whether nothing follows the loop but a stop (<see cref="FirstSets.First.Stops"/>): the end of
+		/// Whether nothing follows the loop but a stop (<see cref="Determinism.NeverFails"/>): the end of
 		/// what keeps its first reading, after which nothing fails and asks anything before it again.
 		/// </param>
 		void EmitTurns(Writer code, Node.Repeat repeat, FollowSets.Continuation inside, bool settled, bool ends)
@@ -6931,23 +6930,24 @@ sealed partial class Machine
 			// nothing reads what it would have built. The replay that builds calls every
 			// turn and writes none down, and what was written down before it is forgotten there: the
 			// first replay that builds nothing after it writes the turns down again, and the ones
-			// after that step. A fold's turn moves the ceiling the next one begins under, so that is
-			// written down beside the turn and taken up again where a replay steps to it
-			// (Ways_DotGram.Ceilings). Without this the refusal of a list of n values, each of which
-			// came back with a way still open, read the rule again from its start for every one of
-			// those ways.
+			// after that step. Without this the refusal of a list of n values, each of which came back
+			// with a way still open, read the rule again from its start for every one of those ways.
+			//
+			// A turn that is handed the ceiling moves what the next one begins under: the step of a
+			// rule read at strengths. The ceiling such a turn began under is written down beside it and
+			// taken up again where a replay steps to it (Ways_DotGram.Ceilings), whether the turn
+			// builds or only recognizes. It is the replay that writes it, as it writes the turns of a
+			// repetition whose turns open ways, so the first reading of a fold writes no ceiling.
 			var folded     = _ceils && repeat is not null && _graph.Folds.TryGetValue(owner, out var folding) && ReferenceEquals(folding.Loop, repeat);
 			var plain      = max is null && undo.Length == 0 && until is null && !analyzing && machine.Tracing is null;
-			var recognizes = plain && !folded && machine.OnlyRecognizes(body);
-			var builds     = plain && !recognizes && !CallsOpeningTurnsAgain.Value && machine.StepsUnbuilt(owner, body);
-			var steps      = !settled && (recognizes && !(opens && CallsOpeningTurnsAgain.Value) || builds);
-			var head       = steps ? $"h{_ways++}" : null;
-			var chain      = steps && (opens || builds);
-
-			// Whether the turn is handed the ceiling to move, and whether it is written down beside
-			// the turn's way.
 			var moves      = _ceils && call.Contains("ref ceiled", StringComparison.Ordinal);
-			var ceils      = moves && builds && chain;
+			var ceilinged  = folded || moves;
+			var recognizes = plain && machine.OnlyRecognizes(body);
+			var builds     = plain && !recognizes && !CallsOpeningTurnsAgain.Value && machine.StepsUnbuilt(owner, body);
+			var steps      = !settled && (recognizes && !((opens || ceilinged) && CallsOpeningTurnsAgain.Value) || builds);
+			var head       = steps ? $"h{_ways++}" : null;
+			var chain      = steps && (opens || ceilinged || builds);
+			var ceils      = moves && chain;
 
 			// A repetition nothing can ask a turn back from keeps no way per turn, and its turns come
 			// back with ways open all the same: whatever retries around it gives each of them back, and
