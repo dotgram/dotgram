@@ -428,6 +428,7 @@ public sealed class SwitchTests
 		// A selector with no matching case answers -1; kept on the tape as a way, it must not be read as a spent
 		// stretch's pointer, or a retry stops there and never reaches the choice before it.
 		var assembly = CompileDirect("""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' }""" + "\nparse Start", direct: direct);
+
 		Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
 	}
 
@@ -444,6 +445,7 @@ public sealed class SwitchTests
 				Start = (y: Pick) & 'b'? & switch @(y) { case "a": 'z' case "q": 'c' }
 				parse Start
 				""", direct: direct);
+
 			Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
 		}
 	}
