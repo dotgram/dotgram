@@ -1,23 +1,35 @@
 name: publish-vsix
 
-# The Visual Studio extension, built and sent to the Visual Studio Marketplace. It is a workflow of its
-# own, not a job of publish.yml, for the reason the extension is built on Windows only: publish.yml's
-# packages are built and checked on Linux, and nothing about a VSIX can be produced there.
+# The editor extensions, built and sent to the Visual Studio Marketplace: the Visual Studio extension
+# (src/DotGram.VisualStudio) or, with `extension` set to `vscode`, the VS Code extension (editors/vscode,
+# `dotgram.GramForVSCode`). Both live in this one file because the publisher's trusted publishing policy
+# names the file (below). It is a workflow of its own, not a job of publish.yml, for the reason the Visual
+# Studio extension is built on Windows only: publish.yml's packages are built and checked on Linux, and
+# nothing about a VSIX can be produced there.
 #
 # It is run by hand. With `publish` left off it is a dry run: the extension is built, its version is
 # checked against the repository's, and the .vsix is kept as an artifact of the run; nothing is sent.
 # With `publish` on, the second job takes that very file and sends it. There is no tag trigger for now:
 # a release is decided by a person, who starts this after the tag's packages are out.
 #
-# Nothing here holds a Marketplace token. The `publish` job asks GitHub for a short-lived OIDC token
-# and exchanges it for a Marketplace session token itself (VsixPublisher's own `-oidc` fails in both
-# 18.12 and 18.13, see the step); the Marketplace checks it against the trusted publishing policy of the publisher `dotgram`: GitHub Actions, owner `dotgram`,
-# repository `dotgram`, workflow `publish-vsix.yml`, environment `marketplace`. A change of any of the
-# five (a renamed file, a renamed environment) makes the exchange fail rather than publish.
+# Nothing here holds a Marketplace token. A `publish` job asks GitHub for a short-lived OIDC token and
+# exchanges it for a Marketplace session token of the publisher: for Visual Studio by a step of its own
+# (VsixPublisher's own `-oidc` fails in both 18.12 and 18.13, see the step), for VS Code by `vsce publish
+# --oidc`, which makes the same exchange. The Marketplace checks the OIDC token against the trusted
+# publishing policy of the publisher `dotgram`: GitHub Actions, owner `dotgram`, repository `dotgram`,
+# workflow `publish-vsix.yml`, environment `marketplace`. A change of any of the five (a renamed file, a
+# renamed environment) makes the exchange fail rather than publish.
 
 on:
   workflow_dispatch:
     inputs:
+      extension:
+        description: 'Which extension to build and send'
+        type: choice
+        options:
+          - visual-studio
+          - vscode
+        default: visual-studio
       publish:
         description: 'Send the extension to the Marketplace (off: build and check only)'
         type: boolean
@@ -33,6 +45,7 @@ permissions:
 jobs:
   # Everything that can be checked without leaving the machine; the whole of a dry run.
   build:
+    if: ${{ inputs.extension == 'visual-studio' }}
     runs-on: windows-latest
 
     steps:
@@ -115,7 +128,7 @@ jobs:
   # publish.yml makes for its packages: what leaves is what was checked.
   publish:
     needs: build
-    if: ${{ inputs.publish }}
+    if: ${{ inputs.extension == 'visual-studio' && inputs.publish }}
     runs-on: windows-latest
     environment: marketplace
 
@@ -193,3 +206,106 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
+
+  # The VS Code extension's dry run: built the way build.yml's `vscode` job builds it (editors/vscode/build.sh,
+  # docs/vscode.md), from the requested commit, as the version Directory.Build.props names.
+  vscode-build:
+    if: ${{ inputs.extension == 'vscode' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      # The release's own commit, normally its tag, as for the Visual Studio extension.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+
+      # The Marketplace lists the version package.json carries, and a release's is Directory.Build.props'. It
+      # is written into this checkout only, never committed: a tag whose package.json fell behind (v0.4.0
+      # says 0.3.1) is still sent as its own version. build.yml fails a package.json that differs on main.
+      - name: Stamp the version
+        shell: bash
+        working-directory: editors/vscode
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ../../Directory.Build.props)
+          test -n "$version" || { echo "no <Version> in Directory.Build.props"; exit 1; }
+          npm version "$version" --no-git-tag-version --allow-same-version
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Package the extension
+        run: editors/vscode/build.sh
+
+      # Read from inside the file that is about to be sent, not from the sources, as for Visual Studio.
+      - name: The extension is the version
+        shell: bash
+        run: |
+          vsix=$(find artifacts -maxdepth 1 -name '*.vsix' | head -1)
+          test -n "$vsix" || { echo "no .vsix was produced"; exit 1; }
+          packed=$(unzip -p "$vsix" extension/package.json | node -e 'let s = ""; process.stdin.on("data", d => s += d).on("end", () => console.log(JSON.parse(s).version))')
+          if [ "$packed" != "$VERSION" ]; then
+            echo "::error::The .vsix says $packed and Directory.Build.props says $VERSION."
+            exit 1
+          fi
+          echo "$vsix is version $packed."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode-vsix
+          path: artifacts/*.vsix
+          if-no-files-found: error
+
+  # The VS Code extension's publish: the same gates as `publish` (asked for, the `marketplace` environment),
+  # and the file `vscode-build` checked, byte for byte.
+  vscode-publish:
+    needs: vscode-build
+    if: ${{ inputs.extension == 'vscode' && inputs.publish }}
+    runs-on: ubuntu-latest
+    environment: marketplace
+
+    permissions:
+      contents: read
+      id-token: write   # lets vsce ask GitHub for the OIDC token the Marketplace will verify
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-vsix
+          path: artifacts
+
+      # vsce as the commit this workflow runs from pins it in its package-lock.json, not the release tag's: a
+      # tag that is built may pin one without `--oidc` (4.1.0 is the first with it). Only the package's own
+      # files are needed, so its install scripts are not run.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow
+          sparse-checkout: editors/vscode
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Get the pinned vsce
+        working-directory: .workflow/editors/vscode
+        run: npm ci --ignore-scripts
+
+      # `--oidc` asks GitHub for the OIDC token with the audience marketplace.visualstudio.com and posts it to
+      # the Marketplace's _apis/gallery/token for a session token of the package's publisher -- the exchange
+      # the Visual Studio step above makes -- and publishes with that token. No personal access token
+      # exists anywhere.
+      - name: Publish to the Visual Studio Marketplace
+        shell: bash
+        run: |
+          vsix=$(find "$GITHUB_WORKSPACE/artifacts" -maxdepth 1 -name '*.vsix' | head -1)
+          test -n "$vsix" || { echo "no .vsix was downloaded"; exit 1; }
+          cd .workflow/editors/vscode
+          npx --no-install vsce publish --oidc --packagePath "$vsix"

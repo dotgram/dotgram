@@ -490,6 +490,19 @@ jobs:
           cache: npm
           cache-dependency-path: editors/vscode/package-lock.json
 
+      # publish-vsix.yml stamps the extension with Directory.Build.props' version when it is sent; the
+      # version package.json declares must be that one too, or a local build and the CI artifact carry
+      # another number than the Marketplace.
+      - name: The extension declares the repository's version
+        shell: bash
+        run: |
+          expected=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          declared=$(node -p 'require("./editors/vscode/package.json").version')
+          if [ "$declared" != "$expected" ]; then
+            echo "::error file=editors/vscode/package.json::package.json says $declared and Directory.Build.props says $expected (cd editors/vscode && npm version $expected --no-git-tag-version)."
+            exit 1
+          fi
+
       - name: Package the extension
         run: editors/vscode/build.sh
 
