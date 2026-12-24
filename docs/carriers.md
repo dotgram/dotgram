@@ -45,7 +45,10 @@ neither gate holds anything back of: what lifting the refusal would move without
 A carrier is settled per machine, and a grammar has one machine per publication group and input
 form, so the grammar's row is a **summary** and shows the worst of its machines. What a machine
 answers is in the table below it, and that is the row to read before expecting anything of a
-change: a deferred grammar may have a machine that is not.
+change: a deferred grammar may have a machine that is not. A machine on the engine under the
+immediate carrier whose constructions share `context` with a hook is `deferred` here, yet the engine
+builds those constructions as they are read, as methods would, and only the rest once the parse
+is accepted (`GRAM5024`, `GRAM5007`).
 
 | Grammar (summary) | Machines | Deferred | Carrier | Gate | Reasons | Told | Building | Replayed | Direct | Read again | Refused | Alone | Points |
 | --- | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -986,7 +986,10 @@ then builds it once where the grammar as written would have built it twice. A co
 does not mind. One that
 counts, logs or throws does: an exception it throws there escapes the publication (§7.5) —
 unless the grammar says `ConstructionsMayThrow = true`, which holds what a construction throws
-and throws it only where the deferred carrier would have. In a
+and throws it only where the deferred carrier would have. Where two constructions of an accepted
+parse throw, which one escapes is not promised: methods throw the first they run and run no
+other, while the deferred carrier, and the engine for all but the constructions it builds where
+they are read, throws the first its walk after acceptance reaches. In a
 grammar with a `context`, constructions run interleaved with the hooks that share it (§7.7).
 The generator says where this can matter: `GRAM5016`, a warning, where constructions share
 `context` with a guard, a selector or a recognizer, or where a refused input can rebuild a list
@@ -3545,9 +3548,10 @@ A reader holds what it has read until the constructions (§3.7) run, and the car
 - **`Auto`** — the default: `Immediate` wherever that carrier can carry a machine, `Deferred`
   for a machine it refuses (told as information, `GRAM5024`; the carriers report says which).
   Where `Deferred` would hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
-  warning, where it would be safer — constructions share `context` with a guard, a `switch`
-  selector or a recognizer, so what is accepted and what is built can differ, or a refused
-  input can rebuild a list on every turn given back, in memory quadratic in its length; and
+  warning, where the carrier changes what the grammar answers or what a refusal costs — constructions share
+  `context` with a guard, a `switch` selector or a recognizer, so what is accepted and what is built differ
+  with the carrier, or a refused input can rebuild a list on every turn given back, in memory quadratic in
+  its length, which `Deferred` is the safer for; and
   `GRAM5012`, information, where a construction can run for text the parser then reads another
   way or a second time. Naming either carrier silences both, and every reason found later.
 - **`Deferred`** — what was read is recorded, and built into values once the parse is
@@ -3576,6 +3580,22 @@ A machine the immediate carrier cannot carry is compiled deferred, the rest of t
 keeping the carrier. Where `Carrier = Immediate` was named, `GRAM5007` says which publications
 moved and why — among the reasons, that no part of the grammar is read by methods, since a
 carrier is what a reader holds; left to the generator, the fallback is silent.
+
+One order is kept wherever the immediate carrier was asked for or left to choose. A construction
+that names `context` runs where it is read even on the engine (a `find`, a `yield` over a string,
+a recovery the methods do not read, a window), so a `when`, a `switch` selector or a recognizer
+after it sees what it did, as it would by methods: FIX's length field and the data field it
+measures are read alike by every machine. The engine builds there only what the methods would —
+nothing inside a lookahead or under a call nobody captures — and where `ConstructionsMayThrow` is
+set it holds what such a construction throws as the methods do: run once, thrown once the parse is
+accepted, and given back with a reading the parse gives up. A machine whose methods the immediate
+carrier refuses and whose constructions and hooks share the context is read by the engine for that
+reason (`GRAM5024`, `GRAM5007`), rather than by methods on the tape, where the hook would read the
+context before the construction ahead of it had run; the engine reads several times more slowly
+than methods. Only `Carrier = Deferred` named holds such a construction back until the parse is
+accepted, as it holds every other. The order is kept for what goes through `context` only: a
+construction that records into a field of the host, read by a recognizer of the host, is ordered
+by nothing the generator can see, and on the engine it runs once the parse is accepted.
 
 #### `LocationType`
 

@@ -36,7 +36,7 @@ Hosts.cs(5,2): warning GRAM4018: Nothing reaches 'Unused': no publication names 
   it.
 - **A warning** means the parser is generated and does what the grammar says, but the grammar
   probably does not say what was meant, or will cost more than it reads like: a rule nothing reaches,
-  a repetition that can read one text in two ways, a carrier that would be safer as the other.
+  a repetition that can read one text in two ways, a carrier that changes what the grammar answers.
 - **Information** is what the generator decided where it had a choice — a reader overload it could
   not give, a carrier it picked. A build does not show it; the Error List does, under Messages.
 
@@ -132,7 +132,8 @@ and either before a project-wide `NoWarn` — and say why next to it. A number s
 Two families are worth reading rather than silencing:
 
 - **`GRAM5016`** — a grammar left to choose its carrier runs its constructions as it reads, and the
-  deferred carrier would be safer. Naming a carrier, `Carrier = GramCarrier.Deferred` or `Immediate`,
+  carrier changes what it answers, or the deferred carrier would be safer for what a refused input
+  costs. Naming a carrier, `Carrier = GramCarrier.Deferred` or `Immediate`,
   answers it and silences it.
 - **`GRAM4052`** — a repetition can read one run of text in two ways, so a refused input is read again
   for every way of cutting it. Fixing the grammar removes a cost that grows exponentially with the
@@ -301,7 +302,7 @@ reference, and a test fails where the two differ.
 | [`GRAM5012`](../../diagnostics.md#gram5012) | Info | A grammar left to the generator is carried as `Immediate`, and `Deferred` would hold some of its constructions back. |
 | [`GRAM5014`](../../diagnostics.md#gram5014) | Info | A buffered form is read by the engine where its string form is read by methods. |
 | [`GRAM5013`](../../diagnostics.md#gram5013) | Info | Whether a refused input is read again over a context put back as it was. |
-| [`GRAM5016`](../../diagnostics.md#gram5016) | Warning | A grammar left to the generator is carried as `Immediate`, and `Deferred` would be safer. |
+| [`GRAM5016`](../../diagnostics.md#gram5016) | Warning | A grammar left to the generator is carried as `Immediate`, and the carrier changes what it answers or what a refused input costs. |
 | [`GRAM5017`](../../diagnostics.md#gram5017) | Info | A construction of a publication read from a reader or lines changes the context. |
 | [`GRAM5018`](../../diagnostics.md#gram5018) | Error | A name would be written twice into the generated class. |
 | [`GRAM5019`](../../diagnostics.md#gram5019) | Warning | A guard that names `context` is read again where a terminal's value is built. |

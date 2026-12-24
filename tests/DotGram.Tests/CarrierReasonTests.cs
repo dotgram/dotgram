@@ -4,6 +4,7 @@ using System.Linq;
 
 using DotGram.Generation;
 using DotGram.Grammar;
+using DotGram.Grammar.Plan;
 using DotGram.Language;
 
 using Microsoft.CodeAnalysis;
@@ -14,8 +15,9 @@ namespace DotGram.Tests;
 
 /// <summary>
 /// What a grammar left to choose is told about the carrier it gets: the immediate one wherever
-/// that carrier does not refuse a machine, with a warning (GRAM5016) where the tape would be
-/// safer and information (GRAM5012) where the tape would only hold constructions back.
+/// that carrier does not refuse a machine, with a warning (GRAM5016) where the carrier changes
+/// what the grammar answers or what a refusal costs, and information (GRAM5012) where the tape
+/// would only hold constructions back.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -194,6 +196,84 @@ public sealed class CarrierReasonTests
 			Told(grammar, trace: true).Select(static one => one.Id + one.Message));
 	}
 
+	/// <summary>
+	/// What the warning says of constructions and hooks sharing the context: what each carrier does, and
+	/// neither called the safer, since each reads its own way; "safer" and "keep it deferred" are said of
+	/// what a refused input costs only.
+	/// </summary>
+	[Fact]
+	public void The_warning_names_what_each_carrier_does_with_a_shared_context()
+	{
+		const string shared =
+			"""
+			context : @object
+			Tag : @int = t: ['0'..'9']+ => @(context.GetHashCode() + t.Length)
+			Start : @string = n: Tag & '=' & when @(context != null) & 'a' => @("a") | n: Tag & '=' & 'b' => @("b")
+			parse Start
+			""";
+
+		var said = Assert.Single(Told(shared), static one => one.Id == GramCompiler.CarrierCaution);
+
+		Assert.Equal(
+			"This grammar is carried as Immediate, and the carrier changes what it answers and what a refused input costs: " +
+			"what this grammar accepts, and the values it builds, depend on the order in which the constructions of Tag and " +
+			"its `when`/`switch`/recognizers that use `context` run, which share it: carried immediately, a construction runs " +
+			"as it is read, also for a reading the parse then gives up, and a hook after it sees what it wrote; carried " +
+			"deferred, every construction runs once the parse is accepted, and no hook sees what any of them wrote; a refused " +
+			"input can allocate memory quadratic in its length: what Start read is built again each time a way back is taken, " +
+			"a list once a turn given back (the grammar has a context); for untrusted input keep it deferred. Set " +
+			"Carrier = GramCarrier.Deferred to hold constructions until a parse is accepted, or Carrier = GramCarrier.Immediate " +
+			"once you have checked; a carrier named explicitly silences this, and every reason found later.",
+			said.Message);
+
+		var rebuilt = Assert.Single(Told("context : @object\n" + Listed), static one => one.Id == GramCompiler.CarrierCaution);
+
+		Assert.StartsWith("This grammar is carried as Immediate, and the carrier changes what a refused input costs: ", rebuilt.Message, StringComparison.Ordinal);
+		Assert.Contains("for untrusted input keep it deferred", rebuilt.Message, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// A machine on the engine whose constructions are built in order, but which left the methods for a reason of its
+	/// own, is told that reason, as any other is: a recovery once for the grammar, not a rule the generator wrote for a
+	/// yield beside it, and with the methods not asked for, that the option keeps it off them.
+	/// </summary>
+	[Fact]
+	public void An_ordered_machine_off_the_methods_for_its_own_reason_is_told_that_reason()
+	{
+		const string grammar =
+			"""
+			context : @object
+			Sep = ';'
+			Tag : @int = t: ['0'..'9']+ => @(context.GetHashCode() + t.Length)
+			Field : @string = n: Tag & '=' & when @(context != null) & ['a'..'z']+ & Sep => @("f")
+			Fields : @string[] = Field* recover Sep
+			parse Fields as ParseFields
+			parse Fields as ReadFields yield : @string
+			""";
+
+		var refused = Assert.Single(Told(grammar, CarrierKind.Immediate), static one => one.Id == GramCompiler.CarrierRefused);
+
+		Assert.DoesNotContain("_YieldStep", refused.Message, StringComparison.Ordinal);
+
+		const string order =
+			"The engine builds the constructions that use `context` ahead of a hook that reads it as they are read, as the " +
+			"methods would, and the rest after the parse is accepted.";
+
+		Assert.Equal($"This grammar is read by the engine rather than by methods: it recovers. {order}", refused.Message);
+
+		const string single =
+			"""
+			context : @object
+			Tag : @int = t: ['0'..'9']+ => @(context.GetHashCode() + t.Length)
+			Start : @string = n: Tag & '=' & when @(context != null) & 'a' => @("a") | n: Tag & '=' & 'b' => @("b")
+			parse Start
+			""";
+
+		var off = Assert.Single(Told(single, CarrierKind.Immediate, direct: false), static one => one.Id == GramCompiler.CarrierRefused);
+
+		Assert.Equal($"This grammar is read by the engine rather than by methods: methods are not asked for (Direct = false). {order}", off.Message);
+	}
+
 	/// <summary>The plain list defers, buffered input included, and is told only what the tape would hold back.</summary>
 	[Fact]
 	public void A_plain_list_defers_and_is_not_warned_of()
@@ -244,13 +324,13 @@ public sealed class CarrierReasonTests
 	}
 
 	/// <summary>
-	/// A machine the immediate carrier refuses, whose constructions and guard share the context and
-	/// whose reading may not stand: under the default it is on the tape, which is information and no
-	/// more — the reasons are for what the immediate carrier carries — and named, it is a warning naming
-	/// what it refused.
+	/// A machine whose methods the immediate carrier refuses, whose constructions and guard share the
+	/// context: on the tape the guard would read the context before the constructions ahead of it had
+	/// run, so it is read by the engine, which runs them where they are read. Under the default that is
+	/// information naming why; named, a warning; the tape named keeps the methods.
 	/// </summary>
 	[Fact]
-	public void A_refused_machine_sharing_the_context_falls_back_with_information_only()
+	public void A_refused_machine_sharing_the_context_is_read_by_the_engine()
 	{
 		const string grammar =
 			"""
@@ -265,19 +345,31 @@ public sealed class CarrierReasonTests
 			Told(grammar),
 			static one => one.Id is GramCompiler.CarrierCaution or GramCompiler.CarrierChosen or GramCompiler.CarrierRefused);
 
+		const string cause =
+			"'S' cannot be read by methods because the immediate carrier refuses it ('S' gathers two members onto one stack " +
+			"(string)), and the tape that would carry it instead builds every construction after the parse is accepted, so a " +
+			"hook that reads `context` would not see what the constructions ahead of it wrote";
+		const string order =
+			"The engine builds the constructions that use `context` ahead of a hook that reads it as they are read, as the " +
+			"methods would, and the rest after the parse is accepted.";
+
 		var fallback = Assert.Single(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
 
 		Assert.Equal(GramSeverity.Info, fallback.Severity);
-		Assert.Contains("ParseS [whole] is carried deferred instead of Immediate, the default", fallback.Message, StringComparison.Ordinal);
-		Assert.Contains("To get Immediate, change 'S'", fallback.Message, StringComparison.Ordinal);
-		Assert.Contains("'S' gathers two members onto one stack", fallback.Message, StringComparison.Ordinal);
+		Assert.Equal(
+			$"ParseS [whole] is read by the engine rather than by methods, the default being Immediate: {cause}. {order} The " +
+			"engine reads several times more slowly than methods. To get methods, change 'S'; writing Carrier = " +
+			"GramCarrier.Deferred silences this, and builds every construction after the parse is accepted, so that a hook no " +
+			"longer sees what a construction ahead of it wrote.",
+			fallback.Message);
 
 		var refused = Assert.Single(Told(grammar, CarrierKind.Immediate), static one => one.Id == GramCompiler.CarrierRefused);
 
 		Assert.Equal(GramSeverity.Warning, refused.Severity);
-		Assert.Contains("ParseS [whole] is carried deferred rather than as Immediate", refused.Message, StringComparison.Ordinal);
-		Assert.Contains("'S' gathers two members onto one stack", refused.Message, StringComparison.Ordinal);
-		Assert.Equal(Source(grammar, CarrierKind.Deferred), Source(grammar, CarrierKind.Auto));
+		Assert.Equal($"This grammar is read by the engine rather than by methods: {cause}. {order}", refused.Message);
+
+		Assert.All(Compiled(grammar, CarrierKind.Auto).Plan!.Machines, static one => Assert.Equal(ReadingStrategy.Jump, one.Strategy));
+		Assert.Contains(Compiled(grammar, CarrierKind.Deferred).Plan!.Machines, static one => one.Strategy == ReadingStrategy.Reader);
 	}
 
 	/// <summary>

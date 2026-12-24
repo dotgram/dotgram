@@ -39,6 +39,7 @@ sealed partial class Machine
 	{
 		Refusal            = null;
 		RefusedForRecovery = false;
+		RefusedForOrder    = false;
 
 		if (publications.Count == 0)
 			return Refused(null, "there is nothing published");
@@ -58,8 +59,23 @@ sealed partial class Machine
 		// factory that asks for the input would have to be handed it there: not yet.
 		DirectGuardNeeds(DirectRules(publications));
 
-		return !_directBuilds || !UsesInput ||
-			Refused(null, "a guard is handed a value whose factory asks for the input");
+		if (_directBuilds && UsesInput)
+			return Refused(null, "a guard is handed a value whose factory asks for the input");
+
+		// Methods the immediate carrier refuses are carried on the tape, which builds every construction
+		// once the reading is accepted: a hook would read the context before a construction ahead of it
+		// had run. The engine builds such a construction where it is read (ContextBuilders). Said at the
+		// first rule the carrier refuses, and why, which is what the author can change.
+		if (!OrdersContext || new ImmediateCarrier(this).Refusals() is not [var (refused, _), ..] refusals)
+			return true;
+
+		RefusedForOrder = true;
+
+		return Refused(
+			refused,
+			$"the immediate carrier refuses it ({string.Join("; ", refusals.Select(static one => one.Why))}), and the tape " +
+			"that would carry it instead builds every construction after the parse is accepted, so a hook that reads " +
+			"`context` would not see what the constructions ahead of it wrote");
 	}
 
 	/// <summary>
@@ -76,6 +92,12 @@ sealed partial class Machine
 
 	/// <summary>Whether <see cref="Refusal"/> is a repetition marked <c>recover</c> the methods do not read yet.</summary>
 	public bool RefusedForRecovery { get; private set; }
+
+	/// <summary>
+	/// Whether <see cref="Refusal"/> is the order of constructions and hooks sharing the context, where the
+	/// immediate carrier refuses the methods and the tape would carry them (<see cref="ContextBuilders"/>).
+	/// </summary>
+	public bool RefusedForOrder { get; private set; }
 
 	bool Refused(RuleSymbol? rule, string why)
 	{

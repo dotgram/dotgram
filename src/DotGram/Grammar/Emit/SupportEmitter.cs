@@ -157,9 +157,10 @@ static class SupportEmitter
 				/// </summary>
 				/// <remarks>
 				/// <c>GramCarrier.Auto</c> unless set, which is <c>Immediate</c> wherever that
-				/// carrier can carry the grammar; where <c>Deferred</c> would be safer the build says so
-				/// (GRAM5016, GRAM5012). What each carrier gives up is written on it. A part of the
-				/// grammar the carrier cannot carry is compiled deferred.
+				/// carrier can carry the grammar; where the carrier changes what the grammar answers, or
+				/// <c>Deferred</c> would hold constructions back, the build says so (GRAM5016, GRAM5012).
+				/// What each carrier gives up is written on it. A part of the grammar the carrier cannot
+				/// carry is compiled deferred.
 				/// </remarks>
 				public GramCarrier Carrier { get; set; }
 
