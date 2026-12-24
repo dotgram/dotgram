@@ -4,7 +4,10 @@
 //
 // The input is a JavaScript string, read as its UTF-16 code units: the unit the grammar's elements
 // are tested on in every target (docs/syntax.md, character classes), so a position here is the
-// same number the C# parser gives for the same text.
+// same number the C# parser gives for the same text. A publication's UTF-8 form takes bytes, reads
+// the string they hold (readUtf8), and answers in bytes, as the C target, which reads UTF-8 in place,
+// answers over the same bytes: a place between the two units of a character of four bytes is where
+// its bytes begin.
 //
 // Plain JavaScript, an ES module, no dependency and no top-level await: it loads in a browser from
 // a <script type="module">, and in node by import or by require. runtime.d.ts says the types of what
@@ -22,12 +25,20 @@ const OWN_WORDS = "\u0000";
 const CUT       = "\u0001";
 const GUARD     = "\u0002";
 
+// A match at another place, with the same sets: how the UTF-8 form gives an answer in bytes. Set by Match.
+let moved;
+
 /**
  * What a publication answers with: the value, or why there is none. The value where `isSuccess`;
  * otherwise where the input stopped fitting and, built where it is asked for, why.
  */
 export class Match
 {
+	static
+	{
+		moved = (match, position, length) => new Match(match.outcome, match.value, position, length, match.#sets, match.#otherwise);
+	}
+
 	// The sets recorded where the reading stopped, each an array of items, in the order they were said.
 	#sets;
 
@@ -132,6 +143,142 @@ export function textOf(input)
 
 	return input;
 }
+
+/**
+ * A UTF-8 form of a publication: the string the bytes hold read by `read`, a publication's string
+ * form, and its answer given in bytes. `options.illFormed` is "refuse" (where it is not given) or
+ * "replace": each ill-formed part one U+FFFD, as TextDecoder replaces it. Refusing, bytes that are not
+ * UTF-8 are answered "Input is not UTF-8." at the first that is not, unless the grammar refuses in
+ * front of it, as the C target answers reading them in place: there the reading never came to it.
+ * A byte order mark is text like any other, as in the C target. Anything but a Uint8Array is a
+ * TypeError, an option that is neither a RangeError, before any reading.
+ */
+export function readUtf8(bytes, options, read)
+{
+	if (!(bytes instanceof Uint8Array))
+		throw new TypeError("The input is not a Uint8Array.");
+
+	const illFormed = options?.illFormed ?? "refuse";
+
+	if (illFormed !== "refuse" && illFormed !== "replace")
+		throw new RangeError("illFormed is \"refuse\" or \"replace\".");
+
+	let text = null;
+
+	if (illFormed === "refuse")
+	{
+		try
+		{
+			text = STRICT.decode(bytes);
+		}
+		catch
+		{
+			// Not UTF-8: the text replaced is read, for where the grammar refuses.
+		}
+	}
+
+	if (text !== null)
+		return inBytes(read(text), bytes);
+
+	const replaced = inBytes(read(REPLACING.decode(bytes)), bytes);
+
+	if (illFormed === "replace")
+		return replaced;
+
+	// TextDecoder does not say where: the first byte that begins no well-formed character.
+	let stops = 0;
+
+	while (stops < bytes.length && width(bytes, stops) > 0)
+		stops += width(bytes, stops);
+
+	return !replaced.isSuccess && replaced.position < stops ? replaced : Match.refused("NoMatch", stops, null, "Input is not UTF-8.");
+}
+
+const STRICT    = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const REPLACING = new TextDecoder("utf-8", { ignoreBOM: true });
+
+// A match over the text the bytes hold, replaced where they are ill-formed, given in bytes: its position and
+// length, each a place in the text, as the place in the bytes the unit there came from. A place between the two
+// units of a character of four bytes is where its bytes begin, as no byte stands there.
+function inBytes(match, bytes)
+{
+	const position = byteOffset(bytes, match.position);
+	const end      = match.length === 0 ? position : byteOffset(bytes, match.position + match.length);
+
+	return moved(match, position, end - position);
+}
+
+// The byte the unit at `units` came from, read as utf8TextOf reads: a character of four bytes is two
+// units, an ill-formed part one (its U+FFFD). Linear, once an answer: the reading itself has none of it.
+function byteOffset(bytes, units)
+{
+	let at   = 0;
+	let read = 0;
+
+	while (read < units && at < bytes.length)
+	{
+		const taken = width(bytes, at);
+
+		if (taken === 0)
+		{
+			at += illFormedPart(bytes, at);
+			read++;
+			continue;
+		}
+
+		if (taken === 4 && read + 1 === units)
+			return at;
+
+		read += taken === 4 ? 2 : 1;
+		at   += taken;
+	}
+
+	return at;
+}
+
+// How many bytes the well-formed character at `at` takes (RFC 3629: no overlong form, no surrogate,
+// nothing past U+10FFFF), or 0 where none begins there.
+function width(bytes, at)
+{
+	const lead = bytes[at];
+
+	if (lead < 0x80)
+		return 1;
+
+	const [need, low, high] = LONGER[lead] ?? [0, 0, 0];
+
+	if (need === 0 || at + need > bytes.length || bytes[at + 1] < low || bytes[at + 1] > high)
+		return 0;
+
+	for (let more = 2; more < need; more++)
+		if ((bytes[at + more] & 0xC0) !== 0x80)
+			return 0;
+
+	return need;
+}
+
+// How many bytes one U+FFFD stands for at `at`, where width says 0: the lead byte and what goes on
+// after it as a well-formed character would, short of a whole one (the maximal subpart of Unicode's
+// chapter 3, as TextDecoder takes it).
+function illFormedPart(bytes, at)
+{
+	const [need, low, high] = LONGER[bytes[at]] ?? [1, 0, 0];
+	let part = 1;
+
+	while (part < need && at + part < bytes.length && bytes[at + part] >= (part === 1 ? low : 0x80) && bytes[at + part] <= (part === 1 ? high : 0xBF))
+		part++;
+
+	return part;
+}
+
+// Of a lead byte of a longer character: how many bytes, and the range its second byte is narrowed to.
+const LONGER = [];
+
+for (let lead = 0xC2; lead <= 0xF4; lead++)
+	LONGER[lead] =
+		lead < 0xE0 ? [2, 0x80, 0xBF] :
+		lead < 0xF0 ? [3, lead === 0xE0 ? 0xA0 : 0x80, lead === 0xED ? 0x9F : 0xBF] :
+		[4, lead === 0xF0 ? 0x90 : 0x80, lead === 0xF4 ? 0x8F : 0xBF];
 
 /**
  * A refusal as the reading recorded it, made a match: where it stopped, whether it ran out of input

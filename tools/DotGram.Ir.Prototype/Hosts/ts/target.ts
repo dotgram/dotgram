@@ -4,18 +4,19 @@
 // is written by hand as the printer will write it; TargetRuntimeTests holds what it says to the C#
 // parser's Match and FormatException.
 //
-//   node <strip types> target.ts <parser.ts> <host.ts> <entry> <rule> <batch>
+//   node <strip types> target.ts <parser.ts> <host.ts> <entry> <rule> <batch> [utf8]
 //
 // Of each input: O the outcome, P the position, N the length, then V the value as the host writes
 // it, or E the error, S the sets said by number (the mark of a cut list as -3), and X the thrown
-// message - each text as its UTF-16 code units in hex.
+// message - each text as its UTF-16 code units in hex. With utf8 the batch holds bytes, each input
+// read through the UTF-8 form twice, refusing and then replacing, an answer each, in bytes.
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { Runtime } from "./runtime.ts";
 
-const [parserPath, hostPath, entry, rule, batchPath] = process.argv.slice(2);
+const [parserPath, hostPath, entry, rule, batchPath, form] = process.argv.slice(2);
 
 const parser = await import(pathToFileURL(parserPath).href);
 const hosts  = await import(pathToFileURL(hostPath).href);
@@ -55,6 +56,17 @@ function tryParse(input: unknown): any
 	return target.refusal(P.refusedAt, starved, said, parser.items, rule);
 }
 
+// The UTF-8 form, as the printer will write it: the string form over the text the bytes hold, the answer in bytes.
+function tryParseUtf8(bytes: unknown, options?: { illFormed?: "refuse" | "replace" }): any
+{
+	const match = target.readUtf8(bytes, options, tryParse);
+
+	if (match.error === "Input is not UTF-8.")
+		lastSaid = [];
+
+	return match;
+}
+
 function hex(text: string): string
 {
 	let units = "";
@@ -72,21 +84,8 @@ const { render } = hosts.createHost();
 
 let at = 4;
 
-for (let i = 0; i < count; i++)
+function answered(match: any): void
 {
-	const length = batch.readInt32LE(at);
-
-	at += 4;
-
-	let text = "";
-
-	for (let j = 0; j < length; j++)
-		text += String.fromCharCode(batch.readUInt16LE(at + j * 2));
-
-	at += length * 2;
-
-	const match = tryParse(text);
-
 	out.push("O " + match.outcome, "P " + match.position, "N " + match.length);
 
 	if (match.isSuccess)
@@ -109,15 +108,45 @@ for (let i = 0; i < count; i++)
 	out.push(".");
 }
 
-// The door: anything but a string is a TypeError, before any reading.
-try
+for (let i = 0; i < count; i++)
 {
-	tryParse(null);
-	out.push("D none");
+	const length = batch.readInt32LE(at);
+
+	at += 4;
+
+	if (form === "utf8")
+	{
+		const bytes = new Uint8Array(batch.subarray(at, at + length));
+
+		at += length;
+		answered(tryParseUtf8(bytes));
+		answered(tryParseUtf8(bytes, { illFormed: "replace" }));
+		continue;
+	}
+
+	let text = "";
+
+	for (let j = 0; j < length; j++)
+		text += String.fromCharCode(batch.readUInt16LE(at + j * 2));
+
+	at += length * 2;
+
+	answered(tryParse(text));
 }
-catch (thrown)
+
+// The door: anything but a string is a TypeError, before any reading; of the UTF-8 form, anything but a
+// Uint8Array, and an option it does not know, a RangeError.
+for (const [door, wanted] of [[() => tryParse(null), TypeError], [() => tryParseUtf8("text"), TypeError], [() => tryParseUtf8(new Uint8Array(0), { illFormed: "keep" } as any), RangeError]] as const)
 {
-	out.push("D " + (thrown instanceof TypeError ? "TypeError" : "wrong"));
+	try
+	{
+		door();
+		out.push("D none");
+	}
+	catch (thrown)
+	{
+		out.push("D " + (thrown instanceof wanted ? wanted.name : "wrong"));
+	}
 }
 
 process.stdout.write(out.join("\n") + "\n");

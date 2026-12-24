@@ -1091,6 +1091,83 @@ public sealed class TargetRuntimeTests
 	}
 
 	/// <summary>
+	/// JavaScript's UTF-8 form against the C target's, which the tests above hold to the C# parser: over the corpus in
+	/// UTF-8, a string cut by a byte that begins nothing, the suite's 25 files that are not UTF-8, the corpus mutated into
+	/// ill-formed UTF-8 and random bytes (each from a fixed seed), refusing and replacing, the same outcome, position and
+	/// length in bytes, words and thrown message; a value the shipped parser's over the text the bytes hold. Its door
+	/// takes nothing but a Uint8Array, and no option it does not know. A failure names its seed.
+	/// </summary>
+	[Fact]
+	public void TheJavaScriptUtf8FormAnswersAsTheCTarget()
+	{
+		const int MutatedSeed = 8259;
+		const int RandomSeed  = 3629;
+
+		byte[] cut = [(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']'];
+
+		var texts = new List<(string Name, byte[] Bytes)>();
+
+		texts.AddRange(Corpus().Select(static one => (one.Name, Strict.GetBytes(one.Text))));
+		texts.Add(("cut", cut));
+		texts.AddRange(InvalidUtf8().Select(static one => (one.Name, one.Bytes)));
+		texts.AddRange(MutatedJson(MutatedSeed).Select(static (bytes, i) => ($"seed {MutatedSeed}, mutated {i}", bytes)));
+		texts.AddRange(RandomTexts(RandomSeed, 3000).Select(static (bytes, i) => ($"seed {RandomSeed}, random {i}", bytes)));
+
+		var inC = InC("TargetJsUtf8", Json, "ParseJson", Rule, [.. texts.Select(static one => new Input(Forms.Utf8 | Forms.Utf8Replace, one.Bytes, null))], recording: false);
+
+		var (node, environment) = Slices.Node;
+		var directory = Slices.Workspace("TargetJsUtf8", "ts");
+		List<(Answer Answer, int[]? Said)> inJavaScript;
+
+		try
+		{
+			File.Copy(Path.Combine(AppContext.BaseDirectory, "Targets", "JavaScript", "runtime.js"), Path.Combine(directory, "dotgram-runtime.js"));
+			File.WriteAllText(Path.Combine(directory, "parser.ts"), SlicePrinter.Print(Json, SliceLanguage.TypeScript, SliceFrames.Recursive));
+
+			using (var writer = new BinaryWriter(File.Create(Path.Combine(directory, "batch.bin"))))
+			{
+				writer.Write(texts.Count);
+
+				foreach (var (_, bytes) in texts)
+				{
+					writer.Write(bytes.Length);
+					writer.Write(bytes);
+				}
+			}
+
+			var (exit, output, error) = Slices.Run("node", [.. node, "target.ts", "parser.ts", "json.ts", "ParseJson", Rule, "batch.bin", "utf8"], directory, environment);
+
+			Assert.True(exit == 0, "node: " + error);
+			Assert.Equal(["D TypeError", "D TypeError", "D RangeError"], output.Split('\n').Where(static line => line.StartsWith("D ", StringComparison.Ordinal)));
+
+			inJavaScript = JavaScriptAnswers(output);
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+
+		Assert.Equal(texts.Count * 2, inJavaScript.Count);
+
+		var wrong = new List<string>();
+
+		for (var i = 0; i < texts.Count; i++)
+		{
+			foreach (var (mark, js) in new[] { ("", inJavaScript[2 * i].Answer), ("R", inJavaScript[2 * i + 1].Answer) })
+			{
+				var c = inC[i][mark].Answer;
+
+				if (js with { Value = null } != c with { Value = null })
+					wrong.Add($"{texts[i].Name} ({(mark == "" ? "refusing" : "replacing")}): JavaScript {js}, C {c}");
+				else if (js.Outcome == "Success" && js.Value != Reference(Replacing.GetString(texts[i].Bytes)).Value)
+					wrong.Add($"{texts[i].Name} ({(mark == "" ? "refusing" : "replacing")}): JavaScript built {js.Value}, the shipped parser {Reference(Replacing.GetString(texts[i].Bytes)).Value}");
+			}
+		}
+
+		Assert.True(wrong.Count == 0, $"{wrong.Count} differ:\n" + string.Join("\n", wrong.Take(20)));
+	}
+
+	/// <summary>
 	/// The Unicode grammar's texts with a character of four bytes put in at every place, read as the C# parser reads them:
 	/// classes, literals that ignore case, a count and a reference, each met with a pair of halves.
 	/// </summary>

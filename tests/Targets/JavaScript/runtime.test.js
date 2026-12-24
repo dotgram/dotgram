@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { CUT_SET, Match, ParseError, refusal, refusalWords, textOf, valueOrThrow } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
+import { CUT_SET, Match, ParseError, readUtf8, refusal, refusalWords, textOf, valueOrThrow } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
 
 import { consume } from "./consumer.js";
 
@@ -140,6 +140,99 @@ test("the door takes a string and nothing else", () =>
 
 	for (const wrong of [null, undefined, 1, {}, ["["], new String("[")])
 		assert.throws(() => textOf(wrong), TypeError);
+});
+
+// A publication's string form for readUtf8 to call: it matches the whole text, or refuses at `at` units.
+function whole(text)
+{
+	return Match.success(text, 0, text.length);
+}
+
+function refusingAt(at)
+{
+	return () => refusal(at, false, [0], [["']'"]], "Json");
+}
+
+test("the UTF-8 door takes a Uint8Array and the options it knows, and nothing else", () =>
+{
+	assert.equal(readUtf8(new Uint8Array([0x5B, 0x31, 0x5D]), undefined, whole).value, "[1]");
+	assert.equal(readUtf8(new Uint8Array(0), { illFormed: "replace" }, whole).value, "");
+	assert.equal(readUtf8(Buffer.from("ж", "utf8"), {}, whole).value, "ж", "a Buffer is a Uint8Array");
+
+	for (const wrong of [null, undefined, "[1]", [0x5B], new ArrayBuffer(1), new Uint16Array(1)])
+		assert.throws(() => readUtf8(wrong, undefined, whole), TypeError);
+
+	for (const wrong of ["keep", "Refuse", 1, false])
+		assert.throws(() => readUtf8(new Uint8Array(0), { illFormed: wrong }, whole), RangeError);
+});
+
+// Bytes from their hex.
+function bytes(hex)
+{
+	return new Uint8Array(hex.match(/../g)?.map(one => parseInt(one, 16)) ?? []);
+}
+
+test("text that is not UTF-8 is refused at the first byte that begins no character, or replaced as TextDecoder does", () =>
+{
+	const cases =
+	[
+		["61C328", 1],          // a lead byte without its continuation
+		["6180", 1],            // a stray continuation byte
+		["C0AF", 0],            // an overlong form
+		["E08080", 0],
+		["F08FBFBF", 0],
+		["EDA080", 0],          // an encoded surrogate
+		["F4908080", 0],        // past U+10FFFF
+		["F5", 0], ["FF", 0],
+		["E282", 0],            // a text that ends inside a character
+		["F09F98", 0],
+		["61F09F9880E2", 5],    // after a character of four bytes
+	];
+
+	for (const [hex, at] of cases)
+	{
+		const input   = bytes(hex);
+		const refused = readUtf8(input, undefined, whole);
+
+		assert.equal(refused.toString(), "NoMatch at " + at + ": Input is not UTF-8.", hex);
+		assert.throws(() => valueOrThrow(refused), { message: "Input is not UTF-8 at " + at + "." });
+
+		const replaced = readUtf8(input, { illFormed: "replace" }, whole);
+
+		assert.equal(replaced.value, new TextDecoder().decode(input), hex);
+		assert.deepEqual([replaced.position, replaced.length], [0, input.length], hex);
+	}
+
+	// Where the grammar refuses in front of the first ill-formed byte, its refusal stands: the reading never came to it.
+	assert.equal(readUtf8(bytes("61626364C3"), undefined, refusingAt(2)).toString(), "NoMatch at 2: Expected ']'.");
+	assert.equal(readUtf8(bytes("61626364C3"), undefined, refusingAt(4)).toString(), "NoMatch at 4: Input is not UTF-8.");
+	assert.equal(readUtf8(bytes("61626364C3"), undefined, refusingAt(5)).toString(), "NoMatch at 4: Input is not UTF-8.");
+
+	// A byte order mark is text: kept, as the C target keeps it.
+	assert.equal(readUtf8(bytes("EFBBBF61"), undefined, whole).value, "\uFEFFa");
+	assert.equal(readUtf8(bytes("EFBBBF61"), { illFormed: "replace" }, whole).value, "\uFEFFa");
+});
+
+test("an answer is given in bytes, a place between halves where the character begins", () =>
+{
+	const input = new TextEncoder().encode("aж€😀b");   // bytes 0, 1, 3, 6, 10; units 0, 1, 2, 3 and 4, 5
+	const at    = unit => readUtf8(input, undefined, () => Match.success(null, unit, 0)).position;
+
+	assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(at), [0, 1, 3, 6, 6, 10, 11]);
+	assert.deepEqual([readUtf8(input, undefined, whole).length, readUtf8(input, undefined, () => Match.success(7, 1, 3)).length], [11, 5], "the whole, and from ж to between the halves of 😀");
+
+	// A refusal keeps its sets, said again over the new place.
+	const moved = readUtf8(input, undefined, refusingAt(5));
+
+	assert.equal(moved.toString(), "NoMatch at 10: Expected ']'.");
+	assert.ok(moved instanceof Match && Object.isFrozen(moved));
+
+	// Replaced, an ill-formed part is one unit, however many bytes it took.
+	const broken = bytes("61E282F09F98806162");   // a, a cut €, 😀, a, b
+	const place  = unit => readUtf8(broken, { illFormed: "replace" }, () => Match.success(null, unit, 0)).position;
+
+	assert.equal(readUtf8(broken, { illFormed: "replace" }, whole).value, "a\uFFFD😀ab");
+	assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(place), [0, 1, 3, 3, 7, 8, 9]);
 });
 
 test("a cut mark is one per said, and the table is not changed by a refusal", () =>

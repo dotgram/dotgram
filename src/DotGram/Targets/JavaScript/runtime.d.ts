@@ -4,6 +4,8 @@
 //
 //     export function parseJson(text: string): Json;              // throws ParseError
 //     export function tryParseJson(text: string): Match<Json>;
+//     export function parseJsonUtf8(bytes: Uint8Array, options?: Utf8Options): Json;
+//     export function tryParseJsonUtf8(bytes: Uint8Array, options?: Utf8Options): Match<Json>;
 //
 // runtime.js exports more, for the printed parsers that import it; that is not declared here and is
 // no contract with users.
@@ -11,7 +13,20 @@
 /** What kind of answer a publication gave: the value, input that did not fit, or input that ran out. */
 export type Outcome = "Success" | "NoMatch" | "Starved";
 
-/** A match with a value: what was recognized, where it began and how many UTF-16 code units it took. */
+/**
+ * How a publication's UTF-8 form takes bytes that are not UTF-8: refused (where it is not said), a refusal
+ * "Input is not UTF-8." at the first such byte; or replaced, each ill-formed part one U+FFFD, as TextDecoder
+ * replaces it. Its answers are in bytes; a byte order mark is read as text.
+ */
+export interface Utf8Options
+{
+	readonly illFormed?: "refuse" | "replace";
+}
+
+/**
+ * A match with a value: what was recognized, where it began and how many UTF-16 code units it took (bytes, from
+ * a UTF-8 form, where a place between the two units of a character of four bytes is where its bytes begin).
+ */
 export interface Success<T>
 {
 	readonly outcome: "Success";
@@ -23,7 +38,7 @@ export interface Success<T>
 	toString(): string;
 }
 
-/** A match without one: where the input stopped fitting, in UTF-16 code units, and why. */
+/** A match without one: where the input stopped fitting, in UTF-16 code units (bytes, from a UTF-8 form), and why. */
 export interface Refusal
 {
 	readonly outcome: "NoMatch" | "Starved";

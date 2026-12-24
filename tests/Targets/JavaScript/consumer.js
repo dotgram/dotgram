@@ -10,6 +10,7 @@ import { Match, ParseError } from "../../../src/DotGram/Targets/JavaScript/runti
 
 /** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Match<number[]>} Numbers */
 /** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Outcome} Outcome */
+/** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Utf8Options} Utf8Options */
 
 /**
  * @param {(condition: boolean, what: string) => void} ok
@@ -20,6 +21,11 @@ export function consume(ok, matches, parse)
 {
 	/** @type {Outcome[]} */
 	const outcomes = ["Success", "NoMatch", "Starved"];
+
+	/** @type {Utf8Options[]} */
+	const forms = [{}, { illFormed: "refuse" }, { illFormed: "replace" }];
+
+	ok(forms.every(form => form.illFormed === undefined || form.illFormed === "refuse" || form.illFormed === "replace"), "a UTF-8 form refuses or replaces");
 
 	for (const match of matches)
 	{
