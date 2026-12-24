@@ -25,6 +25,17 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   runtime binds a delegate by recursing in native code over the nesting of its signature's types, and
   `(x, (x, …))` nests a tuple as deep as the text. That is the only one of the runtime's own recursions
   over a type that the packages carry; see below for the ones they do not.
+- **A grammar can bound its nesting in levels.** `MaxDepth` on `[Gram]` asks the reader to count how
+  deep it nests — a bracket, a parenthesis, a prefix operator is a level; a repetition and left recursion
+  are none — and the call one level past the limit fails with `InsufficientExecutionStackException`
+  before it is made ([§6.5](syntax.md#maxdepth-how-deep-the-input-may-nest)). A grammar that does not write
+  it counts nothing and pays nothing. The expression language and the query language count;
+  `ExpressionParser.Limits.WithMaxDepth(n)` sets the expression language's limit, which it also holds
+  every type a text makes to: a rank of `int[][]…[]` and a step of a chain such as `.Select(x => new[] { x })`
+  are a level of the type, though the reading reads them in a loop. The query language holds its parse to
+  four levels of the grammar for each level of `QueryOptions.MaxSyntaxDepth`, so a text nested far past
+  that bound is refused before it is read whole. The readings by the engine (the buffered `TextReader`
+  and `Stream` forms of a recursive grammar) do not count.
 - **A `stream` publication can bound what it holds.** The buffered `TextReader` and `Stream` forms take
   `maxBufferedInputLength` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
   past it throws `IOException`, apart from a mismatch of the grammar
@@ -77,8 +88,9 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
 Plainly, as of this version:
 
 - **No default limit on anything.** `MaxBufferedInputLength` is `int.MaxValue` and `MaxExtraStacks`
-  is `int.MaxValue`, no limit, unless the grammar or the program says otherwise; the packages ship with no
-  limit set, apart from the expression language's limit on lambdas read again, above. A string input is in memory before the parse
+  is `int.MaxValue`, no limit, unless the grammar or the program says otherwise, and `MaxDepth` is counted only
+  where a grammar writes it; the packages ship with no limit set, apart from the expression language's limit on
+  lambdas read again, above, and the query language's bounds on a text, which it has by default. A string input is in memory before the parse
   begins, and a parse into memory builds the whole result.
 - **The `TextReader` overload of a plain `parse` has no bound on a record.** Its window doubles until
   the longest record fits, and there is no `maxBufferedInputLength` on it: a file of one line without a line end
@@ -94,23 +106,24 @@ Plainly, as of this version:
   stack the reading is on at the time, which may be one of those threads. The caller's execution context
   (every `AsyncLocal`) and cultures go with it; its thread-static state does not, and a lock the calling
   thread holds is not held there, so such code waiting for that lock waits for ever.
-- **A deeply nested type can end the process while the text is read.** The expression language lets
-  the runtime refuse what the runtime refuses — an operator or a conversion its types have not, `+` on
-  an array, `==` on two tuples — in the runtime's own words, and the runtime names the types in those
-  words by recursing over their nesting, in native code, several hundred bytes a level. A text that
-  builds a type a few hundred levels deep and is then refused there ends the process with a stack
-  overflow: `default(int[][]…[]) + 1` at 400 levels (an 800-character text) on a 256 KiB stack, at
+- **Without `MaxDepth`, a deeply nested type can end the process while the text is read.** The
+  expression language lets the runtime refuse what the runtime refuses — an operator or a conversion its
+  types have not, `+` on an array, `==` on two tuples — in the runtime's own words, and the runtime names
+  the types in those words by recursing over their nesting, in native code, several hundred bytes a level.
+  A text that builds a type a few hundred levels deep and is then refused there ends the process with a
+  stack overflow: `default(int[][]…[]) + 1` at 400 levels (an 800-character text) on a 256 KiB stack, at
   1,600 on 1 MiB. An array of a value tuple nested about ten thousand deep, `new[] { (x, (x, …)) }`, is
-  the same: making its type is the runtime's recursion, and at any depth it would refuse it in the end.
-  Until the packages bound or carry this, cap the length of an expression text a stranger sends, or
-  read it on a thread whose stack is a kilobyte for each character of the text.
-- **Compiling a deep result is the runtime's recursion.** The runtime recurses over a type's nesting outside
-  the packages' walks: compiling an expression tree — `ExpressionParser.Compile`, or `LambdaExpression.Compile`
-  on what `Parse` gave — or naming its type (`Type.FullName`, `ToString`) can overflow on a type nested a
-  few thousand deep anywhere in the tree (between two and four thousand on a 1 MiB stack), and running a compiled
-  lambda that builds a value type nested as deep — `(x, (x, …))` — takes stack that grows with the square
-  of the nesting: a thousand levels is past a megabyte. Do it on a thread with a larger stack, or cap the
-  text's length.
+  the same: making its type is the runtime's recursion. With `ExpressionParser.Limits.WithMaxDepth(n)` set,
+  no such type is made: each of these is refused with `InsufficientExecutionStackException` as its type
+  passes `n` levels.
+- **Without `MaxDepth`, compiling a deep result is the runtime's recursion.** The runtime recurses over a
+  type's nesting outside the packages' walks: compiling an expression tree — `ExpressionParser.Compile`, or
+  `LambdaExpression.Compile` on what `Parse` gave — or naming its type (`Type.FullName`, `ToString`) can
+  overflow on a type nested a few thousand deep anywhere in the tree (between two and four thousand on a
+  1 MiB stack), and running a compiled lambda that builds a value type nested as deep — `(x, (x, …))` —
+  takes stack that grows with the square of the nesting: on a 1 MiB stack it ends the process somewhere
+  between 256 and 512 levels, on 256 KiB between 192 and 256. With the limit set at 128, every such text the tests know is read, compiled and run on
+  a thread of 256 KiB, and one level more is refused while it is read.
 - **No timeout and no cancellation.** A parse runs until it accepts or refuses.
 - **A FIX stream stops at the first thing that is not a message.** `ReadMessages` throws
   `FormatException` there: it does not look for the next `8=` and go on.
@@ -126,6 +139,10 @@ Plainly, as of this version:
   recursive grammar that faces input it did not write, so a nest past what any real input holds fails
   rather than taking stacks for as long as there is memory. For the packages: `WebParsers.Limits`, set once
   at start-up, and the `SqlParserOptions.Limits` a SQL parser is made with.
+- **Set `MaxDepth`** on a grammar of your own that faces such input, at what real input holds with room to
+  spare, so that a nest past it fails in levels, before the stacks are taken; and on the expression language before it reads a stranger's text, once at start-up:
+  `ExpressionParser.Limits = ExpressionParser.Limits.WithMaxDepth(128)`. That bounds the types the text
+  makes too, and 128 is a depth that compiles and runs on a 256 KiB stack; a larger stack takes a larger one.
 - **Give a recursive walk of your own the same check.** Where code of yours recurses over what a
   grammar read — an action that walks its operands, a printer or a visitor over the result — ask
   `RuntimeHelpers.TryEnsureSufficientExecutionStack()` at every level and, where it says no, go on
