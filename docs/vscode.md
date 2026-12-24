@@ -39,11 +39,28 @@ client with esbuild, writes `ThirdPartyNotices.txt` — the licence of every npm
 NuGet package the server loads, the runtime's where it carries one, each with the notices it ships, and the text of a
 licence a package only names from `scripts/licenses` (SPDX's); a package whose licence text is found nowhere fails
 the build — and packages the whole as `artifacts/GramForVSCode-<version>.vsix` at the repository root with
-`vsce package`. It needs the .NET SDK `global.json` names and Node 22. The build publishes nothing: the extension on
-the Marketplace is that `.vsix`, uploaded by hand.
+`vsce package`. It needs the .NET SDK `global.json` names and Node 22. The build publishes nothing.
 
 CI does the same in the `vscode` job of `.github/workflows/build.yml` and keeps the `.vsix` as the `vscode-vsix`
-artifact. The workflow runs on `main`; a branch is built with `gh workflow run build.yml --ref <branch>`.
+artifact. The workflow runs on `main`; a branch is built with `gh workflow run build.yml --ref <branch>`. The job
+also fails when the version `package.json` declares is not the one `Directory.Build.props` names.
+
+## Publishing
+
+The extension is sent to the Marketplace by `.github/workflows/publish-vsix.yml`, the workflow that sends the Visual
+Studio extension, run by hand after a release's tag is out:
+
+```bash
+gh workflow run publish-vsix.yml -f extension=vscode -f ref=v<version>                  # dry run: build and check
+gh workflow run publish-vsix.yml -f extension=vscode -f ref=v<version> -f publish=true  # build, check and send
+```
+
+It builds the tag with `build.sh`, with `package.json` stamped with `Directory.Build.props`' version first (in the
+run's checkout only, never committed), checks that the packaged `.vsix` carries that version, and keeps it as the
+`vscode-vsix` artifact of the run. With `publish` on, a second job in the `marketplace` environment sends that very
+file with `vsce publish --oidc --packagePath`: trusted publishing, a GitHub OIDC token exchanged for a short-lived
+Marketplace token of the publisher `dotgram`. No personal access token is kept anywhere. The publisher's trusted
+publishing policy names the workflow file and the environment, so neither can be renamed without changing it.
 
 ## Installing
 
@@ -56,7 +73,7 @@ code --install-extension dotgram.GramForVSCode
 From a build of this repository:
 
 ```bash
-code --install-extension artifacts/GramForVSCode-0.3.1.vsix
+code --install-extension artifacts/GramForVSCode-0.4.0.vsix
 ```
 
 The extension depends on the [.NET Install Tool](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.vscode-dotnet-runtime)
