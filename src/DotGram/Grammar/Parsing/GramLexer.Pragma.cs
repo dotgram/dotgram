@@ -59,16 +59,22 @@ static partial class GramLexer
 	/// </summary>
 	/// <remarks>
 	/// The word alone does not decide it: <c>#pragma</c> is also how a count names the length of a text
-	/// bound to <c>$pragma</c> (<c>'a'{#pragma}</c>), which no space follows. Where the line is a
-	/// directive and does not begin with it, <see cref="ReadPragma"/> says so.
+	/// bound to <c>$pragma</c> (<c>'a'{#pragma}</c>), and a count may stand at the start of a line. A
+	/// line is a directive where a word follows <c>#pragma</c> on it, which no count has: at the start of
+	/// the line any word, so that a misspelt directive is told so; elsewhere <c>warning</c> alone, and
+	/// <see cref="ReadPragma"/> says the directive does not begin its line.
 	/// </remarks>
 	static bool OpensPragma(string text, int position)
 	{
 		var after = position + 1 + PragmaWord.Length;
 
-		return string.CompareOrdinal(text, position + 1, PragmaWord, 0, PragmaWord.Length) == 0 &&
-			(after >= text.Length || text[after] is ' ' or '\t' or '\r' or '\n') &&
-			(StartsLine(text, position) || WordAfter(text, SkipBlanks(text, after)) == "warning");
+		if (string.CompareOrdinal(text, position + 1, PragmaWord, 0, PragmaWord.Length) != 0 ||
+			after >= text.Length || text[after] is not (' ' or '\t'))
+			return false;
+
+		var word = WordAfter(text, SkipBlanks(text, after));
+
+		return StartsLine(text, position) ? word.Length > 0 : word == "warning";
 	}
 
 	/// <summary>Whether nothing but blanks stands between the start of the line and <paramref name="position"/>.</summary>
@@ -88,8 +94,9 @@ static partial class GramLexer
 	/// </summary>
 	/// <remarks>
 	/// A comment may follow the identifiers, and is left for the lexer to read as any comment is: the
-	/// reason for a suppression is written there, as it is in C#. Anything else on the line is not the
-	/// directive's, and the whole line is refused rather than half of it obeyed.
+	/// reason for a suppression is written there, as it is in C#. A block comment closes on the line,
+	/// and only another comment follows it. Anything else on the line is not the directive's, and the
+	/// whole line is refused rather than half of it obeyed.
 	/// </remarks>
 	static int ReadPragma(string text, int start, List<GramPragma> pragmas, List<GramDiagnostic> diagnostics)
 	{
@@ -105,9 +112,7 @@ static partial class GramLexer
 		var word = WordAfter(text, at);
 
 		if (word != "warning")
-			return Malformed(word.Length == 0
-				? "'#pragma' names nothing: a grammar takes '#pragma warning'"
-				: $"'#pragma {word}' is not a directive of a grammar: it takes '#pragma warning'");
+			return Malformed($"'#pragma {word}' is not a directive of a grammar: it takes '#pragma warning'");
 
 		at   = SkipBlanks(text, at + word.Length);
 		word = WordAfter(text, at);
@@ -164,6 +169,27 @@ static partial class GramLexer
 
 		if (comma)
 			return Malformed("A ',' in a #pragma is followed by another identifier");
+
+		var tail = at;
+
+		while (tail + 1 < end && text[tail] == '/' && text[tail + 1] == '*')
+		{
+			var close = text.IndexOf("*/", tail + 2, end - tail - 2, StringComparison.Ordinal);
+
+			// The comment is still one, and is left to the lexer, so that what it holds on the lines
+			// after is not read as grammar.
+			if (close < 0)
+			{
+				Malformed("A block comment after a #pragma closes on its line");
+
+				return tail;
+			}
+
+			tail = SkipBlanks(text, close + 2);
+		}
+
+		if (tail < end && !(tail + 1 < end && text[tail] == '/' && text[tail + 1] == '/'))
+			return Malformed($"'{text.Substring(tail, Math.Min(end - tail, 20)).TrimEnd()}' stands after the comment of a #pragma, where only another comment may");
 
 		pragmas.Add(new GramPragma(
 			action.Value, once, ids, new Location(start, SkipBack(at) + 1 - start), new Location(0, text.Length)));

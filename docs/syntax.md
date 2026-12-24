@@ -158,9 +158,12 @@ Head  = ('h'+)* & eol
 ```
 
 - **Where it is read.** At the start of a line, with nothing but blanks before `#pragma`, between
-  the tokens of the grammar: not inside `@( … )`, a string, a class or a block comment, which have
-  read the line already. A comment may follow the identifiers, and that is where the reason goes;
-  nothing checks that one is there.
+  the tokens of the grammar: not inside `@( … )`, a string or a block comment, which have read the
+  line already. Inside a class written over several lines, it is read between the class's items.
+  A line is a directive where a word follows `#pragma` on it: a count over a binding named
+  `$pragma` at the start of a line (`'a'{` and then `#pragma }` on the next) is still a count. A
+  comment may follow the identifiers, and that is where the reason goes; nothing checks that one is
+  there. A block comment there closes on the line, and nothing but another comment follows it.
 - **What it covers.** As in C#: the last line before a diagnostic that names its identifier, or
   names none, decides — after a `disable` it is silenced, after a `restore` it is reported again at
   the severity the project gives it. A `disable` with no `restore` covers the rest of the text. The
@@ -169,15 +172,15 @@ Head  = ('h'+)* & eol
   whole is placed.
 - **`disable once`**, which C# does not have, covers the rule after it — every alternative — and
   nothing past that rule's end. Before anything but a rule (a `parse`, a `namespace` block, nothing)
-  it covers nothing, and says so (`GRAM4076`); `disable` and `restore` cover those.
+  it covers nothing, and says so (`GRAM4076`); `disable` and `restore` cover those. Written inside
+  a rule, between its alternatives, it covers nothing either, and says so.
 - **Where a diagnostic is placed decides.** A diagnostic about a rule is placed at the rule's name,
   one about a part of it at that part (a repetition, a terminal). A `disable` written between
   two alternatives of a rule covers what is placed after it, and not what is placed at the rule's
   name above it: for a rule as a whole, write `disable once` above it.
 - **Whose text.** A line covers its own text: the grammar it is written in. A grammar included with
   `[GramInclude]` or inherited (§6.7) silences its own diagnostics for every grammar that includes
-  it, and nothing of theirs; what is placed in the standard library is placed at the call in the
-  author's grammar, and is silenced there.
+  it, and nothing of theirs.
 - **Errors are not silenced.** A grammar's error leaves it uncompiled, and a silenced one would
   leave no parser and no word of why. That is the line C# draws for its own compiler's errors; a C#
   `#pragma` does silence an analyzer's error, and a grammar's is not one of those. A line that names

@@ -87,11 +87,13 @@ namespace DotGram.Examples.Languages;
 		// A `#pragma warning` line (§1.1): `disable` or `restore`, `once` after `disable`, and the
 		// identifiers, if any, with commas between. Trivia, as a comment is, but only where a line begins
 		// with it: the first line of the file, or after a line break. Nothing but a comment follows it on
-		// its line.
+		// its line, and a block comment there closes on it.
 		Blank        = [' ' | '\t']
-		Pragma       = "#pragma" & Blank+ & "warning" & Blank+ & ("disable" & (Blank+ & "once")? | "restore" & ?!(Blank+ & "once"))
+		Once         = Blank+ & "once" & ?!WordOrDigit
+		Pragma       = "#pragma" & Blank+ & "warning" & Blank+ & ("disable" & Once? | "restore" & ?!Once)
 			& (Blank+ & Identifier & (Blank* & ',' & Blank* & Identifier)*)? & Blank*
-			& ?=(['\r' | '\n'] | "//" | "/*" | eof)
+			& ({ "/*" & (?!"*/" & [^ '\n' | '\r'])* & "*/" } & Blank*)*
+			& ?=(['\r' | '\n'] | "//" | eof)
 		PragmaLine   = ['\r' | '\n'] & Blank* & Pragma
 	}
 
