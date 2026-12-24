@@ -66,7 +66,9 @@ sealed partial class Machine
 	/// The rules whose calls' endings are remembered: those that reach themselves, which is where reading a
 	/// text again doubles with every level of it, and are entered on the arena under nothing that makes their
 	/// ending depend on more than the place: no binding power, no mark of their own, no lift into another
-	/// rule's frame, no refusal of their own said at their call, and somewhere a call that hands them nothing.
+	/// rule's frame, no refusal of their own said at their call, and somewhere a call that hands them nothing. Not
+	/// a rule the trivia reaches: the engine reads one without recording what it refuses, and where it has a
+	/// scanner, scans every call of it, so that none is entered on the arena to be asked.
 	/// </summary>
 	IReadOnlyList<RuleSymbol> EndsRules
 	{
@@ -85,7 +87,7 @@ sealed partial class Machine
 
 				foreach (var rule in _rules)
 					if (bare.Contains(rule) && _graph.Bodies.ContainsKey(rule) && !_graph.Climbing.ContainsKey(rule) &&
-						!Reentrant.ContainsKey(rule) && !_graph.Lifted.ContainsKey(rule) && !SeamRoots.Contains(rule) &&
+						!Reentrant.ContainsKey(rule) && !_graph.Lifted.ContainsKey(rule) && !SeamReached.Contains(rule) &&
 						SaysOf(rule) is null && !ReadsOneLexeme(rule) && ReachesItself(rule))
 					{
 						_endsRules.Add(rule);

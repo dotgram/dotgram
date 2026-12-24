@@ -319,6 +319,35 @@ public sealed class CallEndsTests
 		}
 	}
 
+	/// <summary>
+	/// A store is written only into an engine that asks it at a call: none into a parser of the shipped packages whose
+	/// recursive rules are read by a scanner wherever they are called, as the nested comment of SQL's trivia is.
+	/// </summary>
+	[Theory]
+	[InlineData("DotGram.Sql")]
+	[InlineData("DotGram.Web")]
+	[InlineData("DotGram.Finance")]
+	[InlineData("DotGram.ExpressionLanguage")]
+	[InlineData("DotGram.QueryLanguage")]
+	public void A_store_is_written_only_where_a_call_asks_it(string package)
+	{
+		var sources = FrameworkTextTests.GeneratedSources(FrameworkTextTests.Built("DotGramNewest", package));
+		var written = 0;
+
+		foreach (var (name, source) in sources)
+		{
+			if (!source.Contains("sealed class CallEnds", StringComparison.Ordinal))
+				continue;
+
+			written++;
+
+			Assert.True(source.Contains("ends?.Answered(", StringComparison.Ordinal), name + " writes a store that no call asks.");
+		}
+
+		// The one shipped grammar whose lexer reads a nest once per alternative remembers its endings.
+		Assert.Equal(package == "DotGram.ExpressionLanguage" ? 1 : 0, written);
+	}
+
 	/// <summary>Where nothing reaches itself, or the endings are not asked for, the engine is written as it was, without a store.</summary>
 	[Fact]
 	public void Without_a_recursive_token_or_the_request_nothing_is_written()
