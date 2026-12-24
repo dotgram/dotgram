@@ -184,6 +184,22 @@ static class Determinism
 	}
 
 	/// <summary>
+	/// Whether what follows can never fail: it is the stop and nothing else
+	/// (<see cref="FirstSets.First.Stop"/>).
+	/// </summary>
+	/// <remarks>
+	/// Stronger than <see cref="NeverGivesBack"/>, which asks only whether a failure of what follows
+	/// could want a turn back. Where nothing can fail there, nothing that was read before is ever
+	/// read again on its account, whatever ways it left open: braces, a look or a parse read from a
+	/// position end there and keep the first reading. Asked of the view
+	/// (<see cref="FollowSets.Continuation.Taught"/>), where that end is a stop.
+	/// </remarks>
+	public static bool NeverFails(FirstSets.First following)
+	{
+		return following is { Stops: true, Anything: false, Ends: false, Ranges.Count: 0 };
+	}
+
+	/// <summary>
 	/// Whether every place a repetition could stop short of its longest reading has a character
 	/// before it that refuses the ways into what follows on which the turn's first characters could
 	/// begin it: <c>Word &amp; WordOrDigit*</c> before <c>("on" &amp; "fail" &amp; String)? &amp; '='</c>

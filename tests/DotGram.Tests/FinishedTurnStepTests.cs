@@ -145,6 +145,19 @@ public sealed class FinishedTurnStepTests
 			Name  : string = ['a'..'z']+
 			""", "a", " +b ^c", FoldPieces, ["", " ?", " ^", "^", " +", " ^d", "*", "^d"], " ?", "own unbuilt", ""),
 
+		// The steps of a fold read at strengths that only recognize: every replay steps over them, on
+		// both carriers, to the ceiling the step it goes on from began under.
+		new("a fold read at strengths whose steps only recognize", """
+			trivia = none
+
+			Start : @string = s: Sum & eof => @(s)
+			Sum   : string = Sum & ' '? & '+' & Sum << 1
+			               | Sum & ' '? & '*' & Sum << 2
+			               | Term
+			Term  = Name & (' '? & '^' & Name)?
+			Name  : string = ['a'..'z']+
+			""", "a", " +b ^c", FoldPieces, ["", " ?", " ^", "^", " +", " ^d", "*", "^d"], " ?", "chain ceiling", "chain ceiling"),
+
 		// A look, a guard that reads nothing of the parse, and a value that holds attributes of its
 		// own: such a turn leaves nothing behind, and every replay steps over it on both carriers.
 		new("turns that look, ask a guard and call themselves", """

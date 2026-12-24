@@ -27015,8 +27015,12 @@ where the turn ends), and where something after the repetition may fail and have
 
 **A fold.** A step of a rule read at strengths moves the ceiling the next step begins under, so the ceiling a
 turn began under is written down beside the turn (`Ways_DotGram.Ceilings`) and taken up again by the replay
-that steps to it. A fold that keeps no way per step and moves no ceiling is stepped over through a way of its
-own, as any other repetition is.
+that steps to it. It is the replay that writes it, as it writes the turn, so the first reading of a fold
+writes no ceiling. Steps that build are stepped over so by the replays of the immediate carrier that build
+nothing. Steps that only recognize are stepped over by every replay on both carriers, as other turns that
+only recognize are; until now no replay stepped over them, the fold being left out for want of the ceiling,
+and a chain of n such steps refused after the last was read in n²/2 calls. A fold that keeps no way per step
+and moves no ceiling is stepped over through a way of its own, as any other repetition is.
 
 **More turns leave nothing behind.** A turn that only recognizes is stepped over by every replay on both
 carriers, and that now includes a look ahead or behind, a count, a text read again, and a guard or a
@@ -27044,7 +27048,8 @@ a mark is let in as well: there it is a count the reader keeps, put back where i
   exceptions held are counted turn by turn.
 - *A repetition with a most or an `until` it scans for, and any turn in a trace build*, as before. *A
   repetition with no way per turn whose turn may stand still*, which is given a way per turn, *or whose turn
-  moves the ceiling*.
+  moves the ceiling*: what is written down beside such a repetition's own way is where each turn began and
+  where the repetition ended, and not the ceiling either was left with.
 - *What is not a turn.* The filter's `"NOT" & operand: Expr`, n deep and refused under the last level, is
   still read in n² entries (1,059,860 at 512, as before): every level is a call inside the one around it,
   and nothing here steps over a call.
@@ -27059,6 +27064,7 @@ the last, with the step and with every turn called again (`Machine.CallsOpeningT
 | an open tag nothing asks an attribute back from | both | 22,531 | 3,159,049 |
 | a fold read at strengths | immediate | 47,102 | 8,415,242 |
 | a fold nothing asks a step back from | immediate | 39,937 | 6,316,042 |
+| a fold read at strengths whose steps only recognize | both | 43,010 | 8,415,242 |
 | turns that look, ask a guard and call themselves | both | 16,389 | 2,107,401 |
 | turns under a mark | immediate | 16,389 | 2,107,401 |
 | a guard that asks a value built before the turns | immediate | 26,626 | 4,210,696 |
