@@ -55,6 +55,8 @@
 		<Compile Include="gen/**/*.g.cs" />
 	</ItemGroup>
 
+	{{SHARED_SOURCES}}
+
 	{{EXTRA_REFS}}
 
 </Project>
