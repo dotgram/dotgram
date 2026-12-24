@@ -61,10 +61,11 @@ static void canon(Parser *P, Text *text, Val value)
 			{
 				uint32_t unit = 0;
 
-				width = (int32_t)dotgram_utf8_step(P->text, (size_t)value.to, (size_t)i, &unit);
+				/* Read in the whole text, which it may begin or end between the halves of a character of four bytes. */
+				width = (int32_t)dotgram_utf8_step(P->text, (size_t)P->fullLen, (size_t)i, &unit);
 
-				if (width == 0 || width == 4)
-					rt_unread("a text of the reading that is no character of one to three bytes");
+				if (width == 0)
+					rt_unread("a text of the reading that is not UTF-8");
 
 				if (unit == '"' || unit == '\\' || unit < 0x20 || unit > 0x7e)
 				{

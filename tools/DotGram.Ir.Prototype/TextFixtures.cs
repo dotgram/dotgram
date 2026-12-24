@@ -29,6 +29,34 @@ static class TextGrammars
 		parse Folded
 		parse Euro
 		""";
+
+	/// <summary>
+	/// A grammar over the halves of characters of four bytes, each a UTF-16 unit: a literal high half before a class of
+	/// low ones, a low half alone after <c>any</c> (which takes the high one), a literal that ends in a high half, a run
+	/// of emoji (😀 and 😁 share their high half), a pair in a literal that ignores case, a bound text that ends between
+	/// halves read again, a count by the units of a text that holds a pair, and a slice that begins between halves.
+	/// </summary>
+	public const string Halves = """
+		Half  : @V = h: '\uD83D' & l: ['\uDC00'..'\uDFFF'] & eof                      => @(Twin.C(0, h, l))
+		Low   : @V = h: any & l: '\uDE00' & eof                                       => @(Twin.C(1, h, l))
+		Ends  : @V = t: "a\uD83D" & l: any & eof                                      => @(Twin.C(2, t, l))
+		Emoji : @V = t: ("😀" | "😁" | "😀x" | "a😀") & eof                            => @(Twin.C(3, t))
+		Fold  : @V = t: "ж😀"i & eof                                                   => @(Twin.C(4, t))
+		Same  : @V = $q: any & l: any & '=' & $q & r: any & eof                        => @(Twin.C(5, l, r))
+		Count : @V = $q: ['a'..'z' | '\uD800'..'\uDFFF']+ & '=' & t: any{#q} & eof   => @(Twin.C(6, t))
+		Tail  : @V = h: any & t: any* & eof                                            => @(Twin.C(7, h, t))
+
+		parse Half
+		parse Low
+		parse Ends
+		parse Emoji
+		parse Fold
+		parse Same
+		parse Count
+		parse Tail
+		""";
 }
 
 [Gram(TextGrammars.Unicode, Carrier = GramCarrier.Immediate)] static partial class UnicodeParser;
+
+[Gram(TextGrammars.Halves, Carrier = GramCarrier.Immediate)] static partial class HalvesParser;

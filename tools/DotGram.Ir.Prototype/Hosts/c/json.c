@@ -255,11 +255,10 @@ static void quoted(const char *bytes, int32_t length)
 
 		width = (int32_t)dotgram_utf8_step(bytes, (size_t)length, (size_t)i, &unit);
 
-		if (width == 4)
+		/* A character of four bytes comes a half at a time. */
+		if (unit >= 0xD800 && unit <= 0xDFFF)
 		{
-			uint32_t point = ((uint32_t)bytes[i] & 0x07) << 18 | ((uint32_t)bytes[i + 1] & 0x3F) << 12 | ((uint32_t)bytes[i + 2] & 0x3F) << 6 | ((uint32_t)bytes[i + 3] & 0x3F);
-
-			printf("\\u%04x\\u%04x", 0xD800 + ((point - 0x10000) >> 10), 0xDC00 + ((point - 0x10000) & 0x3FF));
+			printf("\\u%04x", (unsigned)unit);
 			continue;
 		}
 

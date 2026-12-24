@@ -243,18 +243,27 @@ static class Slices
 	}
 
 	/// <summary>
-	/// Whether the C parser can be given a text: not where it holds a surrogate. A pair is a character of four
-	/// bytes in UTF-8, which the C reader does not yet read as the two items it is; a lone one has no UTF-8 at all.
+	/// Whether the C parser can be given a text: not where it holds a half of a character of four bytes without its pair,
+	/// which has no UTF-8, the text the C parser reads. (Given as UTF-16, such a text is refused or replaced before the
+	/// reading, as the product's own tests hold.)
 	/// </summary>
 	public static bool ReadableInC(string text)
 	{
-		return !text.Any(char.IsSurrogate);
+		for (var at = 0; at < text.Length; at++)
+		{
+			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
+				at++;
+			else if (char.IsSurrogate(text[at]))
+				return false;
+		}
+
+		return true;
 	}
 
 	/// <summary>
 	/// The C parser's answers to inputs, aligned with them, where the inputs are read by other targets too: one that
-	/// holds a surrogate (see <see cref="ReadableInC"/>) is not given to it yet and has no answer. Which inputs those
-	/// are, and how many, the tests that read the corpus they come from pin.
+	/// holds a lone half (see <see cref="ReadableInC"/>) is not given to it and has no answer. Which inputs those are,
+	/// and how many, the tests that read the corpus they come from pin.
 	/// </summary>
 	public static List<SliceAnswer?> InCWhereReadable(IReadOnlyList<string> inputs, Func<List<string>, List<SliceAnswer>> read)
 	{
@@ -274,7 +283,7 @@ static class Slices
 	{
 		var held = inputs.Where(static input => !ReadableInC(input)).ToList();
 
-		Assert.True(held.Count == 0, $"{held.Count} inputs hold a surrogate, which the C reader does not read yet; the first: {(held.Count == 0 ? "" : Twin.Quoted(held[0]))}");
+		Assert.True(held.Count == 0, $"{held.Count} inputs hold a lone surrogate, which has no UTF-8 for the C reader; the first: {(held.Count == 0 ? "" : Twin.Quoted(held[0]))}");
 	}
 
 	/// <summary>The inputs as the drivers read them: a count, then each input's length and its UTF-16 code units.</summary>

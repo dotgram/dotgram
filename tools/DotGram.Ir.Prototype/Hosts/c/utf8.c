@@ -5,7 +5,8 @@
 
    A batch is a count, then for each text its length in bytes and its bytes, little-endian. Of each
    text: C where the check says it stops being well-formed; D the decode step at every offset, a field
-   each (the width, and after a colon the unit in hex where the width is one to three); R the repaired
+   each (the width, and after a colon the unit in hex where there is one: a half, for a character of four
+   bytes, where it begins and two bytes into it); R the repaired
    copy in hex; M where each character of the copy begins, in the text's bytes. A line "." ends the text. */
 
 #include <stdio.h>
@@ -64,7 +65,7 @@ int main(int argc, char **argv)
 			uint32_t unit  = 0;
 			uint32_t width = dotgram_utf8_step(text, (size_t)length, offset, &unit);
 
-			if (width >= 1 && width <= 3)
+			if (width >= 1)
 				printf(" %u:%x", (unsigned)width, (unsigned)unit);
 			else
 				printf(" %u", (unsigned)width);

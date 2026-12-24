@@ -365,6 +365,10 @@ size_t dotgram_utf8_units(const char *bytes, size_t length)
 		units += byte >= 0xF0;
 	}
 
+	/* Bytes that end between the halves of a character of four bytes hold only its first. */
+	if (length >= 2 && (unsigned char)bytes[length - 2] >= 0xF0)
+		units--;
+
 	return units;
 }
 
@@ -394,8 +398,7 @@ struct dotgram_match
 	void           *value;
 
 	/* A refusal's record: the sets said, by number in the parser's table, and the rule it names
-	   where they name nothing; or, for input that is not UTF-8 (notText 8), not UTF-16 (16) or not read
-   yet (4), neither. */
+	   where they name nothing; or, for input that is not UTF-8 (notText 8) or not UTF-16 (16), neither. */
 	const dotgram_set *sets;
 	int32_t           *said;
 	size_t             count;
@@ -484,16 +487,6 @@ dotgram_match *dotgram_match_not_utf16(dotgram_arena *arena, size_t position)
 
 	if (match != NULL)
 		match->notText = 16;
-
-	return match;
-}
-
-dotgram_match *dotgram_match_not_read(dotgram_arena *arena, size_t position)
-{
-	dotgram_match *match = made(arena, DOTGRAM_NO_MATCH, position, 0, NULL);
-
-	if (match != NULL)
-		match->notText = 4;
 
 	return match;
 }
@@ -698,7 +691,7 @@ static char *spoken(const dotgram_match *match)
 
 	if (match->notText != 0)
 	{
-		sayz(&out, match->notText == 8 ? "Input is not UTF-8." : match->notText == 16 ? "Input is not UTF-16." : "Input holds a character of four bytes, which this parser does not read yet.");
+		sayz(&out, match->notText == 8 ? "Input is not UTF-8." : "Input is not UTF-16.");
 		return written(&out);
 	}
 

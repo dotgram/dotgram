@@ -545,7 +545,7 @@ sealed class SlicePrinter
 			var tables = new StringBuilder();
 
 			foreach (var (text, name) in _literals)
-				tables.Append("static const char ").Append(name).Append("[] = \"").Append(Escaped(Encoding.UTF8.GetBytes(text))).Append("\";\n");
+				tables.Append("static const char ").Append(name).Append("[] = \"").Append(Escaped(Utf8(text))).Append("\";\n");
 
 			_text.Insert(body, tables.Append('\n').ToString());
 		}
@@ -1201,7 +1201,7 @@ sealed class SlicePrinter
 
 		foreach (var text in run.Texts)
 		{
-			Line($"	{other} = {Runtime("agree", "p, " + Spelled(text))};");
+			Line($"	{other} = {Agree(text)};");
 			Line($"	if ({other} > {agreed}) {agreed} = {other};");
 		}
 
@@ -1210,7 +1210,7 @@ sealed class SlicePrinter
 		var said = run.All.ToString(CultureInfo.InvariantCulture);
 
 		foreach (var (prefix, expected) in run.Narrowed.Reverse())
-			said = $"{agreed} == {prefix.Length.ToString(CultureInfo.InvariantCulture)} && {Runtime("starts", "p, " + Spelled(prefix))} ? {expected.ToString(CultureInfo.InvariantCulture)} : ({said})";
+			said = $"{agreed} == {Taken(prefix)} && {Starts(prefix)} ? {expected.ToString(CultureInfo.InvariantCulture)} : ({said})";
 
 		return said;
 	}
@@ -1221,10 +1221,76 @@ sealed class SlicePrinter
 		return C ? Literal(text) + ", " + Utf8Length(text).ToString(CultureInfo.InvariantCulture) : Quote(text);
 	}
 
+	/// <summary>Whether the input at p begins with a text.</summary>
+	string Starts(string text)
+	{
+		return C && HasLoneHalf(text) ? Runtime("startsHalves", "p, " + Literal(text) + ", " + FoldedLength(text)) : Runtime("starts", "p, " + Spelled(text));
+	}
+
+	/// <summary>How far the input at p agrees with a text it does not go on to match.</summary>
+	string Agree(string text)
+	{
+		return C && HasLoneHalf(text) ? Runtime("agreedHalves", "p, " + Literal(text) + ", " + FoldedLength(text)) : Runtime("agree", "p, " + Spelled(text));
+	}
+
+	/// <summary>
+	/// How far a text the input at p begins with takes it: its length, or in C its bytes, which for a text that holds a half
+	/// without its pair the input says, as such a half is two bytes of a character of four, not the three it is spelled in.
+	/// </summary>
+	string Taken(string text)
+	{
+		if (!C)
+			return text.Length.ToString(CultureInfo.InvariantCulture);
+
+		return HasLoneHalf(text) ? Agree(text) : Utf8Length(text).ToString(CultureInfo.InvariantCulture);
+	}
+
 	/// <summary>How many bytes a literal takes in UTF-8.</summary>
 	static int Utf8Length(string text)
 	{
-		return Encoding.UTF8.GetByteCount(text);
+		return Utf8(text).Length;
+	}
+
+	/// <summary>
+	/// A literal in UTF-8 as C holds it: a half without its pair in the three bytes a surrogate would take (generalized
+	/// UTF-8), which no input holds and which the runtime reads a unit at a time.
+	/// </summary>
+	static byte[] Utf8(string text)
+	{
+		var bytes = new List<byte>(text.Length * 3);
+
+		for (var at = 0; at < text.Length; at++)
+		{
+			int point = text[at];
+
+			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
+				point = char.ConvertToUtf32(text[at], text[++at]);
+
+			if (point < 0x80)
+				bytes.Add((byte)point);
+			else if (point < 0x800)
+				bytes.AddRange([(byte)(0xC0 | point >> 6), (byte)(0x80 | (point & 0x3F))]);
+			else if (point < 0x10000)
+				bytes.AddRange([(byte)(0xE0 | point >> 12), (byte)(0x80 | ((point >> 6) & 0x3F)), (byte)(0x80 | (point & 0x3F))]);
+			else
+				bytes.AddRange([(byte)(0xF0 | point >> 18), (byte)(0x80 | ((point >> 12) & 0x3F)), (byte)(0x80 | ((point >> 6) & 0x3F)), (byte)(0x80 | (point & 0x3F))]);
+		}
+
+		return [.. bytes];
+	}
+
+	/// <summary>Whether a text holds a half of a character of four bytes without its pair.</summary>
+	static bool HasLoneHalf(string text)
+	{
+		for (var at = 0; at < text.Length; at++)
+		{
+			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
+				at++;
+			else if (char.IsSurrogate(text[at]))
+				return true;
+		}
+
+		return false;
 	}
 
 	/// <summary>How many characters a literal that ignores case is read in, a character at a time.</summary>
@@ -1569,8 +1635,10 @@ sealed class SlicePrinter
 				var spelled = C ? Literal(literal.Text) + ", " + length : Quote(literal.Text);
 
 				// A text that ignores case is read against the characters the generator says each of its own reads
-				// (CaseFold), never against what the target's own casing makes of the input.
-				var folded = literal.IgnoreCase ? Folded(literal.Text) : null;
+				// (CaseFold), never against what the target's own casing makes of the input. In C a text that holds a
+				// half without its pair is read so too, a unit at a time, in the one spelling it has.
+				var halves = C && !literal.IgnoreCase && HasLoneHalf(literal.Text);
+				var folded = literal.IgnoreCase ? Folded(literal.Text) : halves ? $"{Literal(literal.Text)}, {Literal(literal.Text)}, {Literal(literal.Text)}, {FoldedLength(literal.Text)}" : null;
 
 				if (literal.Run is { } run)
 				{
@@ -3075,11 +3143,6 @@ sealed class SlicePrinter
 
 	string Literal(string text)
 	{
-		// A literal of C is its UTF-8 bytes, and a surrogate has none of its own: a half alone has no UTF-8 at all, and a
-		// pair is one character of four bytes, which the C reader does not yet read as the two elements it is.
-		if (text.Any(char.IsSurrogate))
-			throw new NotSupportedException("The C reader takes no literal that holds a surrogate yet: " + Quote(text) + ".");
-
 		if (!_literals.TryGetValue(text, out var name))
 			_literals.Add(text, name = "L" + _literals.Count.ToString(CultureInfo.InvariantCulture));
 

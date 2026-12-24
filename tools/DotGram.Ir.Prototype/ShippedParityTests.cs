@@ -187,7 +187,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		Assert.True(read > 60_000, "read " + read);
 		Assert.True(apart.Count == 0, string.Join("\n", apart));
 
-		// The C parser is not given a text that holds a surrogate yet: one, a lone half that RFC 8259's tests write as an escape.
+		// The C parser reads UTF-8, so it is not given a text that holds a lone half: one, which RFC 8259's tests write as an escape.
 		Assert.Equal(1, heldOut);
 	}
 
@@ -210,7 +210,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 	/// <summary>
 	/// Every publication lowered whole printed three ways and read over the texts of its grammar; how many readings, the
-	/// ones that differ from the evaluator, and how many texts the C parser is not given yet (one that holds a surrogate).
+	/// ones that differ from the evaluator, and how many texts the C parser is not given (one that holds a lone surrogate).
 	/// </summary>
 	/// <param name="hosts">The shipped parser's own host for a grammar; the recording host, whose guards are never asked, where null.</param>
 	(int Read, List<string> Apart, int HeldOut) Printed(string[] names, Func<IrProgram, string, ShippedHost.Binding?> hosts)

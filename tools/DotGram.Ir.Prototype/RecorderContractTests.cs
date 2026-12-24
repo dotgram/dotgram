@@ -172,11 +172,11 @@ public sealed class RecorderContractTests
 		var evaluated = inputs.Select(input => Evaluated(program, fixture, input, fixture.Guards)).ToList();
 		var answers   = evaluated.SelectMany(static one => one.Log).Where(static call => call.StartsWith('g')).Distinct().ToList();
 
-		var targets = new (string Name, IReadOnlyList<SliceAnswer?> Answers)[]
+		var targets = new (string Name, List<SliceAnswer> Answers)[]
 		{
 			("TypeScript", Slices.TypeScript("Recorder-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true)),
 			("TypeScript in machines", Slices.TypeScript("Recorder-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.All, said: true)),
-			("C", Slices.InCWhereReadable(inputs, readable => Slices.InC("Recorder-" + name, program, fixture.Entry, readable, guardAnswers: answers, said: true))),
+			("C", Slices.InC("Recorder-" + name, program, fixture.Entry, inputs, guardAnswers: answers, said: true)),
 		};
 
 		var faults       = new List<string>();
@@ -201,7 +201,7 @@ public sealed class RecorderContractTests
 				faults.Add($"{Twin.Quoted(inputs[i])}: C# {theirs}, evaluator {expected}");
 
 			foreach (var (target, read) in targets)
-				if (read[i] is { } one && Printed(program, one) is var printed && printed != expected)
+				if (Printed(program, read[i]) is var printed && printed != expected)
 					faults.Add($"{Twin.Quoted(inputs[i])}: {target} {printed}, evaluator {expected}");
 
 			if (expected.StartsWith('R'))
@@ -213,8 +213,8 @@ public sealed class RecorderContractTests
 					faults.Add($"{Twin.Quoted(inputs[i])}: C# {Kind(theirsStarved)}, evaluator {Kind(starved)}");
 
 				foreach (var (target, read) in targets)
-					if (read[i] is { } one && one.Starved != starved)
-						faults.Add($"{Twin.Quoted(inputs[i])}: {target} {(one.Starved is { } kind ? Kind(kind) : "says neither")}, evaluator {Kind(starved)}");
+					if (read[i].Starved != starved)
+						faults.Add($"{Twin.Quoted(inputs[i])}: {target} {(read[i].Starved is { } kind ? Kind(kind) : "says neither")}, evaluator {Kind(starved)}");
 			}
 		}
 
@@ -310,18 +310,18 @@ public sealed class RecorderContractTests
 		var evaluated = inputs.Select(input => Evaluated(program, fixture, input, fixture.Guards, once: true)).ToList();
 		var answers   = evaluated.SelectMany(static one => one.Log).Where(static call => call.StartsWith('g')).Distinct().ToList();
 
-		var targets = new (string Name, IReadOnlyList<SliceAnswer?> Answers)[]
+		var targets = new (string Name, List<SliceAnswer> Answers)[]
 		{
 			("TypeScript", Slices.TypeScript("Once-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true, reading: SliceReading.Once)),
 			("TypeScript in machines", Slices.TypeScript("Once-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.All, said: true, reading: SliceReading.Once)),
-			("C", Slices.InCWhereReadable(inputs, readable => Slices.InC("Once-" + name, program, fixture.Entry, readable, guardAnswers: answers, said: true, reading: SliceReading.Once))),
+			("C", Slices.InC("Once-" + name, program, fixture.Entry, inputs, guardAnswers: answers, said: true, reading: SliceReading.Once)),
 		};
 
 		var faults = new List<string>();
 
 		for (var i = 0; i < inputs.Count; i++)
 			foreach (var (target, read) in targets)
-				if (read[i] is { } one && Printed(program, one) is var printed && printed != evaluated[i].Head)
+				if (Printed(program, read[i]) is var printed && printed != evaluated[i].Head)
 					faults.Add($"{Twin.Quoted(inputs[i])}: {target} {printed}, evaluator {evaluated[i].Head}");
 
 		Assert.True(faults.Count == 0, string.Join("\n", faults.Take(20)));
@@ -352,17 +352,17 @@ public sealed class RecorderContractTests
 
 		answers = [.. answers.Distinct()];
 
-		var targets = new (string Name, IReadOnlyList<SliceAnswer?> Answers)[]
+		var targets = new (string Name, List<SliceAnswer> Answers)[]
 		{
 			("TypeScript", Slices.TypeScript("Quiet-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true, reading: SliceReading.QuietOnly)),
-			("C", Slices.InCWhereReadable(inputs, readable => Slices.InC("Quiet-" + name, program, fixture.Entry, readable, guardAnswers: answers, said: true, reading: SliceReading.QuietOnly))),
+			("C", Slices.InC("Quiet-" + name, program, fixture.Entry, inputs, guardAnswers: answers, said: true, reading: SliceReading.QuietOnly)),
 		};
 
 		var faults = new List<string>();
 
 		for (var i = 0; i < inputs.Count; i++)
 			foreach (var (target, read) in targets)
-				if (read[i] is { } one && Printed(program, one) is var printed && printed != quiet[i])
+				if (Printed(program, read[i]) is var printed && printed != quiet[i])
 					faults.Add($"{Twin.Quoted(inputs[i])}: {target} {printed}, the evaluator's quiet reading {quiet[i]}");
 
 		Assert.True(faults.Count == 0, string.Join("\n", faults.Take(20)));

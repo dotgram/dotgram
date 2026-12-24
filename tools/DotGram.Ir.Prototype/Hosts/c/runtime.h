@@ -197,10 +197,9 @@ typedef struct Parser
 	int32_t tripped, fullLen, lastRefusedAt;
 	int64_t tripHost, callsAfterTrip;
 
-	/* Where the reading met text that is not UTF-8, or a character of four bytes, which it does not read yet; -1
-	   where it did not. It stopped there (len is poisoned to nought, as for a reading given up: see rt_notUtf8),
-	   and the publication answers so. */
-	int32_t illFormed, notRead;
+	/* Where the reading met text that is not UTF-8, or -1: it stopped there (len is poisoned to nought, as for a
+	   reading given up: see rt_notUtf8), and the publication answers so. */
+	int32_t illFormed;
 } Parser;
 
 #define VAL_NONE ((Val){ V_NONE, 0, 0, NULL })
@@ -384,7 +383,6 @@ RT_INLINE void rt_begin(Parser *P, const char *text, int32_t len)
 	P->fullLen       = len;
 	P->lastRefusedAt = -1;
 	P->illFormed     = -1;
-	P->notRead       = -1;
 
 	if (P->keyCount > 0)
 	{
@@ -1029,16 +1027,6 @@ static __attribute__((noinline, cold, unused)) void rt_notUtf8(Parser *P, int32_
 
 /* The character at p, below the length: its unit in *c and how many bytes it takes; 0 where the text is not
    UTF-8 there, or a character of four bytes, which the reading does not read yet: it stops either way. */
-/* The reading came to a character of four bytes, which it does not read yet: it stops as it does on text that is
-   not UTF-8, and the publication answers so, at the first such place met. */
-static __attribute__((noinline, cold, unused)) void rt_notRead(Parser *P, int32_t at)
-{
-	if (P->notRead < 0)
-		P->notRead = at;
-
-	P->len = 0;
-}
-
 RT_INLINE int32_t rt_decode(Parser *P, int32_t len, int32_t p, int32_t *c)
 {
 	uint32_t unit  = 0;
@@ -1050,25 +1038,19 @@ RT_INLINE int32_t rt_decode(Parser *P, int32_t len, int32_t p, int32_t *c)
 		return 0;
 	}
 
-	if (width == 4)
-	{
-		rt_notRead(P, p);
-		return 0;
-	}
-
 	*c = (int32_t)unit;
 
 	return (int32_t)width;
 }
 
-/* The unit of the character at p, below the length, without reading it: -1 where it gives none (a character of
-   four bytes, or text that is not UTF-8), for a test that may only say yes too often. */
+/* The unit of the element at p, below the length, without reading it: -1 where the text is not UTF-8 there, for a
+   test that may only say yes too often. */
 RT_INLINE int32_t rt_peek(Parser *P, int32_t len, int32_t p)
 {
 	uint32_t unit  = 0;
 	uint32_t width = dotgram_utf8_step(P->text, (size_t)len, (size_t)p, &unit);
 
-	return width == 0 || width == 4 ? -1 : (int32_t)unit;
+	return width == 0 ? -1 : (int32_t)unit;
 }
 
 /* The literals compare as their UTF-8 bytes, within the length as it stands (nought, for a reading that stopped). */
@@ -1102,15 +1084,45 @@ RT_HOT int32_t rt_agreeFolded(Parser *P, int32_t at, const char *one, const char
 	return (int32_t)agreed;
 }
 
-RT_INLINE bool rt_same(Parser *P, int32_t from, int32_t at, int32_t length)
+/* How far the input agrees with a literal that holds a half without its pair, read a unit at a time: its units
+   agreed, the bytes they took in *taken. */
+RT_HOT int32_t rt_agreeHalves(Parser *P, int32_t at, const char *literal, int32_t units, int32_t *taken)
 {
-	return memcmp(P->text + from, P->text + at, (size_t)length) == 0;
+	return rt_agreeFolded(P, at, literal, literal, literal, units, taken);
 }
 
-/* How many of a grammar's elements the input between two positions holds. */
+/* The bytes such a literal agrees with, where it is not matched: how far a run of literals says it got. */
+RT_HOT int32_t rt_agreedHalves(Parser *P, int32_t at, const char *literal, int32_t units)
+{
+	int32_t taken = 0;
+
+	rt_agreeHalves(P, at, literal, units, &taken);
+
+	return taken;
+}
+
+/* Whether the input begins with such a literal. */
+RT_HOT bool rt_startsHalves(Parser *P, int32_t at, const char *literal, int32_t units)
+{
+	int32_t taken = 0;
+
+	return rt_agreeHalves(P, at, literal, units, &taken) == units;
+}
+
+/* Whether the input at `at` holds the bound text of `length` bytes at `from` again, unit for unit. */
+RT_INLINE bool rt_same(Parser *P, int32_t from, int32_t at, int32_t length)
+{
+	return dotgram_utf8_same(P->text, (size_t)P->len, (size_t)from, (size_t)at, (size_t)length);
+}
+
+/* How many of a grammar's elements the input between two positions holds: a slice that begins between the halves
+   of a character of four bytes holds its second half too. */
 RT_INLINE int32_t rt_units(Parser *P, int32_t from, int32_t to)
 {
-	return (int32_t)dotgram_utf8_units(P->text + from, (size_t)(to - from));
+	if (from >= to)
+		return 0;
+
+	return (int32_t)dotgram_utf8_units(P->text + from, (size_t)(to - from)) + dotgram_utf8_between_halves(P->text, (size_t)P->fullLen, (size_t)from);
 }
 
 RT_INLINE Val val_text(int32_t from, int32_t to)

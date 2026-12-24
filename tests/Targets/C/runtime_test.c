@@ -357,9 +357,9 @@ static const struct
 	{ "\xEE\x80\x80",     3, 3, 0xE000 },
 	{ "\xEF\xBF\xBD",     3, 3, 0xFFFD },
 	{ "\xEF\xBF\xBF",     3, 3, 0xFFFF },
-	{ "\xF0\x90\x80\x80", 4, 4, 0 },      /* U+10000 */
-	{ "\xF0\x9F\x98\x80", 4, 4, 0 },      /* U+1F600 */
-	{ "\xF4\x8F\xBF\xBF", 4, 4, 0 },      /* U+10FFFF */
+	{ "\xF0\x90\x80\x80", 4, 2, 0xD800 }, /* U+10000: its high half first */
+	{ "\xF0\x9F\x98\x80", 4, 2, 0xD83D }, /* U+1F600 */
+	{ "\xF4\x8F\xBF\xBF", 4, 2, 0xDBFF }, /* U+10FFFF */
 	{ "\x80",             1, 0, 0 },      /* a trailing byte alone */
 	{ "\xBF",             1, 0, 0 },
 	{ "\xC0\x80",         2, 0, 0 },      /* overlong NUL */
@@ -393,8 +393,23 @@ static void decoding(void)
 		uint32_t width = dotgram_utf8_step(text, forms[i].length, 0, &unit);
 
 		CHECK(width == forms[i].width, "the decode step says how wide a character is, or that it is ill-formed");
-		CHECK(width == 0 || width == 4 || unit == forms[i].unit, "and its unit");
-		CHECK(width != 4 || unit == 0xFFFFFFFF, "a character of four bytes writes no unit");
+		CHECK(width == 0 || unit == forms[i].unit, "and its unit");
+
+		/* A character of four bytes: its low half between the halves, which is no place of its own anywhere else. */
+		if (forms[i].length == 4 && width == 2)
+		{
+			const unsigned char *in  = (const unsigned char *)forms[i].bytes;
+			uint32_t             low = 0;
+
+			CHECK(dotgram_utf8_step(text, 4, 2, &low) == 2 && low == (0xDC00 | (uint32_t)(in[2] & 0x0F) << 6 | (uint32_t)(in[3] & 0x3F)), "between its halves the step gives the low half");
+			CHECK(dotgram_utf8_between_halves(text, 4, 2) && !dotgram_utf8_between_halves(text, 4, 1) && !dotgram_utf8_between_halves(text, 4, 3), "the place between is two bytes in");
+			CHECK(dotgram_utf8_step(text, 4, 1, &low) == 0 && dotgram_utf8_step(text, 4, 3, &low) == 0, "the other bytes inside are no element");
+			CHECK(dotgram_utf8_character_start(text, 4, 2) == 0 && dotgram_utf8_character_start(text, 4, 4) == 4, "outward, the place between is where the character begins");
+			CHECK(dotgram_utf8_units(text, 2) == 1 && dotgram_utf8_units(text, 4) == 2, "the bytes up to it hold one unit, the whole two");
+		}
+		else if (forms[i].length == 4)
+			CHECK(!dotgram_utf8_between_halves(text, 4, 2), "nothing is between the halves of an ill-formed character");
+
 		CHECK(dotgram_utf8_check(text, forms[i].length) == (forms[i].width == 0 ? 0 : forms[i].length), "the check stops where the step does");
 		CHECK(dotgram_utf8_ascii(text, forms[i].length, 0) == (forms[i].width == 1 ? (int32_t)forms[i].unit : -1), "the ASCII test takes a byte that is a character");
 
@@ -415,6 +430,55 @@ static void decoding(void)
 
 	CHECK(dotgram_utf8_check("", 0) == 0, "the empty text is well-formed");
 	CHECK(dotgram_utf8_check("a\0b", 3) == 3, "a NUL is a character like any other");
+}
+
+/* Characters of four bytes in literals: a pair whose high halves agree parts between them, and a half
+   without its pair (in generalized UTF-8) is read by the decode step. */
+static void halves(void)
+{
+	static const char grin[]   = "\xF0\x9F\x98\x80"; /* U+1F600, high half D83D */
+	static const char beam[]   = "\xF0\x9F\x98\x81"; /* U+1F601: the same high half */
+	static const char alchemy[] = "\xF0\x9F\x9C\x80"; /* U+1F700: D83D too, the third bytes differ in bits that are the low half's */
+	static const char face[]   = "\xF0\x9F\xA4\x80"; /* U+1F900: D83E */
+	static const char high[]   = "\xED\xA0\xBD";     /* the lone half D83D */
+	static const char low[]    = "\xED\xB8\x80";     /* the lone half DE00 */
+	static const char aHigh[]  = "a\xED\xA0\xBD";
+	size_t            taken    = 99;
+
+	char *text = exactly(beam, 4);
+
+	CHECK(dotgram_utf8_agree(text, 4, 0, grin, 4) == 2, "two emoji with one high half agree up to the place between");
+	CHECK(dotgram_utf8_agree_folded(text, 4, 0, grin, grin, grin, 2, &taken) == 1 && taken == 2, "a unit of the literal, two bytes of the text");
+	CHECK(dotgram_utf8_agree_folded(text, 4, 0, high, high, high, 1, &taken) == 1 && taken == 2, "a lone high half takes the first half");
+	CHECK(dotgram_utf8_agree_folded(text, 4, 2, low, low, low, 1, &taken) == 0, "its low half is DE01, not DE00");
+	free(text);
+
+	text = exactly(alchemy, 4);
+	CHECK(dotgram_utf8_agree(text, 4, 0, grin, 4) == 2, "the high half is the lead, the second byte and two bits of the third");
+	free(text);
+
+	text = exactly(face, 4);
+	CHECK(dotgram_utf8_agree(text, 4, 0, grin, 4) == 0, "a different high half parts at the character's start");
+	CHECK(dotgram_utf8_agree_folded(text, 4, 0, grin, grin, grin, 2, &taken) == 0 && taken == 0, "and agrees in no unit");
+	free(text);
+
+	text = exactly("a\xF0\x9F\x98\x80" "b", 6);
+	CHECK(dotgram_utf8_agree_folded(text, 6, 0, aHigh, aHigh, aHigh, 2, &taken) == 2 && taken == 3, "a literal that ends in a high half stands between the halves");
+	CHECK(dotgram_utf8_agree_folded(text, 6, 3, low, low, low, 1, &taken) == 1 && taken == 2, "the low half read alone, from between");
+	CHECK(dotgram_utf8_agree_folded(text, 6, 0, low, low, low, 1, &taken) == 0, "a low half is never where a character begins");
+	CHECK(dotgram_utf8_units(text, 3) == 2 && dotgram_utf8_units(text + 3, 3) == 1, "a slice from between counts its bytes' units; the half it begins with is said apart");
+	free(text);
+
+	/* A bound text compared unit to unit where it begins or ends between halves. */
+	text = exactly("\xF0\x9F\x98\x80\xF0\x9F\x98\x81", 8);
+	CHECK(!dotgram_utf8_same(text, 8, 2, 6, 2), "the low halves DE00 and DE01 differ");
+	CHECK(dotgram_utf8_same(text, 8, 0, 4, 2), "the high halves are both D83D, though the bytes differ");
+	CHECK(!dotgram_utf8_same(text, 8, 0, 4, 4), "the whole characters differ");
+	free(text);
+
+	text = exactly("\xF0\x9F\x98\x80" "x" "\xF0\x9F\x9C\x80", 9);
+	CHECK(dotgram_utf8_same(text, 9, 0, 5, 2), "D83D and D83D, the third bytes apart in the low half's bits");
+	free(text);
 }
 
 /* How far a literal agrees: to the start of the character where it parts from the text, never into it. */
@@ -481,6 +545,8 @@ static void literals(void)
 	text = exactly("S\xE2\x84", 3);
 	CHECK(dotgram_utf8_agree_folded(text, 3, 0, one, two, three, 2, &taken) == 1 && taken == 1, "a spelling cut short by the end is not taken");
 	free(text);
+
+	halves();
 }
 
 /* Each ill-formed part one U+FFFD, as .NET's decoder replaces it, and positions given back. */
@@ -606,14 +672,6 @@ static void utf16(void)
 
 	CHECK(strcmp(dotgram_match_error(match), "Input is not UTF-16.") == 0, "input that is not UTF-16 is said so");
 	CHECK(strcmp(dotgram_match_message(match), "Input is not UTF-16 at 4.") == 0, "and where");
-
-	dotgram_match_free(match);
-
-	match = dotgram_match_not_read(dotgram_arena_new(), 7);
-
-	CHECK(dotgram_match_outcome(match) == DOTGRAM_NO_MATCH && dotgram_match_position(match) == 7, "a character not read yet is a refusal where it stands");
-	CHECK(strcmp(dotgram_match_error(match), "Input holds a character of four bytes, which this parser does not read yet.") == 0, "said so");
-	CHECK(strcmp(dotgram_match_message(match), "Input holds a character of four bytes, which this parser does not read yet at 7.") == 0, "and where");
 
 	dotgram_match_free(match);
 }
