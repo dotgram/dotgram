@@ -34,9 +34,12 @@ namespace DotGram.Tests;
 /// <item>A call of a lexeme, at any depth, that has no reading and whose furthest record stands where
 /// it began is named instead of its insides.</item>
 /// <item>Records are only ever added, but for the drops above; the place and the outcome are counted
-/// from every record, dropped or not, apart from a look that held. Each item is said once, in the
-/// order of its first occurrence in a walk of the publication in the order the grammar writes it,
-/// whatever order the reading met it in.</item>
+/// from every record, dropped or not, apart from a look that held. Each item is said once, placed by
+/// the place that recorded it: every place that can record (<see cref="IsPlace"/>) is numbered in a
+/// walk of the publication in the order the grammar writes it (<see cref="Places"/>), and an item
+/// stands where the smallest number among the places that named it does. Items that can begin only
+/// with spacing come after all others, and the end of the input last, whatever order the reading met
+/// them in.</item>
 /// <item>A rule that can begin nothing (<c>?!any &amp; any</c>) is never named.</item>
 /// </list>
 /// <para>
@@ -106,6 +109,13 @@ static class DiagnosticModel
 		/// <summary>Made while an attempt of a repetition's next turn failed and the repetition stopped (rule 1).</summary>
 		public bool Stop { get; set; }
 
+		/// <summary>The innermost repetition that stopped while it was made, or null.</summary>
+		public Node? Stopped { get; set; }
+
+		/// <summary>Where the turn of <see cref="Stopped"/> that made it began.</summary>
+		public int TurnAt { get; set; }
+
+
 		/// <summary>The innermost lexeme it was made inside, or null.</summary>
 		public RuleSymbol? Lexeme { get; init; }
 
@@ -117,6 +127,12 @@ static class DiagnosticModel
 
 		/// <summary>What it names can only begin with spacing: a space, a tab or a line break.</summary>
 		public bool Space { get; init; }
+
+		/// <summary>
+		/// The place that made it: the literal, the class, the guard, the negative look or the call; null for the end of
+		/// the input wanted after the publication's rule.
+		/// </summary>
+		public Node? Place { get; init; }
 
 		public Fate Fate { get; set; }
 
@@ -131,7 +147,8 @@ static class DiagnosticModel
 	/// <param name="Message">What <c>Error</c> says; null for a success.</param>
 	/// <param name="Records">Every record made, in the order the reading made them.</param>
 	/// <param name="Assumed">Whether a guard the reading cannot ask was taken to hold (<see cref="Read"/>).</param>
-	/// <param name="Vocabulary">Every item the publication can say, in the order it is said in.</param>
+	/// <param name="Vocabulary">Every item the publication can say, in the order a walk of the grammar first meets it.</param>
+
 	public sealed record Answer(
 		Said Outcome, int Position, IReadOnlyList<string> Expected, string? Message, IReadOnlyList<Record> Records, bool Assumed,
 		IReadOnlyList<string> Vocabulary)
@@ -140,6 +157,9 @@ static class DiagnosticModel
 
 		/// <summary>Where a guard was taken to hold.</summary>
 		public IReadOnlyCollection<int> GuardsAssumedAt { get; init; } = [];
+
+		/// <summary>Every call of a lexeme the reading made, and whether it opened a scope (rule 2).</summary>
+		public IReadOnlyList<(Node Call, bool Opened)> Calls { get; init; } = [];
 
 		/// <summary>The records that stand at the place the refusal is said.</summary>
 		public IEnumerable<Record> Standing => Records.Where(one => one.Fate == Fate.Alive && one.Position == Position);
@@ -156,19 +176,109 @@ static class DiagnosticModel
 	/// <summary>Thrown where the reading meets what it cannot read without a host, or runs past its budget.</summary>
 	public sealed class CannotInterpret(string why) : Exception(why);
 
+	/// <summary>
+	/// What a reading tells a recorder of the rule as it goes, in the terms a machine will tell one: every refusal of a
+	/// place, as made and before the rule says what becomes of it, and where the reading goes into and out of what the
+	/// rule treats apart. A test replays it into the recorder the machines will share and holds what that says to what
+	/// the model says.
+	/// </summary>
+	/// <remarks>
+	/// The reading backtracks: a match of a lexeme or of the trivia is handed to what follows it, and the reading may
+	/// come back into it for another. What follows is outside it, so the recorder is told it left on every match
+	/// (<see cref="Matched"/>, <c>Trivia(-1)</c>) and that it came back on every return (<see cref="Reopen"/>,
+	/// <c>Trivia(1)</c>).
+	/// </remarks>
+	public interface ITrace
+	{
+		/// <summary>A refusal at <paramref name="at"/> of <paramref name="place"/>; null for the end of the input after the rule.</summary>
+		void Record(long at, Node? place, bool starved);
+
+		/// <summary>A call of a lexeme: the scope it opened, or 0.</summary>
+		int Open();
+
+		void Matched(int scope, long end);
+
+		void Reopen(int scope);
+
+		void Refused(int scope);
+
+		/// <summary>Where a call of a lexeme or of a rule with its own words begins.</summary>
+		long Mark();
+
+		/// <summary>The call of <paramref name="place"/> at <paramref name="at"/> read nothing.</summary>
+		void Unread(long mark, long at, Node place);
+
+		long Look(long at);
+
+		void Looked(long mark, bool held);
+
+		/// <summary>Into (1) or out of (-1) a rule that can begin nothing.</summary>
+		void Quiet(int by);
+
+		/// <summary>Into or out of a negative look.</summary>
+		void Negative(int by);
+
+		/// <summary>Into or out of the trivia.</summary>
+		void Trivia(int by);
+	}
+
 	/// <summary>The whole input read as <paramref name="rule"/>'s publication: what it answers.</summary>
 	/// <param name="guardsHold">
 	/// Whether a guard whose C# is not a constant is taken to hold rather than given up on: an approximation the census
 	/// makes and says it made (<see cref="Answer.Assumed"/>), never one a test holds a machine to.
 	/// </param>
 	/// <param name="budget">How many nodes may be read before the reading is given up as too costly to interpret.</param>
-	public static Answer Read(RecognitionGraph graph, RuleSymbol rule, string text, bool guardsHold = false, int budget = 2_000_000)
+	/// <param name="trace">Told what a recorder of the rule is told, as the reading goes, where it is given.</param>
+	public static Answer Read(
+		RecognitionGraph graph, RuleSymbol rule, string text, bool guardsHold = false, int budget = 2_000_000, ITrace? trace = null)
 	{
 		if (graph is null) throw new ArgumentNullException(nameof(graph));
 		if (rule is null)  throw new ArgumentNullException(nameof(rule));
 		if (text is null)  throw new ArgumentNullException(nameof(text));
 
-		return new Reading(graph, Lexemes.Of(graph), rule, text, guardsHold, budget).Whole();
+		return new Reading(graph, Lexemes.Of(graph), rule, text, guardsHold, budget, trace).Whole();
+	}
+
+	/// <summary>
+	/// The number of every place that can record a refusal in <paramref name="rule"/>'s publication, by identity: the
+	/// publication's trivia first, then the rule's body as the grammar writes it, a rule's body walked where a call first
+	/// reaches it and before the rest of the calling body, each body once; every call a number of its own.
+	/// </summary>
+	public static IReadOnlyDictionary<Node, int> Places(RecognitionGraph graph, RuleSymbol rule)
+	{
+		if (graph is null) throw new ArgumentNullException(nameof(graph));
+		if (rule is null)  throw new ArgumentNullException(nameof(rule));
+
+		var numbers = new Dictionary<Node, int>(ReferenceEqualityComparer.Instance);
+		var visited = new HashSet<RuleSymbol> { rule };
+
+		if (graph.Trivia.TryGetValue(rule, out var trivia))
+			Walk(trivia);
+
+		Walk(graph.Bodies[rule]);
+
+		return numbers;
+
+		void Walk(Node node)
+		{
+			if (IsPlace(node))
+				numbers.TryAdd(node, numbers.Count);
+
+			if (node is Node.Call(var called, _) && visited.Add(called) && graph.Bodies.TryGetValue(called, out var body))
+				Walk(body);
+
+			foreach (var child in node.Children)
+				Walk(child);
+		}
+	}
+
+	/// <summary>
+	/// Whether a node is a place that can record a refusal: a literal that reads something, a class, a guard, a negative
+	/// look (the end of the input, or a place where nothing is named), or a call, which is said where it names its rule.
+	/// </summary>
+	public static bool IsPlace(Node node)
+	{
+		return node is Node.Literal { Text.Length: > 0 } or Node.Element or Node.Guard or Node.Call or Node.Lookahead { IsPositive: false };
 	}
 
 	/// <summary>One sentence for a refusal, as <c>Error</c> builds it: what was expected, or what is said where nothing is.</summary>
@@ -184,7 +294,7 @@ static class DiagnosticModel
 	}
 
 	/// <summary>One reading of one input.</summary>
-	sealed class Reading(RecognitionGraph graph, Lexemes lexemes, RuleSymbol rule, string text, bool guardsHold, int budget)
+	sealed class Reading(RecognitionGraph graph, Lexemes lexemes, RuleSymbol rule, string text, bool guardsHold, int budget, ITrace? trace)
 	{
 		bool _assumed;
 
@@ -192,10 +302,14 @@ static class DiagnosticModel
 
 		readonly List<Record> _records = [];
 
+		readonly List<(Node Call, bool Opened)> _calls = [];
+
 		/// <summary>The records of each open scope, by scope, so that a match drops its own without a walk of all.</summary>
 		readonly Dictionary<int, List<Record>> _scoped = [];
 
 		readonly Dictionary<string, int> _keys = new(StringComparer.Ordinal);
+
+		readonly IReadOnlyDictionary<Node, int> _places = Places(graph, rule);
 
 		readonly int _reading = graph.Publications.FirstOrDefault(one => one.Rule.Equals(rule))?.Reading ?? 0;
 
@@ -230,9 +344,9 @@ static class DiagnosticModel
 			foreach (var (end, _) in Ends(body, 0, Unbound, top))
 			{
 				if (end == text.Length)
-					return new Answer(Said.Success, end, [], null, _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt };
+					return new Answer(Said.Success, end, [], null, _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt, Calls = _calls };
 
-				Record(top, end, "end of input");
+				Record(top, end, "end of input", place: null);
 			}
 
 			var counted = _records.Where(static one => one.Fate is not (Fate.LookHeld or Fate.Unnamed)).ToList();
@@ -242,8 +356,8 @@ static class DiagnosticModel
 			var said    = _records.Where(one => one.Fate == Fate.Alive && one.Position == at && !one.Silent).ToList();
 
 			// A rule's own words are the whole answer; of several, the first the grammar writes.
-			if (said.Where(static one => one.Spoken).OrderBy(one => Key(one.Item)).FirstOrDefault() is { } spoken)
-				return new Answer(outcome, at, [spoken.Item], spoken.Item, _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt };
+			if (said.Where(static one => one.Spoken).OrderBy(Number).FirstOrDefault() is { } spoken)
+				return new Answer(outcome, at, [spoken.Item], spoken.Item, _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt, Calls = _calls };
 
 			// A guard is the weakest thing named: where anything else stands, that is what would have fit.
 			if (said.Any(static one => !one.Guard))
@@ -252,12 +366,24 @@ static class DiagnosticModel
 			{
 				var guards = string.Join(" or ", said.Select(static one => one.Item).Distinct(StringComparer.Ordinal)) + " said no.";
 
-				return new Answer(outcome, at, [guards], guards, _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt };
+				return new Answer(outcome, at, [guards], guards, _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt, Calls = _calls };
 			}
 
-			var expected = said.Select(static one => one.Item).Distinct(StringComparer.Ordinal).OrderBy(Key).ToList();
+			// Each item once, where the first place that named it stands; spacing after the rest, the end of the input last.
+			var expected = said
+				.GroupBy(static one => one.Item, StringComparer.Ordinal)
+				.OrderBy(static group => group.Key == "end of input" ? 2 : group.All(static one => one.Space) ? 1 : 0)
+				.ThenBy(group => group.Min(Number))
+				.Select(static group => group.Key)
+				.ToList();
 
-			return new Answer(outcome, at, expected, Sentence(expected, outcome, Name(rule)), _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt };
+			return new Answer(outcome, at, expected, Sentence(expected, outcome, Name(rule)), _records, _assumed, Vocabulary()) { GuardsAssumedAt = _assumedAt, Calls = _calls };
+		}
+
+		/// <summary>The number of the place that made a record in the publication's walk (<see cref="Places"/>); the end of the input wanted after the rule last.</summary>
+		int Number(Record record)
+		{
+			return record.Place is { } place && _places.TryGetValue(place, out var number) ? number : int.MaxValue;
 		}
 
 		IReadOnlyList<string> Vocabulary()
@@ -265,19 +391,11 @@ static class DiagnosticModel
 			return [.. _keys.OrderBy(static one => one.Value).Select(static one => one.Key)];
 		}
 
-		/// <summary>Where an item is said among others: its first occurrence in the walk of <see cref="Order"/>.</summary>
-		int Key(string item)
-		{
-			if (!_keys.TryGetValue(item, out var key))
-				_keys[item] = key = 1_000_000 + _keys.Count;
-
-			return key;
-		}
-
 		/// <summary>
-		/// The publication walked in the order the grammar writes it, from its rule's body into each rule it calls the first
-		/// time it is called, and every item that can be said keyed by where it first stands; the end of the input last.
+		/// Every item the publication can say, in the order a walk of the grammar first meets it, the end of the input last:
+		/// the vocabulary a message is read back into items with (<see cref="RefusalParity.Items"/>), not the order it is said in.
 		/// </summary>
+
 		void Order()
 		{
 			var visited = new HashSet<RuleSymbol>();
@@ -345,8 +463,11 @@ static class DiagnosticModel
 		}
 
 		/// <summary>Records a refusal of <paramref name="item"/> made at <paramref name="at"/> where the reading stands.</summary>
-		void Record(Context context, int at, string item, bool guard = false, bool space = false, bool silent = false)
+		void Record(Context context, int at, string item, Node? place, bool guard = false, bool space = false, bool silent = false)
 		{
+			trace?.Record(at, place, at >= text.Length);
+
+
 			if (context.Negative)
 				return;
 
@@ -366,6 +487,7 @@ static class DiagnosticModel
 				Space    = space,
 				Silent   = silent,
 				Lexeme   = context.Lexeme,
+				Place    = place,
 				Fate     = context.Never ? Fate.Never : Fate.Alive,
 			});
 		}
@@ -405,7 +527,7 @@ static class DiagnosticModel
 					{
 						if (at + i >= text.Length || !(literal.IgnoreCase ? CaseFold.Matches(value[i], text[at + i]) : text[at + i] == value[i]))
 						{
-							Record(context, at + i, Display(literal), space: Lexemes.Spacing(literal));
+							Record(context, at + i, Display(literal), literal, space: Lexemes.Spacing(literal));
 
 							yield break;
 						}
@@ -420,7 +542,7 @@ static class DiagnosticModel
 					if (Admits(element, at))
 						yield return (at + 1, bound);
 					else
-						Record(context, at, Display(element), space: Lexemes.Spacing(element));
+						Record(context, at, Display(element), element, space: Lexemes.Spacing(element));
 
 					break;
 
@@ -441,7 +563,7 @@ static class DiagnosticModel
 					break;
 
 				case Node.Repeat(var body, var min, var max):
-					foreach (var end in Turns(body, min, max ?? int.MaxValue, 0, at, bound, context))
+					foreach (var end in Turns(node, body, min, max ?? int.MaxValue, 0, at, bound, context))
 						yield return end;
 
 					break;
@@ -454,7 +576,7 @@ static class DiagnosticModel
 					if (least > most)
 						break;
 
-					foreach (var end in Turns(body, least, most, 0, at, bound, context))
+					foreach (var end in Turns(node, body, least, most, 0, at, bound, context))
 						yield return end;
 
 					break;
@@ -476,7 +598,10 @@ static class DiagnosticModel
 					{
 						var mark    = _records.Count;
 						var inside  = context with { Look = context.Look >= 0 ? context.Look : at };
+						var looked  = trace?.Look(at) ?? 0;
 						var matched = Ends(seen, at, bound, inside).Any();
+
+						trace?.Looked(looked, matched);
 
 						if (matched)
 						{
@@ -490,18 +615,28 @@ static class DiagnosticModel
 							yield return (at, bound);
 						}
 					}
-					else if (!Ends(seen, at, bound, context with { Negative = true }).Any())
-						yield return (at, bound);
-					else if (Lexemes.OneItem(seen))
-					{
-						// `?!any` is the end of the input written out, and says what it is, as `eof` does.
-						Record(context, at, "end of input");
-					}
 					else
 					{
-						// Refused on input that was there: the place is where it began, and nothing is named (§7.5).
-						Record(context, at, "", silent: true);
+						trace?.Negative(1);
+
+						var refused = Ends(seen, at, bound, context with { Negative = true }).Any();
+
+						trace?.Negative(-1);
+
+						if (!refused)
+							yield return (at, bound);
+						else if (Lexemes.OneItem(seen))
+						{
+							// `?!any` is the end of the input written out, and says what it is, as `eof` does.
+							Record(context, at, "end of input", node);
+						}
+						else
+						{
+							// Refused on input that was there: the place is where it began, and nothing is named (§7.5).
+							Record(context, at, "", node, silent: true);
+						}
 					}
+
 
 					break;
 				}
@@ -555,7 +690,7 @@ static class DiagnosticModel
 					if (constant == "true")
 						yield return (at, bound);
 					else
-						Record(context, at, Display(guard), guard: true);
+						Record(context, at, Display(guard), guard, guard: true);
 
 					break;
 				}
@@ -608,7 +743,7 @@ static class DiagnosticModel
 						if (at >= text.Length)
 							yield return (at, bound);
 						else
-							Record(context, at, "end of input");
+							Record(context, at, "end of input", call);
 
 						yield break;
 
@@ -620,21 +755,53 @@ static class DiagnosticModel
 			if (!graph.Bodies.TryGetValue(called, out var body))
 				throw new CannotInterpret($"'{called.Name}' has no body");
 
-			// What the trivia reads, and every rule it reaches while it reads, records only where the input ran out.
-			if (IsSeam(call))
-				context = context with { Trivia = true };
+			// What the trivia reads, and every rule it reaches while it reads, records only where the input ran out. A
+			// recorder is told so while the reading is inside, and not while what follows a match of it reads.
+			if (!IsSeam(call))
+			{
+				foreach (var end in Entered(call, body, at, bound, context))
+					yield return end;
+
+				yield break;
+			}
+
+			trace?.Trivia(1);
+
+			foreach (var end in Entered(call, body, at, bound, context with { Trivia = true }))
+			{
+				trace?.Trivia(-1);
+
+				yield return end;
+
+				trace?.Trivia(1);
+			}
+
+			trace?.Trivia(-1);
+		}
+
+		IEnumerable<(int End, ImmutableDictionary<TextBinding, (int From, int To)> Bound)> Entered(
+			Node.Call call, Node body, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, Context context)
+		{
+			var called = call.Rule;
 
 			// A rule that can begin nothing is never named; what it records is kept for the place, not said (rule 6).
 			if (lexemes.Empty(called))
 			{
+				trace?.Quiet(1);
+
 				foreach (var _ in Ends(body, at, Unbound, context with { Never = true }))
 				{
 				}
 
 				// What a machine that names it would say, kept to tell the change by.
+				if (lexemes.Reads(called))
+					trace?.Record(at, call, at >= text.Length);
+
+				trace?.Quiet(-1);
+
 				if (lexemes.Reads(called) && !context.Negative && (!context.Trivia || at >= text.Length))
 					foreach (var name in lexemes.Names(called))
-						Add(new Record { Position = context.Look >= 0 ? context.Look : at, Item = name, Scope = context.Scope, Fate = Fate.Never, Starved = at >= text.Length });
+						Add(new Record { Position = context.Look >= 0 ? context.Look : at, Item = name, Scope = context.Scope, Fate = Fate.Never, Starved = at >= text.Length, Place = call });
 
 				yield break;
 			}
@@ -655,7 +822,7 @@ static class DiagnosticModel
 
 				// A rule that is only a look names nothing where it is refused; its name is kept to tell the change by.
 				if (!any && !context.Negative && (!context.Trivia || at >= text.Length) && Looks(body))
-					Add(new Record { Position = context.Look >= 0 ? context.Look : at, Item = Name(called), Scope = context.Scope, Fate = Fate.Unnamed });
+					Add(new Record { Position = context.Look >= 0 ? context.Look : at, Item = Name(called), Scope = context.Scope, Fate = Fate.Unnamed, Place = call });
 
 				yield break;
 			}
@@ -666,6 +833,11 @@ static class DiagnosticModel
 			var inner  = lexeme ? context with { Scope = scope, Lexeme = called } : context;
 			var mark   = _records.Count;
 			var read   = false;
+			var told   = lexeme ? trace?.Open() ?? 0 : 0;
+			var since  = trace?.Mark() ?? 0;
+
+			if (lexeme)
+				_calls.Add((call, opens));
 
 			foreach (var (end, _) in Ends(body, at, Unbound, inner))
 			{
@@ -681,11 +853,19 @@ static class DiagnosticModel
 					mine.RemoveAll(static one => one.Fate != Fate.Alive);
 				}
 
+				trace?.Matched(told, end);
+
 				yield return (end, bound);
+
+				trace?.Reopen(told);
 			}
+
+			trace?.Refused(told);
 
 			if (read)
 				yield break;
+
+			trace?.Unread(since, at, call);
 
 			// A lexeme that read nothing, refused where it began, is named for its insides; a rule's own words are said
 			// for them where it is the refusal (rule 4).
@@ -705,9 +885,12 @@ static class DiagnosticModel
 
 			var starved = made.Any(static one => one.Starved);
 
+			// Inside a rule that can begin nothing, the name is kept for the place as its insides were, and not said.
+			var fate = context.Never ? Fate.Never : Fate.Alive;
+
 			if (says is not null)
 			{
-				Add(new Record { Position = start, Item = says, Scope = context.Scope, Starved = starved, Spoken = true, Lexeme = context.Lexeme });
+				Add(new Record { Position = start, Item = says, Scope = context.Scope, Starved = starved, Spoken = true, Lexeme = context.Lexeme, Place = call, Fate = fate });
 
 				yield break;
 			}
@@ -716,7 +899,7 @@ static class DiagnosticModel
 				Add(new Record
 				{
 					Position = start, Item = name, Scope = context.Scope, Starved = starved, Lexeme = context.Lexeme, Naming = true,
-					Space = lexemes.Spaces(called),
+					Space = lexemes.Spaces(called), Place = call, Fate = fate,
 				});
 		}
 
@@ -737,10 +920,12 @@ static class DiagnosticModel
 
 		/// <summary>
 		/// A repetition, greedy, every suffix of its turns offered in turn. A turn tried and refused at or past the fewest turns
-		/// is the repetition stopping below its maximum, and what the turn recorded is marked so (rule 1).
+		/// is the repetition stopping below its maximum, and what the turn recorded is marked so (rule 1), with the repetition
+		/// and where the turn began.
 		/// </summary>
 		IEnumerable<(int End, ImmutableDictionary<TextBinding, (int From, int To)> Bound)> Turns(
-			Node body, int min, int max, int taken, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, Context context)
+			Node repetition, Node body, int min, int max, int taken, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound,
+			Context context)
 		{
 			var zeroWidth = false;
 
@@ -761,13 +946,22 @@ static class DiagnosticModel
 						continue;
 					}
 
-					foreach (var rest in Turns(body, min, max, taken + 1, end, after, context))
+					foreach (var rest in Turns(repetition, body, min, max, taken + 1, end, after, context))
 						yield return rest;
 				}
 
 				if (!read && taken >= min)
 					for (var i = mark; i < _records.Count; i++)
+					{
 						_records[i].Stop = true;
+
+						// The innermost repetition that stopped is the one whose turn made it.
+						if (_records[i].Stopped is null)
+						{
+							_records[i].Stopped = repetition;
+							_records[i].TurnAt  = at;
+						}
+					}
 			}
 
 			if (taken >= min || zeroWidth)
