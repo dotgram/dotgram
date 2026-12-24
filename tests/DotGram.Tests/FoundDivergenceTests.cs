@@ -264,6 +264,24 @@ public sealed class FoundDivergenceTests
 			Start  = (R1 & ("cc" & R1)?) & R1 & (' ' | 'c')
 			R1     = R1 & 'b' | ' '
 			""", "abc ", 5, "  bc"),
+
+		// The same where the trivia reads a literal without regard to case: its run splits before either case.
+		new("a left recursion whose turn reads the trivia's literal in the other case", """
+			trivia = 'x'i*
+			Start  = 'a' & S & 'c'
+			S      = S & 'X' & 'c' | 'b'
+			""", "abcxX", 5, "abXc"),
+
+		new("a left recursion that may read nothing, before the trivia's literal in the other case", """
+			trivia = 'x'i*
+			Start  = 'a' & S & 'X' & 'c'
+			S      = S & 'c' | 'b'?
+			""", "abcxX", 5, "aXc"),
+
+		new("a recursion before what the trivia reads without regard to case", """
+			trivia = (' ' | 'C'i)*
+			Start  = 'b' & Start & 'c' | 'a'*
+			""", "abcC ", 5, "bc"),
 	];
 
 	public static TheoryData<string, bool> Cases

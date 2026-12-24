@@ -114,6 +114,30 @@ public sealed class DeterminismTests
 		Assert.Equal(2, EmittedCode.Match(parser, "Grammar", "TryParseStart", "aSs").Value);
 	}
 
+	/// <summary>
+	/// Where a side past the seam may begin inside the run the trivia read. An optional of a run in
+	/// braces splits only at its start, so a turn <c>'+' &amp; Num</c> is told from what follows and the
+	/// loop of a left recursion stays a plain one; a literal read without regard to case splits before
+	/// either case of its character.
+	/// </summary>
+	[Theory]
+	[InlineData("trivia = Blank?\nBlank = { ' '+ }", " ", "+X")]
+	[InlineData("trivia = { ' '+ }?", " ", "+X")]
+	[InlineData("trivia = 'x'i*", "xX", "+ ")]
+	[InlineData("trivia = (' ' | 'C'i)*", " cC", "+x")]
+	public void What_a_side_may_begin_with_inside_the_run_of_the_trivia(string trivia, string inside, string outside)
+	{
+		var graph     = Graph(trivia + "\nStart = Sum & ';'\nSum = Sum & '+' & Num | Num\nNum = ['0'..'9']+");
+		var seam      = FollowSets.SeamOf(graph.Rules.First(one => one.Name == "Sum"), graph)!;
+		var contained = Determinism.Contained(seam, graph);
+
+		foreach (var c in inside)
+			Assert.True(contained.Overlaps(FirstSets.First.Chars([new CharRange(c, c)])), $"'{c}' is not said to begin inside the run");
+
+		foreach (var c in outside)
+			Assert.False(contained.Overlaps(FirstSets.First.Chars([new CharRange(c, c)])), $"'{c}' is said to begin inside the run");
+	}
+
 	static FollowSets.Continuation Ends(char c)
 	{
 		var only = FirstSets.First.Chars([new CharRange(c, c)]);

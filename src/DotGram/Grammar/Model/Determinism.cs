@@ -713,12 +713,19 @@ static class Determinism
 		if (!graph.Bodies.TryGetValue(seam, out var body))
 			return FirstSets.First.All;
 
+		// An optional of a run in braces (`trivia = Std.Spacing?`) reads that run whole or not at all:
+		// the only place inside it to begin at is its start.
 		return body switch
 		{
 			Node.Atomic                 => FirstSets.First.None,
 			Node.Empty                  => FirstSets.First.None,
 			Node.Repeat(Node.Call(var inner, { Count: 0 }), 0, 1) when Starred(inner, graph) is { } unit
 			                            => Boundaries(unit, graph),
+			Node.Repeat(Node.Call(var inner, { Count: 0 }), 0, 1)
+				when graph.Bodies.TryGetValue(inner, out var held) && held is Node.Atomic
+			                            => FirstSets.Of(held, graph),
+			Node.Repeat(Node.Atomic held, 0, 1)
+			                            => FirstSets.Of(held, graph),
 			Node.Repeat(var unit, _, _) => Boundaries(unit, graph),
 			_                           => FirstSets.First.All,
 		};
@@ -728,10 +735,8 @@ static class Determinism
 	{
 		return unit switch
 		{
-			Node.Element => FirstSets.Of(unit, graph),
-			Node.Literal(var text) => text.Length == 0
-				? FirstSets.First.None
-				: FirstSets.First.Chars([new CharRange(text[0], text[0])]),
+			// The first character in both cases where the literal ignores case: `'x'i*` splits before an `X`.
+			Node.Element or Node.Literal => FirstSets.Of(unit, graph),
 			Node.Choice(var alternatives) => alternatives.Aggregate(
 				FirstSets.First.None, (set, alternative) => set.Or(Boundaries(alternative, graph))),
 			Node.Sequence(var sequenceParts) when sequenceParts.All(

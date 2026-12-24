@@ -606,7 +606,7 @@ sealed partial class Machine
 
 			return FirstSets.Of(rest, _graph).Overlaps(following.AfterSeam)
 				? "seam first, what follows begins alike past it"
-				: "seam first, what follows can begin inside it";
+				: "seam first, the turn or what follows can begin inside it";
 		}
 
 		// The seam in front of every alternative of the turn rather than of the turn: NeverGivesBack
