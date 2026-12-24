@@ -23,7 +23,8 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   first. Those stacks are not counted by `MaxExtraStacks`; what bounds them is the depth the reader let
   through. The expression language also makes its lambdas on a stack with room for their types: the
   runtime binds a delegate by recursing in native code over the nesting of its signature's types, and
-  `(x, (x, …))` nests a tuple as deep as the text.
+  `(x, (x, …))` nests a tuple as deep as the text. That is the only one of the runtime's own recursions
+  over a type that the packages carry; see below for the ones they do not.
 - **A `stream` publication can bound what it holds.** The buffered `TextReader` and `Stream` forms take
   `maxBufferedInputLength` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
   past it throws `IOException`, apart from a mismatch of the grammar
@@ -93,6 +94,16 @@ Plainly, as of this version:
   stack the reading is on at the time, which may be one of those threads. The caller's execution context
   (every `AsyncLocal`) and cultures go with it; its thread-static state does not, and a lock the calling
   thread holds is not held there, so such code waiting for that lock waits for ever.
+- **A deeply nested type can end the process while the text is read.** The expression language lets
+  the runtime refuse what the runtime refuses — an operator or a conversion its types have not, `+` on
+  an array, `==` on two tuples — in the runtime's own words, and the runtime names the types in those
+  words by recursing over their nesting, in native code, several hundred bytes a level. A text that
+  builds a type a few hundred levels deep and is then refused there ends the process with a stack
+  overflow: `default(int[][]…[]) + 1` at 400 levels (an 800-character text) on a 256 KiB stack, at
+  1,600 on 1 MiB. An array of a value tuple nested about ten thousand deep, `new[] { (x, (x, …)) }`, is
+  the same: making its type is the runtime's recursion, and at any depth it would refuse it in the end.
+  Until the packages bound or carry this, cap the length of an expression text a stranger sends, or
+  read it on a thread whose stack is a kilobyte for each character of the text.
 - **Compiling a deep result is the runtime's recursion.** The runtime recurses over a type's nesting outside
   the packages' walks: compiling an expression tree — `ExpressionParser.Compile`, or `LambdaExpression.Compile`
   on what `Parse` gave — or naming its type (`Type.FullName`, `ToString`) can overflow on a type nested a
