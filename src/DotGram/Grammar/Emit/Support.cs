@@ -4876,8 +4876,8 @@ static partial class CSharpEmitter
 						else
 							Put(Refs[at + 1]);
 					}
-
 				// <fuel>
+
 				// What was gathered since the rule began is walked for every member collected: its length,
 				// counted against the work budget (Machine.Fuel.cs).
 				#if DOTGRAM_COUNTS
