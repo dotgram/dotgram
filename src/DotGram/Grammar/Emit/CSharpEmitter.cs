@@ -1589,17 +1589,19 @@ static partial class CSharpEmitter
 				.Replace("/*PLACESROOM*/",
 					(places ? " + ways.Places.Length" : "") +
 					(ceilings ? " + ways.Ceilings.Length" : "") +
-					(stepped ? " + ways.Turns.Length" : ""))
+					(stepped ? " + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length" : ""))
 				.Replace("/*SKIPROOM*/", seals ? " + ways.Skip.Length" : "")
 				// Two integers a way on the tape, and beside it two more where the places are kept, one
-				// where the ceilings are and three where a repetition's turns are written down.
+				// where the ceilings are, and three where repetitions are stamped and their turns written
+				// down: one for a stamp and two for a turn. What a replay wrote down for a repetition it
+				// found stamped is counted as it was written, eight integers each.
 				.Replace(
 					"/*WAYWIDTH*/2L",
 					(2 + (places ? 2 : 0) + (ceilings ? 1 : 0) + (stepped ? 3 : 0)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "L")
 				// A refusal a recording reading records is told to the sink, where the build traces.
 				.Replace("\t/*REFUSED*/\r\n", tracing is null ? "" : "\tfailure.Trace?.Refused(at, expected);\r\n\r\n")
 				.Replace("\t/*REFUSED*/\n", tracing is null ? "" : "\tfailure.Trace?.Refused(at, expected);\n\n")
-				.Replace("/*MEMOUSED*/", memoises ? " + ways.MemoUsed * 2L" + (keeps ? " + ways.KeptUsed + ways.KeptPeak * 2L" : "") : "")
+				.Replace("/*MEMOUSED*/", (memoises ? " + ways.MemoUsed * 2L" + (keeps ? " + ways.KeptUsed + ways.KeptPeak * 2L" : "") : "") + (stepped ? " + ways.Noted * 8L" : ""))
 				.Replace(
 					"/*REACH*/",
 					readsRecovery

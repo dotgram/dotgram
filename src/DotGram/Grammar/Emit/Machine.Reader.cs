@@ -429,9 +429,17 @@ sealed partial class Machine
 
 	/// <summary>
 	/// Whether a reader of this machine steps over the turns of a repetition that keeps no way per
-	/// turn, so that the support keeps what writes those turns down (<c>Ways_DotGram.Turns</c>).
+	/// turn, so that the support keeps what stamps such a repetition and writes its turns down
+	/// (<c>Ways_DotGram.Stamps</c>).
 	/// </summary>
 	internal bool StepsTurns;
+
+	/// <summary>
+	/// How many repetitions the readers of this machine stamp, counted as they are written: the
+	/// number the next one is given, by which it finds its notes among those of other repetitions
+	/// stamped at the same place on the tape (<c>Ways_DotGram.Stamped</c>).
+	/// </summary>
+	internal int Stamped;
 
 	/// <summary>
 	/// Whether a replay that builds nothing may step over a finished turn of <paramref name="owner"/>
@@ -2735,8 +2743,8 @@ sealed partial class Machine
 		/// <summary>
 		/// Whether the method itself has opened a way, said where each one is written
 		/// (<see cref="Opening"/>, and the turns an <c>until</c> keeps to give back from): what
-		/// <see cref="ObservedLive"/> is of the method before its parts are counted in. The way a
-		/// repetition opens spent for itself is not one (<c>Ways_DotGram.OpenSpent</c>).
+		/// <see cref="ObservedLive"/> is of the method before its parts are counted in. A
+		/// repetition's stamp is not one (<c>Ways_DotGram.Stamp</c>).
 		/// </summary>
 		bool _opened;
 
@@ -6977,12 +6985,12 @@ sealed partial class Machine
 
 			// A repetition nothing can ask a turn back from keeps no way per turn, and its turns come
 			// back with ways open all the same: whatever retries around it gives each of them back, and
-			// every give-back called every turn before the way that changed. Such a repetition opens
-			// one way for itself where it first offers a turn, spent as it is opened, and a replay
-			// writes its turns down beside the first way each one opened (Ways_DotGram.Turns): one
+			// every give-back called every turn before the way that changed. Such a repetition stamps
+			// the place on the tape where it first offers a turn (Ways_DotGram.Stamps), and a replay
+			// that finds the stamp writes its turns down beside the first way each one opened: one
 			// that finds them written down goes on from the last turn that began before the way that
 			// changed, or from where the repetition ended where that way is past it. The first reading
-			// pays for that one way and for nothing else, so it is opened only where a turn that held
+			// pays for that stamp and for nothing else, so it is written only where a turn that held
 			// may leave a way a retry can still move, and something after the loop may fail and have
 			// it moved: a turn whose ways are all spent where it ends is never read again from inside,
 			// and neither is one at the end of what keeps its first reading. Not where a turn may stand
@@ -7007,12 +7015,11 @@ sealed partial class Machine
 			if (ceils)
 				machine.KeepsCeilings = true;
 
-			// Below zero until the repetition's own way is met: -1 before that, -2 where this reading
-			// opened it, which has nothing to write down.
+			// Below zero until the repetition first offers a turn: -1 before that, -2 where this reading
+			// stamped it, which has nothing to write down; and then its notes (Ways_DotGram.Notes).
 			if (own is not null)
 			{
-				machine.KeepsPlaces = true;
-				machine.StepsTurns  = true;
+				machine.StepsTurns = true;
 				code.Line($"var {own} = -1;");
 			}
 
@@ -7281,20 +7288,22 @@ sealed partial class Machine
 				}
 				else if (own is not null)
 				{
-					// The repetition's own way, where it first offers a turn: opened by the first
-					// reading, which writes nothing else, and read again by a replay, which writes the
-					// turns down from here on and, where an earlier one did and said so in the way,
-					// steps over them — to where the repetition ended, which leaves the loop, or to the
-					// last turn that began before the way that changed. That turn was read from here
-					// before, so the door that let it in is not asked again. A reading that builds steps
-					// over nothing and writes nothing down, as where every turn has a way: it takes back
-					// what the way said, and goes on as the reading that opened the way does.
+					// The repetition's stamp, where it first offers a turn: written by the first reading,
+					// which writes nothing else, and found by a replay, which writes the turns down from
+					// here on and, where an earlier one did and said so beside the stamp, steps over them
+					// — to where the repetition ended, which leaves the loop, or to the last turn that
+					// began before the way that changed. That turn was read from here before, so the door
+					// that let it in is not asked again. A reading that builds steps over nothing and
+					// writes nothing down, as where every turn has a way: it takes back what the stamp
+					// said, and goes on as the reading that stamped it does. The repetition is named by a
+					// number of its own in the machine, as two of them may come to one place on the tape.
+					var repetition = machine.Stamped++;
+
 					using (code.Block(stops is null ? $"if ({own} == -1)" : $"if ({own} == -1 && {stops})"))
 					{
 						using (code.Block("if (ways.Cursor < ways.Count)"))
 						{
-							code.Line($"{own} = ways.Cursor;");
-							code.Line($"ways.Cursor = {own} + 1;");
+							code.Line($"{own} = ways.Stamped({repetition}, p);");
 							code.Line();
 
 							if (builds)
@@ -7308,7 +7317,7 @@ sealed partial class Machine
 
 							// Where to go on comes back as the answer, below zero where it is past the
 							// repetition: handed `ref p`, the place would live in memory for the whole method.
-							using (code.Block(builds ? $"else if (ways.Items[{own} * 2] != 0)" : $"if (ways.Items[{own} * 2] != 0)"))
+							using (code.Block(builds ? $"else if (ways.Notes[{own} * 8 + 3] >= 0)" : $"if (ways.Notes[{own} * 8 + 3] >= 0)"))
 							{
 								var stepped = $"q{own}";
 
@@ -7331,7 +7340,7 @@ sealed partial class Machine
 
 						using (code.Block("else"))
 						{
-							code.Line("ways.OpenSpent();");
+							code.Line("ways.Stamp();");
 							code.Line($"{own} = -2;");
 						}
 					}
