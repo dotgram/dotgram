@@ -13,6 +13,9 @@
 		<!-- Its walks of deep trees go on on a stack of their own where this one runs low (Directory.Build.targets). -->
 		<DotGramWalksDeep>true</DotGramWalksDeep>
 
+		<!-- What its own refusals quote of their input is bounded, as a generated parser's list is (Directory.Build.targets). -->
+		<DotGramQuotesInput>true</DotGramQuotesInput>
+
 		<RootNamespace>DotGram.Sql</RootNamespace>
 
 		<Description>SQL parsers written in .gram: ISO SQL:2023, SQL-92, Microsoft's T-SQL and PostgreSQL 18, all four building one tree of the standard's own constructs, with each dialect's own beside them.</Description>

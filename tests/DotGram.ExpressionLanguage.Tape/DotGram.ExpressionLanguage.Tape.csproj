@@ -22,6 +22,9 @@
 		<!-- The package's own walk of deep trees, which its sources call (Directory.Build.targets). -->
 		<DotGramWalksDeep>true</DotGramWalksDeep>
 
+		<!-- What its own refusals quote of their input is bounded, as a generated parser's list is (Directory.Build.targets). -->
+		<DotGramQuotesInput>true</DotGramQuotesInput>
+
 		<!-- As the package has them, so that a reader can open what the grammar became beside the
 		     package's own and see that the immediate reading is the same text. -->
 		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>

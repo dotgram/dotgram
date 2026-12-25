@@ -2,6 +2,8 @@
 using System.Linq.Expressions;
 using System.Reflection;
 
+using DotGram.Grammar;
+
 namespace DotGram.ExpressionLanguage;
 
 // What a member of a value or of a type is: the property, the field, the element.
@@ -49,7 +51,7 @@ public static partial class ExpressionParser
 		{
 			PropertyInfo property => Expression.Property(target, property),
 			FieldInfo    field    => Expression.Field(target, field),
-			_ => throw new FormatException($"'{target.Type.Name}' has no property or field named '{name}'."),
+			_ => throw new FormatException($"'{target.Type.Name}' has no property or field named '{RefusalText.Quoted(name)}'."),
 		};
 	}
 
@@ -189,7 +191,7 @@ public static partial class ExpressionParser
 			{
 				PropertyInfo property => Expression.Property(null, property),
 				FieldInfo    field    => Expression.Field(null, field),
-				_                     => throw new FormatException($"'{type.Name}' has no static '{name}'."),
+				_                     => throw new FormatException($"'{type.Name}' has no static '{RefusalText.Quoted(name)}'."),
 			};
 	}
 

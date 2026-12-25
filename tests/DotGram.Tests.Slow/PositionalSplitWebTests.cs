@@ -457,6 +457,9 @@ public sealed class PositionalSplitWebTests
 		foreach (var file in files)
 			trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), parse));
 
+		// What the package's build adds from the repository's one source (Directory.Build.targets): the bound on what a refusal quotes.
+		trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(Web(), "..", "DotGram", "Grammar", "RefusalText.cs")), parse));
+
 		// The package's own assembly is left out: each variant declares every type it does.
 		var references = EmittedCode.References.Where(
 			reference => !string.Equals(Path.GetFileName(reference.Display), "DotGram.Web.dll", StringComparison.OrdinalIgnoreCase)).ToList();

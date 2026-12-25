@@ -3429,14 +3429,7 @@ namespace DotGram.Snapshots
 						if (expected.Length == 0)
 							return "Expected many alternatives, among others.";
 
-						var among = cut ? ", among others." : ".";
-
-						if (expected.Length == 1)
-							return "Expected " + expected[0] + among;
-
-						return "Expected " +
-							string.Join(", ", expected, 0, expected.Length - 1) +
-							" or " + expected[expected.Length - 1] + among;
+						return "Expected " + Listed_DotGram(expected, expected.Length) + (cut ? ", among others." : ".");
 					}
 				}
 
@@ -3599,6 +3592,18 @@ namespace DotGram.Snapshots
 				return unique;
 			}
 
+			static string Listed_DotGram(string[] items, int count)
+			{
+				if (count == 1)
+					return items[0];
+
+				if (count <= 100)
+					return string.Join(", ", items, 0, count - 1) + " or " + items[count - 1];
+
+				return string.Join(", ", items, 0, 100) + ", \u2026 and " +
+					(count - 100).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " more";
+			}
+
 			[global::System.ThreadStatic]
 			static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
 
@@ -3643,17 +3648,21 @@ namespace DotGram.Snapshots
 					if (expected[i].Length > 1 && expected[i][0] == '\u0002' && expected[i][1] == '\u0000')
 						return new[] { expected[i].Substring(1) };
 
+				// Named as a list of things wanted is (Listed_DotGram): the first 100, and how many more there were.
 				var said = new global::System.Text.StringBuilder("\u0000");
 				var seen = new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
 
 				for (var i = 0; i < expected.Length; i++)
-					if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]))
+					if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]) && seen.Count <= 100)
 					{
 						if (said.Length > 1)
 							said.Append(" or ");
 
 						said.Append(expected[i], 1, expected[i].Length - 1);
 					}
+
+				if (seen.Count > 100)
+					said.Append(", \u2026 and ").Append((seen.Count - 100).ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
 
 				return new[] { said.Append(" said no.").ToString() };
 			}
