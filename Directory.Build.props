@@ -101,6 +101,15 @@
 		<DefineConstants Condition="'$(DotGramCounts)' == 'true'">$(DefineConstants);DOTGRAM_COUNTS</DefineConstants>
 		<DefineConstants Condition="'$(DotGramChecks)' == 'true'">$(DefineConstants);DOTGRAM_CHECKS</DefineConstants>
 
+		<!-- A third, for one measurement: DOTGRAM_STEPS_ALWAYS makes the generator count the steps of every
+		     grammar, as if each had written MaxSteps = int.MaxValue, so that the cost of the count can be
+		     read on parsers that never asked for it. Not a supported setting.
+
+		     Every public parser then has MaxSteps in its limits, which no PublicAPI file declares: RS0016
+		     is turned off for such a build alone, whose assemblies are measured and never shipped. -->
+		<DefineConstants Condition="'$(DotGramStepsAlways)' == 'true'">$(DefineConstants);DOTGRAM_STEPS_ALWAYS</DefineConstants>
+		<NoWarn Condition="'$(DotGramStepsAlways)' == 'true'">$(NoWarn);RS0016</NoWarn>
+
 		<!-- Off everywhere unless a caller sets it: the generator's own generated code analysed
 		     for dead or redundant emitter output (tools/DotGram.GeneratedAnalyzers), which each
 		     shipped package and the examples reference as an analyzer only under this property

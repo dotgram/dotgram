@@ -654,6 +654,12 @@ sealed class GramGenerator : IIncrementalGenerator
 	const string NoSettleSymbol = "DOTGRAM_NO_SETTLE";
 
 	/// <summary>
+	/// The symbol under which a measurement compiles every parser counting its steps, as if each grammar
+	/// had written <c>MaxSteps = int.MaxValue</c> (<c>DotGramStepsAlways</c>). Not a supported setting.
+	/// </summary>
+	const string StepsAlwaysSymbol = "DOTGRAM_STEPS_ALWAYS";
+
+	/// <summary>
 	/// What the consuming project's parse options say about how every grammar of it is compiled:
 	/// the preprocessor symbols a test or a build defines, and the language version.
 	/// </summary>
@@ -2440,6 +2446,12 @@ sealed class GramGenerator : IIncrementalGenerator
 			// first's: read where the editor reads them too, so that it analyses a grammar with the
 			// options this compiles it with.
 			var options = GramHostOptions.Read(attribute, type, firstRead?.Options);
+
+			// A measurement build that defines DOTGRAM_STEPS_ALWAYS counts the steps of every grammar, as if
+			// each had written MaxSteps = int.MaxValue: what the count costs where nobody asked for it. A
+			// grammar that writes its own MaxSteps keeps it.
+			if (options.MaxSteps is null && declaration.SyntaxTree.Options.PreprocessorSymbolNames.Contains(StepsAlwaysSymbol))
+				options = options with { MaxSteps = int.MaxValue };
 
 			var languageId = type.GetAttributes()
 				.FirstOrDefault(static candidate =>
