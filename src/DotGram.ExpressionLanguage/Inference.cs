@@ -154,6 +154,13 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static void Bind(Type parameter, Type argument, List<Type>?[] bounds)
 	{
+		if (!WalkStack.Enough())
+		{
+			WalkStack.Deeper(parameter, (argument, bounds), static (wanted, had) => Bind(wanted, had.argument, had.bounds));
+
+			return;
+		}
+
 		if (parameter.IsGenericParameter)
 		{
 			// Every argument that speaks about it is gathered, and which of them the answer

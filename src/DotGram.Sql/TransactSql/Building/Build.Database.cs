@@ -283,6 +283,10 @@ static partial class Build
 		/// </summary>
 		static Ast.Option Setting(ISqlSpan old, Clause clause)
 		{
+			// An option's options, as deep as the text nests them.
+			if (!WalkStack.Enough())
+				return Deeper((old, clause), static state => Setting((((ISqlSpan, Clause))state).Item1, (((ISqlSpan, Clause))state).Item2));
+
 			if (clause is not Clause.Option(var name, var value, var options, null, var bare))
 				throw BuildGap.Open(old, $"inventory {NameOf(clause)} (in {NameOf(old)})");
 
@@ -857,6 +861,10 @@ static partial class Build
 		/// </summary>
 		static SqlList<Ast.Option> Options(ISqlSpan old, string text)
 		{
+			// A bracket of options inside an option, as deep as the text nests them.
+			if (!WalkStack.Enough())
+				return Deeper((old, text), static state => Options((((ISqlSpan, string))state).Item1, (((ISqlSpan, string))state).Item2));
+
 			return [.. Listed(text).Select(piece =>
 			{
 				var tokens = Located(piece);

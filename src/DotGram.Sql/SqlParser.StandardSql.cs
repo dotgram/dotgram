@@ -14,9 +14,7 @@ sealed class StandardSqlDialectParser : SqlParserCore, IStandardSqlParser
 	internal StandardSqlDialectParser(SqlParserOptions options)
 		: base(options)
 	{
-		_limits = options.Limits.MaxExtraStacks == 0
-			? SqlStandardParser.ParserLimits.Default
-			: SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(options.Limits.MaxExtraStacks);
+		_limits = SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(options.Limits.MaxExtraStacks);
 	}
 
 	public override SqlDialect Dialect => SqlDialect.StandardSql;

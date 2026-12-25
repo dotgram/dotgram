@@ -555,6 +555,10 @@ static partial class Build
 		/// </summary>
 		static SqlList<Ast.Option> AvailabilityOptions(Broker.Tail reader, bool closing)
 		{
+			// A bracket of options inside an option, as deep as the text nests them.
+			if (!WalkStack.Enough())
+				return Deeper((reader, closing), static state => AvailabilityOptions((((Broker.Tail, bool))state).Item1, (((Broker.Tail, bool))state).Item2));
+
 			var options = new List<Ast.Option>();
 
 			do

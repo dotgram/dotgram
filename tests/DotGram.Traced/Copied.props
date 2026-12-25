@@ -8,6 +8,10 @@
 		<IsPackable>false</IsPackable>
 		<RootNamespace>DotGram</RootNamespace>
 
+		<!-- The walk of deep trees DotGram.Sql and DotGram.ExpressionLanguage both call, compiled in once
+		     (Directory.Build.targets). -->
+		<DotGramWalksDeep>true</DotGramWalksDeep>
+
 		<!-- The libraries' own: a public member they leave undocumented is theirs to answer for. -->
 		<NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
 	</PropertyGroup>

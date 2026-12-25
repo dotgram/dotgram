@@ -5,6 +5,9 @@
   "comment": "The colours a .gram file has before the language server answers. The server's semantic tokens are the truth; the keyword and built-in rule lists here are held to the language core's vocabulary by a test (tests/DotGram.LanguageServer.Tests).",
   "patterns": [
     {
+      "include": "#pragmas"
+    },
+    {
       "include": "#comments"
     },
     {
@@ -42,6 +45,18 @@
     }
   ],
   "repository": {
+    "pragmas": {
+      "comment": "A #pragma warning line (docs/syntax.md section 1.1): the directive's words, then its identifiers; a comment after them is painted as any comment is. A #pragma with no word after it on its line is a count over a $pragma binding, and is left to the bindings.",
+      "match": "^[ \\t]*(#pragma[ \\t]+warning[ \\t]+(?:disable(?:[ \\t]+once(?![A-Za-z0-9_]))?|restore))(?![A-Za-z0-9_])((?:[ \\t,]*[A-Za-z_][A-Za-z0-9_]*)*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.directive.pragma.gram"
+        },
+        "2": {
+          "name": "constant.other.diagnostic.gram"
+        }
+      }
+    },
     "comments": {
       "patterns": [
         {

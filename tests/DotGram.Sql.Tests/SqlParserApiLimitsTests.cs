@@ -65,14 +65,57 @@ public sealed class SqlParserApiLimitsTests
 			Assert.Null(wide);
 			Assert.IsType<InsufficientExecutionStackException>(narrow);
 
-			SetClassLimits(dialect, 0);
+			SetClassLimits(dialect, int.MaxValue);
 
 			Assert.IsType<InsufficientExecutionStackException>(Read(() => one.ParseExpression(Nest)));
 		}
 		finally
 		{
-			SetClassLimits(dialect, 0);
+			SetClassLimits(dialect, int.MaxValue);
 		}
+	}
+
+	/// <summary>
+	/// Nought extra stacks refuses the nest as one does, from the options of a parser and from the class's limits, and
+	/// the default reads it.
+	/// </summary>
+	[Theory]
+	[InlineData("PostgreSql")]
+	[InlineData("TransactSql")]
+	[InlineData("StandardSql")]
+	[InlineData("Sql92")]
+	public void Nought_extra_stacks_refuses_the_nest(string dialect)
+	{
+		var none = Parser(dialect, new SqlParserOptions { Limits = SqlParserLimits.Default.WithMaxExtraStacks(0) });
+		var any  = Parser(dialect, new SqlParserOptions());
+
+		Assert.Equal(int.MaxValue, SqlParserLimits.Default.MaxExtraStacks);
+		Assert.Null(Read(() => any.ParseExpression(Nest)));
+		Assert.IsType<InsufficientExecutionStackException>(Read(() => none.ParseExpression(Nest)));
+
+		try
+		{
+			SetClassLimits(dialect, 0);
+
+			Assert.IsType<InsufficientExecutionStackException>(Read(() => ClassParseExpression(dialect)));
+		}
+		finally
+		{
+			SetClassLimits(dialect, int.MaxValue);
+		}
+
+		Assert.Null(Read(() => ClassParseExpression(dialect)));
+	}
+
+	static object? ClassParseExpression(string dialect)
+	{
+		return dialect switch
+		{
+			"PostgreSql"  => PostgreSqlParser.ParseExpression(Nest),
+			"StandardSql" => SqlStandardParser.ParseExpression(Nest),
+			"Sql92"       => Sql92Parser.TryParseSearchCondition(Nest),
+			_             => TransactSqlParser.ParseExpression(Nest),
+		};
 	}
 
 	static ISqlParser Parser(string dialect, SqlParserOptions options)
@@ -91,16 +134,16 @@ public sealed class SqlParserApiLimitsTests
 		switch (dialect)
 		{
 			case "PostgreSql":
-				PostgreSqlParser.Limits = stacks == 0 ? PostgreSqlParser.ParserLimits.Default : PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				PostgreSqlParser.Limits = stacks == int.MaxValue ? PostgreSqlParser.ParserLimits.Default : PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 			case "StandardSql":
-				SqlStandardParser.Limits = stacks == 0 ? SqlStandardParser.ParserLimits.Default : SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				SqlStandardParser.Limits = stacks == int.MaxValue ? SqlStandardParser.ParserLimits.Default : SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 			case "Sql92":
-				Sql92Parser.Limits = stacks == 0 ? Sql92Parser.ParserLimits.Default : Sql92Parser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				Sql92Parser.Limits = stacks == int.MaxValue ? Sql92Parser.ParserLimits.Default : Sql92Parser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 			default:
-				TransactSqlParser.Limits = stacks == 0 ? TransactSqlParser.ParserLimits.Default : TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				TransactSqlParser.Limits = stacks == int.MaxValue ? TransactSqlParser.ParserLimits.Default : TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
 				break;
 		}
 	}

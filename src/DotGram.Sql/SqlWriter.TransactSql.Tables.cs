@@ -709,9 +709,9 @@ public static partial class SqlWriter
 
 		void PutColumnOption(ColumnOption option)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, option, static (into, node) => into.PutColumnOption(node));
+				WalkStack.Deeper(this, option, static (into, node) => into.PutColumnOption(node));
 
 				return;
 			}
@@ -1173,9 +1173,9 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutOption(Option option, bool multiWord)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, option, (into, node) => into.PutOption(node, multiWord));
+				WalkStack.Deeper(this, option, (into, node) => into.PutOption(node, multiWord));
 
 				return;
 			}

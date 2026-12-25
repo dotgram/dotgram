@@ -134,8 +134,13 @@ namespace DotGram.ExpressionLanguage;
 //     a `string`, and a `FormattableString` or an `IFormattable` where one of those is wanted,
 //     made as C# makes one. What is made of it — `$"a" + "b"` — is a string and nothing else.
 //   * A lambda may be written inside an expression, with the types of its parameters said or
-//     not: `(int y) => y * 2` and `y => y * 2`. The second takes them from the parameter of the
-//     overload it is handed to, as C#'s does, and its body is read again once they are known.
+//     not: `(int y) => y * 2` and `y => y * 2`. The second takes them from the delegate type it
+//     is converted to, as C#'s does: the parameter of the overload it is handed to, a variable
+//     it is declared with or assigned to (`Func<int, int> f = y => y * 2;`), an element of an
+//     array it is assigned to, or the element type of an array it is written in
+//     (`new Func<int, int>[] { y => y * 2 }`). Its body is read again once they are known. Put
+//     where nothing names a delegate type — an `object`, a `Delegate` — it is refused, and so
+//     it is in an `Expression<…>`, which no lambda here converts to.
 //     A `return` inside a lambda leaves that lambda, as it does in C#.
 //   * `?.` guards the whole chain after it, as C#'s does, and is worth the nullable of what
 //     the chain is worth: `s?.Length` is an `int?`. Written as `?` and `.`, which is what
@@ -495,7 +500,7 @@ namespace DotGram.ExpressionLanguage;
 
 	Function : @LambdaExpression
 		= '(' & (first: Parameter & (',' & rest: Parameter)*)? & ')' & "=>" & body: Body
-		=> @(Expression.Lambda(context.Returning(body, parserState, parserMarks), ExpressionParser.Taking(first, rest)))
+		=> @(ExpressionParser.Lambda(null, context.Returning(body, parserState, parserMarks), ExpressionParser.Taking(first, rest), context.Text))
 
 		// The same lambda with the types left out — `(tag, value) => …`, and `tag => …` with
 		// no brackets at all — as C# writes one for the delegate it is being converted to. Only
@@ -515,7 +520,7 @@ namespace DotGram.ExpressionLanguage;
 		| when @(context.Compiling())
 		& (only: Awaiting | '(' & head: Awaiting & (',' & tail: Awaiting)* & ')') & "=>"
 		& when @(context.Given(Awaited.Of(only, head, tail), parserSpan))
-		& given: Body => @(Expression.Lambda(context.Returning(given, parserState, parserMarks), context.Given()))
+		& given: Body => @(ExpressionParser.Lambda(null, context.Returning(given, parserState, parserMarks), context.Given(), context.Text))
 
 	// The same thing written inside an expression, where it is an operand like any other.
 	//
@@ -1151,7 +1156,9 @@ namespace DotGram.ExpressionLanguage;
 		  | then: Expression
 		    & ( ';' & (otherwise: Standing | Closed)
 		      | otherwise: Valuing))
-		=> @(otherwise is null ? Expression.IfThen(test, then) : ExpressionParser.Branched(test, then, otherwise))
+		=> @(otherwise is null
+		       ? Expression.IfThen(test, ExpressionParser.Unchained(then))
+		       : ExpressionParser.Branched(test, then, otherwise))
 
 	// An `else` and its branch, where the value's reading of the `if` is taken (`Valuing`), and
 	// where the statement's is (`Standing`, whose `;` after a bare expression is the `if`'s own
@@ -1332,7 +1339,7 @@ namespace DotGram.ExpressionLanguage;
 	// a lambda's parameter: `limit => 1` in an arm is a constant and an arrow, not a lambda.
 	// A name followed by a name can only be `limit or …`, since nothing else puts two names
 	// side by side; asked as a name so that the lookahead holds no guard.
-	Constant : @Expression = n: Name & ?=("=>" | ':' | Identifier) => @(n) | e: Binary => @(e)
+	Constant : @Expression = n: Known & ?=("=>" | ':' | Identifier) => @(n) | e: Binary => @(e)
 
 	Jump : @Expression
 		= "break"                     => @(Expression.Break(context.Exit(parserState, parserMarks)))
@@ -1762,8 +1769,20 @@ namespace DotGram.ExpressionLanguage;
 	// threw for a name the next alternative reads perfectly well would only work because
 	// it runs after the parse; a `when` refuses while it is being read, which is what the
 	// rule means anyway — a name is a name where something declares it.
-	Name : @Expression = ?!Keyword & name: Word & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
+	//
+	// A word with `=>` after it is no name here, and is not asked about: it is the parameter of
+	// a lambda, which is about to declare it. Asked — an assignment's target is read before
+	// anything else an expression could begin with — it was written down as a name nothing
+	// declares, and the furthest such name is what a refused text is answered with: any
+	// mistake after such a lambda, in its body or lines later, was told as "nothing named 'a'
+	// is declared here", of a parameter declared right there.
+	Name : @Expression = ?!Keyword & name: Word & ?!"=>" & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
 	                   => @(context.Named(name, parserSpan))
+
+	// The same where a `=>` after it is no lambda's: the constant an arm of a switch holds its
+	// value against, `limit => 20`.
+	Known : @Expression = ?!Keyword & name: Word & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
+	                    => @(context.Named(name, parserSpan))
 
 	// Internal, like everything below: what a scope has is `Parse`, `TryParse` and
 	// `Compile`, which make the reading's state themselves.
@@ -2046,7 +2065,7 @@ public static partial class ExpressionParser
 		var lambda  = Parse(text, scope, returns == typeof(void) ? null : returns, typeof(TDelegate));
 		var body    = returns == typeof(void) ? lambda.Body : Converted(lambda.Body, returns);
 
-		return (TDelegate)Expression.Lambda(typeof(TDelegate), body, lambda.Parameters).Compile();
+		return (TDelegate)Lambda(typeof(TDelegate), body, lambda.Parameters, null).Compile();
 	}
 
 	/// <summary>What a piece of the text is being read under — the grammar's `state` (§7.8).</summary>
@@ -2570,6 +2589,10 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static Expression Tested(Expression value, Step[] steps, int at, State context)
 	{
+		// One level for every `?.`, and a text may write a hundred thousand.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((value, steps, at, context), static state => Tested(state.value, state.steps, state.at, state.context));
+
 		if (!CanBeNull(value.Type))
 			throw new FormatException(
 				$"Operator '?' cannot be applied to '{value.Type.Name}', which is never null.");
@@ -2586,7 +2609,7 @@ public static partial class ExpressionParser
 			[held],
 			Expression.Assign(held, value),
 			type == typeof(void)
-				? Expression.IfThen(Expression.Not(IsNull(held)), inner)
+				? Expression.IfThen(Expression.Not(IsNull(held)), Unchained(inner))
 				: Expression.Condition(IsNull(held), Expression.Default(type), Converted(inner, type), type));
 	}
 
@@ -2829,6 +2852,16 @@ public static partial class ExpressionParser
 	static void Unrolled(
 		Expression target, Setting[] settings, ResolutionScope scope, List<ParameterExpression> temps, List<Expression> steps)
 	{
+		// One level for every initializer inside another, which a type that holds its own kind lets a text nest.
+		if (!WalkStack.Enough())
+		{
+			WalkStack.Deeper(
+				(target, settings, scope), (temps, steps),
+				static (place, into) => Unrolled(place.target, place.settings, place.scope, into.temps, into.steps));
+
+			return;
+		}
+
 		for (var at = 0; at < settings.Length; at++)
 		{
 			var setting = settings[at];
@@ -3080,8 +3113,54 @@ public static partial class ExpressionParser
 	internal static Expression Branched(Expression test, Expression then, Expression otherwise)
 	{
 		return Common(then, otherwise) is { } type
-			? Expression.Condition(test, Implicitly(then, type)!, Implicitly(otherwise, type)!, type)
-			: Expression.Condition(test, then, otherwise, typeof(void));
+			? Expression.Condition(test, Unchained(Implicitly(then, type)!), Implicitly(otherwise, type)!, type)
+			: Expression.Condition(test, Unchained(then), otherwise, typeof(void));
+	}
+
+	/// <summary>How many conditionals and blocks, one inside another, may each take its type from the one inside it.</summary>
+	const int Borrowed = 32;
+
+	/// <summary>A branch given a type of its own, where too many inside it have none.</summary>
+	/// <remarks>
+	/// <para>
+	/// A conditional whose branches are both of its type keeps no type: asked for it, it asks its
+	/// first branch (<c>ConditionalExpression.Type</c>), and a block asks the last thing in it. So
+	/// a conditional written in the first branch of another, n deep, answers in n steps, and it is
+	/// asked at every level it is built into: by <c>Expression.Condition</c> more than once, and by
+	/// whatever here weighs one branch against the other. A `?:` nested in its own first branch
+	/// was read in the square of its depth for that, and an `if` in an `if` likewise.
+	/// </para>
+	/// <para>
+	/// Nothing in the API gives such a node a type to keep, so the chain is cut instead: a branch
+	/// that already has this many links under it is wrapped in a conversion to the type it has,
+	/// which keeps that type, changes nothing a compiled lambda does and is what C# itself writes
+	/// for an identity conversion. A tree gets one only where it nests that deep, and a type is
+	/// then never more than this many steps away, however deep the text goes.
+	/// </para>
+	/// <para>
+	/// Not where the branch gives nothing: an `if` in an `if`, or a chain of `?.` that ends in a
+	/// call giving nothing. C# has no conversion to <c>void</c>, and a <c>Convert</c> to it is a node
+	/// no compiler writes, so such a branch is cut by a block that ends in an empty expression
+	/// instead, which keeps its type in that last expression, one step down.
+	/// </para>
+	/// </remarks>
+	internal static Expression Unchained(Expression branch)
+	{
+		var link = branch ?? throw new ArgumentNullException(nameof(branch));
+
+		for (var links = 0; links < Borrowed; links++)
+		{
+			if (link is ConditionalExpression chosen)
+				link = chosen.IfTrue;
+			else if (link is BlockExpression block)
+				link = block.Result;
+			else
+				return branch;
+		}
+
+		return branch.Type == typeof(void)
+			? Expression.Block(branch, Expression.Empty())
+			: Expression.Convert(branch, branch.Type);
 	}
 
 	/// <summary>A <c>try</c> of whichever shape was written: handlers, a finally, or both.</summary>
@@ -3125,7 +3204,7 @@ public static partial class ExpressionParser
 			return new Unchosen(test, then, otherwise);
 		}
 
-		return Expression.Condition(test, Implicitly(then, type)!, Implicitly(otherwise, type)!);
+		return Expression.Condition(test, Unchained(Implicitly(then, type)!), Implicitly(otherwise, type)!);
 	}
 
 	/// <summary>The one type two branches meet in, or null where they meet in none.</summary>
@@ -4050,15 +4129,27 @@ public static partial class ExpressionParser
 		/// </remarks>
 		readonly record struct Declaration(int At, string Name, ParameterExpression Variable, int Made);
 
-		/// <summary>Every block read, by where it stood.</summary>
+		/// <summary>A block as it was written down: its extent, and where the block beginning at the same place ended before it, or 0.</summary>
+		readonly record struct Recorded(int From, int To, int Before);
+
+		/// <summary>Every block read, by where it stood, each extent written down once.</summary>
 		/// <remarks>
+		/// <para>
 		/// Recorded by position rather than pushed and popped, and the difference is
 		/// backtracking. A guard runs on readings the parse goes on to abandon, so a stack
 		/// would be left holding a scope nothing is inside; a position is the same fact
 		/// however many times it is written down, and an abandoned reading records an extent
 		/// that no surviving name is written inside.
+		/// </para>
+		/// <para>
+		/// The same fact is written down only the once, all the same (<see cref="Scoped"/>). A text
+		/// is read more than once wherever a lambda says no types: its body before they are known
+		/// and again after, and every lambda inside it each time. Each of those readings closes
+		/// the same blocks at the same places, and a list that took every one of them held the
+		/// blocks times the readings — 130,000 extents for a thousand lambdas, one inside another.
+		/// </para>
 		/// </remarks>
-		List<Scope>? _scopes;
+		List<Recorded>? _scopes;
 
 		/// <summary>The variables of the lambda being read, in the order they were declared.</summary>
 		/// <remarks>
@@ -4070,78 +4161,166 @@ public static partial class ExpressionParser
 		/// </remarks>
 		List<Declaration>? _declared;
 
-		/// <summary>A block, recorded while the text is read (§8.1).</summary>
-		/// <remarks>
-		/// It has to be read rather than built: <c>=&gt;</c> runs children before parents, so
-		/// every name inside a block is built before the block itself is, and a scope recorded
-		/// there would arrive after the last thing that needed it.
-		/// </remarks>
 		/// <summary>The first and last place any block reaches, so a position outside them is quick.</summary>
 		int _opened = int.MaxValue;
 
 		int _closed;
 
+		/// <summary>
+		/// Where the blocks end, by where they begin: a tree over the positions of the text, each
+		/// stretch standing over its two halves and holding the furthest end among the blocks that
+		/// begin in it, down to a position alone, which holds the end of the block beginning there.
+		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// A block RECORDED throws nothing away, and that is the whole of why a text of blocks
-		/// costs its length. It was not so: each of the three answers worked out from the blocks
-		/// was taken back here, so a text of n blocks worked each of them out n times — the order
-		/// sorted again, the innermost block of every position asked again, and every declaration
-		/// walked again. Under a warm process, where the linear part of the cost is small, that
-		/// was what was left of the square.
+		/// Everything asked about blocks is asked of this — the innermost block a position stands in
+		/// (<see cref="Holding"/>), the blocks straight inside another (<see cref="Block"/>), whether
+		/// an extent is written down already (<see cref="Scoped"/>) — and every answer takes the
+		/// steps it takes to halve the text down to one position, whatever the blocks are and
+		/// whatever order they were recorded in.
 		/// </para>
 		/// <para>
-		/// None of it has to be. A block only ADDS an extent, and of two blocks holding a
-		/// position the inner closes first, so a position that already has a block has the
-		/// innermost it will ever have (<see cref="Holding"/>); a declaration already in a block
-		/// stays in it; and the order is kept up to date here instead of being made again. What
-		/// DOES take them back is a reading given up, which removes extents — and that is
+		/// The blocks were kept in a list in the order they begin, and no such list is kept up
+		/// cheaply: a block is recorded when it closes, after every block inside it, so it was put
+		/// in before all it holds and they were moved to make room. Blocks n deep moved n² of them,
+		/// and an answer then walked back over the blocks closed before the position, which had to
+		/// be remembered in its turn.
+		/// </para>
+		/// <para>
+		/// Sized by the text (<see cref="Text"/>), and made again wider only for a reading that
+		/// did not say what its text was. Kept in pieces (<see cref="Tree"/>), each small enough to
+		/// stay off the large-object heap, which one array of the whole tree is from a text of 8 KB on.
+		/// </para>
+		/// </remarks>
+		Tree? _ends;
+
+		/// <summary>
+		/// A tree over the positions of a text, as <see cref="_ends"/> keeps it: its nodes numbered
+		/// from 1, the root, each node's halves at twice its number and the one after, and the
+		/// positions themselves the last <see cref="Wide"/> of them.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Its nodes are held in arrays of 8,192 at most, 32 KB, where they were one array of twice
+		/// as many as the text has characters, rounded up to a power of two. An array of 85,000 bytes
+		/// or more is put on the large-object heap, which only a full collection gives back, so from
+		/// a text of 8 KB on every reading of a text with a block in it cost the host's heap a share
+		/// of a full collection: 3,000 readings of a 10 KB text, each block beside the next, made
+		/// 124 of them, where 3,000 readings had made none before the tree. In pieces the tree
+		/// is no different to the collector than any other short-lived arrays a reading makes.
+		/// </para>
+		/// <para>
+		/// A piece is found by the number's high bits and the node in it by its low bits, a shift
+		/// and a mask, which is all a node costs more to reach than it did in one array. A text
+		/// under 4 KB is one piece as long as its tree.
+		/// </para>
+		/// </remarks>
+		readonly struct Tree
+		{
+			public Tree(int wide)
+			{
+				var nodes  = 2 * wide;
+				var pieces = new int[(nodes + Piece - 1) >> Bits][];
+
+				for (var one = 0; one < pieces.Length; one++)
+					pieces[one] = new int[Math.Min(Piece, nodes - (one << Bits))];
+
+				Wide    = wide;
+				_pieces = pieces;
+			}
+
+			/// <summary>How many positions the tree stands over, a power of two: the number of the first of them.</summary>
+			public readonly int Wide;
+
+			readonly int[][] _pieces;
+
+			public ref int this[int node] => ref _pieces[node >> Bits][node & (Piece - 1)];
+
+			/// <summary>The nodes in one piece, 8,192, as a power of two.</summary>
+			const int Bits  = 13;
+			const int Piece = 1 << Bits;
+		}
+
+		/// <summary>A block, recorded while the text is read (§8.1).</summary>
+		/// <remarks>
+		/// <para>
+		/// It has to be read rather than built: <c>=&gt;</c> runs children before parents, so
+		/// every name inside a block is built before the block itself is, and a scope recorded
+		/// there would arrive after the last thing that needed it.
+		/// </para>
+		/// <para>
+		/// A block recorded takes nothing back. It adds one extent, in the steps it takes to reach
+		/// its place in <see cref="_ends"/>, and a block read again where it was read before adds
+		/// nothing at all. What takes blocks back is a reading given up, and that is
 		/// <see cref="Rollback"/>.
 		/// </para>
 		/// </remarks>
 		internal bool Scoped(SourceSpan span)
 		{
-			var scope = new Scope(span.Start, span.Start + span.Length);
+			var from = span.Start;
+			var to   = span.Start + span.Length;
 
-			if (scope.From < _opened)
-				_opened = scope.From;
-
-			if (scope.To > _closed)
-				_closed = scope.To;
-
-			(_scopes ??= []).Add(scope);
-
-			// Where the order has been worked out already, this one is put in its place in it
-			// rather than the whole of it being sorted again.
-			if (_ordered is { } ordered)
+			if (_ends is not { } ends || to > ends.Wide)
 			{
-				var low  = 0;
-				var high = ordered.Count;
+				var wide  = 1;
+				var least = Math.Max(Text?.Length ?? 0, to);
 
-				while (low < high)
+				while (wide < least)
+					wide <<= 1;
+
+				ends  = new Tree(wide);
+				_ends = ends;
+
+				if (_scopes is { } written)
 				{
-					var middle = low + ((high - low) >> 1);
+					foreach (var one in written)
+						ends[one.From + wide] = one.To;
 
-					if (ordered[middle].From <= scope.From)
-						low = middle + 1;
-					else
-						high = middle;
-				}
+					for (var node = wide - 1; node > 0; node--)
+						ends[node] = Math.Max(ends[2 * node], ends[2 * node + 1]);
 
-				ordered.Insert(low, scope);
-
-				// The blocks after it move, and what was passed over from them may now pass over
-				// this one: forgotten, which costs no more than the move.
-				if (_passing is { } passing && low < passing.Count)
-				{
-					passing.Insert(low, default);
-
-					for (var after = low + 1; after < passing.Count; after++)
-						passing[after] = default;
+					Places += wide;
 				}
 			}
 
+			var known = ends[from + ends.Wide];
+
+			// Read again, and closed where it closed before.
+			if (known == to)
+				return true;
+
+			if (from < _opened)
+				_opened = from;
+
+			if (to > _closed)
+				_closed = to;
+
+			// Another end from the same beginning, which is another reading of the same text: what
+			// a lookup passed over was passed over for the block as it was.
+			if (known != 0)
+				_passed++;
+
+			(_scopes ??= []).Add(new Recorded(from, to, known));
+
+			Ends(from, to);
+
 			return true;
+		}
+
+		/// <summary>Where the block beginning at a place ends, written into <see cref="_ends"/>; 0 for no block there.</summary>
+		void Ends(int from, int to)
+		{
+			var ends = _ends!.Value;
+			var node = from + ends.Wide;
+
+			ends[node] = to;
+
+			for (node >>= 1; node > 0; node >>= 1)
+			{
+				Places++;
+
+				ends[node] = Math.Max(ends[2 * node], ends[2 * node + 1]);
+			}
 		}
 
 		/// <summary>
@@ -4661,6 +4840,9 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal long Places;
 
+		/// <summary>How many blocks are written down, for a test to count: each once, however often its text was read.</summary>
+		internal int Extents => _scopes?.Count ?? 0;
+
 		/// <summary>Every declaration by where it is written, as places in the list of them.</summary>
 		/// <remarks>
 		/// What a block reads to find its own, and the reason it does not read them all. Kept in
@@ -4738,7 +4920,7 @@ public static partial class ExpressionParser
 			if (Find(name, at) is not null)
 				return true;
 
-			Refuse(at.Start, NothingNamed(name));
+			Refuse(at.Start, NothingNamed(name), name);
 
 			return false;
 		}
@@ -4768,17 +4950,44 @@ public static partial class ExpressionParser
 		}
 
 		/// <summary>Why a guard refused, kept where it is the furthest refusal yet.</summary>
-		void Refuse(int at, string why)
+		/// <param name="at">Where what was refused begins.</param>
+		/// <param name="why">What to say about it.</param>
+		/// <param name="name">The word, where what was refused is a word as a name; null for any other refusal.</param>
+		void Refuse(int at, string why, string? name = null)
 		{
 			if (at >= _refusedAt)
 			{
 				_refusedAt = at;
 				_refusal   = why;
+
+				if (name is not null)
+				{
+					_nameRefusal = why;
+					_nameRefused = name;
+				}
 			}
 		}
 
 		int     _refusedAt = -1;
 		string? _refusal;
+
+		/// <summary>The last refusal of a word as a name, and the word: the refusal kept is of a name where it is this very string.</summary>
+		/// <remarks>
+		/// Beside the refusal rather than in the <see cref="Checkpoint"/>, which is what a test records
+		/// of every refusal: a reading given up puts back a refusal of its own, which is then no
+		/// longer this one and is told as it is.
+		/// </remarks>
+		string? _nameRefusal;
+		string? _nameRefused;
+
+		/// <summary>Where the last <c>var</c> was read as the beginning of a declaration (<see cref="Typed"/>).</summary>
+		/// <remarks>
+		/// A fact about the text rather than about a reading, so a reading given up takes nothing
+		/// back of it. One place is enough: a declaration reads its <c>var</c> before a statement
+		/// reads the same word as an expression, and what it reads between the two holds no other
+		/// declaration outside the block of a lambda.
+		/// </remarks>
+		int _inferredAt = -1;
 
 		/// <summary>How much a reading had written down, to go back to.</summary>
 		internal readonly record struct Checkpoint(
@@ -4804,12 +5013,12 @@ public static partial class ExpressionParser
 		/// <summary>Everything written since <paramref name="at"/> taken back.</summary>
 		internal void Rollback(Checkpoint at)
 		{
-			// The blocks are what the answers above were worked out from, so an answer cannot
-			// outlive a reading that took one back.
-			if (_scopes is not null && _scopes.Count > at.Scopes)
+			// The blocks that are going leave the tree one at a time, the last first, each handing
+			// its place back to what was there before it. What stays is not worked out again.
+			if (_scopes is not null)
 			{
-				_holding = null;
-				_ordered = null;
+				for (var index = _scopes.Count - 1; index >= at.Scopes; index--)
+					Ends(_scopes[index].From, _scopes[index].Before);
 			}
 
 			// What a lookup passed over was worked out from those blocks and declarations too.
@@ -4882,7 +5091,73 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal string? Refused()
 		{
-			return Overread ?? _refusal;
+			if (Overread is { } overread)
+				return overread;
+
+			var named = _refusal is not null && ReferenceEquals(_refusal, _nameRefusal);
+
+			return named && Means(_nameRefused!, _refusedAt) ? null : _refusal;
+		}
+
+		/// <summary>Whether a word refused as a name means something else where it is written.</summary>
+		/// <remarks>
+		/// <para>
+		/// A word is asked about as a name before anything else it could be: an assignment's target
+		/// is read before any other expression, and a type's member after it. So a type, a namespace
+		/// or a static class at the head of an expression is refused as a name first and then read
+		/// as what it is, and the refusal stayed the one a refused text was answered with:
+		/// `Math.Abs(xs.Select(v => v +).Sum())` was told "nothing named 'Math'", of a type, where
+		/// what the text lacks is an operand after `+`. Such a word is no name nothing declares,
+		/// and the parser's own answer, at the place it gave up, is the one to give.
+		/// </para>
+		/// <para>
+		/// Asked of a refused text alone, once, of the one word its refusal is of, so nothing is
+		/// asked of a text that is read. What it means is asked again here rather than noted while
+		/// the text is read: the reading that took it for a type may have come before the refusal or
+		/// after it, with any number of other types read between the two, and a generic type is not
+		/// asked about until it is built. The number of a generic type's arguments is read off the
+		/// text after the word, as <c>NamedType</c> read them: the commas inside its angle brackets
+		/// and outside any bracket nested in them. A <c>var</c> means something where a declaration
+		/// read it as its own.
+		/// </para>
+		/// </remarks>
+		bool Means(string word, int at)
+		{
+			if (at == _inferredAt || Resolves(word) || Loaded.Has(Reach, word) || Loaded.HasInside(Reach, word))
+				return true;
+
+			for (var one = 0; one < (_statics?.Count ?? 0); one++)
+				if (HasStatic(_statics![one], word, Reach) || Offers(_statics[one], word, Reach))
+					return true;
+
+			if (Text is not { } text)
+				return false;
+
+			var index = at + word.Length;
+
+			while (index < text.Length && text[index] is ' ' or '\t' or '\r' or '\n')
+				index++;
+
+			if (index >= text.Length || text[index] != '<')
+				return false;
+
+			var depth     = 0;
+			var arguments = 1;
+
+			for (; index < text.Length; index++)
+			{
+				switch (text[index])
+				{
+					case '<' or '(' or '[':   depth++;     break;
+					case '>' or ')' or ']':   depth--;     break;
+					case ',' when depth == 1: arguments++; break;
+				}
+
+				if (depth == 0)
+					return Resolves(word + "`" + arguments.ToString(CultureInfo.InvariantCulture));
+			}
+
+			return false;
 		}
 
 		/// <summary>Where what <see cref="Refused"/> speaks of was written.</summary>
@@ -5249,6 +5524,10 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Typed(string name, SourceSpan at)
 		{
+			// Asked only of `var`, and from where the declaration begins, which is the word in a
+			// declaration (and `foreach` in a loop, which no name is refused at).
+			_inferredAt = at.Start;
+
 			return !Binds(name, at) && Resolves(name);
 		}
 
@@ -5809,16 +6088,16 @@ public static partial class ExpressionParser
 		/// <summary>
 		/// Places a lookup passed over: from the place it began at down to <paramref name="To"/>,
 		/// not including it, every declaration stood in a block ending at <paramref name="Ends"/> or before.
-		/// <see cref="Holding"/> keeps the same of the blocks it walks over, each ending there or before.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// A place passed over is one whose innermost block ends at or before the use, and that stays
-		/// so for any later use: a block that is found holding a place is kept (<see cref="_holding"/>),
-		/// and a block recorded later holds it only from outside the one found. A place written over
-		/// is the same position and so the same block. What does change it is a reading given up,
-		/// which takes blocks and declarations back, and that is what <paramref name="Passed"/> is
-		/// for: a jump from before the last such reading is not read (<see cref="_passed"/>). A place
+		/// so for any later use: a block recorded later holds the place from outside the one found,
+		/// which is then still its innermost, or from inside it, and then ends no later than it did
+		/// (<see cref="Holding"/>). A place written over is the same position and so the same block.
+		/// What does change it is a reading given up, which takes blocks and declarations back, or a
+		/// block read again to another end, and that is what <paramref name="Passed"/> is
+		/// for: a jump from before the last of those is not read (<see cref="_passed"/>). A place
 		/// put in between moves the places after it, and their jumps are forgotten where it is put.
 		/// </para>
 		/// <para>
@@ -5872,50 +6151,35 @@ public static partial class ExpressionParser
 			return found;
 		}
 
-		/// <summary>The blocks in the order they begin, kept in that order as they are recorded.</summary>
-		List<Scope>? _ordered;
-
-		/// <summary>The same blocks, sorted by where each begins.</summary>
-		static List<Scope> Ordered(List<Scope> scopes)
-		{
-			var ordered = new List<Scope>(scopes);
-
-			ordered.Sort(static (one, other) => one.From.CompareTo(other.From));
-
-			return ordered;
-		}
-
-		/// <summary>Where a position's innermost block was worked out, once each.</summary>
-		/// <remarks>
-		/// An answer that FOUND a block is final, and that is a fact about the order blocks are
-		/// recorded in rather than a hope. A block is recorded when it CLOSES, and of two blocks
-		/// that both hold a position one is inside the other, so the inner closes first: the
-		/// first block recorded that holds a position is the innermost it will ever have. An
-		/// answer of none is not final — the block the position is in may not have closed yet —
-		/// so none is not kept.
-		/// </remarks>
-		Dictionary<int, Scope>? _holding;
-
 		/// <summary>The innermost block a position stands in, or none for the lambda itself.</summary>
 		/// <remarks>
 		/// <para>
-		/// Asked for every declaration a name could mean, at every use of that name. Over sibling
-		/// blocks each declaring the same name that is the declarations times the blocks, at
-		/// every use, and it was the whole of a cost that read 400 such blocks in 135 ms where
-		/// 100 took 3 — so the answer is kept, and 400 now take 14.
+		/// Asked for every declaration a name could mean, at every use of that name, and for every
+		/// declaration a block might hold (<see cref="Block"/>).
+		/// </para>
+		/// <para>
+		/// It is the block beginning last at or before the position, of those that reach past it:
+		/// blocks nest or stand apart, never overlap, so one that begins later and still holds the
+		/// position is inside every other that does. <see cref="_ends"/> is kept for that question.
+		/// The stretches at and before the position are read nearest first, each as wide as it can
+		/// be, until one holds a block reaching past the position; then down into it, to the right
+		/// wherever the right half holds such a block. Either way is the height of the tree, with no
+		/// walk back over the blocks that closed before the position and nothing kept from one
+		/// answer for the next.
+		/// </para>
+		/// <para>
+		/// The answer is the innermost block RECORDED, and a block is recorded when it closes. Of
+		/// two blocks holding a position the inner closes first, so a block found is the innermost
+		/// the position will have, and none found may only mean that its block has not closed yet.
 		/// </para>
 		/// <para>
 		/// No blocks at all is the common case and stays as cheap as it was, which is measured:
-		/// a text that declares nothing inside a block asks this thousands of times for nothing,
-		/// and going through a general walk with `among ?? []` to walk none of them cost two to
-		/// three times on every such text.
+		/// a text that declares nothing inside a block asks this thousands of times for nothing.
 		/// </para>
 		/// </remarks>
 		Scope? Holding(int position)
 		{
-			var scopes = _scopes;
-
-			if (scopes is null || scopes.Count == 0)
+			if (_ends is not { } ends)
 				return null;
 
 			// Outside every block there is, which no walk can change. The lambda's own parameters
@@ -5923,93 +6187,32 @@ public static partial class ExpressionParser
 			if (position < _opened || position >= _closed)
 				return null;
 
-			if (_holding is { } kept && kept.TryGetValue(position, out var known))
-				return known;
+			var wide = ends.Wide;
+			var node = position + wide;
 
-			// The blocks in the order they begin, so the innermost holding a position is found
-			// by where it begins rather than by reading all of them. Blocks nest or stand apart,
-			// never overlap, so the last one beginning at or before a position either holds it
-			// or none of the ones before it does either — except the ones around it, which begin
-			// earlier and are walked back to. Reading them all made the FIRST reading of each
-			// position cost the blocks, and a text of n blocks with n names cost n².
-
-			if (_ordered is null)
+			while (ends[node] <= position)
 			{
-				Places += scopes.Count;
-
-				_passing = null;
-			}
-
-			var ordered = _ordered ??= Ordered(scopes);
-
-			var low  = 0;
-			var high = ordered.Count - 1;
-			var last = -1;
-
-			while (low <= high)
-			{
-				var middle = low + ((high - low) >> 1);
-
-				if (ordered[middle].From <= position)
-				{
-					last = middle;
-					low  = middle + 1;
-				}
-				else
-				{
-					high = middle - 1;
-				}
-			}
-
-			// Walked back over the blocks that end before the position, and what was walked over is
-			// kept where the walk began (Jump, as Find keeps it), so that a position no block holds,
-			// asked about again, or one past it, does not walk the same blocks again: a declaration
-			// after many blocks and before one more was otherwise walked back from at every use.
-			var passing = _passing;
-			var at      = last;
-			var ends    = int.MinValue;
-			var found   = default(Scope?);
-
-			while (at >= 0)
-			{
-				if (passing is not null && at < passing.Count && passing[at].Passed == _passed && passing[at].Ends <= position)
-				{
-					ends = Math.Max(ends, passing[at].Ends);
-					at   = passing[at].To;
-
-					continue;
-				}
-
 				Places++;
 
-				if (position < ordered[at].To)
-				{
-					found = ordered[at];
+				// The stretch before this one, as wide as a stretch ending there can be.
+				while ((node & 1) == 0)
+					node >>= 1;
 
-					(_holding ??= [])[position] = ordered[at];
+				if (node == 1)
+					return null;
 
-					break;
-				}
-
-				ends = Math.Max(ends, ordered[at].To);
-				at--;
+				node--;
 			}
 
-			if (at < last)
+			while (node < wide)
 			{
-				passing = _passing ??= [];
+				Places++;
 
-				while (passing.Count <= last)
-					passing.Add(default);
-
-				passing[last] = new Jump(at, ends, _passed);
+				node = ends[2 * node + 1] > position ? 2 * node + 1 : 2 * node;
 			}
 
-			return found;
+			return new Scope(node - wide, ends[node]);
 		}
-
-		/// <summary>What <see cref="Holding"/> walked over, beside the blocks in <see cref="_ordered"/>.</summary>
-		List<Jump>? _passing;
 
 		/// <summary>The innermost of these extents holding a position, or none.</summary>
 		Scope? Innermost(List<Scope>? among, int position)
@@ -6219,7 +6422,7 @@ public static partial class ExpressionParser
 						"Expected the end of the lambda at " +
 						(body.At + match.Length).ToString(CultureInfo.InvariantCulture));
 
-				return Expression.Lambda(Returned(match.Value!, own), taken);
+				return Lambda(null, Returned(match.Value!, own), taken, text);
 			});
 		}
 
@@ -6463,7 +6666,8 @@ public static partial class ExpressionParser
 
 		/// <summary>The whole lambda, with no lambda left in it still waiting for its types.</summary>
 		/// <remarks>
-		/// One that was handed to a call was built there. One that was not — kept in a
+		/// One that was handed to a call was built there, and one put in a variable or an array of
+		/// a delegate type where it was converted to it. One that was neither — kept in a
 		/// <c>var</c>, returned, compared — has nothing to take its types from, and C# refuses
 		/// it where this refuses it (CS8917). Asked only of a reading that made one, so a text
 		/// without such a lambda is not walked at all.
@@ -6473,7 +6677,8 @@ public static partial class ExpressionParser
 			if (_deferred && Unbuilt.Remains(lambda ?? throw new ArgumentNullException(nameof(lambda))))
 				throw new InvalidOperationException(
 					"The delegate type could not be inferred: a lambda whose parameters say no types " +
-					"takes them from the parameter it is handed to, and this one is handed to none.");
+					"takes them from the parameter it is handed to or the delegate it is put in, " +
+					"and this one has neither.");
 
 			if (!_untargeted)
 				return lambda ?? throw new ArgumentNullException(nameof(lambda));
@@ -6482,7 +6687,7 @@ public static partial class ExpressionParser
 			// inside the text passes through: nothing converts the body, because the body is
 			// what the lambda is worth.
 			if (Target is not null && lambda!.Body is Targetless body)
-				lambda = Expression.Lambda(body.Built(Target), lambda.Parameters);
+				lambda = Lambda(null, body.Built(Target), lambda.Parameters, Text);
 
 			// Anything still waiting had no target anywhere — refused in the words it would have
 			// been refused in before a target was ever asked for.
@@ -6516,7 +6721,7 @@ public static partial class ExpressionParser
 				return new Unreturned(waiting, parameters);
 			}
 
-			return Expression.Lambda(returned, parameters);
+			return Lambda(null, returned, parameters, Text);
 		}
 
 		/// <summary>The body with the place its returns go to, where any of them do.</summary>
@@ -6590,6 +6795,11 @@ public static partial class ExpressionParser
 			// n blocks cost n² — over 200 sibling blocks it read 20,300 declarations where 50 read
 			// 1,275 — and no order of building spares it: on the tape nothing is built until the
 			// whole text has been read, so the first block built already sees them all.
+			//
+			// The blocks inside this one are stepped over whole, from where each begins to where it
+			// ends, and only what stands between them is read. Reading through them as well cost the
+			// same square another way: each of n blocks one inside another read every declaration
+			// of all the blocks it holds, only to find that an inner block holds each of them.
 			// Where a reading has written too little to index (<see cref="Indexed"/>), what a block
 			// declares is found by reading them all, which that number bounds.
 			if (_byPlace is null)
@@ -6609,26 +6819,70 @@ public static partial class ExpressionParser
 			}
 			else if (_byPlace is { } places)
 			{
-				for (var slot = From(places, from); slot < places.Count; slot++)
+				var cursor = from;
+				var inner  = from + 1;
+
+				while (cursor < to)
 				{
-					Places++;
+					// The next block beginning inside this one, which is the first to begin at or
+					// after where the last one ended. None is the end of this one.
+					var begins = to;
+					var past   = to;
 
-					var index = places[slot];
-
-					// Gone with a reading that was given up, and sorted to the end by `Written`.
-					if (index >= declared.Count)
-						break;
-
-					var where = declared[index].At;
-
-					if (where >= to)
-						break;
-
-					if (Holding(where) is { From: var holder } && holder == from &&
-						!Redeclared(declared, index))
+					if (_ends is { } ends && inner < ends.Wide)
 					{
-						variables.Add(Bound(declared[index]));
+						var wide = ends.Wide;
+						var node = inner + wide;
+
+						while (node > 0 && ends[node] == 0)
+						{
+							Places++;
+
+							// The stretch after this one, as wide as a stretch beginning there can be.
+							while ((node & 1) == 1)
+								node >>= 1;
+
+							if (node > 0)
+								node++;
+						}
+
+						while (node > 0 && node < wide)
+						{
+							Places++;
+
+							node = ends[2 * node] != 0 ? 2 * node : 2 * node + 1;
+						}
+
+						if (node > 0 && node - wide < to)
+						{
+							begins = node - wide;
+							past   = ends[node];
+						}
 					}
+
+					for (var slot = From(places, cursor); slot < places.Count; slot++)
+					{
+						Places++;
+
+						var index = places[slot];
+
+						// Gone with a reading that was given up, and sorted to the end by `Written`.
+						if (index >= declared.Count)
+							break;
+
+						var where = declared[index].At;
+
+						if (where >= begins)
+							break;
+
+						if (Holding(where) is { From: var holder } && holder == from &&
+							!Redeclared(declared, index))
+						{
+							variables.Add(Bound(declared[index]));
+						}
+					}
+
+					cursor = inner = past;
 				}
 			}
 

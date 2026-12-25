@@ -24,6 +24,13 @@
 	<ItemGroup Condition="'$(DotGramDeclaresMaybeNullWhen)' == 'true' And '$(TargetFramework)' == 'netstandard2.0'">
 		<Compile Include="$(MSBuildThisFileDirectory)src/Shared/MaybeNullWhenAttribute.cs" Link="Shared/MaybeNullWhenAttribute.cs" />
 	</ItemGroup>
+	<!-- A package that sets DotGramWalksDeep walks what its parsers read by recursion of its own, and carries that
+	     walk onto a stack of its own where the one it is on runs low, as the generated reader carries its reading:
+	     WalkStack, from the one source in src/Shared, internal to each. A project that compiles the sources of
+	     several such packages into one assembly sets it once. -->
+	<ItemGroup Condition="'$(DotGramWalksDeep)' == 'true'">
+		<Compile Include="$(MSBuildThisFileDirectory)src/Shared/WalkStack.cs" Link="Shared/WalkStack.cs" />
+	</ItemGroup>
 	<!-- A page that ships in a package links to the repository as it was when the package was made:
 	     /blob/main/ and /tree/main/ become the version's tag, v$(Version), in the copy that is packed.
 	     The source keeps main, which is right for someone reading the repository; a reader of an

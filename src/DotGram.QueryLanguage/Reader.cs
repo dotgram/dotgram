@@ -140,6 +140,13 @@ static class Reader
 	/// <summary>Arithmetic too long and lists too long, wherever they are. The depth is already known to be bounded.</summary>
 	static void Walk(ExprSyntax node, QueryOptions options)
 	{
+		if (!WalkStack.Enough())
+		{
+			WalkStack.Deeper(node, options, static (syntax, limits) => Walk(syntax, limits));
+
+			return;
+		}
+
 		if (node.Operands > options.MaxArithmeticOperands)
 			throw new QueryException(QueryErrorCode.Limit, $"An arithmetic expression has more than {options.MaxArithmeticOperands} operands.", node.Position);
 

@@ -225,8 +225,11 @@ var total = ExpressionParser.Compile<Func<int[], int>>(
 - A tuple element cannot be named: write `(true, x)`, not `(Valid: true, Value: x)`. In C# a
   name is metadata beside the type and is erased from the value, and a compiled expression
   tree carries the type alone — so a name here could be read by nothing that runs.
-- A lambda written INSIDE a text that says no types and is handed to no call is refused, as
-  C# refuses it (CS8917). The outermost one is different: `Compile<TDelegate>` types it.
+- A lambda written INSIDE a text that says no types takes them from what it is put in: the
+  parameter of a call, or a variable, an array element or an array of a delegate type
+  (`Func<int, int> f = y => y * 2;`). Put in nothing that names a delegate type (an `object`, a
+  `Delegate`, `var`), it is refused, as C# refuses it (CS8917). The outermost one is different:
+  `Compile<TDelegate>` types it.
 - An inner block may declare a name an outer one already has; the nearer one wins.
 
 ## Mistakes to avoid

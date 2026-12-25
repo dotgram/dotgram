@@ -553,7 +553,7 @@ call came from — write nothing in them that assumes it is.
 	LocationType          = typeof(ISqlSpan),     // offer every rule the range it matched
 	Carrier               = GramCarrier.Deferred, // run no construction for a parse that fails (§3.7)
 	ConstructionsMayThrow = true,                 // on Immediate, throw only what Deferred would; ignored by Deferred (§7.5)
-	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; 0 is no limit
+	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; int.MaxValue (the default) is no limit, 0 is none
 	TargetMethodPartSize  = 120,                  // target size of a divided recognizer's parts, in estimated basic blocks; 0 is the measured default
 	DefaultAlias          = "Lex",                // the name an including grammar gets without `Alias`
 	ExportGrammar         = false,                // do not carry the grammar text in the assembly
@@ -1014,6 +1014,19 @@ runs each shape, refused and rewritten, and this grammar.
 
 The message names the section of `docs/syntax.md` that settles the question. Read it
 rather than guessing at the notation.
+
+A warning that is wrong about a grammar that is right is silenced at the rule, in the grammar, with
+the reason beside it — never with a project-wide `NoWarn`, which silences it for the next grammar too:
+
+```dotgram
+#pragma warning disable once GRAM4052   // fixed-width records: a run of 'x' is never long
+Runs = ('x'+)* & 'b'
+```
+
+`disable once` covers the rule after it; `#pragma warning disable GRAMnnnn` … `#pragma warning restore
+GRAMnnnn` covers the lines between (`docs/syntax.md` §1.1). Read the warning first: most are right, and
+the cure is in their message. An error is not silenced (`GRAM4076`), and a malformed line is
+`GRAM2030`.
 
 ## Generating outside the build
 

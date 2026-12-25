@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -38,16 +39,24 @@ public sealed class CallLimitsTests
 
 		// The class allows any number; the call too few: half of what the nest takes, so that a frame a little smaller
 		// than the one counted does not let it through.
-		Call(host, "SetStacks", 0);
-		Assert.Equal("deep", Run(host, form, taken / 2));
-		Assert.Equal(Depth, Run(host, form, null));
+		Call(host, "SetStacks", int.MaxValue);
+		Expect("deep", host, form, taken / 2, taken, "A call allowed too few stacks");
+		Expect(Depth, host, form, null, taken, "A call that says nothing, over a class that allows any number");
 
 		// The class too few; the call any number, and then enough: twice what it took, the headroom the half above
 		// gives the other way.
 		Call(host, "SetStacks", taken / 2);
-		Assert.Equal(Depth, Run(host, form, 0));
-		Assert.Equal(Depth, Run(host, form, taken * 2));
+		Expect(Depth, host, form, int.MaxValue, taken, "A call that allows any number, over a class that allows too few");
+		Expect(Depth, host, form, taken * 2, taken, "With twice the stacks it measured, the run still hit the depth limit");
+		Expect("deep", host, form, null, taken, "A call that says nothing, over a class that allows too few");
+
+		// Nought is no extra stack at all, from the call and from the class, in every form.
+		Call(host, "SetStacks", int.MaxValue);
+		Assert.Equal("deep", Run(host, form, 0));
+
+		Call(host, "SetStacks", 0);
 		Assert.Equal("deep", Run(host, form, null));
+		Assert.Equal(Depth, Run(host, form, int.MaxValue));
 	}
 
 	/// <summary>
@@ -137,9 +146,21 @@ public sealed class CallLimitsTests
 			Limits = Limits.WithMaxExtraStacks(most);
 		}
 
+		public static readonly global::System.Collections.Concurrent.ConcurrentQueue<string> Trail = new global::System.Collections.Concurrent.ConcurrentQueue<string>();
+
 		static partial void OnHandingOff(ref object? state)
 		{
 			global::System.Threading.Interlocked.Increment(ref Handed);
+
+			byte here = 0;
+
+			var thread  = global::System.Threading.Thread.CurrentThread;
+			var address = (ulong)(long)global::System.Runtime.CompilerServices.Unsafe.ByteOffset(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<byte>(), ref here);
+			var enough  = global::System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack();
+
+			Trail.Enqueue(
+				"hand-off " + Handed + ": managed thread " + thread.ManagedThreadId + ", pool thread " + thread.IsThreadPoolThread +
+				", stack address 0x" + address.ToString("x") + ", the runtime still finds room for another probe: " + enough);
 		}
 
 		public static object Run(string form, string text, int? stacks)
@@ -202,9 +223,11 @@ public sealed class CallLimitsTests
 	/// </remarks>
 	static int Taken(Type host, string form)
 	{
+		Readings.Clear();
+
 		var field = host.GetField("Handed")!;
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 
 		for (var warm = 0; warm < 3; warm++)
 			Assert.Equal(Depth, Run(host, form, null));
@@ -216,11 +239,58 @@ public sealed class CallLimitsTests
 			field.SetValue(null, 0);
 			Assert.Equal(Depth, Run(host, form, null));
 
+			Readings.Add((int)field.GetValue(null)!);
 			most = Math.Max(most, (int)field.GetValue(null)!);
 		}
 
 		return most;
 	}
+
+	/// <summary>What the measuring readings took, kept to explain a failure of the checks that follow them.</summary>
+	[ThreadStatic]
+	static List<int>? readings;
+
+	static List<int> Readings
+	{
+		get
+		{
+			return readings ??= [];
+		}
+	}
+
+	/// <summary>
+	/// A run that is held to an answer. The answer a stack limit gives has been seen to differ from the one the
+	/// measured count predicts, without a cause found; so a miss says everything that may explain it: what was
+	/// measured, what the failing run took and on which threads, how each stack stood when it was handed on from,
+	/// and how the runtime was compiling.
+	/// </summary>
+	static void Expect(object expected, Type host, string form, int? stacks, int measured, string what)
+	{
+		var trail = (System.Collections.Concurrent.ConcurrentQueue<string>)host.GetField("Trail")!.GetValue(null)!;
+
+		trail.Clear();
+
+		var answer = Run(host, form, stacks);
+
+		if (Equals(expected, answer))
+			return;
+
+		Assert.Fail(
+			$"{what}: form {form}, limit {(stacks?.ToString() ?? "the class's")}, expected {expected}, got {answer}.\n" +
+			$"Measured {measured} stacks (readings {string.Join(", ", Readings)}); this run handed off {trail.Count} times, " +
+			$"the measuring thread of the test is pool thread {Thread.CurrentThread.IsThreadPoolThread}, " +
+			$"and every run reads on a dedicated thread with a stack of {RunStackSize} bytes; the stacks it moved to are 16 MiB.\n" +
+			$"Tiering: TieredCompilation {AppContext.GetData("System.Runtime.TieredCompilation") ?? "unset"}, " +
+			$"TieredPGO {AppContext.GetData("System.Runtime.TieredPGO") ?? "unset"}, " +
+			$"DOTNET_TieredCompilation {Environment.GetEnvironmentVariable("DOTNET_TieredCompilation") ?? "unset"}, " +
+			$"DOTNET_TieredPGO {Environment.GetEnvironmentVariable("DOTNET_TieredPGO") ?? "unset"}, " +
+			$"DOTNET_TC_QuickJitForLoops {Environment.GetEnvironmentVariable("DOTNET_TC_QuickJitForLoops") ?? "unset"}, " +
+			$"processors {Environment.ProcessorCount}.\n" +
+			string.Join("\n", trail));
+	}
+
+	/// <summary>The stack the thread a reading starts on is made with, so that it runs low early and the reading moves.</summary>
+	const int RunStackSize = 256 * 1024;
 
 	/// <summary>Reads the nest on a thread whose stack runs low early, so that the reading moves.</summary>
 	static object? Run(Type host, string form, int? stacks)
@@ -238,7 +308,7 @@ public sealed class CallLimitsTests
 			{
 				thrown = caught;
 			}
-		}, 256 * 1024);
+		}, RunStackSize);
 
 		thread.Start();
 		thread.Join();

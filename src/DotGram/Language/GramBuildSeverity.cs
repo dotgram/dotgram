@@ -42,6 +42,11 @@ namespace DotGram.Language;
 /// additional file, which neither a <c>#pragma</c> nor an <c>.editorconfig</c> section reaches, and
 /// only the project's options and a global configuration apply.
 /// </para>
+/// <para>
+/// What a <c>#pragma warning</c> of the grammar itself covers (<see cref="GramDiagnostic.Suppressed"/>)
+/// the generator reports as suppressed, and the build shows it nowhere, whatever the options make of
+/// it: it is not shown here either.
+/// </para>
 /// </remarks>
 /// <param name="tree">The C# file the diagnostics are placed in, or null for a grammar that is a file of its own.</param>
 /// <param name="options">The compilation's options, or null where there is no compilation to ask and only the <c>#pragma</c>s apply.</param>
@@ -59,6 +64,9 @@ sealed class GramBuildSeverity(SyntaxTree? tree, CompilationOptions? options)
 	{
 		if (diagnostic is null)
 			throw new ArgumentNullException(nameof(diagnostic));
+
+		if (diagnostic.Suppressed)
+			return null;
 
 		var report = Report(diagnostic, cancellationToken);
 

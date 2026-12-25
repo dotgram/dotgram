@@ -344,6 +344,10 @@ static class Translator
 
 		public Expression Value(BoundExpr value, ParameterExpression row, Shape shape)
 		{
+			// As deep as the text, which the options bound and a host may raise as far as it likes.
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper((translator: this, value, row, shape), static state => state.translator.Value(state.value, state.row, state.shape));
+
 			switch (value)
 			{
 				case BoundField field:

@@ -52,6 +52,13 @@ static class RightsPlan
 
 		void Walk(ExprSyntax node, Place place, Declared? into)
 		{
+			if (!WalkStack.Enough())
+			{
+				WalkStack.Deeper(node, (place, into), (syntax, at) => Walk(syntax, at.place, at.into));
+
+				return;
+			}
+
 			switch (node)
 			{
 				case NameExpr name:

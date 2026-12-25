@@ -160,7 +160,7 @@ except where the table says so.
 | `UseSpanCaptures` | `false` | hand character captures to C# as `ReadOnlySpan<char>` rather than `string`. |
 | `InitialBufferSize` | `4096` | the capacity a buffered parse starts with, where a call does not say. At least 1 (`GRAM0009`). |
 | `MaxBufferedInputLength` | `int.MaxValue`, no limit | the most input, in characters or bytes, a buffered parse holds at once, where a call does not say; past it the parse throws `IOException`. At least 1 (`GRAM0009`). The default of the class's `Limits`, which a program may change ([below](#limits-a-program-sets)). |
-| `MaxExtraStacks` | `0`, no limit | how many extra stacks one parse may take when input nests deeper than the thread's stack allows; past it the parse throws `InsufficientExecutionStackException`. The default of the class's `Limits`, which a program may change ([below](#limits-a-program-sets)). |
+| `MaxExtraStacks` | `int.MaxValue`, no limit | how many extra stacks one parse may take when input nests deeper than the thread's stack allows; past it the parse throws `InsufficientExecutionStackException`, and `0` allows none. The default of the class's `Limits`, which a program may change ([below](#limits-a-program-sets)). |
 | `TargetMethodPartSize` | `0`, the measured default | how large the parts of a recognizer too big for one method are aimed to be. A wish: no value fails a build. |
 | `LocationType` | none | an interface (or a class) the grammar's values implement to be told where in the input they were read. |
 | `Trace` | `false` | a trace build: the parser reports what it reads to a sink, for finding out why an input is refused. Changes no answer. |

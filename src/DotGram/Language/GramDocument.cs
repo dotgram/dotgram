@@ -341,6 +341,7 @@ static class GramLanguageService
 			}
 
 		ClassifyComments(text, tokens.Tokens, classifications);
+		ClassifyPragmas(text, tokens.Pragmas, classifications);
 
 		Overlay(classifications, GramCSharpClassifier.Classify(text, parsed.File));
 
@@ -411,13 +412,13 @@ static class GramLanguageService
 		return result;
 	}
 
-	/// <summary>What the build shows of a grammar file's diagnostics, under its project's options.</summary>
+	/// <summary>
+	/// What the build shows of a grammar file's diagnostics, under its project's options, or with none: never
+	/// what a <c>#pragma warning</c> of the grammar covers.
+	/// </summary>
 	static IReadOnlyList<GramDiagnostic> Built(
 		IReadOnlyList<GramDiagnostic> diagnostics, Microsoft.CodeAnalysis.CompilationOptions? options)
 	{
-		if (options is null)
-			return diagnostics;
-
 		var build  = new GramBuildSeverity(null, options);
 		var result = new List<GramDiagnostic>(diagnostics.Count);
 
@@ -1744,6 +1745,30 @@ static class GramLanguageService
 			}
 
 			classifications.Add(new GramClassifiedSpan(comment, position - comment, GramSyntaxKind.Comment));
+		}
+	}
+
+	/// <summary>
+	/// A <c>#pragma warning</c> line (docs/syntax.md §1.1): its words a keyword, and each identifier a name
+	/// whose Quick Info is what the identifier is reported for.
+	/// </summary>
+	static void ClassifyPragmas(string text, IReadOnlyList<GramPragma> pragmas, List<GramClassifiedSpan> classifications)
+	{
+		foreach (var pragma in pragmas)
+		{
+			var end = pragma.Ids.Count == 0 ? pragma.At.End : pragma.Ids[0].At.Position;
+
+			while (end > pragma.At.Position && text[end - 1] is ' ' or '\t')
+				end--;
+
+			classifications.Add(new GramClassifiedSpan(pragma.At.Position, end - pragma.At.Position, GramSyntaxKind.Keyword));
+
+			foreach (var name in pragma.Ids)
+				classifications.Add(new GramClassifiedSpan(
+					name.At.Position,
+					name.At.Length,
+					GramSyntaxKind.Identifier,
+					DiagnosticCatalog.Entries.TryGetValue(name.Id, out var entry) ? $"{name.Id}: {entry.Title}" : null));
 		}
 	}
 

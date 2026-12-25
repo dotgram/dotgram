@@ -29,7 +29,7 @@ public sealed class LimitsTests
 		var host = Compiled(new GramCompilerOptions { BufferedInput = true });
 
 		Assert.Equal(int.MaxValue, Get(host, "MaxBufferedInputLength"));
-		Assert.Equal(0,            Get(host, "MaxExtraStacks"));
+		Assert.Equal(int.MaxValue, Get(host, "MaxExtraStacks"));
 		Assert.True((bool)Call(host, "IsDefault")!);
 	}
 
@@ -57,6 +57,21 @@ public sealed class LimitsTests
 		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
 
 		Assert.Contains("public static ParserLimits Default { get; } = new ParserLimits(16, 3);", source, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// Nought written on the attribute is no extra stack, not no limit; left out, it is no limit.
+	/// </summary>
+	[Theory]
+	[InlineData(", MaxExtraStacks = 0", "0")]
+	[InlineData("", "2147483647")]
+	public void The_attribute_writes_nought_as_nought(string option, string written)
+	{
+		var run = GeneratorDriverTests.RunGenerator(
+			"[DotGram.Gram(\"Row = 'a'\\nparse Row\"" + option + ")]\npublic partial class Host;");
+		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
+
+		Assert.Contains("public static ParserLimits Default { get; } = new ParserLimits(" + written + ");", source, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -267,6 +282,12 @@ public sealed class LimitsTests
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 		Assert.Equal(Depth, Run(host, Nest));
 
+		// None at all: the reading that needs a stack is refused before it takes one, as at any other limit.
+		Call(host, "SetStacks", 0);
+		handed.SetValue(null, 0);
+		Assert.Equal("deep", Run(host, Nest));
+		Assert.Equal(0, (int)handed.GetValue(null)!);
+
 		// Refused once it has taken the one it may, and not before.
 		Call(host, "SetStacks", 1);
 		handed.SetValue(null, 0);
@@ -277,7 +298,7 @@ public sealed class LimitsTests
 		Call(host, "SetStacks", 4 * taken);
 		Assert.Equal(Depth, Run(host, Nest));
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, Nest));
 	}
 
@@ -355,7 +376,7 @@ public sealed class LimitsTests
 			while (Volatile.Read(ref stop) == 0)
 			{
 				Call(host, "SetStacks", 1);
-				Call(host, "SetStacks", 0);
+				Call(host, "SetStacks", int.MaxValue);
 			}
 		});
 
@@ -396,7 +417,7 @@ public sealed class LimitsTests
 		Assert.Empty(odd);
 		Assert.Equal(32, seen.Values.Sum());
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, Nest));
 	}
 
@@ -509,7 +530,7 @@ public sealed class LimitsTests
 	{
 		var field = host.GetField("Handed")!;
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, text));
 		field.SetValue(null, 0);
 		Assert.Equal(Depth, Run(host, text));

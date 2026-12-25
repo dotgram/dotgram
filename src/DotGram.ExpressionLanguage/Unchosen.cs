@@ -36,14 +36,14 @@ public static partial class ExpressionParser
 		}
 
 		/// <summary>The conditional this is, both branches converted to that type.</summary>
-		public override Expression Built(Type target)
+		protected override Expression Formed(Type target)
 		{
 			if (!Builds(target))
 				throw new InvalidOperationException(
 					$"A branch of a conditional expression does not convert to '{target.Name}', which is what the place " +
 					"it stands in asks for.");
 
-			return Expression.Condition(_test, Implicitly(_then, target)!, Implicitly(_otherwise, target)!);
+			return Expression.Condition(_test, Unchained(Implicitly(_then, target)!), Implicitly(_otherwise, target)!);
 		}
 
 		/// <summary>What this was refused with before a conditional could be typed by its place.</summary>

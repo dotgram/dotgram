@@ -243,6 +243,9 @@ jobs:
       - name: Test the walks on a small stack
         run: dotnet test --project tests/DotGram.Tests/DotGram.Tests.csproj --no-build --configuration Release --filter-trait "Stack=small" --hangdump --hangdump-timeout 30m
 
+      - name: Test the query language's walks on a small stack
+        run: dotnet test --project tests/DotGram.QueryLanguage.Tests/DotGram.QueryLanguage.Tests.csproj --no-build --configuration Release --filter-trait "Stack=small" --hangdump --hangdump-timeout 30m
+
       # The tool is the one package whose install and run differ by platform, so it is packed and
       # smoked here too; it depends on no other package of this repository.
       - name: Pack the tool
@@ -489,6 +492,19 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: editors/vscode/package-lock.json
+
+      # publish-vsix.yml stamps the extension with Directory.Build.props' version when it is sent; the
+      # version package.json declares must be that one too, or a local build and the CI artifact carry
+      # another number than the Marketplace.
+      - name: The extension declares the repository's version
+        shell: bash
+        run: |
+          expected=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          declared=$(node -p 'require("./editors/vscode/package.json").version')
+          if [ "$declared" != "$expected" ]; then
+            echo "::error file=editors/vscode/package.json::package.json says $declared and Directory.Build.props says $expected (cd editors/vscode && npm version $expected --no-git-tag-version)."
+            exit 1
+          fi
 
       - name: Package the extension
         run: editors/vscode/build.sh

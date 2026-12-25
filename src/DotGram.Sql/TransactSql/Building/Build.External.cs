@@ -437,6 +437,10 @@ static partial class Build
 			/// </summary>
 			public Ast.Option Setting(bool language = false, bool pool = false)
 			{
+				// A bracket of settings inside a setting, as deep as the text nests them.
+				if (!WalkStack.Enough())
+					return Deeper((reader: this, language, pool), static state => (((Reader reader, bool language, bool pool))state).reader.Setting((((Reader, bool language, bool))state).language, (((Reader, bool, bool pool))state).pool));
+
 				var words = new List<SqlTokens.Token>();
 
 				while (_at < _tokens.Count && _tokens[_at].Kind == SqlTokens.Kind.Word)

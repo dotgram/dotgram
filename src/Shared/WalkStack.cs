@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 
-namespace DotGram.Sql;
+namespace DotGram;
 
 /// <summary>
 /// The stack a walk of a deep tree runs on: whether it has room for one more level, and a stack of
@@ -12,21 +12,28 @@ namespace DotGram.Sql;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The parsers read a tree of any depth — a chain of a hundred thousand <c>+</c>, ten thousand
-/// <c>CASE</c> one inside the next — because a generated reader that runs its stack low carries the
-/// reading onto a thread of its own and goes on there. Whatever walks the tree afterwards by
-/// recursion has to do the same, or the tree a parser gave back ends the process that asks for it
-/// as SQL: a stack overflow is not an exception and nothing catches it. The writers do this; the
-/// equality of the nodes throws <see cref="InsufficientExecutionStackException"/> instead
-/// (<c>SqlLocation</c>), because comparing two trees has no output to go on writing.
+/// The generated parsers read a nest of any depth — a chain of a hundred thousand <c>+</c>, ten
+/// thousand <c>CASE</c> one inside the next, a <c>?.</c> after every member — because a generated
+/// reader that runs its stack low carries the reading onto a thread of its own and goes on there.
+/// What the generator writes is all that does: the code a library writes around a parser — the
+/// actions that build a value from what was read, and whatever walks the value afterwards — recurses
+/// on whatever stack it is called on, and a deep enough input ends the process. A stack overflow is
+/// not an exception and nothing catches it, so a walk that recurses as deep as its input has to do
+/// what the reader does. The recursive walks of DotGram.Sql, DotGram.ExpressionLanguage and
+/// DotGram.QueryLanguage do it through this class, and a test of each package's sources fails on a
+/// cycle of calls that does not pass a check.
+/// </para>
+/// <para>
+/// One source, compiled into every package that sets <c>DotGramWalksDeep</c>
+/// (Directory.Build.targets), internal to each.
 /// </para>
 /// <para>
 /// The check is the runtime's, and what it leaves is the 128 KiB it asks for, which is a good deal
-/// more than one level of a writer costs, so checking at every node that can hold another of its
+/// more than one level of such a walk costs, so checking at every node that can hold another of its
 /// kind is enough: no cycle of calls goes round without passing one.
 /// </para>
 /// </remarks>
-static class SqlStack
+static class WalkStack
 {
 	/// <summary>The stack a walk is carried onto, as much as a generated reader takes for its own.</summary>
 	const int Size = 16 * 1024 * 1024;
@@ -74,6 +81,47 @@ static class SqlStack
 		Hand(() => walk(first, second, third));
 	}
 
+	/// <summary>
+	/// Runs <paramref name="walk"/> over <paramref name="state"/> on a stack of its own, waits for it and
+	/// answers with what it answered, throwing what it threw.
+	/// </summary>
+	/// <remarks>
+	/// For a walk that gives back a value. Its arguments travel as one <paramref name="state"/> — a tuple
+	/// where there are several — so that the caller's lambda is <c>static</c>, as above.
+	/// </remarks>
+	public static TResult Deeper<TState, TResult>(TState state, Func<TState, TResult> walk)
+	{
+		var result = default(TResult)!;
+
+		Hand(() => result = walk(state));
+
+		return result;
+	}
+
+	/// <summary>
+	/// Runs <paramref name="step"/> over <paramref name="state"/> on a stack of at least <paramref name="stack"/> bytes,
+	/// waits for it and answers with what it answered, throwing what it threw.
+	/// </summary>
+	/// <remarks>
+	/// For a step that is not a walk of ours and cannot check as it goes — the runtime's own, which recurses in native
+	/// code over the depth of what it is handed — and whose need the caller has measured before it starts. Up to the
+	/// usual size it goes to the usual thread; past that to a thread made for it alone, which ends once it is done.
+	/// </remarks>
+	public static TResult Deeper<TState, TResult>(TState state, Func<TState, TResult> step, long stack)
+	{
+		var result = default(TResult)!;
+
+		if (stack <= Size)
+			Hand(() => result = step(state));
+		else
+			new Worker((int)Math.Min(stack, Largest)).Run(() => result = step(state));
+
+		return result;
+	}
+
+	/// <summary>The most a thread is asked for: what its size can say, in whole 64 KiB.</summary>
+	const int Largest = int.MaxValue & ~0xFFFF;
+
 	/// <summary>The thread this one hands its walks to, while it is still there to take them.</summary>
 	[ThreadStatic]
 	static Worker? _worker;
@@ -111,15 +159,22 @@ static class SqlStack
 	/// <c>AsyncLocal</c> — and its cultures are captured at every hand-off and the walk runs under
 	/// them, and the thread goes back to its own afterwards, so nothing one caller set is seen by the
 	/// next. What does stay with the thread from one walk to the next is its thread-static state, which
-	/// in DotGram.Sql is the generated parsers' spare stores — kept per thread for reuse by design, so a
+	/// in these libraries is the generated parsers' spare stores — kept per thread for reuse by design, so a
 	/// thread that is reused is what they are for. Nothing here assumes a fresh thread.
+	/// </para>
+	/// <para>
+	/// <b>What the walk cannot count on.</b> The thread it was called on: thread-static state the caller set
+	/// is not there, and a lock the caller holds is not held there — the caller waits for the walk while
+	/// holding it, so a walk that waits for that lock waits for ever. That reaches whatever the walk calls,
+	/// a host's code among it, as it reaches the code a generated reader runs after carrying a reading over.
 	/// </para>
 	/// <para>
 	/// <b>How many there are.</b> One for every thread that has handed a walk off in the last
 	/// <see cref="Linger"/> milliseconds, and one more for every level of hand-off below that: threads
 	/// walking at once times the depth of their trees in stacks, each with 16 MiB of address space and
-	/// as much of it in use as the walk touched. There is no cap; a reading or a walk this deep is rare,
-	/// and each such thread ends a tenth of a second after its last.
+	/// as much of it in use as the walk touched, and one more, larger, for a step that asked for more. There
+	/// is no cap; a reading or a walk this deep is rare, and each such thread ends a tenth of a second
+	/// after its last.
 	/// </para>
 	/// <para>
 	/// <b>A wait interrupted.</b> The thread that handed a walk off waits for it to end however the wait
@@ -160,11 +215,16 @@ static class SqlStack
 		static readonly ContextCallback Walk = static worker => ((Worker)worker!).Walked();
 
 		public Worker()
+			: this(Size)
 		{
-			var thread = new Thread(Loop, Size)
+		}
+
+		public Worker(int size)
+		{
+			var thread = new Thread(Loop, size)
 			{
 				IsBackground = true,
-				Name         = "DotGram.Sql deep walk",
+				Name         = "DotGram deep walk",
 			};
 
 			thread.Start();

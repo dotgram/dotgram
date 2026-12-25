@@ -676,9 +676,9 @@ public static partial class SqlWriter
 		{
 			// A setting may hold a bracket of settings of its own, so the walk goes a level deeper with each; the catalogues are shallow,
 			// but the cycle is there to be checked.
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, owner, (options, catalogue, place, required, apart), static (into, node, state) => into.PutBrokerSettings(node, state.options, state.catalogue, state.place, state.required, state.apart));
+				WalkStack.Deeper(this, owner, (options, catalogue, place, required, apart), static (into, node, state) => into.PutBrokerSettings(node, state.options, state.catalogue, state.place, state.required, state.apart));
 
 				return;
 			}

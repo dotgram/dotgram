@@ -89,7 +89,7 @@ public static partial class ExpressionParser
 					? Expression.Convert(made.Body, returned)
 					: made.Body;
 
-				made = Expression.Lambda(delegated, body, made.Parameters);
+				made = ExpressionParser.Lambda(delegated, body, made.Parameters, null);
 			}
 
 			return _built[delegated] = made;
@@ -113,6 +113,10 @@ public static partial class ExpressionParser
 			foreach (var (had, made) in _natural)
 				if (Same(had, types))
 					return made;
+
+			// Its body is read again here, and a lambda in it is built from within that reading.
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper((lambda: this, types), static state => state.lambda.Built(state.types));
 
 			var built = _build(types);
 
@@ -151,6 +155,10 @@ public static partial class ExpressionParser
 
 			public override Expression? Visit(Expression? node)
 			{
+				// As deep as the tree, which is as deep as the text.
+				if (!WalkStack.Enough())
+					return WalkStack.Deeper((finder: this, node), static state => state.finder.Visit(state.node));
+
 				return Found ? node : base.Visit(node);
 			}
 

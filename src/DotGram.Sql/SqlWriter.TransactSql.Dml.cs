@@ -478,9 +478,9 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutOutput(ReturningClause.Output output)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, output, static (into, node) => into.PutOutput(node));
+				WalkStack.Deeper(this, output, static (into, node) => into.PutOutput(node));
 
 				return;
 			}

@@ -132,9 +132,15 @@ sealed record GramDiagnostic(string Id, string Message, int Position, int Length
 	/// <summary>The severity the identifier is reported with (<see cref="DiagnosticCatalog"/>).</summary>
 	public GramSeverity Severity { get; init; } = DiagnosticCatalog.SeverityOf(Id, Severity);
 
+	/// <summary>
+	/// Whether a <c>#pragma warning</c> of the grammar covers it (<see cref="GramSuppressions"/>): still
+	/// reported, as suppressed, and shown by nothing.
+	/// </summary>
+	public bool Suppressed { get; init; }
+
 	public override string ToString()
 	{
-		return $"{Id} at {Position}..{Position + Length}: {Message}";
+		return $"{Id} at {Position}..{Position + Length}: {Message}{(Suppressed ? " (suppressed)" : "")}";
 	}
 }
 
@@ -212,6 +218,9 @@ sealed partial class GramCompilerOptions
 
 	/// <inheritdoc cref="TargetTuning.Direct"/>
 	public bool Direct { get => Target.Direct; set => Target.Direct = value; }
+
+	/// <inheritdoc cref="TargetTuning.Flat"/>
+	public bool Flat { get => Target.Flat; set => Target.Flat = value; }
 
 	/// <inheritdoc cref="AuthorOptions.Portable"/>
 	public bool Portable { get => Author.Portable; set => Author.Portable = value; }
@@ -746,15 +755,15 @@ sealed class AuthorOptions
 	public int BufferSize { get; set; } = 4096;
 
 	/// <summary>
-	/// How many stacks one parse may take beyond the one it began on, or nought for as
-	/// many as there is memory for.
+	/// How many stacks one parse may take beyond the one it began on; nought is none,
+	/// and <c>int.MaxValue</c>, the default, is as many as there is memory for.
 	/// </summary>
 	/// <remarks>
 	/// A reading that runs its stack low carries on over a stack of its own; this is
 	/// where that stops and the parse fails with <c>InsufficientExecutionStackException</c>
 	/// instead, which is what it did before it could carry on at all.
 	/// </remarks>
-	public int Stacks { get; set; }
+	public int Stacks { get; set; } = int.MaxValue;
 }
 
 /// <summary>
@@ -812,4 +821,11 @@ sealed class TargetTuning
 	/// against it, asks for.
 	/// </summary>
 	public bool Direct { get; set; } = true;
+
+	/// <summary>
+	/// Whether a publication the flat machine can read is lowered into a flat method, as it is wherever it can be. On by
+	/// default and not offered in the attribute; off, such a publication is read by methods or by the engine, as
+	/// <see cref="Direct"/> says — what a test that holds the machines to one another over one grammar asks for.
+	/// </summary>
+	public bool Flat { get; set; } = true;
 }

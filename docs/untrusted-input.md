@@ -15,6 +15,16 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   fails with `InsufficientExecutionStackException`
   ([§6.5](syntax.md#65-maxextrastacks-how-deep-a-reading-may-go)). A reading over a window — a
   `TextReader` or a `Stream` — cannot move to another stack, and fails where the stack runs low.
+- **So do the packages' own walks of what was read.** What moves is the generated reader; the C# around
+  it — an action that walks what it was handed, a walk of the finished value — recurses on whatever
+  stack it is called on, and a stack overflow ends the process. DotGram.Sql, DotGram.ExpressionLanguage
+  and DotGram.QueryLanguage carry each such walk onto a stack of their own where the one it is on runs
+  low, as the reader does, and a test of each package fails on a cycle of its calls that does not check
+  first. Those stacks are not counted by `MaxExtraStacks`; what bounds them is the depth the reader let
+  through. The expression language also makes its lambdas on a stack with room for their types: the
+  runtime binds a delegate by recursing in native code over the nesting of its signature's types, and
+  `(x, (x, …))` nests a tuple as deep as the text. That is the only one of the runtime's own recursions
+  over a type that the packages carry; see below for the ones they do not.
 - **A `stream` publication can bound what it holds.** The buffered `TextReader` and `Stream` forms take
   `maxBufferedInputLength` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
   past it throws `IOException`, apart from a mismatch of the grammar
@@ -67,7 +77,7 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
 Plainly, as of this version:
 
 - **No default limit on anything.** `MaxBufferedInputLength` is `int.MaxValue` and `MaxExtraStacks`
-  is `0`, no limit, unless the grammar or the program says otherwise; the packages ship with no
+  is `int.MaxValue`, no limit, unless the grammar or the program says otherwise; the packages ship with no
   limit set, apart from the expression language's limit on lambdas read again, above. A string input is in memory before the parse
   begins, and a parse into memory builds the whole result.
 - **The `TextReader` overload of a plain `parse` has no bound on a record.** Its window doubles until
@@ -79,6 +89,28 @@ Plainly, as of this version:
   RFC 8259 §9 lets a parser set a limit; this one leaves it to the caller. `WebParsers.Limits` bounds
   the stacks, which bounds depth coarsely — a stack holds some thousands of levels, how many depending
   on the runtime — and not in levels.
+- **Code the parse calls may run on another thread.** A host's code that a reading or a walk calls — an
+  action of your grammar, a user-defined operator the expression language folds — runs on whichever
+  stack the reading is on at the time, which may be one of those threads. The caller's execution context
+  (every `AsyncLocal`) and cultures go with it; its thread-static state does not, and a lock the calling
+  thread holds is not held there, so such code waiting for that lock waits for ever.
+- **A deeply nested type can end the process while the text is read.** The expression language lets
+  the runtime refuse what the runtime refuses — an operator or a conversion its types have not, `+` on
+  an array, `==` on two tuples — in the runtime's own words, and the runtime names the types in those
+  words by recursing over their nesting, in native code, several hundred bytes a level. A text that
+  builds a type a few hundred levels deep and is then refused there ends the process with a stack
+  overflow: `default(int[][]…[]) + 1` at 400 levels (an 800-character text) on a 256 KiB stack, at
+  1,600 on 1 MiB. An array of a value tuple nested about ten thousand deep, `new[] { (x, (x, …)) }`, is
+  the same: making its type is the runtime's recursion, and at any depth it would refuse it in the end.
+  Until the packages bound or carry this, cap the length of an expression text a stranger sends, or
+  read it on a thread whose stack is a kilobyte for each character of the text.
+- **Compiling a deep result is the runtime's recursion.** The runtime recurses over a type's nesting outside
+  the packages' walks: compiling an expression tree — `ExpressionParser.Compile`, or `LambdaExpression.Compile`
+  on what `Parse` gave — or naming its type (`Type.FullName`, `ToString`) can overflow on a type nested a
+  few thousand deep anywhere in the tree (between two and four thousand on a 1 MiB stack), and running a compiled
+  lambda that builds a value type nested as deep — `(x, (x, …))` — takes stack that grows with the square
+  of the nesting: a thousand levels is past a megabyte. Do it on a thread with a larger stack, or cap the
+  text's length.
 - **No timeout and no cancellation.** A parse runs until it accepts or refuses.
 - **A FIX stream stops at the first thing that is not a message.** `ReadMessages` throws
   `FormatException` there: it does not look for the next `8=` and go on.
@@ -94,6 +126,11 @@ Plainly, as of this version:
   recursive grammar that faces input it did not write, so a nest past what any real input holds fails
   rather than taking stacks for as long as there is memory. For the packages: `WebParsers.Limits`, set once
   at start-up, and the `SqlParserOptions.Limits` a SQL parser is made with.
+- **Give a recursive walk of your own the same check.** Where code of yours recurses over what a
+  grammar read — an action that walks its operands, a printer or a visitor over the result — ask
+  `RuntimeHelpers.TryEnsureSufficientExecutionStack()` at every level and, where it says no, go on
+  on a thread of your own with a larger stack and wait for it, or refuse the input. Without that, the
+  depth the parser accepts on extra stacks is a depth your walk overflows on.
 - **Treat every `GRAM4051`, `GRAM4052`, `GRAM4016`, `GRAM4054`, `GRAM5022` and `GRAM5023`** in a grammar that reads untrusted
   text as a defect to fix, not a warning to silence.
 - **Keep business checks out of the parser.** What it accepts is what is *written* correctly; whether

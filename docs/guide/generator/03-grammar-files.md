@@ -134,7 +134,8 @@ class is reported where it is written, in its own file.
 
 A file's messages are filtered like any other: `NoWarn`, `WarningsAsErrors` and a global analyzer
 configuration reach them. An `.editorconfig` section for `*.gram` does not, since the compiler applies
-those sections only to C# files; a `#pragma` cannot stand in a grammar file either. The
+those sections only to C# files, and a C# `#pragma` does not either; the grammar's own `#pragma warning`
+line does, rule by rule. The
 [diagnostics](07-diagnostics.md) page has the details.
 
 ## Files of other projects

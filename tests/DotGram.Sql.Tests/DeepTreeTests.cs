@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 
+using DotGram.Sql.PostgreSql;
 using DotGram.Sql.Standard;
 using DotGram.Sql.TransactSql;
 
@@ -205,6 +206,22 @@ public sealed class DeepTreeTests
 	}
 
 	/// <summary>
+	/// A column default of signs before signs is written by the PostgreSQL writer, which asks of a default whether it may
+	/// stand bare: the question recursed a level a sign, outside the types <c>WriterRecursionTests</c> held the writer to,
+	/// and ended the process at about five thousand on a quarter of a megabyte.
+	/// </summary>
+	[Fact]
+	public void PostgreSql_writes_a_default_of_twenty_thousand_signs()
+	{
+		var text = Nested("CREATE TABLE t (c int DEFAULT ", "- ", "1", "", ")", 20_000);
+
+		var (written, thrown) = OnStack(() => PostgreSqlWriter.Write(PostgreSqlParser.ParseStatement(text)));
+
+		Assert.Null(thrown);
+		Assert.Contains("DEFAULT", written, StringComparison.Ordinal);
+	}
+
+	/// <summary>
 	/// What a walk throws on a stack it was handed to is thrown to the caller as itself, and the thread
 	/// that asked can hand off again afterwards. Twenty thousand levels is past a megabyte and no more:
 	/// an exception unwinds every frame it passes, and through a million it takes most of a minute.
@@ -226,7 +243,7 @@ public sealed class DeepTreeTests
 			Assert.Contains(nameof(Unwritable), caught.Message, StringComparison.Ordinal);
 
 			// Thrown again by the thread that handed the walk over, which is what says it crossed.
-			Assert.Contains("SqlStack", caught.StackTrace, StringComparison.Ordinal);
+			Assert.Contains("WalkStack", caught.StackTrace, StringComparison.Ordinal);
 
 			return TransactSqlWriter.Write(TransactSqlParser.ParseStatement(deep));
 		});

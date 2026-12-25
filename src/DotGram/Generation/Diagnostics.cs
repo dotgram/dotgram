@@ -96,15 +96,15 @@ static class Diagnostics
 		helpLinkUri:        HelpLink("GRAM0007"),
 		description:        "A [GramParserVariant] names a nested class, as [Gram(Name = …)] does, and a class is named by an identifier, never an empty one.");
 
-	public static readonly DiagnosticDescriptor BufferOptionNotPositive = new(
+	public static readonly DiagnosticDescriptor BufferOptionOutOfRange = new(
 		id:                 "GRAM0009",
-		title:              "A buffer option is not positive",
-		messageFormat:      "{0} = {1} reads no input; it has to be at least 1",
+		title:              "A buffer or limit option is out of range",
+		messageFormat:      "{0} = {1}{2}",
 		category:           Category,
 		defaultSeverity:    DiagnosticSeverity.Error,
 		isEnabledByDefault: true,
 		helpLinkUri:        HelpLink("GRAM0009"),
-		description:        "MaxBufferedInputLength is the most input a buffered parse may hold and InitialBufferSize the capacity it starts with; neither can be zero or negative.");
+		description:        "MaxBufferedInputLength is the most input a buffered parse may hold and InitialBufferSize the capacity it starts with; neither can be zero or negative. MaxExtraStacks is how many extra stacks a parse may take, and cannot be negative.");
 
 	/// <summary>
 	/// A location type the generated code cannot tell a place through: said once, on the attribute,

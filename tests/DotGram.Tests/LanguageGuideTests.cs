@@ -82,8 +82,9 @@ public sealed class LanguageGuideTests
 		});
 
 		var expected = example.Words.Where(static word => word.StartsWith("GRAM", StringComparison.Ordinal)).ToHashSet();
+		// What a #pragma of the grammar silences is what the page shows silenced.
 		var reported = compiled.Diagnostics
-			.Where(one => one.Severity != GramSeverity.Info || expected.Contains(one.Id))
+			.Where(one => !one.Suppressed && (one.Severity != GramSeverity.Info || expected.Contains(one.Id)))
 			.ToList();
 
 		var said = $"{page}, grammar {index + 1} (line {example.Line}):\n{example.Grammar}\n" +

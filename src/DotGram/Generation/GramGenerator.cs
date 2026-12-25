@@ -962,6 +962,26 @@ sealed class GramGenerator : IIncrementalGenerator
 	static readonly Guid GeneratorBuild = typeof(GramGenerator).Assembly.ManifestModule.ModuleVersionId;
 
 	/// <summary>
+	/// What a test asks of the compilations made in the flow that set it: a change to the options each grammar is compiled
+	/// with, and what each compiled to. Null, and nothing asked, everywhere else.
+	/// </summary>
+	/// <remarks>
+	/// The options a build can set are the attribute's and the build's properties, and neither offers the switches a test
+	/// holds the machines to one another with (<c>Direct</c>, <c>Flat</c>, <c>PrefixTables</c>). A test that compiles a
+	/// package of the repository through the generator, as its build does, sets them here; a probed compile is never kept
+	/// for another (<see cref="CompileCached"/>).
+	/// </remarks>
+	internal static readonly System.Threading.AsyncLocal<Probe?> Probing = new();
+
+	/// <summary>What <see cref="Probing"/> asks: <paramref name="tune"/> before each compile, <paramref name="compiled"/> after it, with the options it was compiled with.</summary>
+	internal sealed class Probe(Action<GramCompilerOptions>? tune, Action<GramCompilerOptions, GramCompilation>? compiled)
+	{
+		public Action<GramCompilerOptions>? Tune { get; } = tune;
+
+		public Action<GramCompilerOptions, GramCompilation>? Compiled { get; } = compiled;
+	}
+
+	/// <summary>
 	/// <see cref="CompileSafely"/>, or the parser an earlier compilation in this process made of the
 	/// same input.
 	/// </summary>
@@ -972,8 +992,9 @@ sealed class GramGenerator : IIncrementalGenerator
 		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching,
 		CancellationToken cancellationToken)
 	{
-		// No text is a grammar that never got as far as the compile, which only hands its reports on.
-		if (caching == Caching.Off || grammar.Text is null)
+		// No text is a grammar that never got as far as the compile, which only hands its reports on; a probed one is a
+		// test's, which asks for its own options and must not be answered from the compilations made without them.
+		if (caching == Caching.Off || grammar.Text is null || Probing.Value is not null)
 			return CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		var key = new CompileKey(grammar, reporting, counting, positional, GeneratorBuild);
@@ -1519,13 +1540,23 @@ sealed class GramGenerator : IIncrementalGenerator
 		}
 
 		// A limit or a capacity of nothing is no reading of any input: say so where it is
-		// written, rather than let every call throw ArgumentOutOfRangeException.
+		// written, rather than let every call throw ArgumentOutOfRangeException. A count of
+		// stacks below nought is no count at all; nought itself is a limit.
+		if (host.Options.MaxExtraStacks < 0)
+		{
+			reports.Add(Report.Of(
+				Diagnostics.BufferOptionOutOfRange, Site.Attribute, nameof(GramHostOptions.MaxExtraStacks),
+				host.Options.MaxExtraStacks.ToString(System.Globalization.CultureInfo.InvariantCulture), " is negative; it has to be 0 or more"));
+
+			return new Grammar(host, null, null, default, default, Values(reports));
+		}
+
 		foreach (var (option, value) in new[] { (nameof(GramHostOptions.MaxBufferedInputLength), host.Options.MaxBufferedInputLength), (nameof(GramHostOptions.InitialBufferSize), host.Options.InitialBufferSize) })
 		{
 			if (value > 0)
 				continue;
 
-			reports.Add(Report.Of(Diagnostics.BufferOptionNotPositive, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+			reports.Add(Report.Of(Diagnostics.BufferOptionOutOfRange, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture), " reads no input; it has to be at least 1"));
 
 			return new Grammar(host, null, null, default, default, Values(reports));
 		}
@@ -1797,9 +1828,15 @@ sealed class GramGenerator : IIncrementalGenerator
 		host.Options.ApplyTo(options);
 		options.Trace |= counting.Traces;
 
+		var probe = Probing.Value;
+
+		probe?.Tune?.Invoke(options);
+
 		// The compile alone runs on a stack of its own (DeepStack.Entry): what it reads was gathered
 		// before, and what it answers is reported to Roslyn after, on this thread.
 		var result = DeepStack.Entry(() => GramCompiler.Compile(text, options));
+
+		probe?.Compiled?.Invoke(options, result);
 
 		timer?.Stop();
 
