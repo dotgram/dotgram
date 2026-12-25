@@ -109,6 +109,76 @@ sealed partial class Machine
 		return back;
 	}
 
+	/// <summary>
+	/// Writes the count of what a scanner read, after its call: how far it got, which it answers with whether
+	/// it matched or not.
+	/// </summary>
+	/// <param name="writer">Where the call has just been written.</param>
+	/// <param name="answer">What the scanner answered: where it ended, or below nought one past where it refused.</param>
+	/// <param name="from">Where it began.</param>
+	void SpendScan(Writer writer, string answer, string from)
+	{
+		if (!Fuels)
+			return;
+
+		Spend(writer, "scan", $"({answer} < 0 ? -1 - {answer} : {answer}) - {from} + 1");
+	}
+
+	/// <summary>
+	/// The text of a state with every loop written in it counting its turns: a walk over the arena, most of
+	/// them, whose length is the reading's and not the grammar's.
+	/// </summary>
+	/// <remarks>
+	/// Read back from the finished text, since the loops are written in a hundred places and all alike: a
+	/// line that opens a <c>for</c> or a <c>while</c> and the brace under it. A loop written without a brace
+	/// is not counted here.
+	/// </remarks>
+	string LoopsCounted(string body)
+	{
+		if (body.IndexOf("for (", System.StringComparison.Ordinal) < 0 && body.IndexOf("while (", System.StringComparison.Ordinal) < 0)
+			return body;
+
+		var lines  = body.Split('\n');
+		var text   = new System.Text.StringBuilder(body.Length + 256);
+		var counts = new Writer(0);
+
+		Spend(counts, "loop");
+
+		var counted = counts.ToString().Split('\n');
+
+		for (var i = 0; i < lines.Length; i++)
+		{
+			text.Append(lines[i]);
+
+			if (i < lines.Length - 1)
+				text.Append('\n');
+
+			var opened = lines[i].Trim();
+
+			if (i + 1 >= lines.Length || !string.Equals(lines[i + 1].Trim(), "{", System.StringComparison.Ordinal))
+				continue;
+
+			if (!opened.StartsWith("for (", System.StringComparison.Ordinal) && !opened.StartsWith("while (", System.StringComparison.Ordinal))
+				continue;
+
+			var brace  = lines[i + 1];
+			var indent = brace.Substring(0, brace.IndexOf('{')) + "\t";
+
+			text.Append(brace).Append('\n');
+			i++;
+
+			foreach (var line in counted)
+			{
+				var written = line.TrimEnd('\r');
+
+				if (written.Length > 0)
+					text.Append(indent).Append(written).Append(Lines.Ending);
+			}
+		}
+
+		return text.ToString();
+	}
+
 	/// <summary>How a jump to a state begins in a state's finished text.</summary>
 	const string JumpText = "goto S";
 
@@ -135,6 +205,22 @@ sealed partial class Machine
 
 		writer.Line();
 		Spend(writer, "run", length);
+	}
+
+	/// <summary>
+	/// Writes the count of the records a walk read to hand a guard its values, after the walk: the walk adds
+	/// them up on the tape, having no failure to count on, and the reader counts them here.
+	/// </summary>
+	internal void Walked(Writer writer)
+	{
+		if (!Fuels)
+			return;
+
+		using (writer.Block("if (ways.Walked > 0)"))
+		{
+			Spend(writer, "walk", "ways.Walked");
+			writer.Line("ways.Walked = 0;");
+		}
 	}
 
 	/// <summary>

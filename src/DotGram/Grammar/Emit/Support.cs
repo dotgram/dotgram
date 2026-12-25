@@ -4182,6 +4182,14 @@ static partial class CSharpEmitter
 			internal static long RetrySteps = 0;
 
 			#endif
+			// <fuel>
+			/// <summary>
+			/// The records the walks that hand a guard its values have read since the reader last counted
+			/// them against the work budget (Machine.Fuel.cs).
+			/// </summary>
+			internal long Walked = 0;
+
+			// </fuel>
 			/// <summary>
 			/// Captures collected while a rule runs and gathered into its record at the end:
 			/// three integers each — the slot, and either a record and -1, or a start and end.
@@ -4279,6 +4287,9 @@ static partial class CSharpEmitter
 				spare.Built     = 0;
 				spare.AllBuilt  = 0;
 				spare.AllBuiltAt = 0;
+				// <fuel>
+				spare.Walked    = 0;
+				// </fuel>
 				// <expectations>
 				spare.Expectations?.Clear();
 				// </expectations>

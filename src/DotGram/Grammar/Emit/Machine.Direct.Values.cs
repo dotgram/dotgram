@@ -1267,6 +1267,10 @@ sealed partial class Machine
 				file.Line("Ways_DotGram.CountListed += listed;");
 				file.Line("Ways_DotGram.CountWalks++;");
 				file.Line("#endif");
+
+				// What the walk read, which the reader counts against the work budget where it asked (Machine.Fuel.cs).
+				if (Fuels)
+					file.Line("ways.Walked += listed;");
 				file.Line();
 				// One root, or every record gathered for the slots asked since `roots`: a guard handed a
 				// list builds all of it in one walk (TapeCarrier.Gathered), not one walk an element.
@@ -1598,6 +1602,9 @@ sealed partial class Machine
 		file.Line("#if DOTGRAM_COUNTS");
 		file.Line("Ways_DotGram.CountListed += listed - values.Indexed;");
 		file.Line("#endif");
+
+		if (Fuels)
+			file.Line("ways.Walked += listed - values.Indexed;");
 		file.Line("values.Indexed   = listed;");
 		file.Line("values.IndexedAt = ways.LogCount;");
 		file.Line();
@@ -1639,6 +1646,9 @@ sealed partial class Machine
 		file.Line("Ways_DotGram.CountListed += count;");
 		file.Line("Ways_DotGram.CountWalks++;");
 		file.Line("#endif");
+
+		if (Fuels)
+			file.Line("ways.Walked += count;");
 		file.Line();
 
 		// Into the order of the log. Where what was reached is most of the stretch of the log it lies

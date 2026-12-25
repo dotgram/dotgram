@@ -1534,6 +1534,7 @@ sealed partial class Machine
 
 				// Every call in it, where the reading picks one of two (Machine.Materializing).
 				code.Line($"if ({handed}.Length > 0) " + whole.Replace(");", $", roots: {from}, rootSlots: {bits}L);"));
+				machine.Walked(code);
 			}
 
 			using (code.Block($"for (var at = {from}; at < ways.RefsCount; at += 3)"))

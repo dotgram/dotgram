@@ -7489,7 +7489,10 @@ sealed partial class Machine
 				var build = machine.Carrier.BuildFold(rule, mark);
 
 				if (build.Length > 0)
+				{
 					code.Line(build);
+					machine.Walked(code);
+				}
 
 				parameters.Add($"{machine._results.TypeOf(rule)} {ResultTypes.ParameterOf(named)}");
 				arguments.Add(ValueAt(rule, "fold"));
@@ -7546,7 +7549,10 @@ sealed partial class Machine
 					code.Line($"var {handed}At = {machine.Carrier.FirstRecord(slots, member.Rule!)};");
 
 					if (build.Length > 0)
+					{
 						code.Line($"if (!({machine.Carrier.Absent(member.Rule!, handed + "At")})) {string.Format(build, handed + "At")}");
+						machine.Walked(code);
+					}
 
 					// The second of these reads the record WITHOUT asking whether it is there, which is
 					// what Machine.GuardCaptureAdmitsAbsence buys and what makes it load-bearing: where
