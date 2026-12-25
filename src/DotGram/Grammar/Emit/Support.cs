@@ -2156,6 +2156,21 @@ static partial class CSharpEmitter
 			internal int LinkedUpTo;
 			int _valuesUsed;
 
+			/// <summary>How many failures the reading this parser is lent to has gone back from.</summary>
+			// Initialised, as the counters are: a parser nothing fails in would leave it unassigned (CS0649).
+			internal long Backtracks = 0;
+
+			/// <summary>How many it may go back from; the failure past it gives the parse up. No limit until one is set.</summary>
+			internal long BacktrackLimit = long.MaxValue;
+
+			/// <summary>The reading went back more often than it may: the parse is given up.</summary>
+			/// <exception cref="global::System.TimeoutException">Always.</exception>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			internal static void PassedBacktrackLimit()
+			{
+				throw new global::System.TimeoutException("The parse went back more often than its limit allows.");
+			}
+
 			internal object?[] Materialization(int count)
 			{
 				// Doubled, not sized to fit exactly: a `when` guard calls this once per
@@ -4022,6 +4037,21 @@ static partial class CSharpEmitter
 			internal static long RetrySteps = 0;
 
 			#endif
+
+			/// <summary>How many times this reading has gone back for another way: the calls of <see cref="Retry(int)"/>.</summary>
+			internal long Backtracks = 0;
+
+			/// <summary>How many times a reading may go back; the call past it gives the parse up. No limit until one is set.</summary>
+			internal long BacktrackLimit = long.MaxValue;
+
+			/// <summary>The reading went back more often than it may: the parse is given up.</summary>
+			/// <exception cref="global::System.TimeoutException">Always.</exception>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			static void PassedBacktrackLimit()
+			{
+				throw new global::System.TimeoutException("The parse went back more often than its limit allows.");
+			}
+
 			/// <summary>
 			/// Captures collected while a rule runs and gathered into its record at the end:
 			/// three integers each — the slot, and either a record and -1, or a start and end.
@@ -4112,6 +4142,7 @@ static partial class CSharpEmitter
 					return new Ways_DotGram();
 				spare.Count = 0;
 				spare.Cursor = 0;
+				spare.Backtracks = 0;
 				spare.LogCount  = 0;
 				spare.Records   = 0;
 				spare.RefsCount = 0;
@@ -4263,6 +4294,10 @@ static partial class CSharpEmitter
 			/// </remarks>
 			internal bool Retry(int segment)
 			{
+				// One step back, counted once a call however many ways it looks at, and held to the limit.
+				if (++Backtracks > BacktrackLimit)
+					PassedBacktrackLimit();
+
 				var way = Cursor - 1;
 
 				while (way >= segment)

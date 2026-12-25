@@ -2872,6 +2872,9 @@ sealed partial class Machine
 			file.Line("var lent = parser != null;");
 			file.Line("parser ??= Recycled_DotGram();");
 
+			// The failures this reading goes back from are counted from nought (Fail, below).
+			file.Line("parser.Backtracks = 0;");
+
 			// Where the text it was handed begins in the input, for the values it locates.
 			if (Places)
 				file.Line("parser.Origin = failure.Origin;");
@@ -3186,6 +3189,11 @@ sealed partial class Machine
 				file.Line("Fail:");
 
 				CountStep(file);
+
+				// A failure the engine goes back from: counted once, and held to the limit the parser carries.
+				file.Line("if (++parser.Backtracks > parser.BacktrackLimit)");
+				file.Then("Parser_DotGram.PassedBacktrackLimit();");
+				file.Line();
 
 				// The calls open where the failure was (below), read before anything is skipped.
 				if (_saidOnFail.Count > 0)
