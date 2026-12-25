@@ -38,6 +38,13 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   ([§6.5](syntax.md#limits-at-run-time)). The packages say so in their own words:
   `SqlParserOptions.Limits` in `DotGram.Sql`, which a parser is made with and keeps,
   `ExpressionParser.Limits`, and `WebParsers.Limits` for every parser of `DotGram.Web`.
+- **A grammar can bound its work.** Where `[Gram]` says `MaxSteps`, every pass of a parse over its
+  input — the tokenizing of the text, and each reading of it — counts the rules it enters and the
+  calls and failures of its engine, and the step past the limit throws `TimeoutException`
+  ([§6.5](syntax.md#maxsteps-how-much-work-a-pass-may-take)). That bounds the input written to be read
+  many ways, which its length does not. The expression language ships with it set, at ten million
+  steps a pass: its texts whose interpolated strings nest a string left open in every hole are stopped
+  in about half a second.
 - **What a streamed parse holds is what it cannot yet let go of.** Where the generator gives a reader
   overload, it has proved that the parse needs nothing a window has moved past: in a well-formed feed
   that is about one record. The values the caller keeps of the records are the caller's.
@@ -78,7 +85,8 @@ Plainly, as of this version:
 
 - **No default limit on anything.** `MaxBufferedInputLength` is `int.MaxValue` and `MaxExtraStacks`
   is `int.MaxValue`, no limit, unless the grammar or the program says otherwise; the packages ship with no
-  limit set, apart from the expression language's limit on lambdas read again, above. A string input is in memory before the parse
+  limit set, apart from the expression language's limit on lambdas read again and its limit on the
+  steps of a pass, above. A string input is in memory before the parse
   begins, and a parse into memory builds the whole result.
 - **The `TextReader` overload of a plain `parse` has no bound on a record.** Its window doubles until
   the longest record fits, and there is no `maxBufferedInputLength` on it: a file of one line without a line end
@@ -111,7 +119,11 @@ Plainly, as of this version:
   lambda that builds a value type nested as deep — `(x, (x, …))` — takes stack that grows with the square
   of the nesting: a thousand levels is past a megabyte. Do it on a thread with a larger stack, or cap the
   text's length.
-- **No timeout and no cancellation.** A parse runs until it accepts or refuses.
+- **No cancellation, and the step limit is one pass's.** A parse runs until it accepts, refuses or passes
+  `MaxSteps`, where its grammar counts steps. The count is a pass's own: a reading a construction starts
+  over a window of the text counts from the limit again, so the expression language's interpolated
+  strings nested in each other's holes, each hole a window read again at every level, still cost the
+  square of their depth however the limit is set (about 4 s at 16 KB).
 - **A FIX stream stops at the first thing that is not a message.** `ReadMessages` throws
   `FormatException` there: it does not look for the next `8=` and go on.
 
@@ -131,6 +143,9 @@ Plainly, as of this version:
   `RuntimeHelpers.TryEnsureSufficientExecutionStack()` at every level and, where it says no, go on
   on a thread of your own with a larger stack and wait for it, or refuse the input. Without that, the
   depth the parser accepts on extra stacks is a depth your walk overflows on.
+- **Set `MaxSteps`** on `[Gram]` for a grammar of your own that reads untrusted text, at what the inputs
+  you expect take and a wide margin — a search with `Limits.WithMaxSteps` over your own texts says how
+  many each takes — or at `int.MaxValue` in a library, so that its callers can set one.
 - **Treat every `GRAM4051`, `GRAM4052`, `GRAM4016`, `GRAM4054`, `GRAM5022` and `GRAM5023`** in a grammar that reads untrusted
   text as a defect to fix, not a warning to silence.
 - **Keep business checks out of the parser.** What it accepts is what is *written* correctly; whether

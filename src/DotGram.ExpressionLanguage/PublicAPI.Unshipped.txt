@@ -4,4 +4,6 @@
 *REMOVED*DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
 *REMOVED*DotGram.ExpressionLanguage.ResolutionScope.ImportsDefault.get -> bool
 DotGram.ExpressionLanguage.ExpressionParser.Outcome.Incomplete = 2 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.MaxSteps.get -> int
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.WithMaxSteps(int value) -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
 DotGram.ExpressionLanguage.ResolutionScope.UsesDefaultImports.get -> bool

@@ -50,6 +50,10 @@ if (!match.IsSuccess)
   argument, and `OverflowException` for an integer no integral type holds.
 - **`TryParse`** answers for all of those. `Error` says why and `Position` where; where the
   text was read and the tree could not be built, `Position` is 0.
+- **All three throw `TimeoutException`** for a text that takes more work to read than
+  `ExpressionParser.Limits.MaxSteps` allows (ten million steps a pass by default): no text people
+  write comes near it, and one written to be read many ways is stopped in about half a second.
+  Catch it where texts come from strangers; `Limits.WithMaxSteps(n)` sets another bound.
 
 ## Say who is calling
 

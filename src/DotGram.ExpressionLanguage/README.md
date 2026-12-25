@@ -113,7 +113,10 @@ way from the delegate it is compiled to, so `Compile<Func<int, int>>("x => x * x
 with no types written at all. Such a lambda is read once for each type the overloads could give
 it, and a lambda inside it once for each reading of the one around it; past a limit on lambdas
 read again, a text is refused, asking for the types to be written. `(int n) => …` is read once,
-whatever the overloads. Where it is not C# — a method is never
+whatever the overloads. And a text written to take more work to read than its length says is
+stopped: `ExpressionParser.Limits.MaxSteps`, ten million steps a pass by default, throws
+`TimeoutException` past it, and `ExpressionParser.Limits = ExpressionParser.Limits.WithMaxSteps(n)`
+sets another. Where it is not C# — a method is never
 called with its type arguments written, and a constant is folded only across a minus — is
 written down, with the reason for each, at the top of the file below.
 
