@@ -758,7 +758,8 @@ sealed partial class Machine
 	/// which ends the loop where it gives any (as Reader.EmitRun's way does for a run).
 	/// </remarks>
 	/// <param name="turns">A count of turns to add the passed-over ones to, or null.</param>
-	internal void EmitUntilSkip(
+	/// <returns>Whether a way was opened on the reader's tape for the turns passed over.</returns>
+	internal bool EmitUntilSkip(
 		Writer writer, UntilScan until, int? exit = null, string? turns = null, string? gave = null)
 	{
 		if (until.Through is not null && (exit is not null || gave is not null))
@@ -767,14 +768,19 @@ sealed partial class Machine
 		using (until.Quiet ? writer.Block("if (failure.Quiet)") : null)
 		{
 			if (until.Stops.Length == 0)
+			{
 				EmitThrough(writer, until, turns);
-			else
-				EmitPassOver(writer, until, exit, turns, gave);
+
+				return false;
+			}
+
+			return EmitPassOver(writer, until, exit, turns, gave);
 		}
 	}
 
 	/// <summary><see cref="EmitUntilSkip"/>'s search for the stops.</summary>
-	void EmitPassOver(Writer writer, UntilScan until, int? exit, string? turns, string? gave)
+	/// <returns>Whether a way was opened on the reader's tape for the turns passed over.</returns>
+	bool EmitPassOver(Writer writer, UntilScan until, int? exit, string? turns, string? gave)
 	{
 		var stops = until.Stops;
 
@@ -841,6 +847,8 @@ sealed partial class Machine
 				before?.Dispose();
 			}
 		}
+
+		return gave is not null;
 	}
 
 	/// <summary>

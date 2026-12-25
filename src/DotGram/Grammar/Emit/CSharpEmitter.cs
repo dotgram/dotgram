@@ -1575,6 +1575,12 @@ static partial class CSharpEmitter
 			// And what writes down a turn that opens ways of its own (Machine.ChainsTurns).
 			var chains = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ChainsTurns);
 
+			// The ceiling a turn written down began under, where some reader steps over turns that may
+			// move it (Machine.KeepsCeilings), and the turns of a repetition that keeps no way per turn
+			// (Machine.StepsTurns).
+			var ceilings = machines.Exists(static compiled => compiled.Direct && compiled.Machine.KeepsCeilings);
+			var stepped  = machines.Exists(static compiled => compiled.Direct && compiled.Machine.StepsTurns);
+
 			// Where a sealed stretch begins, beside the way it ends at, where some reader seals: a
 			// seal or a retry steps over a stretch already spent in one move. Read off what the
 			// readers wrote — this file and the parts a split file has moved its methods into, all of
@@ -1598,15 +1604,21 @@ static partial class CSharpEmitter
 			var units    = machines.Exists(static compiled => compiled.Direct && compiled.Machine.WritesUnits);
 			var measured = machines.Exists(static compiled => compiled.Direct && compiled.Machine.MeasuresUnitWork);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "ceilings", ceilings), "turnsteps", stepped), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
 				.Replace("\t/*UNITS*/", (MemoUnitsSupport + (measured ? MemoUnitsMeasuredEnd : MemoUnitsEnd)).TrimEnd('\r', '\n'))
 				.Replace("/*TIEDHERE*/", Machine.TiedHere)
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
-				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
+				.Replace("/*PLACESROOM*/",
+					(places ? " + ways.Places.Length" : "") +
+					(ceilings ? " + ways.Ceilings.Length" : "") +
+					(stepped ? " + ways.Turns.Length" : ""))
 				.Replace("/*SKIPROOM*/", seals ? " + ways.Skip.Length" : "")
-				// Two integers a way on the tape, and two more beside it where the places are kept.
-				.Replace("/*WAYWIDTH*/2L", places ? "4L" : "2L")
+				// Two integers a way on the tape, and beside it two more where the places are kept, one
+				// where the ceilings are and three where a repetition's turns are written down.
+				.Replace(
+					"/*WAYWIDTH*/2L",
+					(2 + (places ? 2 : 0) + (ceilings ? 1 : 0) + (stepped ? 3 : 0)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "L")
 				// A refusal a recording reading records is told to the sink, where the build traces.
 				.Replace("\t/*REFUSED*/\r\n", tracing is null ? "" : "\tfailure.Trace?.Refused(at, expected);\r\n\r\n")
 				.Replace("\t/*REFUSED*/\n", tracing is null ? "" : "\tfailure.Trace?.Refused(at, expected);\n\n")

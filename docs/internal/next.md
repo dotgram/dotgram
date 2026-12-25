@@ -26936,3 +26936,163 @@ still have been quadratic on a refusal. The step covers both and decides nothing
 **What it does not cover.** A turn that writes a record, runs a guard, keeps a mark or looks ahead is
 still called again, as before: stepping over it would need the log, the gathered captures and the marks
 written down beside each turn too. So is any turn in a trace build, and a repetition with a most.
+
+## A replay steps over finished turns that build, and a repetition with no way per turn keeps one for itself
+
+The step above covered a turn that only recognizes, in a repetition that keeps a way per turn. Most lists in
+the grammars we ship are neither: the children of an XML element, the entries of a config file, the terms of
+a filter, the readings of a metrics line, the rules of a grammar read by the grammar of grammars. Their items
+build values, most of those repetitions are ones nothing can ask an item back from, and an item comes back
+with a way still open all the same (an optional tail, a choice whose later alternative reads the same
+characters). A refusal after n items gave every one of those ways back, and each give-back read the rule
+again from its start: n²/2 item readings. Refused over accepted, in instructions, at the longest text the
+measuring budget reached before and at the longest measured after:
+
+| refused after the last item | before | after |
+|---|---|---|
+| XML, the children of an element | 585× at 1,024 | 6.4× at 8,192 |
+| config with places, entries | 1,580× at 2,048 | 7.4× at 8,192 |
+| filter, a chain of `AND` | 830× at 1,024 | 5.6× at 16,384 |
+| metrics line, readings | 651× at 1,024 | 4.9× at 16,384 |
+| grammar of grammars, rules | 709× at 256 | 7.7× at 4,096 |
+| grammar of grammars over `SqlStandard.gram` | 1,377× at its first 128 rules, 65 KB | 14.4× at the whole file, 224 KB |
+| RFC 9651, an inner list of decimals | 334× at 2,048 | 3.9× at 8,192 |
+| RFC 5322 strict, a folded comment left open | 718× at 1,024 | 5.5× at 8,192 |
+
+Before, the ratio doubled with the text (the refusal grew with an exponent of 1.97 to 2.01); now it stays
+where it is (1.00). In entries of every rule, counted in a build with `DOTGRAM_COUNTS`, at 64, 128, 256 and
+512 items:
+
+| refused after the last item | before | after |
+|---|---|---|
+| XML, the children of an element | 73,952 / 287,136 / 1,131,296 / 4,490,784 | 9,641 / 19,369 / 38,825 / 77,737 |
+| config with places, entries | 55,332 / 217,060 / 860,004 / 3,423,844 | 7,080 / 14,184 / 28,392 / 56,808 |
+| filter, a chain of `AND` | 93,990 / 368,166 / 1,457,190 / 5,797,926 | 7,365 / 14,725 / 29,445 / 58,885 |
+| filter, an `OR` of `AND`s | 215,014 / 847,782 / 3,366,694 / 13,418,022 | 12,595 / 25,203 / 50,419 / 100,851 |
+| metrics line, readings | 127,760 / 501,264 / 1,985,552 / 7,903,248 | 12,440 / 24,984 / 50,072 / 100,248 |
+| grammar of grammars, rules | 1,859,792 / 7,389,584 / 29,459,216 / 117,638,672 | 67,540 / 135,316 / 270,868 / 541,972 |
+| grammar of grammars, alternatives | 436,775 / 1,708,967 / 6,760,103 / 26,889,383 | 35,150 / 70,286 / 140,558 / 281,102 |
+| grammar of grammars, a sequence | 82,728 / 312,744 / 1,215,144 / 4,789,416 | 13,536 / 26,976 / 53,856 / 107,616 |
+| RFC 9651, an inner list of decimals | 10,791 / 42,055 / 166,023 / 659,719 | 1,641 / 3,305 / 6,633 / 13,289 |
+| RFC 9651, the parameters of an item | 9,031 / 34,439 / 134,407 / 530,951 | 1,467 / 2,939 / 5,883 / 11,771 |
+| RFC 5322 strict, a folded comment left open | 53,661 / 209,661 / 828,861 / 3,296,061 | 4,836 / 9,636 / 19,236 / 38,436 |
+
+The grammar of grammars refused the first 128 rules of `PostgreSql.gram` in 102,958,488 entries and refuses
+them in 780,259, and those of `SqlStandard.gram` in 83,077,889 and 637,490. A ladder the step does not touch
+is entered exactly as often as before: a folded comment with junk after it, 12,835 entries at 512 on both
+sides.
+
+**A turn that builds is stepped over by a replay that builds nothing.** The immediate carrier already reads a
+rule without building it once a retry loop has given a way back twice (`unbuilt`), and builds the attempt
+that stands by reading it once more. Such a replay needs nothing a finished turn would have built, and what
+the turn recognized is on the tape, so it steps over the turn as it does over one that only recognizes: the
+first replay that builds nothing writes the turns down, and the ones after it step. A reading that builds
+calls every turn and writes none down, and it takes back what was written down (`Ways_DotGram.Unchain`,
+`Unclose`): what it opens again past the way that changed is not what those turns were written down
+against, and it does not walk the turns to say which of them a retry has cut. The next replay that builds
+nothing writes them down from the first again. This is not a precaution. With the take-back left out,
+`Wrap = l: List & ?=(…)` under `Start = w: Wrap & r: Rest`, a list found by the retries of `Wrap` and read
+again by those of `Start`, accepted seven of twelve short inputs with an empty value
+(`FinishedTurnStepTests`, "a list found inside a rule and read again by the rule around").
+
+**That the turns are written down is said in the first turn's way.** Two more in the alternative it is in
+force at (`Ways_DotGram.Chain`), where the reader takes the alternative from the lowest bit. A way opened
+again in the same place is written whole, so it says by itself that nothing is written down beside it, which
+a note beside the way could not: the tape is cut where an alternative fails, with nothing said to anyone.
+The first reading used to write -1 beside the first turn's place and now writes nothing, so the quoted
+strings and domain literals of an address list are read in 1.5% to 2.9% fewer instructions than before.
+
+**A repetition that keeps no way per turn opens one for itself.** Nothing can ask such a repetition for a
+turn back, so it wrote nothing on the tape for a turn, and a replay had nowhere to find out where the last
+reading stood. It now opens one way where it first offers a turn, spent as it is opened
+(`Ways_DotGram.OpenSpent`), and a replay finds it where the first reading left it. A replay writes each
+turn down beside the first way the turn opened (`Turns`), and where the repetition ended in the text and on
+the tape beside the repetition's own way (`Close`); the next replay goes on from the last turn that began
+before the way that changed, or from the end of the repetition where that way is past it (`Step`). The first
+reading pays for that one way and for nothing else, so it is opened only where a turn that held may leave a
+way a retry can still move (`Machine.Leaves`: not one that braces or a look seal, nor one that is spent
+where the turn ends), and where something after the repetition may fail and have it moved.
+
+**A fold.** A step of a rule read at strengths moves the ceiling the next step begins under, so the ceiling a
+turn began under is written down beside the turn (`Ways_DotGram.Ceilings`) and taken up again by the replay
+that steps to it. It is the replay that writes it, as it writes the turn, so the first reading of a fold
+writes no ceiling. The ceiling does not only fall along a chain: a postfix step lifts it, so the step after
+one may be of a strength the prefix the rule began with shut out. A replay that kept what the first operand
+left, instead of taking up what was written down, would refuse such a step though the first reading took it:
+with `'-' & Sum >> 4`, `Sum & '?' << 1` and `Sum & ' '? & '*' & Sum << 5`, the text `-a? *b ^c?!`, which
+stands only once the tail of `b ^c` is read back, would be refused at its last character
+(`FinishedTurnStepTests`, "a fold whose ceiling a postfix step lifts", and the same where the steps build).
+Steps that build are stepped over so by the replays of the immediate carrier that build
+nothing. Steps that only recognize are stepped over by every replay on both carriers, as other turns that
+only recognize are; until now no replay stepped over them, the fold being left out for want of the ceiling,
+and a chain of n such steps refused after the last was read in n²/2 calls. A fold that keeps no way per step
+and moves no ceiling is stepped over through a way of its own, as any other repetition is.
+
+**More turns leave nothing behind.** A turn that only recognizes is stepped over by every replay on both
+carriers, and that now includes a look ahead or behind, a count, a text read again, and a guard or a
+`switch` that names neither a built value nor the context: each answers from the text and from what the rule
+held before it, the same whenever it is asked. Rules are answered together, so one that calls itself (an
+attribute whose value holds attributes) leaves nothing where nothing under it does. On the immediate carrier
+a mark is let in as well: there it is a count the reader keeps, put back where its operand ends.
+
+**What is still called again, and why.**
+
+- *On the deferred carrier, a turn that records*: one that builds or captures, stands under a mark, or asks
+  a guard a built value. What a turn recorded stands in a log and a capture stack that end where the reader
+  is. A replay begins at the rule's start and writes over both before it reaches the repetition: a look, or
+  an alternative that fails as it did the first time, records and takes back exactly as far as it reads. So
+  the records of a turn stepped over are not there to go back to, as its ways are. Four more integers beside
+  each turn would restore where the log and the stack stood, not what stood in them; keeping that means
+  copying every turn's records aside as they are written, on every reading, or a replay that resumes where
+  a way was opened instead of at the rule's start, which is the engine.
+- *A turn that builds, in a grammar with a `context`*, which a hook may read and write as the text never is,
+  and which may tell how many times it was asked; *or in a grammar that recovers*, for which the count of
+  readings that build nothing is not kept. A turn that only recognizes is stepped over in such a grammar as
+  in any other, on both carriers: what reads the context is not such a turn (a recognizer of the host that
+  is handed it, a guard or a mark that names it), nor is one that holds a repetition that recovers.
+- *A turn something reads while the rule is read*: a call whose value is built for a guard whatever the
+  count says, or a member the turn captures that a guard names (a mark names no capture, `GRAM4030`). And
+  any turn that builds where the reader holds what a construction throws and some call is built for a guard:
+  the exceptions held are counted turn by turn.
+- *A repetition with a most or an `until` it scans for, and any turn in a trace build*, as before. *A
+  repetition with no way per turn whose turn may stand still*, which is given a way per turn, *or whose turn
+  moves the ceiling*: what is written down beside such a repetition's own way is where each turn began and
+  where the repetition ended, and not the ceiling either was left with.
+- *What is not a turn.* The filter's `"NOT" & operand: Expr`, n deep and refused under the last level, is
+  still read in n² entries (1,059,860 at 512, as before): every level is a call inside the one around it,
+  and nothing here steps over a call.
+
+**Entries where the tests hold it** (`FinishedTurnStepTests`), every rule, a run of 1,024 turns refused after
+the last, with the step and with every turn called again (`Machine.CallsOpeningTurnsAgain`):
+
+| repetition | carriers that step | stepped | called again |
+|---|---|---|---|
+| a list whose items build | immediate | 29,693 | 6,305,798 |
+| a list nothing asks an item back from | immediate | 21,496 | 3,154,948 |
+| an open tag nothing asks an attribute back from | both | 22,531 | 3,159,049 |
+| a fold read at strengths | immediate | 47,102 | 8,415,242 |
+| a fold nothing asks a step back from | immediate | 39,937 | 6,316,042 |
+| a fold read at strengths whose steps only recognize | both | 43,010 | 8,415,242 |
+| a fold whose ceiling a postfix step lifts | both | 102,404 | 25,227,284 |
+| a fold whose ceiling a postfix step lifts and whose steps build | immediate | 110,588 | 25,227,284 |
+| turns that look, ask a guard and call themselves | both | 16,389 | 2,107,401 |
+| turns under a mark | immediate | 16,389 | 2,107,401 |
+| a guard that asks a value built before the turns | immediate | 26,626 | 4,210,696 |
+
+Each row is also answered alike with the step and without it, on both carriers, over runs of every length
+under endings that close the list, read turns back and refuse: whether, how far, the value and the message.
+
+**What an accepted text pays.** A repetition that keeps a way per turn writes nothing new on its first
+reading; its first replay, which an accepted text has too wherever an alternative fails once, writes each
+turn down as it reads it. A repetition that keeps none opens its one way, which the seals and retries around
+it then find on the tape. In instructions, which most rows here repeat to within 0.03% from run to run and
+a few to within 2%, accepted texts of the same ladders, after over before: the SQL dialects, the
+expression and query languages and the JSON example are generated byte for byte as before and read in the
+same instructions; the other examples read 0.5% to 1.3% more; RFC 9651 0.5% to 2.1% more, and 3% to 4.5%
+more for a list of inner lists; RFC 5322 reads quoted strings and domain literals 1.5% to 2.9% less and a
+phrase of words and comments 0.7% more, and its strict form 0.7% to 1.3% more, except where the text is
+mostly comments: 4.9% more for a phrase of words and comments, 10.1% for comments in a row, 11.1% for
+comments nested with text. A comment of the strict form opens the way of its
+`(Ccontent & Fws?)*` every time it is read, and an address reads a comment in front of it more than once.
+That way is what refuses an unclosed folded comment in 5.5 times the cost of accepting it instead of 718
+times; a text whose comments all close pays for it and gets nothing.

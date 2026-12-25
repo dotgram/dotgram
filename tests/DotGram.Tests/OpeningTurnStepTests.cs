@@ -369,7 +369,7 @@ public sealed class OpeningTurnStepTests
 	/// Every input read by the reader with the step and without it, for both carriers, and where asked by the
 	/// reference interpreter: what differs, at most ten lines.
 	/// </summary>
-	static List<string> Differences(string name, string grammar, IEnumerable<string> inputs, bool reference)
+	internal static List<string> Differences(string name, string grammar, IEnumerable<string> inputs, bool reference)
 	{
 		var differ = new List<string>();
 		var held   = reference ? Normalized(grammar) : null;
@@ -417,7 +417,7 @@ public sealed class OpeningTurnStepTests
 		return [.. new[] { 128, 256, 512, 1024 }.Select(n => Entries(parser, row.Prefix + string.Concat(Enumerable.Repeat(row.Piece, n))))];
 	}
 
-	static IEnumerable<double> Growth(long[] ladder)
+	internal static IEnumerable<double> Growth(long[] ladder)
 	{
 		for (var i = 1; i < ladder.Length; i++)
 			yield return (double)ladder[i] / ladder[i - 1];
@@ -432,7 +432,7 @@ public sealed class OpeningTurnStepTests
 	}
 
 	/// <summary>The entries to every rule, reading one input that is refused.</summary>
-	static long Entries(Assembly assembly, string input)
+	internal static long Entries(Assembly assembly, string input)
 	{
 		var type     = assembly.GetType("Grammar")!;
 		var counters = new[] { type }
@@ -484,7 +484,7 @@ public sealed class OpeningTurnStepTests
 		return made;
 	}
 
-	static string Source(string grammar, CarrierKind carrier, bool counts, bool stepped)
+	internal static string Source(string grammar, CarrierKind carrier, bool counts, bool stepped)
 	{
 		var flag = (AsyncLocal<bool>)typeof(CSharpEmitter).Assembly.GetType("DotGram.Grammar.Emit.Machine", throwOnError: true)!
 			.GetField("CallsOpeningTurnsAgain", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;

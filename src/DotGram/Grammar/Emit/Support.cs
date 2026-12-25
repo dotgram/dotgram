@@ -3836,8 +3836,8 @@ static partial class CSharpEmitter
 		/// <summary>The ways back still open in a direct parse (Machine.Direct.cs).</summary>
 		/// <remarks>
 		/// Two integers per way: the alternative in force, and the last one there is. A
-		/// way whose two are equal is spent — it stays on the tape so that a replay reads
-		/// the same decisions in the same places, and is never taken again.
+		/// way whose first is not below its second is spent — it stays on the tape so that a
+		/// replay reads the same decisions in the same places, and is never taken again.
 		/// The second of a spent way may instead say, below zero, where a stretch of spent ways that
 		/// ends at it begins (<see cref="Retry"/>).
 		/// </remarks>
@@ -4629,9 +4629,9 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where each way's reading stood, two integers a way beside <see cref="Items"/>: for a run,
 			/// where it ended; for a turn, where it began, and for the first turn of a repetition the
-			/// last way the repetition took — or, where its turns open ways of their own and a replay has
-			/// written them down, the last turn's way (-1 until then), and beside every later turn's place
-			/// the way of the turn before it.
+			/// last way the repetition took — or, where a replay writes the turns down
+			/// (<see cref="Chain"/>), the last turn written down, and beside every such turn's place the
+			/// turn written down before it.
 			/// </summary>
 			/// <remarks>
 			/// <para>
@@ -4644,8 +4644,8 @@ static partial class CSharpEmitter
 			/// </para>
 			/// <para>
 			/// Beside the tape and not in it, because the second integer of a way is how far it reaches,
-			/// and <see cref="Seal"/> writes over it. Only a way opened with its place has the place
-			/// written, and only such a way's place is read.
+			/// and <see cref="Seal"/> writes over it. Only a way whose place was written is asked for it:
+			/// one opened with its place, or one a replay wrote down.
 			/// </para>
 			/// </remarks>
 			internal int[] Places = new int[32];
@@ -4668,28 +4668,244 @@ static partial class CSharpEmitter
 			// <placechain>
 
 			/// <summary>
-			/// Opens a turn's way, writing where the turn begins and, beside it, the way of the turn
-			/// before it: what a replay walks back along to the last turn still on the tape.
+			/// Begins writing down the turns of the repetition whose first turn opened <paramref name="way"/>:
+			/// marks the way as one that keeps them, and empties the chain that begins beside it.
 			/// </summary>
-			internal int Open(int at, int last, int place, int previous)
+			/// <remarks>
+			/// <para>
+			/// The mark is in the way itself: two more in the alternative it is in force at, and two more in
+			/// how far it reaches where it could still be moved, so that a retry moves it as it would have
+			/// and a way that was spent stays spent. Its reader takes the alternative from the lowest bit.
+			/// A way opened again in the same place is written whole (<see cref="Open(int, int)"/>), and so
+			/// says by itself that nothing is written down beside it, which a note beside the way could
+			/// not: the tape is cut where an alternative fails (<see cref="Next(int, int)"/>) with nothing
+			/// said to anyone. So the first reading of a repetition writes nothing down, and a turn that is
+			/// read once costs what it would without any of this.
+			/// </para>
+			/// <para>
+			/// Beside the first turn's way stands the last turn written down, and beside each of those the
+			/// one before it, back to the first turn's way itself. A replay that reads the first turn's way
+			/// walks back from the last to the first of them that is still on the tape, and takes the chain
+			/// up from there: what it passed, a retry cut. Only a replay writes a turn down, as it reads it
+			/// again, so every way in the chain was on the tape when the first turn's way was last read,
+			/// and whatever is cut and opened again above one of them is cut by something that stands
+			/// after it in this very reading of the repetition, or by a retry that begins before the
+			/// repetition and so reads the first turn's way again before anything is opened.
+			/// </para>
+			/// </remarks>
+			internal void Chain(int way)
 			{
-				var way = Open(at, last, place);
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
 
-				Places[way * 2 + 1] = previous;
+				if (Items[way * 2] < 2)
+				{
+					if (Items[way * 2] < Items[way * 2 + 1])
+						Items[way * 2 + 1] += 2;
 
-				return way;
+					Items[way * 2] += 2;
+				}
+
+				Places[way * 2 + 1] = way;
 			}
 
-			/// <summary>The same for a turn's way a replay reads: written down as it is read again.</summary>
-			internal void Place(int way, int place, int previous)
+			/// <summary>
+			/// Writes down a turn a replay reads again, after the turn written down before it in the chain
+			/// that begins at <paramref name="first"/>: where it begins, for the replay that steps to it.
+			/// </summary>
+			internal void Place(int first, int way, int place)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2]       = place;
+				Places[way * 2 + 1]   = Places[first * 2 + 1];
+				Places[first * 2 + 1] = way;
+			}
+
+			/// <summary>
+			/// Takes back that the turns of the repetition whose first turn opened <paramref name="way"/>
+			/// are written down (<see cref="Chain"/>): the reading that calls every one of them again
+			/// writes none down, and the next that finds the way begins the chain anew.
+			/// </summary>
+			/// <remarks>
+			/// The way is left as it would stand had nothing been written down: in force where it was, and
+			/// reaching past that only where it could still be moved. A way a seal spent while it was
+			/// marked reaches no further than where it is in force, and stays spent.
+			/// </remarks>
+			internal void Unchain(int way)
+			{
+				var at = Items[way * 2];
+
+				if (at < 2)
+					return;
+
+				Items[way * 2 + 1] = at < Items[way * 2 + 1] ? 1 : at - 2;
+				Items[way * 2]     = at - 2;
+			}
+			// <ceilings>
+
+			/// <summary>
+			/// Beside the way of each turn a replay wrote down, the ceiling the turn began under, where a
+			/// turn may move it: a replay that steps to the turn takes the ceiling up from here, as the
+			/// turns it stepped over left it.
+			/// </summary>
+			internal int[] Ceilings = new int[16];
+
+			/// <summary>Writes down the ceiling the turn of <paramref name="way"/> began under.</summary>
+			internal void Ceil(int way, int ceiling)
+			{
+				if (Ceilings.Length < Items.Length / 2)
+					global::System.Array.Resize(ref Ceilings, Items.Length / 2);
+
+				Ceilings[way] = ceiling;
+			}
+			// </ceilings>
+			// </placechain>
+			// <turnsteps>
+
+			/// <summary>
+			/// The turns a replay wrote down in a repetition that keeps no way per turn, three integers a
+			/// way beside <see cref="Items"/>: beside the first way a turn opened, where the turn began and
+			/// the first way of the turn written down before it (-1 where there is none); and beside the
+			/// way such a repetition opens for itself, the first way of the last turn written down.
+			/// </summary>
+			/// <remarks>
+			/// <para>
+			/// A repetition nothing after it can ask a turn back from writes nothing on the tape for a
+			/// turn. A turn that came back with ways still open is given back all the same, by whatever
+			/// retries around the repetition, and each give-back read from the start of what retries and
+			/// called every turn before the way that changed: a refusal after n turns cost n²/2 of them.
+			/// Such a repetition opens one way for itself where it first offers a turn, spent as it is
+			/// opened (<see cref="OpenSpent"/>), and a replay finds it where the first reading left it.
+			/// The first reading writes nothing else. A replay writes the turns down as it reads them
+			/// again, and where the repetition ends writes beside its way (<see cref="Places"/>) where it
+			/// ended in the text and on the tape, and into the way that it did (<see cref="Close"/>): a
+			/// way opened again in the same place is written whole, and so says by itself that nothing
+			/// is written down for it.
+			/// </para>
+			/// <para>
+			/// A turn is written down beside the first way it opened, which is a way of that turn and of
+			/// no other turn of any repetition. A turn that opened none has no place on the tape and
+			/// needs none: a replay never has to stand at it, the way that changed being in a turn that
+			/// opened one or past the repetition. Three integers and not the two of <see cref="Places"/>:
+			/// one way may be the first of a turn and the way of a repetition inside that turn.
+			/// </para>
+			/// </remarks>
+			internal int[] Turns = new int[48];
+
+			/// <summary>
+			/// Opens a way that is spent as it is opened: a place on the tape for the repetition that opens
+			/// it, which a replay reads where the first reading left it and nothing ever moves.
+			/// </summary>
+			internal void OpenSpent()
+			{
+				Open(0, 0);
+			}
+
+			/// <summary>
+			/// Forgets the turns written down for the repetition that opened <paramref name="way"/> for
+			/// itself: a replay that calls every one of them writes them down from the first again.
+			/// </summary>
+			internal void Forget(int way)
+			{
+				if (Turns.Length < Items.Length / 2 * 3)
+					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+
+				Turns[way * 3 + 2] = -1;
+			}
+
+			/// <summary>
+			/// Writes a turn down beside <paramref name="turn"/>, the first way it opened, after the turn
+			/// written down before it for the repetition that opened <paramref name="way"/> for itself.
+			/// </summary>
+			internal void Note(int way, int turn, int place)
+			{
+				if (Turns.Length < Items.Length / 2 * 3)
+					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+
+				Turns[turn * 3]     = place;
+				Turns[turn * 3 + 1] = Turns[way * 3 + 2];
+				Turns[way * 3 + 2]  = turn;
+			}
+
+			/// <summary>
+			/// Writes down where the repetition that opened <paramref name="way"/> for itself ended, in the
+			/// text and on the tape, and into the way that its turns are written down.
+			/// </summary>
+			internal void Close(int way, int place)
 			{
 				if (Places.Length < Items.Length)
 					global::System.Array.Resize(ref Places, Items.Length);
 
 				Places[way * 2]     = place;
-				Places[way * 2 + 1] = previous;
+				Places[way * 2 + 1] = Cursor;
+				Items[way * 2]      = 1;
 			}
-			// </placechain>
+
+			/// <summary>
+			/// Takes back that the turns of the repetition that opened <paramref name="way"/> for itself
+			/// are written down (<see cref="Close"/>): the way is as it was opened, spent, whatever
+			/// sealed it since.
+			/// </summary>
+			internal void Unclose(int way)
+			{
+				Items[way * 2]     = 0;
+				Items[way * 2 + 1] = 0;
+			}
+
+			/// <summary>
+			/// Steps a replay over the turns written down for the repetition that opened
+			/// <paramref name="way"/> for itself: to where the repetition ended, where the way that changed
+			/// is past it; or else to the last turn that began at or before that way, which is then read
+			/// again from where it began.
+			/// </summary>
+			/// <returns>
+			/// Where the reading goes on: the place the last turn stepped to began at, which is
+			/// <paramref name="place"/> where none was, or the complement of where the repetition ended,
+			/// below zero, where the reading leaves it.
+			/// </returns>
+			/// <remarks>
+			/// <para>
+			/// The tape ends at the way a retry moved. A turn whose first way is still on it began before
+			/// anything changed, so everything read before that turn stands as it was written down. The
+			/// walk back passes only turns the retry cut, and they leave the chain here: the turn stepped
+			/// to is written down again as it is read, after the one before it, so no turn is walked over
+			/// twice.
+			/// </para>
+			/// <para>
+			/// The place comes back as the answer and not through a reference: a local whose address is
+			/// taken is kept in memory for the whole method, and the reader's place is the local every
+			/// line of it reads. Handed by reference, it was a sixth of what stepping over turns added to the
+			/// first reading of a strict address list of comments, a reading that never takes the step.
+			/// </para>
+			/// </remarks>
+			internal int Step(int way, int place)
+			{
+				if (Places[way * 2 + 1] < Count)
+				{
+					Cursor = Places[way * 2 + 1];
+
+					return ~Places[way * 2];
+				}
+
+				var turn = Turns[way * 3 + 2];
+
+				while (turn >= Count)
+					turn = Turns[turn * 3 + 1];
+
+				if (turn >= 0)
+				{
+					place  = Turns[turn * 3];
+					Cursor = turn;
+					turn   = Turns[turn * 3 + 1];
+				}
+
+				Turns[way * 3 + 2] = turn;
+
+				return place;
+			}
+			// </turnsteps>
 			// </places>
 
 			/// <summary>

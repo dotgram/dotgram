@@ -381,11 +381,14 @@ public sealed class PositionalFollowTests
 	/// <c>LiteralRun</c> and <c>SettledText</c>, <c>WriteProofs.Repetition</c> asks <c>NeverGivesBack</c>),
 	/// and the places they are held under are told apart by what those proofs read
 	/// (<c>WriteContext.OfChoice</c>, <c>WriteContext.OfRepetition</c>).
+	/// <c>NeverFails</c> asks whether what follows can fail at all, which the stop alone never does: a
+	/// repetition that ends there opens no way for itself, since nothing after it fails and has it
+	/// read again.
 	/// </summary>
 	static readonly string[] Taught =
 	[
 		"NeverGivesBack", "Possessive", "LiteralRun", "LiteralGroup", "LaterSettled", "SettledText", "Scannable",
-		"Choice", "Repetition", "OfChoice", "OfRepetition",
+		"Choice", "Repetition", "OfChoice", "OfRepetition", "NeverFails",
 	];
 
 	/// <summary>
