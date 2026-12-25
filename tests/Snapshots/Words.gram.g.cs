@@ -352,8 +352,8 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
-				var h0 = -1;
-				while (true)
+				var h0 = -2;
+
 				{
 					var o2 = (uint)p < (uint)text.Length;
 
@@ -365,69 +365,123 @@ namespace DotGram.Snapshots
 
 					if (!o2 && (failure.Quiet || p < failure.Doors))
 					{
-						break;
+						h0 = -3;
 					}
+				}
 
-					if (h0 == -1)
+				if (h0 == -2)
+				{
+					if (ways.Cursor == ways.Count)
 					{
-						if (ways.Cursor < ways.Count)
+						ways.Stamp();
+
+						while (true)
 						{
-							h0 = ways.Cursor;
-							ways.Cursor = h0 + 1;
+							var s3  = ways.Cursor;
+							int q0;
 
-							if (ways.Items[h0 * 2] != 0)
+							while (true)
 							{
-								var qh0 = ways.Step(h0, p);
+								q0 = ReadPart0_Statement(p);
 
-								if (qh0 < 0)
+								if (q0 >= 0)
+									break;
+
+
+								if (ways.Cursor > s3 && ways.Retry(s3))
+									continue;
+
+								break;
+							}
+
+							if (q0 < 0)
+							{
+
+								break;
+							}
+
+							p = q0;
+
+							var o2 = (uint)p < (uint)text.Length;
+
+							if (o2)
+							{
+								c = text[p];
+								o2 = c <= 255 && RecognizeClass1_DotGram_Statement[c] != 0;
+							}
+
+							if (!o2 && (failure.Quiet || p < failure.Doors))
+							{
+								break;
+							}
+						}
+					}
+					else
+					{
+						h0 = ways.Stamped(0, p);
+						var qh0 = p;
+
+						if (h0 < 0)
+						{
+							h0 = ~h0;
+							qh0 = ways.Step(h0, p);
+						}
+
+						if (qh0 >= 0)
+						{
+							p = qh0;
+
+							while (true)
+							{
+								var s3  = ways.Cursor;
+								int q0;
+
+								while (true)
 								{
-									p = ~qh0;
+									q0 = ReadPart0_Statement(p);
+
+									if (q0 >= 0)
+										break;
+
+
+									if (ways.Cursor > s3 && ways.Retry(s3))
+										continue;
+
 									break;
 								}
 
-								p = qh0;
+								if (q0 < 0)
+								{
+
+									break;
+								}
+
+								if (h0 >= 0 && ways.Cursor > s3)
+									ways.Note(h0, s3, p);
+
+								p = q0;
+
+								var o2 = (uint)p < (uint)text.Length;
+
+								if (o2)
+								{
+									c = text[p];
+									o2 = c <= 255 && RecognizeClass1_DotGram_Statement[c] != 0;
+								}
+
+								if (!o2 && (failure.Quiet || p < failure.Doors))
+								{
+									break;
+								}
 							}
-							else
-								ways.Forget(h0);
 						}
 						else
-						{
-							ways.OpenSpent();
-							h0 = -2;
-						}
+							p = ~qh0;
+
+						if (h0 >= 0)
+							ways.Close(h0, p);
 					}
-
-					var s3  = ways.Cursor;
-					int q0;
-
-					while (true)
-					{
-						q0 = ReadPart0_Statement(p);
-
-						if (q0 >= 0)
-							break;
-
-
-						if (ways.Cursor > s3 && ways.Retry(s3))
-							continue;
-
-						break;
-					}
-
-					if (q0 < 0)
-					{
-
-						break;
-					}
-
-					if (h0 >= 0 && ways.Cursor > s3)
-						ways.Note(h0, s3, p);
-
-					p = q0;
 				}
-
-				if (h0 >= 0)
-					ways.Close(h0, p);
 				if ((uint)p >= (uint)text.Length || text[p] != ';')
 				{
 					RefusedSet_DotGram(ref failure, p, 0);
@@ -771,11 +825,11 @@ namespace DotGram.Snapshots
 					{
 						if (ways.Cursor < ways.Count)
 						{
-							h0 = ways.Cursor;
-							ways.Cursor = h0 + 1;
+							h0 = ways.Stamped(0, p);
 
-							if (ways.Items[h0 * 2] != 0)
+							if (h0 < 0)
 							{
+								h0 = ~h0;
 								var qh0 = ways.Step(h0, p);
 
 								if (qh0 < 0)
@@ -786,12 +840,10 @@ namespace DotGram.Snapshots
 
 								p = qh0;
 							}
-							else
-								ways.Forget(h0);
 						}
 						else
 						{
-							ways.OpenSpent();
+							ways.Stamp();
 							h0 = -2;
 						}
 					}
@@ -2008,6 +2060,7 @@ namespace DotGram.Snapshots
 				spare.Built     = 0;
 				spare.AllBuilt  = 0;
 				spare.AllBuiltAt = 0;
+				spare.Noted      = 0;
 
 				return spare;
 			}
@@ -2024,15 +2077,15 @@ namespace DotGram.Snapshots
 				// pool's largest kept array is 2^20 elements, the very number this bound is
 				// written in, so it would decline exactly these arrays and "pool it" would mean
 				// "drop it" in more words.
-				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length > 1048576)
+				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length > 1048576)
 				{
 					if (_large != null && !ReferenceEquals(_large, ways))
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(_large)).SetTarget(_large);
 
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
-					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length
-						> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount)))
+					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length
+						> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount + ways.Noted * 8L)))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -2054,8 +2107,8 @@ namespace DotGram.Snapshots
 				// release's counts are the same quantity twice. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
-				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length
-					> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount)))
+				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length
+					> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount + ways.Noted * 8L)))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -2076,7 +2129,7 @@ namespace DotGram.Snapshots
 			internal int Open(int at, int last)
 			{
 				if (Count * 2 + 2 > Items.Length)
-					global::System.Array.Resize(ref Items, Items.Length * 2);
+					Grow();
 
 				Items[Count * 2]     = at;
 				Items[Count * 2 + 1] = last;
@@ -2162,69 +2215,134 @@ namespace DotGram.Snapshots
 				return way;
 			}
 
-			internal int[] Turns = new int[48];
+			internal int[] Stamps = new int[17];
 
-			internal void OpenSpent()
+			internal int[] Notes = new int[64];
+
+			internal int Noted;
+
+			internal int[] Turns = new int[32];
+
+			internal void Stamp()
 			{
-				Open(0, 0);
+				Stamps[Count] = -1;
 			}
 
-			internal void Forget(int way)
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			void Grow()
 			{
-				if (Turns.Length < Items.Length / 2 * 3)
-					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
-
-				Turns[way * 3 + 2] = -1;
+				global::System.Array.Resize(ref Items, Items.Length * 2);
+				global::System.Array.Resize(ref Stamps, Items.Length / 2 + 1);
 			}
 
-			internal void Note(int way, int turn, int place)
+			internal int Stamped(int repetition, int place)
 			{
-				if (Turns.Length < Items.Length / 2 * 3)
-					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+				var at    = Cursor;
+				var first = Stamps[at];
 
-				Turns[turn * 3]     = place;
-				Turns[turn * 3 + 1] = Turns[way * 3 + 2];
-				Turns[way * 3 + 2]  = turn;
-			}
-
-			internal void Close(int way, int place)
-			{
-				if (Places.Length < Items.Length)
-					global::System.Array.Resize(ref Places, Items.Length);
-
-				Places[way * 2]     = place;
-				Places[way * 2 + 1] = Cursor;
-				Items[way * 2]      = 1;
-			}
-
-			internal void Unclose(int way)
-			{
-				Items[way * 2]     = 0;
-				Items[way * 2 + 1] = 0;
-			}
-
-			internal int Step(int way, int place)
-			{
-				if (Places[way * 2 + 1] < Count)
+				// A record is one span of eight, whose length is asked once.
+				for (var notes = first; notes >= 0;)
 				{
-					Cursor = Places[way * 2 + 1];
+					var found = new global::System.Span<int>(Notes, notes * 8, 8);
 
-					return ~Places[way * 2];
+					if (found[0] != repetition || found[1] != place)
+					{
+						notes = found[2];
+
+						continue;
+					}
+
+					if (found[3] >= 0)
+						return ~notes;
+
+					found[5] = -1;
+
+					return notes;
 				}
 
-				var turn = Turns[way * 3 + 2];
+				var made   = Noted++;
+				var record = new global::System.Span<int>(Notes, made * 8, 8);
+
+				record[0]  = repetition;
+				record[1]  = place;
+				record[2]  = first;
+				record[3]  = -1;
+				record[5]  = -1;
+				record[7]  = at;
+				Stamps[at] = made;
+
+				// Room for the next is made here, where nothing is left to keep in a register.
+				if (Noted * 8 == Notes.Length)
+					MoreNotes();
+
+				return made;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			void MoreNotes()
+			{
+				global::System.Array.Resize(ref Notes, Notes.Length * 2);
+			}
+
+			internal void Note(int notes, int turn, int place)
+			{
+				// Every turn before it opened no way, so none is written down before it.
+				if (turn == Notes[notes * 8 + 7])
+					Notes[notes * 8 + 6] = place;
+				else
+				{
+					if (Turns.Length < Items.Length)
+						global::System.Array.Resize(ref Turns, Items.Length);
+
+					Turns[turn * 2]     = place;
+					Turns[turn * 2 + 1] = Notes[notes * 8 + 5];
+				}
+
+				Notes[notes * 8 + 5] = turn;
+			}
+
+			internal void Close(int notes, int place)
+			{
+				Notes[notes * 8 + 3] = Cursor;
+				Notes[notes * 8 + 4] = place;
+			}
+
+			internal void Unclose(int notes)
+			{
+				if (notes < 0)
+					notes = ~notes;
+
+				Notes[notes * 8 + 3] = -1;
+			}
+
+			internal int Step(int notes, int place)
+			{
+				if (Notes[notes * 8 + 3] < Count)
+				{
+					Cursor = Notes[notes * 8 + 3];
+
+					return ~Notes[notes * 8 + 4];
+				}
+
+				var turn = Notes[notes * 8 + 5];
 
 				while (turn >= Count)
-					turn = Turns[turn * 3 + 1];
+					turn = Turns[turn * 2 + 1];
 
-				if (turn >= 0)
+				if (turn == Notes[notes * 8 + 7])
 				{
-					place  = Turns[turn * 3];
+					place  = Notes[notes * 8 + 6];
 					Cursor = turn;
-					turn   = Turns[turn * 3 + 1];
+					turn   = -1;
+				}
+				else if (turn >= 0)
+				{
+					place  = Turns[turn * 2];
+					Cursor = turn;
+					turn   = Turns[turn * 2 + 1];
 				}
 
-				Turns[way * 3 + 2] = turn;
+				Notes[notes * 8 + 5] = turn;
 
 				return place;
 			}

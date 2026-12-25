@@ -4118,6 +4118,9 @@ static partial class CSharpEmitter
 				spare.Built     = 0;
 				spare.AllBuilt  = 0;
 				spare.AllBuiltAt = 0;
+				// <turnsteps>
+				spare.Noted      = 0;
+				// </turnsteps>
 				// <expectations>
 				spare.Expectations?.Clear();
 				// </expectations>
@@ -4214,14 +4217,14 @@ static partial class CSharpEmitter
 			/// <summary>Opens a way at the end of the tape, in force at <paramref name="at"/>.</summary>
 			internal int Open(int at, int last)
 			{
-				// <nosealskip>
+				// <growinline>
 				if (Count * 2 + 2 > Items.Length)
 					global::System.Array.Resize(ref Items, Items.Length * 2);
-				// </nosealskip>
-				// <sealskip>
+				// </growinline>
+				// <growcall>
 				if (Count * 2 + 2 > Items.Length)
 					Grow();
-				// </sealskip>
+				// </growcall>
 
 				Items[Count * 2]     = at;
 				Items[Count * 2 + 1] = last;
@@ -4423,6 +4426,9 @@ static partial class CSharpEmitter
 			{
 				global::System.Array.Resize(ref Items, Items.Length * 2);
 				global::System.Array.Resize(ref Skip, Items.Length / 2);
+				// <turnsteps>
+				global::System.Array.Resize(ref Stamps, Items.Length / 2 + 1);
+				// </turnsteps>
 			}
 
 			// </sealskip>
@@ -4564,13 +4570,14 @@ static partial class CSharpEmitter
 			}
 			// </ceilings>
 			// </placechain>
+			// </places>
 			// <turnsteps>
 
 			/// <summary>
-			/// The turns a replay wrote down in a repetition that keeps no way per turn, three integers a
-			/// way beside <see cref="Items"/>: beside the first way a turn opened, where the turn began and
-			/// the first way of the turn written down before it (-1 where there is none); and beside the
-			/// way such a repetition opens for itself, the first way of the last turn written down.
+			/// Beside each place on the tape, the last of the notes (<see cref="Notes"/>) a replay began for
+			/// a repetition that keeps no way per turn and first offered a turn there, -1 where there are
+			/// none: a first reading that offers a turn there stamps the place (<see cref="Stamp"/>), which
+			/// empties it.
 			/// </summary>
 			/// <remarks>
 			/// <para>
@@ -4578,89 +4585,183 @@ static partial class CSharpEmitter
 			/// turn. A turn that came back with ways still open is given back all the same, by whatever
 			/// retries around the repetition, and each give-back read from the start of what retries and
 			/// called every turn before the way that changed: a refusal after n turns cost n²/2 of them.
-			/// Such a repetition opens one way for itself where it first offers a turn, spent as it is
-			/// opened (<see cref="OpenSpent"/>), and a replay finds it where the first reading left it.
-			/// The first reading writes nothing else. A replay writes the turns down as it reads them
-			/// again, and where the repetition ends writes beside its way (<see cref="Places"/>) where it
-			/// ended in the text and on the tape, and into the way that it did (<see cref="Close"/>): a
-			/// way opened again in the same place is written whole, and so says by itself that nothing
-			/// is written down for it.
+			/// So a replay that comes to such a repetition finds or begins its notes at the place
+			/// (<see cref="Stamped"/>), writes the turns down as it reads them again (<see cref="Note"/>),
+			/// and writes down where the repetition ended (<see cref="Close"/>). A replay after that steps
+			/// over them (<see cref="Step"/>).
 			/// </para>
 			/// <para>
-			/// A turn is written down beside the first way it opened, which is a way of that turn and of
-			/// no other turn of any repetition. A turn that opened none has no place on the tape and
-			/// needs none: a replay never has to stand at it, the way that changed being in a turn that
-			/// opened one or past the repetition. Three integers and not the two of <see cref="Places"/>:
-			/// one way may be the first of a turn and the way of a repetition inside that turn.
+			/// The first reading, the one nearly every text gets, writes the stamp and nothing else. The
+			/// place is the way the first turn opens next, not on the tape yet. A replay that comes to a
+			/// repetition at a place repeats the reading that stamped it there, so what was written down
+			/// there since is of a repetition still on the tape. Several may stand at one place, one inside
+			/// another's first turn or one after another whose turns opened no way: the notes of a place
+			/// are a list, and a repetition finds its own by its number and where in the text it stood.
 			/// </para>
 			/// </remarks>
-			internal int[] Turns = new int[48];
+			internal int[] Stamps = new int[17];
 
 			/// <summary>
-			/// Opens a way that is spent as it is opened: a place on the tape for the repetition that opens
-			/// it, which a replay reads where the first reading left it and nothing ever moves.
+			/// What replays wrote down for the repetitions they found stamped, eight integers a repetition:
+			/// its number, where in the text it first offered a turn, the notes written before it at the
+			/// same place (-1 where there are none), where on the tape it ended (-1 until a replay wrote that
+			/// down), where in the text it ended, the first way of the last turn written down (-1 where there
+			/// is none), where the turn whose first way is the stamped place began, and the stamped place.
 			/// </summary>
-			internal void OpenSpent()
+			/// <remarks>
+			/// Written one after another for a parse and begun again with it, no more than the repetitions
+			/// the parse read again. There is always room for one more (<see cref="Stamped"/>).
+			/// </remarks>
+			internal int[] Notes = new int[64];
+
+			/// <summary>How much of <see cref="Notes"/> this parse has written, in repetitions.</summary>
+			internal int Noted;
+
+			/// <summary>
+			/// The turns a replay wrote down, two integers beside the first way a turn opened: where the turn
+			/// began, and the first way of the turn written down before it (-1 where there is none).
+			/// </summary>
+			/// <remarks>
+			/// A turn that opened none needs no place: a replay never stands at it, the way that changed
+			/// being in a turn that opened one or past the repetition. A way that is a stamped place may be
+			/// the first of turns of several repetitions, so their first turns are written down in their
+			/// notes instead.
+			/// </remarks>
+			internal int[] Turns = new int[32];
+
+			/// <summary>
+			/// Stamps the place on the tape where a repetition first offers a turn, in a first reading:
+			/// nothing is written down there yet.
+			/// </summary>
+			/// <remarks>
+			/// The stamps have room for one place more than the tape has ways, and grow with it
+			/// (<see cref="Grow"/>), so the stamp asks nothing of their length.
+			/// </remarks>
+			internal void Stamp()
 			{
-				Open(0, 0);
+				Stamps[Count] = -1;
+			}
+			// <stampgrow>
+
+			/// <summary>
+			/// More room for the ways and the stamps beside them, together: out of line, so that
+			/// <see cref="Open(int, int)"/> stays small enough to be inlined where it is called.
+			/// </summary>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			void Grow()
+			{
+				global::System.Array.Resize(ref Items, Items.Length * 2);
+				global::System.Array.Resize(ref Stamps, Items.Length / 2 + 1);
+			}
+			// </stampgrow>
+
+			/// <summary>
+			/// The notes of <paramref name="repetition"/>, which a replay comes to at the place on the tape it
+			/// reads next and at <paramref name="place"/> in the text: those a replay before it began, or
+			/// new ones, where nothing is written down yet.
+			/// </summary>
+			/// <returns>
+			/// The notes, or their complement where they say where the repetition ended, so that the replay
+			/// can step over its turns (<see cref="Step"/>). Notes that do not say it have their turns
+			/// forgotten: a replay that calls every one of them writes them down from the first again.
+			/// </returns>
+			internal int Stamped(int repetition, int place)
+			{
+				var at    = Cursor;
+				var first = Stamps[at];
+
+				// A record is one span of eight, whose length is asked once.
+				for (var notes = first; notes >= 0;)
+				{
+					var found = new global::System.Span<int>(Notes, notes * 8, 8);
+
+					if (found[0] != repetition || found[1] != place)
+					{
+						notes = found[2];
+
+						continue;
+					}
+
+					if (found[3] >= 0)
+						return ~notes;
+
+					found[5] = -1;
+
+					return notes;
+				}
+
+				var made   = Noted++;
+				var record = new global::System.Span<int>(Notes, made * 8, 8);
+
+				record[0]  = repetition;
+				record[1]  = place;
+				record[2]  = first;
+				record[3]  = -1;
+				record[5]  = -1;
+				record[7]  = at;
+				Stamps[at] = made;
+
+				// Room for the next is made here, where nothing is left to keep in a register.
+				if (Noted * 8 == Notes.Length)
+					MoreNotes();
+
+				return made;
+			}
+
+			/// <summary>Room for more notes, out of line: a replay that begins them makes it rarely.</summary>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			void MoreNotes()
+			{
+				global::System.Array.Resize(ref Notes, Notes.Length * 2);
 			}
 
 			/// <summary>
-			/// Forgets the turns written down for the repetition that opened <paramref name="way"/> for
-			/// itself: a replay that calls every one of them writes them down from the first again.
+			/// Writes down in <paramref name="notes"/> a turn whose first way is <paramref name="turn"/>, after
+			/// the turn written down before it.
 			/// </summary>
-			internal void Forget(int way)
+			internal void Note(int notes, int turn, int place)
 			{
-				if (Turns.Length < Items.Length / 2 * 3)
-					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+				// Every turn before it opened no way, so none is written down before it.
+				if (turn == Notes[notes * 8 + 7])
+					Notes[notes * 8 + 6] = place;
+				else
+				{
+					if (Turns.Length < Items.Length)
+						global::System.Array.Resize(ref Turns, Items.Length);
 
-				Turns[way * 3 + 2] = -1;
+					Turns[turn * 2]     = place;
+					Turns[turn * 2 + 1] = Notes[notes * 8 + 5];
+				}
+
+				Notes[notes * 8 + 5] = turn;
 			}
 
 			/// <summary>
-			/// Writes a turn down beside <paramref name="turn"/>, the first way it opened, after the turn
-			/// written down before it for the repetition that opened <paramref name="way"/> for itself.
+			/// Writes down in <paramref name="notes"/> where the repetition ended, in the text and on the
+			/// tape, which says that its turns are written down.
 			/// </summary>
-			internal void Note(int way, int turn, int place)
+			internal void Close(int notes, int place)
 			{
-				if (Turns.Length < Items.Length / 2 * 3)
-					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
-
-				Turns[turn * 3]     = place;
-				Turns[turn * 3 + 1] = Turns[way * 3 + 2];
-				Turns[way * 3 + 2]  = turn;
+				Notes[notes * 8 + 3] = Cursor;
+				Notes[notes * 8 + 4] = place;
 			}
 
 			/// <summary>
-			/// Writes down where the repetition that opened <paramref name="way"/> for itself ended, in the
-			/// text and on the tape, and into the way that its turns are written down.
+			/// Takes back that the turns in <paramref name="notes"/> are written down (<see cref="Close"/>):
+			/// the notes as <see cref="Stamped"/> answered them, their complement where they said it.
 			/// </summary>
-			internal void Close(int way, int place)
+			internal void Unclose(int notes)
 			{
-				if (Places.Length < Items.Length)
-					global::System.Array.Resize(ref Places, Items.Length);
+				if (notes < 0)
+					notes = ~notes;
 
-				Places[way * 2]     = place;
-				Places[way * 2 + 1] = Cursor;
-				Items[way * 2]      = 1;
+				Notes[notes * 8 + 3] = -1;
 			}
 
 			/// <summary>
-			/// Takes back that the turns of the repetition that opened <paramref name="way"/> for itself
-			/// are written down (<see cref="Close"/>): the way is as it was opened, spent, whatever
-			/// sealed it since.
-			/// </summary>
-			internal void Unclose(int way)
-			{
-				Items[way * 2]     = 0;
-				Items[way * 2 + 1] = 0;
-			}
-
-			/// <summary>
-			/// Steps a replay over the turns written down for the repetition that opened
-			/// <paramref name="way"/> for itself: to where the repetition ended, where the way that changed
-			/// is past it; or else to the last turn that began at or before that way, which is then read
-			/// again from where it began.
+			/// Steps a replay over the turns written down in <paramref name="notes"/>: to where the
+			/// repetition ended, where the way that changed is past it; or else to the last turn that began
+			/// at or before that way, which is then read again from where it began.
 			/// </summary>
 			/// <returns>
 			/// Where the reading goes on: the place the last turn stepped to began at, which is
@@ -4673,42 +4774,47 @@ static partial class CSharpEmitter
 			/// anything changed, so everything read before that turn stands as it was written down. The
 			/// walk back passes only turns the retry cut, and they leave the chain here: the turn stepped
 			/// to is written down again as it is read, after the one before it, so no turn is walked over
-			/// twice.
+			/// twice. The stamped place is before the way that changed, so the turn that begins there is
+			/// never one the retry cut.
 			/// </para>
 			/// <para>
 			/// The place comes back as the answer and not through a reference: a local whose address is
 			/// taken is kept in memory for the whole method, and the reader's place is the local every
-			/// line of it reads. Handed by reference, it was a sixth of what stepping over turns added to the
-			/// first reading of a strict address list of comments, a reading that never takes the step.
+			/// line of it reads.
 			/// </para>
 			/// </remarks>
-			internal int Step(int way, int place)
+			internal int Step(int notes, int place)
 			{
-				if (Places[way * 2 + 1] < Count)
+				if (Notes[notes * 8 + 3] < Count)
 				{
-					Cursor = Places[way * 2 + 1];
+					Cursor = Notes[notes * 8 + 3];
 
-					return ~Places[way * 2];
+					return ~Notes[notes * 8 + 4];
 				}
 
-				var turn = Turns[way * 3 + 2];
+				var turn = Notes[notes * 8 + 5];
 
 				while (turn >= Count)
-					turn = Turns[turn * 3 + 1];
+					turn = Turns[turn * 2 + 1];
 
-				if (turn >= 0)
+				if (turn == Notes[notes * 8 + 7])
 				{
-					place  = Turns[turn * 3];
+					place  = Notes[notes * 8 + 6];
 					Cursor = turn;
-					turn   = Turns[turn * 3 + 1];
+					turn   = -1;
+				}
+				else if (turn >= 0)
+				{
+					place  = Turns[turn * 2];
+					Cursor = turn;
+					turn   = Turns[turn * 2 + 1];
 				}
 
-				Turns[way * 3 + 2] = turn;
+				Notes[notes * 8 + 5] = turn;
 
 				return place;
 			}
 			// </turnsteps>
-			// </places>
 
 			/// <summary>
 			/// Opens a record: its length is written when it ends.
