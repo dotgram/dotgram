@@ -79,6 +79,11 @@ var fields = FixParser.ParseFields(wire);
 if (fields.Length != 8 || fields[0] is not FixField.Text { Tag: FixTag.BeginString })
 	throw new Exception("Expected flat typed fields from FixParser.");
 
+// What an extension builds: a field from its value, and the value of a tag the package does not know
+// read from its text by the rules the reader reads that type by.
+if (!FixConvert.ToDecimal("100.25".AsSpan(), out var price) || new FixField.Decimal(25005, price) is not { IsValid: true, Value: 100.25m, Tag: 25005 })
+	throw new Exception("Expected a field built from its value, read by FixConvert.");
+
 // FIX 4.2, a namespace of its own with the same names: the same Heartbeat under its BeginString is
 // its own class and holds to its own schema, and the 4.4 one does not.
 var prefix42 = "8=FIX.4.29=" + body.Length.ToString(CultureInfo.InvariantCulture) + "" + body;
@@ -107,4 +112,4 @@ if (typeof(FixParser).Assembly.GetType("DotGram.Finance.Fix.Fix44.Fix44Parser") 
 	typeof(FixParser).Assembly.GetReferencedAssemblies().Any(name => name.Name is "DotGram.Finance.Fix44" or "DotGram.Examples"))
 	throw new Exception("The Fix44 fixture must not be included in the package.");
 
-Console.WriteLine("DotGram.Finance package smoke: char, octets, byte stream, pipe, typed fields, the runtime's own date types, and the schema compiled in and loaded, and FIX 4.2 and FIX 5.0 SP2 beside FIX 4.4 passed.");
+Console.WriteLine("DotGram.Finance package smoke: char, octets, byte stream, pipe, typed fields, a field built from its value, the runtime's own date types, and the schema compiled in and loaded, and FIX 4.2 and FIX 5.0 SP2 beside FIX 4.4 passed.");

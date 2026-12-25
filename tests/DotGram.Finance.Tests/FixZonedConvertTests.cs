@@ -26,7 +26,7 @@ public sealed class FixZonedConvertTests
 	{
 		var expected = new DateTimeOffset(year, month, day, hour, minute, second, new TimeSpan(hours, minutes, 0));
 
-		foreach (var (valid, value) in new[] { text.AsSpan().ToZonedTimestamp(), Encoding.Latin1.GetBytes(text).AsSpan().ToZonedTimestamp() })
+		foreach (var (valid, value) in new[] { FixConvert.ToZonedTimestamp(text.AsSpan()), FixConvert.ToZonedTimestamp(Encoding.Latin1.GetBytes(text).AsSpan()) })
 		{
 			Assert.True(valid, text);
 			Assert.Equal(expected, value);
@@ -47,7 +47,7 @@ public sealed class FixZonedConvertTests
 	{
 		var expected = (new TimeOnly(hour, minute, second), new TimeSpan(hours, minutes, 0));
 
-		foreach (var (valid, value) in new[] { text.AsSpan().ToZonedTime(), Encoding.Latin1.GetBytes(text).AsSpan().ToZonedTime() })
+		foreach (var (valid, value) in new[] { FixConvert.ToZonedTime(text.AsSpan()), FixConvert.ToZonedTime(Encoding.Latin1.GetBytes(text).AsSpan()) })
 		{
 			Assert.True(valid, text);
 			Assert.Equal(expected, value);
@@ -72,10 +72,10 @@ public sealed class FixZonedConvertTests
 	[InlineData("")]
 	public void A_zoned_time_the_format_does_not_describe_is_not_valid(string text)
 	{
-		Assert.False(text.AsSpan().ToZonedTime().Valid, text);
-		Assert.False(Encoding.Latin1.GetBytes(text).AsSpan().ToZonedTime().Valid, text);
-		Assert.False(("20060901-" + text).AsSpan().ToZonedTimestamp().Valid, text);
-		Assert.False(Encoding.Latin1.GetBytes("20060901-" + text).AsSpan().ToZonedTimestamp().Valid, text);
+		Assert.False(FixConvert.ToZonedTime(text.AsSpan()).Valid, text);
+		Assert.False(FixConvert.ToZonedTime(Encoding.Latin1.GetBytes(text).AsSpan()).Valid, text);
+		Assert.False(FixConvert.ToZonedTimestamp(("20060901-" + text).AsSpan()).Valid, text);
+		Assert.False(FixConvert.ToZonedTimestamp(Encoding.Latin1.GetBytes("20060901-" + text).AsSpan()).Valid, text);
 	}
 
 	[Theory]
@@ -85,15 +85,15 @@ public sealed class FixZonedConvertTests
 	[InlineData("00000101-07:39Z")]   // the year 0000, which no calendar type holds
 	public void A_zoned_timestamp_on_no_day_is_not_valid(string text)
 	{
-		Assert.False(text.AsSpan().ToZonedTimestamp().Valid, text);
-		Assert.False(Encoding.Latin1.GetBytes(text).AsSpan().ToZonedTimestamp().Valid, text);
+		Assert.False(FixConvert.ToZonedTimestamp(text.AsSpan()).Valid, text);
+		Assert.False(FixConvert.ToZonedTimestamp(Encoding.Latin1.GetBytes(text).AsSpan()).Valid, text);
 	}
 
 	[Fact]
 	public void A_zoned_timestamp_whose_instant_is_past_the_calendar_is_not_valid()
 	{
 		// The last day at an offset behind UTC is an instant after the last one DateTimeOffset holds.
-		Assert.False("99991231-23:59-01".AsSpan().ToZonedTimestamp().Valid);
-		Assert.True("99991231-23:59+01".AsSpan().ToZonedTimestamp().Valid);
+		Assert.False(FixConvert.ToZonedTimestamp("99991231-23:59-01".AsSpan()).Valid);
+		Assert.True(FixConvert.ToZonedTimestamp("99991231-23:59+01".AsSpan()).Valid);
 	}
 }

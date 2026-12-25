@@ -42,20 +42,20 @@ public sealed class FixMultipleStringTests
 	public void A_word_is_what_MultipleCharValue_refuses()
 	{
 		// The same text, read as each type: the character form holds each value to one character.
-		Assert.False("AA AB".AsSpan().ToMultiple().Valid);
-		Assert.True("AA AB".AsSpan().ToMultipleString().Valid);
+		Assert.False(FixConvert.ToMultiple("AA AB".AsSpan()).Valid);
+		Assert.True(FixConvert.ToMultipleString("AA AB".AsSpan()).Valid);
 	}
 
 	static (bool Valid, string[] Value)[] Both(string text)
 	{
 		var octets = Encoding.Latin1.GetBytes(text);
-		var fromChars = text.AsSpan().ToMultipleString(out var chars);
-		var fromBytes = ((ReadOnlySpan<byte>)octets).ToMultipleString(out var bytes);
+		var fromChars = FixConvert.ToMultipleString(text.AsSpan(), out var chars);
+		var fromBytes = FixConvert.ToMultipleString((ReadOnlySpan<byte>)octets, out var bytes);
 
 		return
 		[
-			text.AsSpan().ToMultipleString(),
-			((ReadOnlySpan<byte>)octets).ToMultipleString(),
+			FixConvert.ToMultipleString(text.AsSpan()),
+			FixConvert.ToMultipleString((ReadOnlySpan<byte>)octets),
 			(fromChars, chars),
 			(fromBytes, bytes),
 		];

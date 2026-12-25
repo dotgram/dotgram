@@ -1105,7 +1105,7 @@ The base classes implement locations and typed-value access; the classes contain
 conversion or location logic.
 
 The builder constructs a field of the tag's type, for example
-`new FixField.Integer(FixTag.LegProduct, value.ToInteger())`. Primitive conversions return
+`new FixField.Integer(FixTag.LegProduct, FixConvert.ToInteger(value))`. Primitive conversions return
 `(Valid, Value)` for the field constructor. Plain text conversion returns a string
 without a validation flag; a string's typed value is always available. Restrictions
 on a particular field (such as currency syntax or a code set) remain semantic checks.
@@ -1125,7 +1125,7 @@ The base classes implement locations and typed-value access; the classes contain
 conversion or location logic.
 
 The builder constructs a field of the tag's type, for example
-`new FixField.Integer(FixTag.LegProduct, value.ToInteger())`. Primitive conversions return
+`new FixField.Integer(FixTag.LegProduct, FixConvert.ToInteger(value))`. Primitive conversions return
 `(Valid, Value)` for the field constructor. Plain text conversion returns a string
 without a validation flag; a string's typed value is always available. Restrictions
 on a particular field (such as currency syntax or a code set) remain semantic checks.
