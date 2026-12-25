@@ -6,15 +6,13 @@
      accept <entry> <batch> <repetitions>
 
    Prints the number of inputs accepted, the milliseconds of the repetitions and the readings given
-   up in one pass (a parser that restarts by budget), one line. The batch is as the driver reads it;
-   each input is turned into UTF-8 once, before the clock starts. */
+   up in one pass (a parser that restarts by budget), one line. */
 
 #include <stdio.h>
 #include <time.h>
 
 #include "runtime.h"
 #include "parser.h"
-#include "dotgram.h"
 
 int main(int argc, char **argv)
 {
@@ -44,34 +42,23 @@ int main(int argc, char **argv)
 	Parser  P     = { 0 };
 	int     accepted = 0;
 
-	dotgram_arena *arena  = dotgram_arena_new();
-	dotgram_text  *inputs = malloc(sizeof(dotgram_text) * (size_t)(count > 0 ? count : 1));
-	uint8_t       *next   = batch + 4;
-
-	for (int32_t i = 0; i < count; i++)
-	{
-		int32_t units = *(int32_t *)next;
-		size_t  bad;
-
-		next += 4;
-
-		if (!dotgram_text_from_utf16(arena, (const char16_t *)next, (size_t)units, DOTGRAM_ILL_FORMED_REFUSE, &inputs[i], &bad))
-			return 5;
-
-		next += (size_t)units * 2;
-	}
-
 	struct timespec from, to;
 
 	clock_gettime(CLOCK_MONOTONIC, &from);
 
 	for (long r = 0; r < reps; r++)
 	{
+		uint8_t *at = batch + 4;
+
 		accepted = 0;
 
 		for (int32_t i = 0; i < count; i++)
 		{
-			rt_begin(&P, inputs[i].bytes, (int32_t)inputs[i].length);
+			int32_t length = *(int32_t *)at;
+
+			at += 4;
+			rt_begin(&P, (const uint16_t *)at, length);
+			at += (size_t)length * 2;
 
 			if (parse(&P, argv[1]) >= 0)
 				accepted++;

@@ -34,7 +34,7 @@ static class TextGrammars
 
 	/// <summary>
 	/// A run of literals refused as one, the deepest agreeing where the last fails, read as the plan's readers record
-	/// it: literals that share their first unit and go on in letters of two bytes. How far each agrees is in bytes.
+	/// it: literals that share their first unit and go on in letters of two bytes. How far each agrees is in units.
 	/// </summary>
 	public const string Runs = """
 		Start : @V = w: Word & eof            => @(Twin.C(0, w))

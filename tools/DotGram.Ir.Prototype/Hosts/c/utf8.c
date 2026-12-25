@@ -1,13 +1,13 @@
-/* The product runtime's UTF-8 alone, over texts the caller makes up: what its primitives, its check and
-   its repair answer, for TargetRuntimeTests to hold to .NET's decoders.
+/* The product runtime's conversion of UTF-8 alone, over texts the caller makes up: the units it makes,
+   where it says the text stops being well-formed and every position in the units given back in bytes,
+   for TargetRuntimeTests to hold to .NET's decoders.
 
      utf8 <batch>
 
    A batch is a count, then for each text its length in bytes and its bytes, little-endian. Of each
-   text: C where the check says it stops being well-formed; D the decode step at every offset, a field
-   each (the width, and after a colon the unit in hex where there is one: a half, for a character of four
-   bytes, where it begins and two bytes into it); R the repaired
-   copy in hex; M where each character of the copy begins, in the text's bytes. A line "." ends the text. */
+   text: C the offset of the first ill-formed byte and the unit its U+FFFD stands at; U the units, in
+   hex, four digits each; M every position in the units, from 0 to their end, in the text's bytes. A
+   line "." ends the text. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,34 +58,21 @@ int main(int argc, char **argv)
 		memcpy(text, at, (size_t)length);
 		at += length;
 
-		printf("C %zu\nD", dotgram_utf8_check(text, (size_t)length));
+		dotgram_arena            *arena = dotgram_arena_new();
+		dotgram_internal_replaced replaced;
 
-		for (size_t offset = 0; offset < (size_t)length; offset++)
-		{
-			uint32_t unit  = 0;
-			uint32_t width = dotgram_utf8_step(text, (size_t)length, offset, &unit);
-
-			if (width >= 1)
-				printf(" %u:%x", (unsigned)width, (unsigned)unit);
-			else
-				printf(" %u", (unsigned)width);
-		}
-
-		dotgram_arena   *arena = dotgram_arena_new();
-		dotgram_repaired repaired;
-
-		if (arena == NULL || !dotgram_utf8_repair(arena, text, (size_t)length, &repaired))
+		if (arena == NULL || !dotgram_internal_convert_utf8_to_utf16(arena, text, (size_t)length, &replaced))
 			return 3;
 
-		printf("\nR ");
+		printf("C %zu %zu\nU ", replaced.ill_formed, replaced.ill_formed_unit);
 
-		for (size_t j = 0; j < repaired.text.length; j++)
-			printf("%02x", (unsigned char)repaired.text.bytes[j]);
+		for (size_t j = 0; j < replaced.text.length; j++)
+			printf("%04x", (unsigned)replaced.text.units[j]);
 
 		printf("\nM");
 
-		for (size_t j = 0; j < repaired.text.length; j += dotgram_utf8_width(repaired.text.bytes[j]))
-			printf(" %zu", dotgram_repaired_offset(&repaired, j));
+		for (size_t j = 0; j <= replaced.text.length; j++)
+			printf(" %zu", dotgram_internal_replaced_source_offset(&replaced, j));
 
 		printf("\n.\n");
 

@@ -217,10 +217,7 @@ static class Slices
 			Directory.Delete(directory, recursive: true);
 	}
 
-	/// <summary>
-	/// A directory of its own for one printed parser, with the language's hand-written files in it; for C, the
-	/// product's runtime beside them (src/DotGram/Targets/C), which the prototype's runtime reads the input through.
-	/// </summary>
+	/// <summary>A directory of its own for one printed parser, with the language's hand-written files in it.</summary>
 	public static string Workspace(string name, string language)
 	{
 		var directory = Kept is null
@@ -235,55 +232,7 @@ static class Slices
 		foreach (var file in Directory.GetFiles(Hosts(language)))
 			File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
 
-		if (language == "c")
-			foreach (var file in new[] { "dotgram.h", "dotgram.c" })
-				File.Copy(Path.Combine(AppContext.BaseDirectory, "Targets", "C", file), Path.Combine(directory, file));
-
 		return directory;
-	}
-
-	/// <summary>
-	/// Whether the C parser can be given a text: not where it holds a half of a character of four bytes without its pair,
-	/// which has no UTF-8, the text the C parser reads. (Given as UTF-16, such a text is refused or replaced before the
-	/// reading, as the product's own tests hold.)
-	/// </summary>
-	public static bool ReadableInC(string text)
-	{
-		for (var at = 0; at < text.Length; at++)
-		{
-			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
-				at++;
-			else if (char.IsSurrogate(text[at]))
-				return false;
-		}
-
-		return true;
-	}
-
-	/// <summary>
-	/// The C parser's answers to inputs, aligned with them, where the inputs are read by other targets too: one that
-	/// holds a lone half (see <see cref="ReadableInC"/>) is not given to it and has no answer. Which inputs those are,
-	/// and how many, the tests that read the corpus they come from pin.
-	/// </summary>
-	public static List<SliceAnswer?> InCWhereReadable(IReadOnlyList<string> inputs, Func<List<string>, List<SliceAnswer>> read)
-	{
-		var answers = read([.. inputs.Where(ReadableInC)]);
-		var aligned = new List<SliceAnswer?>();
-		var at      = 0;
-
-		foreach (var input in inputs)
-			aligned.Add(ReadableInC(input) ? answers[at++] : null);
-
-		Assert.Equal(answers.Count, at);
-
-		return aligned;
-	}
-
-	static void AssertReadableInC(IReadOnlyList<string> inputs)
-	{
-		var held = inputs.Where(static input => !ReadableInC(input)).ToList();
-
-		Assert.True(held.Count == 0, $"{held.Count} inputs hold a lone surrogate, which has no UTF-8 for the C reader; the first: {(held.Count == 0 ? "" : Twin.Quoted(held[0]))}");
 	}
 
 	/// <summary>The inputs as the drivers read them: a count, then each input's length and its UTF-16 code units.</summary>
@@ -493,8 +442,6 @@ static class Slices
 	/// <param name="buildOnly">Build the variants and stop (with <c>IR_KEEP</c>, to be timed elsewhere): an input the parser without resumption reads in its square is not timed here.</param>
 	public static List<string> AcceptingPathInC(string name, IrProgram program, string entry, IReadOnlyList<string> inputs, bool buildOnly = false)
 	{
-		AssertReadableInC(inputs);
-
 		var gcc       = Gcc;
 		var directory = Workspace(name, "c");
 
@@ -562,7 +509,7 @@ static class Slices
 
 				List<string> more = variant.StartsWith("restart", StringComparison.Ordinal) ? ["resume.c"] : [];
 
-				var (built, _, complaints) = Run(gcc, ["-std=gnu11", "-O2", "-D_GNU_SOURCE", .. flags, "-o", "accept-" + variant, "accept.c", $"parser-{variant}.c", .. more, "fragments.c", "dotgram.c"], directory);
+				var (built, _, complaints) = Run(gcc, ["-std=gnu11", "-O2", "-D_GNU_SOURCE", .. flags, "-o", "accept-" + variant, "accept.c", $"parser-{variant}.c", .. more, "fragments.c"], directory);
 
 				Assert.True(built == 0, "gcc: " + complaints);
 			}
@@ -669,8 +616,6 @@ static class Slices
 		bool noCutCheck = false, SliceAblation? ablation = null, int? budget = null, bool noLookClause = false, bool said = false,
 		SliceReading reading = SliceReading.QuietFirst)
 	{
-		AssertReadableInC(inputs);
-
 		var gcc       = Gcc;
 		var directory = Workspace(name, "c");
 
@@ -683,7 +628,7 @@ static class Slices
 			File.WriteAllLines(Path.Combine(directory, "answers.txt"), guardAnswers ?? []);
 			WriteBatch(Path.Combine(directory, "batch.bin"), inputs);
 
-			List<string> sources = ["driver.c", "parser.c", "dotgram.c"];
+			List<string> sources = ["driver.c", "parser.c"];
 
 			if (form == SliceAblation.RestartByBudget)
 			{

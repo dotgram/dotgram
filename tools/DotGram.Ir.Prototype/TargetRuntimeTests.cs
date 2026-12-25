@@ -18,9 +18,10 @@ namespace DotGram.Ir.Prototype;
 /// to the shipped C# parser's everywhere. The words of a refusal are held to what the C# parser's own
 /// <c>Match&lt;T&gt;.Error</c> says over the sets the reading recorded, everywhere; to the shipped parser's
 /// words where the tree records the sets that parser does (all but <see cref="WordedOtherwise"/>); and
-/// the thrown message to the words with where. The C parser reads UTF-8 where it lies: through its UTF-8
-/// form, its positions in bytes, and through its UTF-16 form, in units; text that is not well-formed is
-/// refused where .NET's strict decoder stops, or read as .NET's replacing decoder reads it. The cases of
+/// the thrown message to the words with where. The C parser reads UTF-16: through its UTF-16 form the
+/// caller's units, its positions in units, and through its UTF-8 form the units the bytes are turned into
+/// on entry, its positions given back in bytes; text that is not well-formed is refused where .NET's strict
+/// decoder stops, or read as .NET's replacing decoder reads it. The cases of
 /// tests/Targets/refusal-words.txt, which the runtimes' own tests read, are held to the C# parser's words too.
 /// </summary>
 /// <remarks>
@@ -242,7 +243,7 @@ public sealed class TargetRuntimeTests
 	static List<Answered> InC(string name, IrProgram program, string entry, string rule, IReadOnlyList<Input> inputs, bool recording)
 	{
 		var gcc       = Slices.Gcc;
-		var directory = Slices.Workspace(name, "c");
+		var directory = Workspace(name);
 
 		try
 		{
@@ -292,6 +293,17 @@ public sealed class TargetRuntimeTests
 		{
 			Directory.Delete(directory, recursive: true);
 		}
+	}
+
+	/// <summary>A directory of its own for C, the prototype's hand-written files and the product's runtime (src/DotGram/Targets/C) in it.</summary>
+	static string Workspace(string name)
+	{
+		var directory = Slices.Workspace(name, "c");
+
+		foreach (var file in new[] { "dotgram.h", "dotgram.c" })
+			File.Copy(Path.Combine(AppContext.BaseDirectory, "Targets", "C", file), Path.Combine(directory, file));
+
+		return directory;
 	}
 
 	/// <summary>The C# parser's <c>Match&lt;T&gt;</c>, as DotGram.Web's generated code declares it (internal), and its refusal's factory.</summary>
@@ -747,8 +759,6 @@ public sealed class TargetRuntimeTests
 		var program = Reading.Program(grammar, options);
 		var checks  = 0;
 
-		Assert.True(texts.All(static one => Slices.ReadableInC(one.Text)));
-
 		foreach (var entry in texts.Select(static one => one.Entry).Distinct())
 		{
 			var mine     = texts.Where(one => one.Entry == entry).Select(static one => one.Text).ToList();
@@ -791,26 +801,26 @@ public sealed class TargetRuntimeTests
 	/// <summary>
 	/// A run of literals refused as one, as the plan's readers record it (<see cref="TextGrammars.Runs"/>, whose literals
 	/// go on in letters of two bytes, and <see cref="TextGrammars.HalfRuns"/>, whose share a high half and one holds a
-	/// half alone): how far the input agrees is in bytes, so the literals that agree furthest are found by the bytes
-	/// their common beginning takes, not its units. The words are the C# parser's own, not the renderer's over the
-	/// sets the C reading said, so a set said wrong shows.
+	/// half alone): how far the input agrees is in units, through the UTF-8 form too, where the units are the ones its
+	/// bytes are turned into. The words are the C# parser's own, not the renderer's over the sets the C reading said,
+	/// so a set said wrong shows.
 	/// </summary>
 	[Fact]
 	public void TheCTargetRefusesARunOfLiteralsBeyondAsciiAsTheCSharpParser()
 	{
 		var recorded = new IrLowering.Options(AsRecorded: true);
 
-		foreach (var (grammar, parser, written, agreed) in new[]
+		foreach (var (grammar, parser, written) in new[]
 		{
-			(TextGrammars.Runs, typeof(RunsParser), new[] { "выбор", "вывод", "вес", "вы", "выб", "выв", "выбо", "выво", "ве", "в", "вас", "(выбор)", "((вес)", "(вы", "(выбоx", "x", "", "выборы", "весь" }, "rt_agree("),
-			(TextGrammars.HalfRuns, typeof(HalfRunsParser), new[] { "😀a", "😁b", "😀", "😁", "😂", "😀b", "😁a", "(😀a)", "((😁b)", "(😀", "(😁", "a", "", "😀ax", "🤀", "(🤀" }, "rt_agreedHalves("),
+			(TextGrammars.Runs, typeof(RunsParser), new[] { "выбор", "вывод", "вес", "вы", "выб", "выв", "выбо", "выво", "ве", "в", "вас", "(выбор)", "((вес)", "(вы", "(выбоx", "x", "", "выборы", "весь" }),
+			(TextGrammars.HalfRuns, typeof(HalfRunsParser), new[] { "😀a", "😁b", "😀", "😁", "😂", "😀b", "😁a", "(😀a)", "((😁b)", "(😀", "(😁", "a", "", "😀ax", "🤀", "(🤀" }),
 		})
 		{
 			var printed = SlicePrinter.Print(Reading.Program(grammar, recorded), SliceLanguage.C);
 
-			// Refused as one run: the furthest any literal agrees, and a half alone read a unit at a time.
+			// Refused as one run: the furthest any literal agrees.
 			Assert.Contains("if (t", printed, StringComparison.Ordinal);
-			Assert.Contains(agreed, printed, StringComparison.Ordinal);
+			Assert.Contains("rt_agree(", printed, StringComparison.Ordinal);
 
 			var texts = written.Select(static text => ("ParseStart", text)).ToList();
 
@@ -860,26 +870,21 @@ public sealed class TargetRuntimeTests
 	}
 
 	/// <summary>
-	/// A literal that holds a half of a character of four bytes, alone or in a pair, is printed in C in generalized
-	/// UTF-8 (a lone half in the three bytes a surrogate would take) and read a unit at a time; a pair in its four bytes.
-	/// A class whose ranges cover the surrogates reads every character, those of four bytes as their halves, as the evaluator.
+	/// A literal that holds a half of a character of four bytes, alone or in a pair, is printed in C as its units, as
+	/// every literal is. A class whose ranges cover the surrogates reads every unit, a lone half among them, as the
+	/// evaluator.
 	/// </summary>
 	[Fact]
-	public void TheCPrinterSpellsHalvesInGeneralizedUtf8()
+	public void TheCPrinterReadsHalvesAsUnits()
 	{
 		var lone = SlicePrinter.Print(Reading.Program("Start = 'a' & '\\uD83D' & eof\n\nparse Start"), SliceLanguage.C);
 		var pair = SlicePrinter.Print(Reading.Program("Start = \"a😀\" & eof\n\nparse Start"), SliceLanguage.C);
 
-		Assert.Contains("\\355\\240\\275\";", lone, StringComparison.Ordinal);
-		Assert.Contains("rt_agreeFolded", lone, StringComparison.Ordinal);
-		Assert.Contains("\"a\\360\\237\\230\\200\"", pair, StringComparison.Ordinal);
-		Assert.DoesNotContain("rt_agreeFolded", pair, StringComparison.Ordinal);
+		Assert.Contains("55357", lone, StringComparison.Ordinal);
+		Assert.Contains("{ 97, 55357, 56832 }", pair, StringComparison.Ordinal);
 
 		var wide   = Reading.Program("Start = [^ 'x']* & 'x' & eof\n\nparse Start");
-		var inputs = new List<string> { "", "a", "x", "ax", "ж€x", "\uFFFF\uE000x", "a\uD7FFx", "xx", "😀x", "a\U0010FFFF", "a\U0010FFFFx😀" };
-
-		Assert.Contains("rt_decode", SlicePrinter.Print(wide, SliceLanguage.C), StringComparison.Ordinal);
-
+		var inputs = new List<string> { "", "a", "x", "ax", "ж€x", "\uFFFF\uE000x", "a\uD7FFx", "xx", "😀x", "a\U0010FFFF", "a\U0010FFFFx😀", "\uD800x", "a\uDFFFx" };
 		var expected = inputs.Select(input => Slices.Evaluated(wide, "ParseStart", input, null)).ToList();
 		var read     = Slices.InC("WideClass", wide, "ParseStart", inputs);
 
@@ -932,20 +937,23 @@ public sealed class TargetRuntimeTests
 	}
 
 	/// <summary>
-	/// The product runtime's UTF-8 against .NET's decoders over random bytes, every length of character included: the
-	/// check stops where the strict decoder does; the decode step at every offset is what <see cref="System.Text.Rune"/>
-	/// decodes there (a unit and a width for one to three bytes; for a character of four, its high half and a width of
-	/// two where it begins and its low half and two two bytes in; nothing where it is ill-formed); and the repaired copy is the text the replacing decoder makes, each of its characters at the
-	/// byte .NET read it from. A failure names its seed.
+	/// The product runtime's conversion of UTF-8 against .NET's decoders over random bytes, every length of character
+	/// included: the units are the text .NET's replacing decoder makes, the first ill-formed byte is where the strict
+	/// decoder stops and its unit is the U+FFFD the replacing one puts there, and every position in the units is given
+	/// back at the byte .NET read its character from (a place between the halves of a pair where the pair's four bytes
+	/// begin), the end at the end. Texts of 16 bytes and more cross the ASCII fast path. A failure names its seed.
 	/// </summary>
 	[Fact]
-	public void TheCRuntimeDecodesAsDotNet()
+	public void TheCRuntimeConvertsUtf8AsDotNet()
 	{
 		const int Seed = 3629;
 
 		var gcc       = Slices.Gcc;
 		var texts     = RandomTexts(Seed, 20000);
-		var directory = Slices.Workspace("TargetUtf8", "c");
+		var directory = Workspace("TargetUtf8");
+
+		// Runs of ASCII around the texts, of the lengths the fast path takes and misses.
+		texts.AddRange(texts.Take(2000).Select(static (text, i) => (byte[])[.. Enumerable.Repeat((byte)'a', i % 37), .. text, .. Enumerable.Repeat((byte)'b', i * 7 % 41)]).ToList());
 
 		try
 		{
@@ -977,6 +985,7 @@ public sealed class TargetRuntimeTests
 				var bytes  = texts[i];
 				var fields = records[i].Split('\n', StringSplitOptions.RemoveEmptyEntries).ToDictionary(static line => line[0], static line => line.Length > 1 ? line[2..] : "");
 				var what   = $"seed {Seed}, text {i} ({Convert.ToHexString(bytes)})";
+				var (text, sources) = Replaced(bytes);
 
 				long stops;
 
@@ -990,32 +999,17 @@ public sealed class TargetRuntimeTests
 					stops = refused.Index;
 				}
 
-				Assert.True(stops == long.Parse(fields['C'], CultureInfo.InvariantCulture), $"{what}: the check says {fields['C']}, the strict decoder {stops}");
+				var unit = stops == bytes.Length ? 0 : Array.IndexOf(sources, stops);
 
-				var steps = new List<string>();
+				Assert.True($"{stops} {unit}" == fields['C'], $"{what}: the conversion says it stops at {fields['C']}, the strict decoder at {stops} {unit}");
 
-				for (var at = 0; at < bytes.Length; at++)
-				{
-					var status = System.Text.Rune.DecodeFromUtf8(bytes.AsSpan(at), out var rune, out var taken);
+				var units = string.Concat(text.Select(static one => ((int)one).ToString("x4", CultureInfo.InvariantCulture)));
 
-					steps.Add(status != System.Buffers.OperationStatus.Done ? "0" : taken == 4 ? $"2:{(int)rune.ToString()[0]:x}" : $"{taken}:{rune.Value:x}");
-				}
+				Assert.True(units == fields['U'], $"{what}: the conversion makes {fields['U']}, .NET {units}");
 
-				// Two bytes into a character of four, where .NET decodes nothing, its low half.
-				for (var at = 0; at + 4 <= bytes.Length; at++)
-					if (System.Text.Rune.DecodeFromUtf8(bytes.AsSpan(at), out var rune, out var taken) == System.Buffers.OperationStatus.Done && taken == 4)
-						steps[at + 2] = $"2:{(int)rune.ToString()[1]:x}";
+				var places = string.Join(" ", Enumerable.Range(0, text.Length + 1).Select(position => sources[position]));
 
-				Assert.True(string.Join(" ", steps) == fields['D'], $"{what}: the decode step says {fields['D']}, .NET {string.Join(" ", steps)}");
-
-				var (text, sources) = Replaced(bytes);
-				var starts          = new List<long>();
-
-				for (var unit = 0; unit < text.Length; unit += char.IsHighSurrogate(text[unit]) ? 2 : 1)
-					starts.Add(sources[unit]);
-
-				Assert.True(Convert.ToHexString(Strict.GetBytes(text)).Equals(fields['R'], StringComparison.OrdinalIgnoreCase), $"{what}: repaired {fields['R']}, .NET {Convert.ToHexString(Strict.GetBytes(text))}");
-				Assert.True(string.Join(" ", starts) == fields['M'], $"{what}: the copy's characters stand at {fields['M']}, .NET read them at {string.Join(" ", starts)}");
+				Assert.True(places == fields['M'], $"{what}: the positions are given back at {fields['M']}, .NET read them at {places}");
 			}
 		}
 		finally
@@ -1413,13 +1407,13 @@ public sealed class TargetRuntimeTests
 	static string SetsInC(IrProgram program, string name)
 	{
 		var text  = new StringBuilder("#pragma once\n#include \"dotgram.h\"\n\n");
-		var table = new StringBuilder("static const dotgram_set " + name + "[] = {\n");
+		var table = new StringBuilder("static const dotgram_internal_set " + name + "[] = {\n");
 
 		for (var set = 0; set < program.ExpectedItems.Count; set++)
 		{
 			var items = program.ExpectedItems[set];
 
-			text.Append("static const dotgram_item " + name + "_" + set.ToString(CultureInfo.InvariantCulture) + "[] = { ");
+			text.Append("static const dotgram_internal_item " + name + "_" + set.ToString(CultureInfo.InvariantCulture) + "[] = { ");
 
 			foreach (var item in items)
 			{

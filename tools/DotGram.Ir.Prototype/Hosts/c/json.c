@@ -3,18 +3,12 @@
    The numbers are the fragments' order in the grammar; parser.h says which text each one was.
 
    Ownership: the tree is the parser's arena's, like every value of a reading - a number points
-   into the input, a string is undone into the arena - and it lives until the next reading begins.
-
-   Text is UTF-8, as the reading's slices are. An escape \u of a surrogate is held as generalized
-   UTF-8: a pair of escapes as the one character of four bytes the pair stands for, and a lone half
-   as the three bytes its code point would take, which no well-formed UTF-8 holds. Two strings are then
-   the same bytes exactly where the C# parser's are the same units. */
+   into the input, a string is undone into the arena - and it lives until the next reading begins. */
 
 #include <stdio.h>
 
 #include "runtime.h"
 #include "parser.h"
-#include "dotgram.h"
 
 enum { J_NULL, J_FALSE, J_TRUE, J_NUMBER, J_STRING, J_ARRAY, J_OBJECT };
 
@@ -23,17 +17,17 @@ struct Member;
 typedef struct Json
 {
 	int             kind;
-	int32_t         count;    /* bytes of a number or a string, items of an array, members of an object */
-	const char     *bytes;
+	int32_t         count;    /* units of a number or a string, items of an array, members of an object */
+	const uint16_t *units;
 	struct Json   **items;
 	struct Member **members;
 } Json;
 
 typedef struct Member
 {
-	const char *name;
-	int32_t     length;
-	Json       *value;
+	const uint16_t *name;
+	int32_t         length;
+	Json           *value;
 } Member;
 
 static Json json_null  = { J_NULL,  0, NULL, NULL, NULL };
@@ -50,60 +44,22 @@ static Json *make(Parser *P, int kind)
 	return json;
 }
 
-static uint32_t hex(char digit)
+static int hex(uint16_t unit)
 {
-	return (uint32_t)(digit <= '9' ? digit - '0' : (digit | 0x20) - 'a' + 10);
+	return unit <= '9' ? unit - '0' : (unit | 0x20) - 'a' + 10;
 }
 
-/* The four digits of an escape \u at `at`, the backslash's place. */
-static uint32_t escapedUnit(const char *text, int32_t at)
+/* The token as it was read, quotation marks and all, to the text it stands for (section 7). */
+static const uint16_t *unescaped(Parser *P, Val token, int32_t *length)
 {
-	return hex(text[at + 2]) << 12 | hex(text[at + 3]) << 8 | hex(text[at + 4]) << 4 | hex(text[at + 5]);
-}
-
-/* A code point in (generalized) UTF-8: a surrogate in the three bytes of any other point of the plane. */
-static int32_t encoded(char *out, uint32_t point)
-{
-	if (point < 0x80)
-	{
-		out[0] = (char)point;
-		return 1;
-	}
-
-	if (point < 0x800)
-	{
-		out[0] = (char)(0xC0 | point >> 6);
-		out[1] = (char)(0x80 | (point & 0x3F));
-		return 2;
-	}
-
-	if (point < 0x10000)
-	{
-		out[0] = (char)(0xE0 | point >> 12);
-		out[1] = (char)(0x80 | (point >> 6 & 0x3F));
-		out[2] = (char)(0x80 | (point & 0x3F));
-		return 3;
-	}
-
-	out[0] = (char)(0xF0 | point >> 18);
-	out[1] = (char)(0x80 | (point >> 12 & 0x3F));
-	out[2] = (char)(0x80 | (point >> 6 & 0x3F));
-	out[3] = (char)(0x80 | (point & 0x3F));
-	return 4;
-}
-
-/* The token as it was read, quotation marks and all, to the text it stands for (section 7). No longer
-   than the token: an escape of six bytes stands for three at most, a pair of twelve for four. */
-static const char *unescaped(Parser *P, Val token, int32_t *length)
-{
-	const char *inside = P->text + token.from + 1;
-	int32_t     count  = token.to - token.from - 2;
-	char       *out    = rt_alloc(P, (size_t)count + 1);
-	int32_t     made   = 0;
+	const uint16_t *inside = P->text + token.from + 1;
+	int32_t         count  = token.to - token.from - 2;
+	uint16_t       *out    = rt_alloc(P, sizeof(uint16_t) * (size_t)(count + 1));
+	int32_t         made   = 0;
 
 	for (int32_t at = 0; at < count; at++)
 	{
-		char unit = inside[at];
+		uint16_t unit = inside[at];
 
 		if (unit != '\\')
 		{
@@ -111,7 +67,7 @@ static const char *unescaped(Parser *P, Val token, int32_t *length)
 			continue;
 		}
 
-		char escaped = inside[at + 1];
+		uint16_t escaped = inside[++at];
 
 		switch (escaped)
 		{
@@ -122,33 +78,14 @@ static const char *unescaped(Parser *P, Val token, int32_t *length)
 			case 't': out[made++] = '\t'; break;
 
 			case 'u':
-			{
-				uint32_t point = escapedUnit(inside, at);
-
-				at += 5;
-
-				/* A high half escaped and a low one escaped after it are one character. */
-				if (point >= 0xD800 && point <= 0xDBFF && at + 6 < count && inside[at + 1] == '\\' && inside[at + 2] == 'u')
-				{
-					uint32_t low = escapedUnit(inside, at + 1);
-
-					if (low >= 0xDC00 && low <= 0xDFFF)
-					{
-						point = 0x10000 + ((point - 0xD800) << 10 | (low - 0xDC00));
-						at   += 6;
-					}
-				}
-
-				made += encoded(out + made, point);
-				continue;
-			}
+				out[made++] = (uint16_t)(hex(inside[at + 1]) << 12 | hex(inside[at + 2]) << 8 | hex(inside[at + 3]) << 4 | hex(inside[at + 4]));
+				at += 4;
+				break;
 
 			default:
 				out[made++] = escaped;
 				break;
 		}
-
-		at++;
 	}
 
 	*length = made;
@@ -181,7 +118,7 @@ Val host_c3(Parser *P, Val text)
 {
 	Json *json = make(P, J_NUMBER);
 
-	json->bytes = P->text + text.from;
+	json->units = P->text + text.from;
 	json->count = text.to - text.from;
 
 	return val_host(json);
@@ -191,7 +128,7 @@ Val host_c4(Parser *P, Val text)
 {
 	Json *json = make(P, J_STRING);
 
-	json->bytes = unescaped(P, text, &json->count);
+	json->units = unescaped(P, text, &json->count);
 
 	return val_host(json);
 }
@@ -244,37 +181,30 @@ Val host_c9(Parser *P, Val first, Val rest)
 	return joined(P, first, rest);
 }
 
-/* A string as DotGram.Web writes it: every surrogate, of a pair or alone, as an escape of its unit. */
-static void quoted(const char *bytes, int32_t length)
+static void unit_out(uint16_t unit)
+{
+	if (unit < 0x80)
+		putchar(unit);
+	else if (unit < 0x800)
+	{
+		putchar(0xc0 | unit >> 6);
+		putchar(0x80 | (unit & 0x3f));
+	}
+	else
+	{
+		putchar(0xe0 | unit >> 12);
+		putchar(0x80 | (unit >> 6 & 0x3f));
+		putchar(0x80 | (unit & 0x3f));
+	}
+}
+
+static void quoted(const uint16_t *units, int32_t length)
 {
 	putchar('"');
 
-	for (int32_t i = 0, width = 1; i < length; i += width)
+	for (int32_t i = 0; i < length; i++)
 	{
-		uint32_t unit = 0;
-
-		width = (int32_t)dotgram_utf8_step(bytes, (size_t)length, (size_t)i, &unit);
-
-		/* A character of four bytes comes a half at a time. */
-		if (unit >= 0xD800 && unit <= 0xDFFF)
-		{
-			printf("\\u%04x", (unsigned)unit);
-			continue;
-		}
-
-		if (width == 0)
-		{
-			/* A lone half, as unescaped holds it. */
-			width = 3;
-			printf("\\u%04x", ((uint32_t)bytes[i] & 0x0F) << 12 | ((uint32_t)bytes[i + 1] & 0x3F) << 6 | ((uint32_t)bytes[i + 2] & 0x3F));
-			continue;
-		}
-
-		if (width > 1)
-		{
-			fwrite(bytes + i, 1, (size_t)width, stdout);
-			continue;
-		}
+		uint16_t unit = units[i];
 
 		switch (unit)
 		{
@@ -287,10 +217,10 @@ static void quoted(const char *bytes, int32_t length)
 			case '\t': fputs("\\t", stdout);  break;
 
 			default:
-				if (unit < 0x20)
+				if (unit < 0x20 || (unit >= 0xd800 && unit <= 0xdfff))
 					printf("\\u%04x", unit);
 				else
-					putchar((int)unit);
+					unit_out(unit);
 
 				break;
 		}
@@ -386,11 +316,12 @@ void host_render(Parser *P, Val value)
 				break;
 
 			case J_STRING:
-				quoted(json->bytes, json->count);
+				quoted(json->units, json->count);
 				break;
 
 			case J_NUMBER:
-				fwrite(json->bytes, 1, (size_t)json->count, stdout);
+				for (int32_t i = 0; i < json->count; i++)
+					putchar(json->units[i]);
 
 				break;
 

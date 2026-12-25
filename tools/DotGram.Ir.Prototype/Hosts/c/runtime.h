@@ -2,10 +2,6 @@
    the register a function leaves its value in, and the values themselves. Hand-written, once
    for every grammar.
 
-   The input is UTF-8, read where it lies, and every position is a byte offset. What a character
-   is, and how a literal compares, is the product runtime's (dotgram.h): a printed parser reads
-   through its primitives, and nothing here knows UTF-8 of its own.
-
    Ownership: everything a reading makes - sequences, and whatever the host builds - comes out of
    the parser's arena and lives until the next reading begins. Nothing is freed one by one. */
 
@@ -13,11 +9,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "dotgram.h"
 
 /* Built with RT_ALWAYS_INLINE (a measurement), every function here is inlined wherever it is
    called: the compiler then cannot take one out of line because a copy of the code that reads the
@@ -94,8 +87,8 @@ typedef struct KeptRefusal
 
 typedef struct Parser
 {
-	const char *text;
-	int32_t     len;
+	const uint16_t *text;
+	int32_t         len;
 
 	void *host;
 
@@ -196,10 +189,6 @@ typedef struct Parser
 	int32_t far, restarts;
 	int32_t tripped, fullLen, lastRefusedAt;
 	int64_t tripHost, callsAfterTrip;
-
-	/* Where the reading met text that is not UTF-8, or -1: it stopped there (len is poisoned to nought, as for a
-	   reading given up: see rt_notUtf8), and the publication answers so. */
-	int32_t illFormed;
 } Parser;
 
 #define VAL_NONE ((Val){ V_NONE, 0, 0, NULL })
@@ -337,7 +326,7 @@ static __attribute__((noinline, unused)) void rt_tie(Parser *P, int32_t expected
 	rt_tied(P, RT_TRUNCATED);
 }
 
-RT_INLINE void rt_begin(Parser *P, const char *text, int32_t len)
+RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 {
 	while (P->arena != NULL)
 	{
@@ -382,7 +371,6 @@ RT_INLINE void rt_begin(Parser *P, const char *text, int32_t len)
 	P->tripped       = 0;
 	P->fullLen       = len;
 	P->lastRefusedAt = -1;
-	P->illFormed     = -1;
 
 	if (P->keyCount > 0)
 	{
@@ -1006,123 +994,44 @@ RT_HOT bool rt_retry(Parser *P, int32_t segment)
 	return false;
 }
 
-/* What a reading cannot do yet, said and the process ended: nothing that could be taken for an answer. */
-static __attribute__((noinline, cold, noreturn, unused)) void rt_unread(const char *what)
+RT_HOT bool rt_starts(Parser *P, int32_t at, const uint16_t *literal, int32_t length)
 {
-	fprintf(stderr, "not read yet: %s\n", what);
-	abort();
+	return at + length <= P->len && memcmp(P->text + at, literal, sizeof(uint16_t) * (size_t)length) == 0;
 }
 
-/* The reading met text that is not UTF-8 at `at`: the publication answers so, at the first place met, whatever
-   the reading answers. The length is poisoned to nought, so that a function entered after fails at once; the
-   frames already open read on with the length they took, which keeps their reads within the text, and what
-   makes the answer right is the place recorded first, not the poisoning: nothing past it is taken. */
-static __attribute__((noinline, cold, unused)) void rt_notUtf8(Parser *P, int32_t at)
+/* How far the input agrees with a text it does not go on to match. */
+RT_HOT int32_t rt_agree(Parser *P, int32_t at, const uint16_t *literal, int32_t length)
 {
-	if (P->illFormed < 0)
-		P->illFormed = at;
+	int32_t agreed = 0;
 
-	P->len = 0;
+	while (agreed < length && at + agreed < P->len && P->text[at + agreed] == literal[agreed])
+		agreed++;
+
+	return agreed;
 }
 
-/* The character at p, below the length: its unit in *c and how many bytes it takes; 0 where the text is not
-   UTF-8 there, or a character of four bytes, which the reading does not read yet: it stops either way. */
-RT_INLINE int32_t rt_decode(Parser *P, int32_t len, int32_t p, int32_t *c)
+/* How far the input agrees with a text that ignores case: at each place one of the three characters the
+   text reads there, as the generator said them. The whole of it where it is matched. */
+RT_HOT int32_t rt_agreeFolded(Parser *P, int32_t at, const uint16_t *one, const uint16_t *two, const uint16_t *three, int32_t length)
 {
-	uint32_t unit  = 0;
-	uint32_t width = dotgram_utf8_step(P->text, (size_t)len, (size_t)p, &unit);
+	int32_t agreed = 0;
 
-	if (width == 0)
+	while (agreed < length && at + agreed < P->len)
 	{
-		rt_notUtf8(P, p);
-		return 0;
+		uint16_t unit = P->text[at + agreed];
+
+		if (unit != one[agreed] && unit != two[agreed] && unit != three[agreed])
+			break;
+
+		agreed++;
 	}
 
-	*c = (int32_t)unit;
-
-	return (int32_t)width;
+	return agreed;
 }
 
-/* The unit of the element at p, below the length, without reading it: -1 where the text is not UTF-8 there, for a
-   test that may only say yes too often. */
-RT_INLINE int32_t rt_peek(Parser *P, int32_t len, int32_t p)
-{
-	uint32_t unit  = 0;
-	uint32_t width = dotgram_utf8_step(P->text, (size_t)len, (size_t)p, &unit);
-
-	return width == 0 ? -1 : (int32_t)unit;
-}
-
-/* The literals compare as their UTF-8 bytes, within the length as it stands (nought, for a reading that stopped). */
-RT_HOT bool rt_starts(Parser *P, int32_t at, const char *literal, int32_t size)
-{
-	return at <= P->len && dotgram_utf8_starts(P->text, (size_t)P->len, (size_t)at, literal, (size_t)size);
-}
-
-/* How far the input agrees with a text it does not go on to match, in bytes, to the start of the character where they part. */
-RT_HOT int32_t rt_agree(Parser *P, int32_t at, const char *literal, int32_t size)
-{
-	return at > P->len ? 0 : (int32_t)dotgram_utf8_agree(P->text, (size_t)P->len, (size_t)at, literal, (size_t)size);
-}
-
-/* How far the input agrees with a text that ignores case, in characters, each read as one of the three spellings the
-   generator said for it: all of them where it is matched. The bytes they took in *taken. */
-RT_HOT int32_t rt_agreeFolded(Parser *P, int32_t at, const char *one, const char *two, const char *three, int32_t characters, int32_t *taken)
-{
-	size_t read = 0;
-
-	if (at > P->len)
-	{
-		*taken = 0;
-		return 0;
-	}
-
-	size_t agreed = dotgram_utf8_agree_folded(P->text, (size_t)P->len, (size_t)at, one, two, three, (size_t)characters, &read);
-
-	*taken = (int32_t)read;
-
-	return (int32_t)agreed;
-}
-
-/* How far the input agrees with a literal that holds a half without its pair, read a unit at a time: its units
-   agreed, the bytes they took in *taken. */
-RT_HOT int32_t rt_agreeHalves(Parser *P, int32_t at, const char *literal, int32_t units, int32_t *taken)
-{
-	return rt_agreeFolded(P, at, literal, literal, literal, units, taken);
-}
-
-/* The bytes such a literal agrees with, where it is not matched: how far a run of literals says it got. */
-RT_HOT int32_t rt_agreedHalves(Parser *P, int32_t at, const char *literal, int32_t units)
-{
-	int32_t taken = 0;
-
-	rt_agreeHalves(P, at, literal, units, &taken);
-
-	return taken;
-}
-
-/* Whether the input begins with such a literal. */
-RT_HOT bool rt_startsHalves(Parser *P, int32_t at, const char *literal, int32_t units)
-{
-	int32_t taken = 0;
-
-	return rt_agreeHalves(P, at, literal, units, &taken) == units;
-}
-
-/* Whether the input at `at` holds the bound text of `length` bytes at `from` again, unit for unit. */
 RT_INLINE bool rt_same(Parser *P, int32_t from, int32_t at, int32_t length)
 {
-	return dotgram_utf8_same(P->text, (size_t)P->len, (size_t)from, (size_t)at, (size_t)length);
-}
-
-/* How many of a grammar's elements the input between two positions holds: a slice that begins between the halves
-   of a character of four bytes holds its second half too. */
-RT_INLINE int32_t rt_units(Parser *P, int32_t from, int32_t to)
-{
-	if (from >= to)
-		return 0;
-
-	return (int32_t)dotgram_utf8_units(P->text + from, (size_t)(to - from)) + dotgram_utf8_between_halves(P->text, (size_t)P->fullLen, (size_t)from);
+	return memcmp(P->text + from, P->text + at, sizeof(uint16_t) * (size_t)length) == 0;
 }
 
 RT_INLINE Val val_text(int32_t from, int32_t to)
@@ -1347,8 +1256,8 @@ RT_COLD void rt_undeferred_cold(Parser *P, int32_t u) { rt_undeferred(P, u); }
 RT_COLD bool rt_retry_cold(Parser *P, int32_t segment) { return rt_retry(P, segment); }
 RT_COLD List *list_add_cold(Parser *P, List *list, Val value) { return list_add(P, list, value); }
 RT_COLD Val val_items_cold(Parser *P, List *list) { return val_items(P, list); }
-RT_COLD bool rt_starts_cold(Parser *P, int32_t at, const char *literal, int32_t size) { return rt_starts(P, at, literal, size); }
-RT_COLD int32_t rt_agree_cold(Parser *P, int32_t at, const char *literal, int32_t size) { return rt_agree(P, at, literal, size); }
+RT_COLD bool rt_starts_cold(Parser *P, int32_t at, const uint16_t *literal, int32_t length) { return rt_starts(P, at, literal, length); }
+RT_COLD int32_t rt_agree_cold(Parser *P, int32_t at, const uint16_t *literal, int32_t length) { return rt_agree(P, at, literal, length); }
 #endif
 
 /* What a host gives the driver, beside the functions the parser calls. */

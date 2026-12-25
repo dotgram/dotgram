@@ -545,7 +545,7 @@ sealed class SlicePrinter
 			var tables = new StringBuilder();
 
 			foreach (var (text, name) in _literals)
-				tables.Append("static const char ").Append(name).Append("[] = \"").Append(Escaped(Utf8(text))).Append("\";\n");
+				tables.Append("static const uint16_t ").Append(name).Append("[] = { ").Append(string.Join(", ", text.Select(static unit => ((int)unit).ToString(CultureInfo.InvariantCulture)))).Append(" };\n");
 
 			_text.Insert(body, tables.Append('\n').ToString());
 		}
@@ -672,36 +672,7 @@ sealed class SlicePrinter
 
 	string Unit(string at)
 	{
-		return $"text.charCodeAt({at})";
-	}
-
-	/// <summary>In C, the byte at a position where it is a character of its own, ASCII; -1 otherwise.</summary>
-	static string Ascii(string at)
-	{
-		return $"dotgram_utf8_ascii(P->text, (size_t)len, (size_t){at})";
-	}
-
-	/// <summary>
-	/// In C, a set read at <c>p</c> (below the length) into <c>c</c>, the condition that it holds: a set of ASCII alone
-	/// by the byte, any other by the unit of the character there, decoded, with its width in <c>w</c>. The position
-	/// then moves by <see cref="Moved"/>.
-	/// </summary>
-	static string ReadSet(IrStmt.MatchSet set)
-	{
-		return OnlyAscii(set)
-			? $"(c = {Ascii("p")}, {Within(set)})"
-			: $"((w = rt_decode(P, len, p, &c)) != 0 && {Within(set)})";
-	}
-
-	static string Moved(IrStmt.MatchSet set)
-	{
-		return OnlyAscii(set) ? "p++;" : "p += w;";
-	}
-
-	/// <summary>Whether a set holds characters of ASCII alone, which a byte that is no character of its own never is.</summary>
-	static bool OnlyAscii(IrStmt.MatchSet set)
-	{
-		return !set.IsNegated && set.Ranges.All(static range => range.To < 0x80);
+		return C ? $"P->text[{at}]" : $"text.charCodeAt({at})";
 	}
 
 	/// <summary>A decision opened or read back, counted where the parser counts.</summary>
@@ -745,10 +716,8 @@ sealed class SlicePrinter
 
 		var above = high.Count == 0 ? (C ? "0" : "false") : Within(new IrStmt.MatchSet(high, false, 0));
 
-		// In C a byte that is no character of its own is decoded for the ranges above 128; where it gives no unit (a
-		// character of four bytes, or ill-formed text) the door lets it through, and the statement reads it.
 		return C
-			? $"p < len && (c = {Ascii("p")}, c >= 0 ? ({table}[c >> 5] >> (c & 31)) & 1u : {(high.Count == 0 ? "0" : $"(c = rt_peek(P, len, p), c < 0 || {above})")})"
+			? $"p < len && (c = {Unit("p")}, c < 128 ? ({table}[c >> 5] >> (c & 31)) & 1u : {above})"
 			: $"p < len && (c = {Unit("p")}, c < 128 ? (({table}[c >> 5] >> (c & 31)) & 1) !== 0 : {above})";
 	}
 
@@ -1123,7 +1092,7 @@ sealed class SlicePrinter
 			Line("const text = P.text;");
 
 		Line(C ? "const int32_t len = P->len;" : "const len = P.len;");
-		Line(C ? "int32_t c = 0, w = 0;" : "let c = 0;");
+		Line(C ? "uint16_t c = 0;" : "let c = 0;");
 
 		// A function with binding powers takes the strength its call put in the register, before it calls anything.
 		if (function.Strength is { } strength)
@@ -1147,7 +1116,7 @@ sealed class SlicePrinter
 		if (function.Result is { } result)
 			Line($"{Member("rv")} = {Slot(result)};");
 
-		Line(C ? "(void)c; (void)w; (void)len;" : "void c;");
+		Line(C ? "(void)c; (void)len;" : "void c;");
 		Line("return p;");
 		_indent--;
 		Line("}");
@@ -1201,7 +1170,7 @@ sealed class SlicePrinter
 
 		foreach (var text in run.Texts)
 		{
-			Line($"	{other} = {Agree(text)};");
+			Line($"	{other} = {Runtime("agree", "p, " + Spelled(text))};");
 			Line($"	if ({other} > {agreed}) {agreed} = {other};");
 		}
 
@@ -1210,7 +1179,7 @@ sealed class SlicePrinter
 		var said = run.All.ToString(CultureInfo.InvariantCulture);
 
 		foreach (var (prefix, expected) in run.Narrowed.Reverse())
-			said = $"{agreed} == {Taken(prefix)} && {Starts(prefix)} ? {expected.ToString(CultureInfo.InvariantCulture)} : ({said})";
+			said = $"{agreed} == {prefix.Length.ToString(CultureInfo.InvariantCulture)} && {Runtime("starts", "p, " + Spelled(prefix))} ? {expected.ToString(CultureInfo.InvariantCulture)} : ({said})";
 
 		return said;
 	}
@@ -1218,85 +1187,7 @@ sealed class SlicePrinter
 	/// <summary>A text as the runtime's <c>starts</c> and <c>agree</c> take it.</summary>
 	string Spelled(string text)
 	{
-		return C ? Literal(text) + ", " + Utf8Length(text).ToString(CultureInfo.InvariantCulture) : Quote(text);
-	}
-
-	/// <summary>Whether the input at p begins with a text.</summary>
-	string Starts(string text)
-	{
-		return C && HasLoneHalf(text) ? Runtime("startsHalves", "p, " + Literal(text) + ", " + FoldedLength(text)) : Runtime("starts", "p, " + Spelled(text));
-	}
-
-	/// <summary>How far the input at p agrees with a text it does not go on to match.</summary>
-	string Agree(string text)
-	{
-		return C && HasLoneHalf(text) ? Runtime("agreedHalves", "p, " + Literal(text) + ", " + FoldedLength(text)) : Runtime("agree", "p, " + Spelled(text));
-	}
-
-	/// <summary>
-	/// How far a text the input at p begins with takes it: its length, or in C its bytes, which for a text that holds a half
-	/// without its pair the input says, as such a half is two bytes of a character of four, not the three it is spelled in.
-	/// </summary>
-	string Taken(string text)
-	{
-		if (!C)
-			return text.Length.ToString(CultureInfo.InvariantCulture);
-
-		return HasLoneHalf(text) ? Agree(text) : Utf8Length(text).ToString(CultureInfo.InvariantCulture);
-	}
-
-	/// <summary>How many bytes a literal takes in UTF-8.</summary>
-	static int Utf8Length(string text)
-	{
-		return Utf8(text).Length;
-	}
-
-	/// <summary>
-	/// A literal in UTF-8 as C holds it: a half without its pair in the three bytes a surrogate would take (generalized
-	/// UTF-8), which no input holds and which the runtime reads a unit at a time.
-	/// </summary>
-	static byte[] Utf8(string text)
-	{
-		var bytes = new List<byte>(text.Length * 3);
-
-		for (var at = 0; at < text.Length; at++)
-		{
-			int point = text[at];
-
-			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
-				point = char.ConvertToUtf32(text[at], text[++at]);
-
-			if (point < 0x80)
-				bytes.Add((byte)point);
-			else if (point < 0x800)
-				bytes.AddRange([(byte)(0xC0 | point >> 6), (byte)(0x80 | (point & 0x3F))]);
-			else if (point < 0x10000)
-				bytes.AddRange([(byte)(0xE0 | point >> 12), (byte)(0x80 | ((point >> 6) & 0x3F)), (byte)(0x80 | (point & 0x3F))]);
-			else
-				bytes.AddRange([(byte)(0xF0 | point >> 18), (byte)(0x80 | ((point >> 12) & 0x3F)), (byte)(0x80 | ((point >> 6) & 0x3F)), (byte)(0x80 | (point & 0x3F))]);
-		}
-
-		return [.. bytes];
-	}
-
-	/// <summary>Whether a text holds a half of a character of four bytes without its pair.</summary>
-	static bool HasLoneHalf(string text)
-	{
-		for (var at = 0; at < text.Length; at++)
-		{
-			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
-				at++;
-			else if (char.IsSurrogate(text[at]))
-				return true;
-		}
-
-		return false;
-	}
-
-	/// <summary>How many characters a literal that ignores case is read in, a character at a time.</summary>
-	static string FoldedLength(string text)
-	{
-		return text.Length.ToString(CultureInfo.InvariantCulture);
+		return C ? Literal(text) + ", " + text.Length.ToString(CultureInfo.InvariantCulture) : Quote(text);
 	}
 
 	/// <summary>
@@ -1368,9 +1259,7 @@ sealed class SlicePrinter
 			IrExpr.Text text     => C ? $"val_text({Slot(text.From)}, p)" : $"text.substring({Slot(text.From)}, p)",
 			IrExpr.Items items   => C ? $"val_items(P, {Slot(items.Of)})" : $"({Slot(items.Of)} === undefined ? [] : {Slot(items.Of)}.slice())",
 			IrExpr.Number number => number.Value.ToString(CultureInfo.InvariantCulture),
-			IrExpr.Length length => C
-				? $"({Slot(length.From)} < 0 || {Slot(length.To)} < 0 ? 0 : rt_units(P, {Slot(length.From)}, {Slot(length.To)}))"
-				: $"({Slot(length.From)} < 0 || {Slot(length.To)} < 0 ? 0 : {Slot(length.To)} - {Slot(length.From)})",
+			IrExpr.Length length => $"({Slot(length.From)} < 0 || {Slot(length.To)} < 0 ? 0 : {Slot(length.To)} - {Slot(length.From)})",
 			_                    => throw new ArgumentOutOfRangeException(nameof(expr)),
 		};
 	}
@@ -1612,15 +1501,6 @@ sealed class SlicePrinter
 
 			case IrStmt.MatchSet set:
 				Line($"if (p >= len) {{ {Refuse("p", set.Expected)} {fail} }}");
-
-				if (C)
-				{
-					Line($"if (!{ReadSet(set)}) {{ {Refuse("p", set.Expected)} {fail} }}");
-					Line(Moved(set));
-
-					break;
-				}
-
 				Line($"c = {Unit("p")};");
 				Line($"if (!{Within(set)}) {{ {Refuse("p", set.Expected)} {fail} }}");
 				Line("p++;");
@@ -1629,32 +1509,21 @@ sealed class SlicePrinter
 
 			case IrStmt.MatchText literal:
 			{
-				// In C a literal is its UTF-8 bytes, and the position moves by how many it took.
-				var length = (C ? Utf8Length(literal.Text) : literal.Text.Length).ToString(CultureInfo.InvariantCulture);
+				var length = literal.Text.Length.ToString(CultureInfo.InvariantCulture);
 
 				var spelled = C ? Literal(literal.Text) + ", " + length : Quote(literal.Text);
 
 				// A text that ignores case is read against the characters the generator says each of its own reads
-				// (CaseFold), never against what the target's own casing makes of the input. In C a text that holds a
-				// half without its pair is read so too, a unit at a time, in the one spelling it has.
-				var halves = C && !literal.IgnoreCase && HasLoneHalf(literal.Text);
-				var folded = literal.IgnoreCase ? Folded(literal.Text) : halves ? $"{Literal(literal.Text)}, {Literal(literal.Text)}, {Literal(literal.Text)}, {FoldedLength(literal.Text)}" : null;
+				// (CaseFold), never against what the target's own casing makes of the input.
+				var folded = literal.IgnoreCase ? Folded(literal.Text) : null;
 
 				if (literal.Run is { } run)
 				{
 					// The last of a run of literals, which refuses for the run: where the input agrees with it
 					// furthest, the literals that agree there; on the reading that records only how far, where it began.
 					var agreed = Temp("d");
-					var taken  = C && folded is not null ? Temp("t") : null;
 
-					if (taken is not null)
-					{
-						Line("{");
-						_indent++;
-						Line(Int(taken, "0"));
-					}
-
-					Line(folded is null ? $"if (!{Runtime("starts", "p, " + spelled)})" : $"if ({Runtime("agreeFolded", "p, " + folded + (taken is null ? "" : ", &" + taken))} != {FoldedLength(literal.Text)})");
+					Line(folded is null ? $"if (!{Runtime("starts", "p, " + spelled)})" : $"if ({Runtime("agreeFolded", "p, " + folded)} != {length})");
 					Line("{");
 					_indent++;
 
@@ -1664,33 +1533,7 @@ sealed class SlicePrinter
 					Line(fail);
 					_indent--;
 					Line("}");
-					Line($"p += {taken ?? length};");
-
-					if (taken is not null)
-					{
-						_indent--;
-						Line("}");
-					}
-
-					break;
-				}
-
-				if (folded is not null && C)
-				{
-					// The characters agreed, and the bytes they took: the input's spellings may differ in length from the literal's.
-					var read  = Temp("d");
-					var taken = Temp("t");
-
-					Line("{");
-					Line("\t" + Int(taken, "0"));
-					Line("\t" + Int(read, Runtime("agreeFolded", "p, " + folded + ", &" + taken)));
-					Line($"\tif ({read} != {FoldedLength(literal.Text)})");
-					Line("\t{");
-					Line($"\t\t{Refuse("p + " + taken, literal.Expected)}");
-					Line($"\t\t{fail}");
-					Line("\t}");
-					Line($"\tp += {taken};");
-					Line("}");
+					Line($"p += {length};");
 
 					break;
 				}
@@ -1714,10 +1557,9 @@ sealed class SlicePrinter
 					break;
 				}
 
-				// One item, compared in place; in C only where it is one byte, ASCII.
-				if (literal.Text.Length == 1 && !(C && literal.Text[0] >= 0x80))
+				if (literal.Text.Length == 1)
 				{
-					Line($"if (p >= len || {(C ? "P->text[p]" : Unit("p"))} != {((int)literal.Text[0]).ToString(CultureInfo.InvariantCulture)}) {{ {Refuse("p", literal.Expected)} {fail} }}");
+					Line($"if (p >= len || {Unit("p")} != {((int)literal.Text[0]).ToString(CultureInfo.InvariantCulture)}) {{ {Refuse("p", literal.Expected)} {fail} }}");
 					Line("p++;");
 
 					break;
@@ -2016,19 +1858,9 @@ sealed class SlicePrinter
 					Line(C ? "\tP->kSteps++;" : "\tP.kSteps++;");
 
 				Line($"\tif (p >= len) {{ {Refuse("p", set.Expected)} break; }}");
-
-				if (C)
-				{
-					Line($"\tif (!{ReadSet(set)}) {{ {Refuse("p", set.Expected)} break; }}");
-					Line("\t" + Moved(set));
-				}
-				else
-				{
-					Line($"\tc = {Unit("p")};");
-					Line($"\tif (!{Within(set)}) {{ {Refuse("p", set.Expected)} break; }}");
-					Line("\tp++;");
-				}
-
+				Line($"\tc = {Unit("p")};");
+				Line($"\tif (!{Within(set)}) {{ {Refuse("p", set.Expected)} break; }}");
+				Line("\tp++;");
 				Line($"\t{turns}++;");
 				Line("}");
 
@@ -3123,22 +2955,6 @@ sealed class SlicePrinter
 		}
 		else
 			Line($"if ({read} == 0) {FailTo(fail)}");
-	}
-
-	/// <summary>Bytes as the inside of a C string literal: printable ASCII as itself, the rest in octal.</summary>
-	static string Escaped(byte[] bytes)
-	{
-		var text = new StringBuilder();
-
-		foreach (var one in bytes)
-		{
-			if (one is >= 0x20 and < 0x7F && one is not (byte)'"' and not (byte)'\\' and not (byte)'?')
-				text.Append((char)one);
-			else
-				text.Append('\\').Append(Convert.ToString(one, 8).PadLeft(3, '0'));
-		}
-
-		return text.ToString();
 	}
 
 	string Literal(string text)

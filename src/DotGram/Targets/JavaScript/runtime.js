@@ -5,9 +5,9 @@
 // The input is a JavaScript string, read as its UTF-16 code units: the unit the grammar's elements
 // are tested on in every target (docs/syntax.md, character classes), so a position here is the
 // same number the C# parser gives for the same text. A publication's UTF-8 form takes bytes, reads
-// the string they hold (readUtf8), and answers in bytes, as the C target, which reads UTF-8 in place,
-// answers over the same bytes: a place between the two units of a character of four bytes is where
-// its bytes begin.
+// the string they hold (readUtf8), and answers in bytes, as the C target's UTF-8 form answers over
+// the same bytes: a place between the two units of a character of four bytes is where its bytes
+// begin.
 //
 // Plain JavaScript, an ES module, no dependency and no top-level await: it loads in a browser from
 // a <script type="module">, and in node by import or by require. runtime.d.ts says the types of what
@@ -149,7 +149,7 @@ export function textOf(input)
  * form, and its answer given in bytes. `options.illFormed` is "refuse" (where it is not given) or
  * "replace": each ill-formed part one U+FFFD, as TextDecoder replaces it. Refusing, bytes that are not
  * UTF-8 are answered "Input is not UTF-8." at the first that is not, unless the grammar refuses in
- * front of it, as the C target answers reading them in place: there the reading never came to it.
+ * front of it, as the C target answers them.
  * Refusing such bytes, the text replaced is read for that, so the reading's actions and guards see a
  * U+FFFD where the bytes are ill-formed, before the answer says the input is not UTF-8.
  * A byte order mark is text like any other, as in the C target. Anything but a Uint8Array (one of

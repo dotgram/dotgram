@@ -10,8 +10,8 @@
 
 enum { THREADS = 8 };
 
-static const dotgram_item items[] = { { "'a'", 3, 0 }, { "'b'", 3, 0 } };
-static const dotgram_set  sets[]  = { { items, 2 } };
+static const dotgram_internal_item items[] = { { "'a'", 3, 0 }, { "'b'", 3, 0 } };
+static const dotgram_internal_set  sets[]  = { { items, 2 } };
 
 static void *ask(void *match)
 {
@@ -28,7 +28,7 @@ int main(void)
 	for (int round = 0; round < 200; round++)
 	{
 		static const int32_t said[]  = { 0 };
-		dotgram_match       *match   = dotgram_match_refused(dotgram_arena_new(), DOTGRAM_NO_MATCH, 7, sets, said, 1, "R");
+		dotgram_match       *match   = dotgram_internal_match_refused(dotgram_arena_new(), DOTGRAM_NO_MATCH, 7, sets, said, 1, "R");
 		pthread_t            threads[THREADS];
 		void                *answers[THREADS];
 

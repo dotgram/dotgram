@@ -5,9 +5,7 @@
      driver <entry> <batch> [answers]
 
    A batch is a count, then for each input its length in UTF-16 code units and the units, all
-   little-endian. Each input is turned into UTF-8 by the product runtime and read so, and every
-   position said is given back in units, as the C# side counts. An input that is not UTF-16 (a lone
-   surrogate) has no UTF-8 to be read in: the run ends with exit 5. IR_STACK_MB reads on a thread with a stack of that many megabytes; a stack
+   little-endian. IR_STACK_MB reads on a thread with a stack of that many megabytes; a stack
    that runs out is answered with "T stack" for the input being read, and the run ends there. */
 
 #include <pthread.h>
@@ -17,7 +15,6 @@
 
 #include "runtime.h"
 #include "parser.h"
-#include "dotgram.h"
 
 static const char *entry;
 static const char *answers;
@@ -56,25 +53,12 @@ static void *run(void *unused)
 
 	for (int32_t i = 0; i < count; i++)
 	{
-		int32_t        units = *(int32_t *)at;
-		dotgram_arena *arena = dotgram_arena_new();
-		dotgram_text   text;
-		size_t         bad;
+		int32_t length = *(int32_t *)at;
 
 		at += 4;
-
-		if (!dotgram_text_from_utf16(arena, (const char16_t *)at, (size_t)units, DOTGRAM_ILL_FORMED_REFUSE, &text, &bad))
-		{
-			fprintf(stderr, "input %d is not UTF-16 at %zu\n", i, bad);
-			exit(5);
-		}
-
-		at += (size_t)units * 2;
-
-		int32_t length = (int32_t)text.length;
-
-		rt_begin(&P, text.bytes, length);
+		rt_begin(&P, (const uint16_t *)at, length);
 		host_begin(&P, answers, NULL);
+		at += (size_t)length * 2;
 
 		int32_t end;
 
@@ -95,7 +79,7 @@ static void *run(void *unused)
 
 			if (end < 0)
 			{
-				rt_begin(&P, text.bytes, length);
+				rt_begin(&P, (const uint16_t *)(at - (size_t)length * 2), length);
 				P.unbuilt = 1;
 				end       = parse(&P, entry);
 			}
@@ -105,14 +89,14 @@ static void *run(void *unused)
 
 		if (end >= 0)
 		{
-			printf("A %d ", (int32_t)dotgram_utf8_units(text.bytes, (size_t)end));
+			printf("A %d ", end);
 			host_render(&P, P.rv);
 			printf("\n");
 		}
 		else
 		{
 			qsort(P.refused, (size_t)P.refusedCount, sizeof(int32_t), compare);
-			printf("R %d ", P.refusedAt < 0 ? P.refusedAt : (int32_t)dotgram_utf8_units(text.bytes, (size_t)P.refusedAt));
+			printf("R %d ", P.refusedAt);
 
 			for (int32_t j = 0; j < P.refusedCount; j++)
 				printf(j == 0 ? "%d" : ",%d", P.refused[j]);
@@ -154,7 +138,6 @@ static void *run(void *unused)
 		P.restarts = 0;
 
 		host_end(&P);
-		dotgram_arena_free(arena);
 		printf(".\n");
 		fflush(stdout);
 	}
