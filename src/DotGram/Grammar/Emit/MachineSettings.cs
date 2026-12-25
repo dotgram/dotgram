@@ -163,6 +163,12 @@ sealed record MachineSettings
 	/// <summary>Where the machine counts its work against the budget (<see cref="GramCompilerOptions.Fuel"/>).</summary>
 	public FuelPoints Fuel { get; init; }
 
+	/// <summary>
+	/// Whether the machine sums the work it counts against the budget for a counted build to read: asked of
+	/// every machine of a host, the one that values a token among them, which counts no rule.
+	/// </summary>
+	public bool SumsFuel { get; init; }
+
 	/// <summary>Whether a build asked for the carriers report.</summary>
 	public bool Reporting { get; init; }
 

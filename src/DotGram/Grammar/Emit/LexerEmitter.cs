@@ -68,7 +68,7 @@ static class LexerEmitter
 	/// plus one, as the first machine's are. A second machine over fewer patterns answers in the
 	/// first one's kinds.
 	/// </param>
-	public static string Emit(LexicalAutomaton machine, string tag = "", bool utf8 = false, IReadOnlyList<int>? kinds = null)
+	public static string Emit(LexicalAutomaton machine, string tag = "", bool utf8 = false, IReadOnlyList<int>? kinds = null, bool reach = false)
 	{
 		if (machine is null)
 			throw new ArgumentNullException(nameof(machine));
@@ -101,7 +101,7 @@ static class LexerEmitter
 
 		var body = new Writer();
 
-		Scanner(body, machine, tag, lows);
+		Scanner(body, machine, tag, lows, reach);
 
 		var text = new Writer();
 
@@ -1030,7 +1030,7 @@ static class LexerEmitter
 	/// </remarks>
 	const int Budget = 1500;
 
-	static void Scanner(Writer text, LexicalAutomaton machine, string tag, IReadOnlyList<int> lows)
+	static void Scanner(Writer text, LexicalAutomaton machine, string tag, IReadOnlyList<int> lows, bool reach = false)
 	{
 		// Before anything is written, because the dispatch names the cuts and the parts are
 		// the cuts: what a part costs is what its bodies come to, and the bodies are made
@@ -1054,9 +1054,14 @@ static class LexerEmitter
 		// writes a method of its own over it. A tagged machine scans for a continuation or an
 		// unbound terminal on the generated code's behalf, and keeps the accessibility of the
 		// other members whose names carry the mark.
+		// How far the machine read, which is past where the token ends wherever longest match went on and
+		// came back: what the scan cost, for a tokenizer that counts its work against a budget
+		// (Machine.Fuel.cs).
+		var reached = reach ? ", out int reach" : "";
+
 		text.Line(tag.Length == 0
-			? "internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)"
-			: $"static int Lex_DotGram{tag}(global::System.ReadOnlySpan<char> text, int pos, out int kind)");
+			? $"internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind{reached})"
+			: $"static int Lex_DotGram{tag}(global::System.ReadOnlySpan<char> text, int pos, out int kind{reached})");
 
 		using (text.Braces())
 		{
@@ -1129,8 +1134,22 @@ static class LexerEmitter
 			text.Line();
 			text.Line("Done:");
 			text.Line("kind = found;");
+
+			if (reach)
+				text.Line("reach = p;");
+
 			text.Line();
 			text.Line("return end;");
+		}
+
+		// The scanner a host calls keeps the shape it has without the count.
+		if (reach && tag.Length == 0)
+		{
+			text.Line();
+			text.Line("/// <summary>One token, for a caller that does not ask how far the machine read.</summary>");
+
+			using (text.Braces("internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)"))
+				text.Line("return Scan(text, pos, out kind, out _);");
 		}
 
 		// Asked only where Scan found nothing, so the loop above is not touched: what it costs is
