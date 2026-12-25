@@ -127,7 +127,7 @@ src/DotGram/Grammar/Model/GrammarNormalizer.Yield.cs declarations 2
 src/DotGram/Grammar/Model/GrammarNormalizer.Yield.cs short-if-group 3
 src/DotGram/Grammar/Model/GrammarNormalizer.cs declarations 1
 src/DotGram/Grammar/Model/LexicalAutomaton.cs declarations 2
-src/DotGram/Grammar/Model/RecognitionGraph.cs control 2
+src/DotGram/Grammar/Model/RecognitionGraph.cs control 1
 src/DotGram/Grammar/Model/Retention.cs short-if-group 1
 src/DotGram/Grammar/Model/SeamSplits.cs control 1
 src/DotGram/Grammar/Model/SharedRecursion.cs declarations 1
