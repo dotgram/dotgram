@@ -151,9 +151,9 @@ public sealed class FormAgreementTests
 	/// trivia (§7.5: inside the trivia a refusal is recorded only where the input ran out).
 	/// </summary>
 	[Theory]
-	[InlineData("-",   "Starved@1")]
+	[InlineData("-",   "Incomplete@1")]
 	[InlineData("- ",  "NoMatch@0")]
-	[InlineData("a -", "Starved@3")]
+	[InlineData("a -", "Incomplete@3")]
 	public void A_comment_in_the_trivia_is_refused_where_it_stops_agreeing(string input, string expected)
 	{
 		const string grammar = "trivia = { (' ' | \"--\" & [^ '\\n']*)* }\nT = 'a' & 'b' & eof";
@@ -174,7 +174,7 @@ public sealed class FormAgreementTests
 	/// refuses reaches nothing, as the readers record neither more nor less (§7.5).
 	/// </summary>
 	[Theory]
-	[InlineData("trivia = { (\"--\" & [^ '\\n']* | ' ')* }\nT = 'a' & 'b' & eof", "-",  "Starved@1")]
+	[InlineData("trivia = { (\"--\" & [^ '\\n']* | ' ')* }\nT = 'a' & 'b' & eof", "-",  "Incomplete@1")]
 	[InlineData("trivia = { (\"--\" & [^ '\\n']* | ' ')* }\nT = 'a' & 'b' & eof", "- ", "NoMatch@0")]
 	[InlineData("trivia = { (' ' & ?='a')* }\nT = 'b' & eof", " x", "NoMatch@0")]
 	public void A_trivia_turn_is_refused_where_the_readers_refuse_it(string grammar, string input, string expected)

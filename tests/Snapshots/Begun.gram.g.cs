@@ -87,7 +87,7 @@ namespace DotGram.Snapshots
 				{
 					Recycle_DotGram(tokens);
 
-					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
+					return Match<string>.Failed(Outcome.Incomplete, "Expected more input.", source.Length, null, null);
 				}
 
 				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
@@ -100,14 +100,14 @@ namespace DotGram.Snapshots
 
 				Recycle_DotGram(tokens);
 
-				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+				return Match<string>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 			}
 
 			if (tokens.Cut && end == count)
 			{
 				Recycle_DotGram(tokens);
 
-				return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
+				return Match<string>.Failed(Outcome.Incomplete, "Expected more input.", source.Length, null, null);
 			}
 
 			var whole = recognized;
@@ -161,7 +161,7 @@ namespace DotGram.Snapshots
 				{
 					Recycle_DotGram(tokens);
 
-					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
+					return Match<string>.Failed(Outcome.Incomplete, "Expected more input.", source.Length, null, null);
 				}
 
 				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
@@ -174,14 +174,14 @@ namespace DotGram.Snapshots
 
 				Recycle_DotGram(tokens);
 
-				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+				return Match<string>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 			}
 
 			if (tokens.Cut && end == count)
 			{
 				Recycle_DotGram(tokens);
 
-				return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
+				return Match<string>.Failed(Outcome.Incomplete, "Expected more input.", source.Length, null, null);
 			}
 
 			var whole = recognized;
@@ -768,7 +768,7 @@ namespace DotGram.Snapshots
 			Success,
 
 			/// <summary>The input ran out where more was needed.</summary>
-			Starved,
+			Incomplete,
 		}
 
 		/// <summary>What a publication answers with: the value, or why there is none.</summary>

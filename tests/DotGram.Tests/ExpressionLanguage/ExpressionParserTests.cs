@@ -1675,7 +1675,7 @@ public sealed class ExpressionParserTests
 	[InlineData("() => @")]
 	public void And_a_string_the_text_ends_inside_of_is_starved(string text)
 	{
-		Assert.Equal(ExpressionParser.Outcome.Starved, Both.TryParse(text).Outcome);
+		Assert.Equal(ExpressionParser.Outcome.Incomplete, Both.TryParse(text).Outcome);
 	}
 
 	/// <summary>
@@ -2753,10 +2753,10 @@ public sealed class ExpressionParserTests
 		// still finish, and six or more can be nothing else.
 		var unfinished = quotes == 3 || quotes >= 6;
 
-		Assert.Equal(unfinished ? ExpressionParser.Outcome.Starved : ExpressionParser.Outcome.NoMatch, runsOut.Outcome);
+		Assert.Equal(unfinished ? ExpressionParser.Outcome.Incomplete : ExpressionParser.Outcome.NoMatch, runsOut.Outcome);
 		Assert.Equal(unfinished ? 6 + quotes + 3 : 8, runsOut.Position);
-		Assert.Equal(quotes >= 6 ? ExpressionParser.Outcome.Starved : ExpressionParser.Outcome.NoMatch, short_.Outcome);
-		Assert.Equal(unfinished ? ExpressionParser.Outcome.Starved : ExpressionParser.Outcome.NoMatch, bare.Outcome);
+		Assert.Equal(quotes >= 6 ? ExpressionParser.Outcome.Incomplete : ExpressionParser.Outcome.NoMatch, short_.Outcome);
+		Assert.Equal(unfinished ? ExpressionParser.Outcome.Incomplete : ExpressionParser.Outcome.NoMatch, bare.Outcome);
 		Assert.False(longer.IsSuccess);
 	}
 

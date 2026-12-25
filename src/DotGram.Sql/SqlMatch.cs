@@ -15,7 +15,7 @@ public enum SqlOutcome
 	Success,
 
 	/// <summary>The text ran out where more was needed.</summary>
-	Starved,
+	Incomplete,
 }
 
 /// <summary>

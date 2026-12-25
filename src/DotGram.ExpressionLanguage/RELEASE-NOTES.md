@@ -2,6 +2,7 @@
 
 BREAKING CHANGES, and what to write instead
 
+- ExpressionParser.Outcome.Starved is ExpressionParser.Outcome.Incomplete, the name every generated parser now gives the answer that the text ran out where more was needed. Its value is 2 as before: case ExpressionParser.Outcome.Starved: is case ExpressionParser.Outcome.Incomplete:, and Match<T>.ToString() says Incomplete at 5: ... where it said Starved at 5: ....
 - ResolutionScope.ImportsDefault is ResolutionScope.UsesDefaultImports, the pair of WithoutDefaultImports(): scope.ImportsDefault is scope.UsesDefaultImports.
 - ExpressionParser.ParserLimits has MaxExtraStacks alone: MaxBufferedInputLength and WithMaxBufferedInputLength are gone. ExpressionParser reads whole strings, which it holds in no buffer, and the limit bounded nothing. Drop the call: ExpressionParser.Limits = ExpressionParser.Limits.WithMaxExtraStacks(n) is as it was.
 

@@ -2745,7 +2745,7 @@ place its element type after `yield` (`GRAM2008` if written before it).
 ```csharp
 public readonly struct Match<T>
 {
-    public Outcome Outcome  { get; }   // Success | NoMatch | Starved (§7.5)
+    public Outcome Outcome  { get; }   // Success | NoMatch | Incomplete (§7.5)
     public T       Value    { get; }   // meaningless unless IsSuccess
     public string? Error    { get; }   // null when it matched
     public long    Position { get; }   // where it matched, or where it gave up
@@ -3085,7 +3085,7 @@ this grammar calls trivia — is the lexer's to skip and not the caller's to kno
 host reading a script a statement at a time hands in the position after the last
 statement, which is one of those as often as not. `Position` then says where the reading
 began, which is where the value begins and not where the caller was looking, and where
-nothing is left but trivia the answer is `Starved`. A character no token begins with is not
+nothing is left but trivia the answer is `Incomplete`. A character no token begins with is not
 trivia, and input that ran out is not what refuses a reading there: one that begins on it, or
 reaches it, is answered as over characters — `NoMatch` at it, or the empty reading where the
 grammar allows one.
@@ -3093,7 +3093,7 @@ A published rule of a namespace without trivia reads none over tokens either: tr
 its first token, or after its last where the end is asked for, refuses it as it does over
 characters. A token the text or the window ends inside of — an unclosed string, a comment the
 syntax reads, half an operator — is not such a character: more input could finish it, so a
-reading that reaches it, a whole reading among them, is `Starved` whether it is refused there or
+reading that reaches it, a whole reading among them, is `Incomplete` whether it is refused there or
 reads it, as over characters, where the reading of that token runs out of input (§7.5). A
 complete token the window's end leaves room to lengthen is read as it stands, and a comment that
 is trivia is skipped rather than cut, so one left unclosed is read as whatever tokens its
@@ -4475,7 +4475,7 @@ emitted by the generator into the assembly itself:
 public readonly struct Match<T>
 {
     public bool    IsSuccess { get; }   // Outcome == Outcome.Success
-    public Outcome Outcome   { get; }   // Success | NoMatch | Starved
+    public Outcome Outcome   { get; }   // Success | NoMatch | Incomplete
     public T       Value     { get; }
     public long    Position  { get; }
     public int     Length    { get; }
@@ -4491,18 +4491,18 @@ rather than where the match failed, so a caller who only wants to know whether t
 input matched pays nothing for the words.
 
 **`Outcome` says which kind of answer this is, and the two failures differ.**
-`NoMatch` is input that was there and did not fit; `Starved` is input that ran out
+`NoMatch` is input that was there and did not fit; `Incomplete` is input that ran out
 where more was needed — the answer a caller reading from a stream acts on differently
 from the one reading a finished document. Both are exact: the furthest position the
 parse reached (outside the trivia, below) is either the end of the input, or a place where
 something wanted more characters than remained. A literal the input ends inside has run out only where every
 character there agrees with it, and is then refused at the end; where one does not, more
 input could not change that, and the refusal is `NoMatch` at that character. So
-`T = "/*" & ';'` refuses `/` as `Starved` at 1 and `/x` as `NoMatch` at 1. A positive look (`?=`)
-refused is refused where it began, and is `Starved` there where anything its body read ran out — a
+`T = "/*" & ';'` refuses `/` as `Incomplete` at 1 and `/x` as `NoMatch` at 1. A positive look (`?=`)
+refused is refused where it began, and is `Incomplete` there where anything its body read ran out — a
 literal or a test further on included, but not one inside a negative look within it — and `NoMatch` where
 every refusal inside it was on input that was there: `'x' & ?=(['a'..'b'] & "cd") & ['a'..'b'] & "cd"`
-refuses `xac` as `Starved` at 1. Where nothing commits, a look that holds wants nothing more of the input,
+refuses `xac` as `Incomplete` at 1. Where nothing commits, a look that holds wants nothing more of the input,
 whatever its body tried on the way — `?=("aa" | 'a') & 'b'` refuses `a` as `NoMatch` at 0 — and what ran
 out inside a negative look (`?!`) is the look's business, which holds there, inside a positive look too.
 Where a look decides a commit — in an atomic group (`{ }`), and at every rule of a grammar read over kinds,
@@ -4517,8 +4517,8 @@ stopped, so the furthest position is counted outside it. A literal the input end
 terminal refused at the end, or a look whose body ran out starves the parse there, since
 more input could have finished the trivia. So with `trivia = { ('#' & 'y'+)* }` and
 `R = 'z'`, `#a` is `NoMatch` at 0 — where `R` stands, not where `y` was wanted — and `#` is
-`Starved` at 1; and with `trivia = { (' ' | Std.BlockComment("/*", "*/"))* }` and
-`R = 'z' & 'q'`, a comment left open at the end, `z /* x`, is `Starved` at 6. Over tokens the
+`Incomplete` at 1; and with `trivia = { (' ' | Std.BlockComment("/*", "*/"))* }` and
+`R = 'z' & 'q'`, a comment left open at the end, `z /* x`, is `Incomplete` at 6. Over tokens the
 trivia is the lexer's, and a comment it leaves open is read as §6.3 says.
 
 **What `Error` names is sound, and one sentence in every form of the input.** An alternative it
@@ -4618,7 +4618,7 @@ recorded there like a terminal, as the guard the grammar wrote, and it is the we
 can be said: where anything else is named at that place, that is what would have fit, and the
 guard is left out; where nothing else is, `Error` is that it said no, `when @(IsTime(at)) said no.`
 — several such guards joined by "or" — and a recovery's `parserMessage` and `parserExpected` say
-the same. The outcome is what it was: a guard refused at the end of the input is `Starved`, as
+the same. The outcome is what it was: a guard refused at the end of the input is `Incomplete`, as
 any refusal there is.
 
 **A guard may say it in words of its own**, with `on fail` after its C#, as a rule may after its
@@ -5437,10 +5437,11 @@ None of what follows changes the notation described above.
 
 - **Keyword boundaries** — §4.6, the same mechanism again.
 
-- **`Incomplete`** does not exist. An outcome is `Success`, `NoMatch` or `Starved`.
-  A source that cannot block — an async socket, where control has to go back to the
-  caller mid-parse — is what would need it; a file, however large, is read by a reader
-  that simply fetches the next chunk. Adding it means a rule for every construct
+- **A parse that waits for more input** does not exist. An outcome is `Success`, `NoMatch` or
+  `Incomplete`, and each is final: `Incomplete` says the input ran out, not that the parse is
+  held where it stood to go on with more. A source that cannot block — an async socket,
+  where control has to go back to the caller mid-parse — is what would need it; a file,
+  however large, is read by a reader that simply fetches the next chunk. Adding it means a rule for every construct
   (repetition, both lookaheads, recovery, `find`) plus a resumption model,
   and that is a lot to carry before anything asks for it.
 

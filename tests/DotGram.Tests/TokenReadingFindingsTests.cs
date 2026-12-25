@@ -521,9 +521,9 @@ public sealed class TokenReadingFindingsTests
 	[InlineData("'a'?", "#", 0, null, "Success 0 0", "same")]
 	[InlineData("'a'?", "a# #", 1, null, "Success 1 0", "same")]
 	[InlineData("'a'?", "a# #a", 1, 3, "Success 1 0", "same")]
-	[InlineData("'a'", "a  ", 1, null, "Starved 3 0", null)]
-	[InlineData("'a'?", "a  ", 1, null, "Starved 3 0", null)]
-	[InlineData("'a'?", "a  ", 1, 2, "Starved 3 0", null)]
+	[InlineData("'a'", "a  ", 1, null, "Incomplete 3 0", null)]
+	[InlineData("'a'?", "a  ", 1, null, "Incomplete 3 0", null)]
+	[InlineData("'a'?", "a  ", 1, 2, "Incomplete 3 0", null)]
 	public void A_reading_that_begins_at_a_character_no_token_begins_with(
 		string start, string input, int at, int? length, string tokens, string? characters)
 	{
@@ -559,14 +559,14 @@ public sealed class TokenReadingFindingsTests
 	/// not wait for what might come after it; an optional statement reads nothing there.
 	/// </remarks>
 	[Theory]
-	[InlineData("Item", "a",       1, "Starved 1 0")]
-	[InlineData("Item", "a ",      1, "Starved 2 0")]
+	[InlineData("Item", "a",       1, "Incomplete 1 0")]
+	[InlineData("Item", "a ",      1, "Incomplete 2 0")]
 	[InlineData("Item", "a #",     1, "NoMatch 2 0")]
 	[InlineData("Item", "a # ",    1, "NoMatch 2 0")]
 	[InlineData("Item", "a #a",    1, "NoMatch 2 0")]
 	[InlineData("Item?", "a #",     1, "Success 2 0")]
 	[InlineData("Item?", "a # a",   1, "Success 2 0")]
-	[InlineData("Item", "a \"bc",  1, "Starved 5 0")]
+	[InlineData("Item", "a \"bc",  1, "Incomplete 5 0")]
 	[InlineData("Item", "a #\"bc", 1, "NoMatch 2 0")]
 	public void A_growing_text_is_starved_only_where_it_may_still_grow(string start, string input, int at, string tokens)
 	{
@@ -691,23 +691,23 @@ public sealed class TokenReadingFindingsTests
 	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData("Lex.Text* & Lex.Text",       "\"bc\"",           null, null, "Starved 4 0",  "Success 0 4")]
-	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\"",     null, null, "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\"",   2,    null, "Starved 10 0", "Success 2 8")]
-	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\" x",   0,    8,    "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\" x", 2,    8,    "Starved 10 0", "Success 2 8")]
-	[InlineData("Lex.Text+ & Lex.Text",       "\"a\" \"bc\"",     null, null, "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text{1,3} & Lex.Text",   "\"a\" \"bc\"",     null, null, "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text? & Lex.Text",       "\"bc\"",           null, null, "Starved 4 0",  "Success 0 4")]
-	[InlineData("Lex.Text? & Lex.Text",       "x \"bc\" x",       2,    4,    "Starved 6 0",  "Success 2 4")]
+	[InlineData("Lex.Text* & Lex.Text",       "\"bc\"",           null, null, "Incomplete 4 0",  "Success 0 4")]
+	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\"",     null, null, "Incomplete 8 0",  "Success 0 8")]
+	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\"",   2,    null, "Incomplete 10 0", "Success 2 8")]
+	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\" x",   0,    8,    "Incomplete 8 0",  "Success 0 8")]
+	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\" x", 2,    8,    "Incomplete 10 0", "Success 2 8")]
+	[InlineData("Lex.Text+ & Lex.Text",       "\"a\" \"bc\"",     null, null, "Incomplete 8 0",  "Success 0 8")]
+	[InlineData("Lex.Text{1,3} & Lex.Text",   "\"a\" \"bc\"",     null, null, "Incomplete 8 0",  "Success 0 8")]
+	[InlineData("Lex.Text? & Lex.Text",       "\"bc\"",           null, null, "Incomplete 4 0",  "Success 0 4")]
+	[InlineData("Lex.Text? & Lex.Text",       "x \"bc\" x",       2,    4,    "Incomplete 6 0",  "Success 2 4")]
 	[InlineData("Lex.Text? & Lex.Text",       "\"a\" \"bc\"",     null, null, "Success 0 8",  "same")]
 	[InlineData("Choice",                     "\"a\" \"b\"",          null, null, "Success 0 7",  "same")]
 	[InlineData("Choice",                     "\"a\" \"b\" \"c\"",     null, null, "NoMatch 8 0",  "Success 0 11")]
-	[InlineData("Pair & Lex.Text",            "\"a\" \"b\"",          null, null, "Starved 7 0",  "Success 0 7")]
+	[InlineData("Pair & Lex.Text",            "\"a\" \"b\"",          null, null, "Incomplete 7 0",  "Success 0 7")]
 	[InlineData("Pair & Lex.Text",            "\"a\" \"b\" \"c\"",     null, null, "Success 0 11", "same")]
 	[InlineData("Given",                      "\"a\" \"bc\"",         null, null, "Success 0 8",  "same")]
 	[InlineData("Given",                      "x \"a\" \"bc\" x",     2,    8,    "Success 2 8",  "same")]
-	[InlineData("Given & Lex.Text",           "\"bc\" \"d\"",         null, null, "Starved 8 0",  "Success 0 8")]
+	[InlineData("Given & Lex.Text",           "\"bc\" \"d\"",         null, null, "Incomplete 8 0",  "Success 0 8")]
 	public void A_repetition_inside_a_rule_over_tokens_keeps_what_it_read(
 		string start, string input, int? at, int? length, string tokens, string characters)
 	{
@@ -998,15 +998,15 @@ public sealed class TokenReadingFindingsTests
 	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData("Item & Item", "a \"bc", 0, null, "Starved 5 0", "same")]
-	[InlineData("Item & Item", "a \"bc\"", 0, 4, "Starved 4 0", "same")]
-	[InlineData("Item & Item", "a <=", 0, null, "Starved 4 0", "same")]
-	[InlineData("Item & Item", "a <=>", 0, 4, "Starved 4 0", "same")]
-	[InlineData("Item & Item", "a {- x", 0, null, "Starved 6 0", "same")]
-	[InlineData("Item & Item", "a {- x -}", 0, 6, "Starved 6 0", "same")]
-	[InlineData("Item & Item", "a \"bc", 2, null, "Starved 5 0", "same")]
-	[InlineData("Item & Item", "a \"bc", 2, 2, "Starved 4 0", "same")]
-	[InlineData("Item & Item", "a \"bc", 3, null, "Starved 5 0", "Success 3 2")]
+	[InlineData("Item & Item", "a \"bc", 0, null, "Incomplete 5 0", "same")]
+	[InlineData("Item & Item", "a \"bc\"", 0, 4, "Incomplete 4 0", "same")]
+	[InlineData("Item & Item", "a <=", 0, null, "Incomplete 4 0", "same")]
+	[InlineData("Item & Item", "a <=>", 0, 4, "Incomplete 4 0", "same")]
+	[InlineData("Item & Item", "a {- x", 0, null, "Incomplete 6 0", "same")]
+	[InlineData("Item & Item", "a {- x -}", 0, 6, "Incomplete 6 0", "same")]
+	[InlineData("Item & Item", "a \"bc", 2, null, "Incomplete 5 0", "same")]
+	[InlineData("Item & Item", "a \"bc", 2, 2, "Incomplete 4 0", "same")]
+	[InlineData("Item & Item", "a \"bc", 3, null, "Incomplete 5 0", "Success 3 2")]
 	[InlineData("Item & Item", "ab cd", 0, 4, "Success 0 4", "same")]
 	[InlineData("Item & Item", "ab c", 0, null, "Success 0 4", "same")]
 	[InlineData("Item & Item", "a #", 0, null, "NoMatch 2 0", "same")]
@@ -1016,7 +1016,7 @@ public sealed class TokenReadingFindingsTests
 	[InlineData("Item & Item?", "a \"bc", 0, 5, "Success 0 1", "Success 0 2")]
 	[InlineData("Item & Item?", "a \"bc\" d", 0, 4, "Success 0 1", "Success 0 2")]
 	[InlineData("Item & Item?", "a \"bc\" d", 0, 6, "Success 0 6", "same")]
-	[InlineData("Item? & Lex.Name", "a \"bc", 2, null, "Starved 5 0", "same")]
+	[InlineData("Item? & Lex.Name", "a \"bc", 2, null, "Incomplete 5 0", "same")]
 	[InlineData("Item", "a \"bc", 0, null, "Success 0 1", "Success 0 2")]
 	[InlineData("Item", "a \"bc", 0, 4, "Success 0 1", "Success 0 2")]
 	public void A_reading_that_reaches_a_token_the_text_ends_inside_of_is_starved(
@@ -1051,17 +1051,17 @@ public sealed class TokenReadingFindingsTests
 	/// characters the end is refused by the token's first character (the last row).
 	/// </remarks>
 	[Theory]
-	[InlineData("Item & Item?", "a \"bc", "Starved 5", "same")]
-	[InlineData("Item & Item?", "\"bc", "Starved 3", "same")]
-	[InlineData("Item & Item?", "a <=", "Starved 4", "same")]
-	[InlineData("Item & Item?", "a {- x", "Starved 6", "same")]
-	[InlineData("Item & Item?", "a {- x -", "Starved 8", "same")]
+	[InlineData("Item & Item?", "a \"bc", "Incomplete 5", "same")]
+	[InlineData("Item & Item?", "\"bc", "Incomplete 3", "same")]
+	[InlineData("Item & Item?", "a <=", "Incomplete 4", "same")]
+	[InlineData("Item & Item?", "a {- x", "Incomplete 6", "same")]
+	[InlineData("Item & Item?", "a {- x -", "Incomplete 8", "same")]
 	[InlineData("Item & Item?", "a {- x -}", "Success 0", "same")]
 	[InlineData("Item & Item?", "ab", "Success 0", "same")]
 	[InlineData("Item & Item?", "a #", "NoMatch 2", "same")]
 	[InlineData("Item & Item?", "# \"bc", "NoMatch 0", "same")]
-	[InlineData("Item & Item", "a \"bc", "Starved 5", "same")]
-	[InlineData("Item", "a \"bc", "Starved 5", "NoMatch 2")]
+	[InlineData("Item & Item", "a \"bc", "Incomplete 5", "same")]
+	[InlineData("Item", "a \"bc", "Incomplete 5", "NoMatch 2")]
 	public void A_whole_reading_of_a_text_that_ends_inside_a_token_is_starved(string start, string input, string tokens, string characters)
 	{
 		var grammar = $"{CutShort}Start = {start} & ('!' | '!' & '?')?\n";
@@ -1100,14 +1100,14 @@ public sealed class TokenReadingFindingsTests
 	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData("@aab", 0, null, "Starved 4", "Starved 4", "Starved 4")]
-	[InlineData("@aaab", 0, null, "Starved 5", "Starved 5", "Starved 5")]
-	[InlineData("@aaaab", 0, null, "Starved 6", "Starved 6", "Starved 6")]
-	[InlineData("@ab", 0, null, "Starved 3", "Starved 3", "Starved 3")]
-	[InlineData("@aa", 0, null, "Starved 3", "Starved 3", "Starved 3")]
-	[InlineData("@", 0, null, "Starved 1", "Starved 1", "Starved 1")]
-	[InlineData("@aabc", 0, 4, "Starved 4", null, "Starved 4")]
-	[InlineData("@aaabc !", 0, 5, "Starved 5", null, "Starved 5")]
+	[InlineData("@aab", 0, null, "Incomplete 4", "Incomplete 4", "Incomplete 4")]
+	[InlineData("@aaab", 0, null, "Incomplete 5", "Incomplete 5", "Incomplete 5")]
+	[InlineData("@aaaab", 0, null, "Incomplete 6", "Incomplete 6", "Incomplete 6")]
+	[InlineData("@ab", 0, null, "Incomplete 3", "Incomplete 3", "Incomplete 3")]
+	[InlineData("@aa", 0, null, "Incomplete 3", "Incomplete 3", "Incomplete 3")]
+	[InlineData("@", 0, null, "Incomplete 1", "Incomplete 1", "Incomplete 1")]
+	[InlineData("@aabc", 0, 4, "Incomplete 4", null, "Incomplete 4")]
+	[InlineData("@aaabc !", 0, 5, "Incomplete 5", null, "Incomplete 5")]
 	[InlineData("@aabc", 0, null, "Success 0", "Success 0", "Success 0")]
 	[InlineData("@aabx", 0, null, "NoMatch 0", "NoMatch 0", "NoMatch 4")]
 	[InlineData("@aabcz", 0, null, "NoMatch 0", "NoMatch 0", "NoMatch 5")]

@@ -105,7 +105,7 @@ for (let i = 0; i < count; i++)
 			? "A " + end + " " + render(P.rv)
 			: "R " + P.refusedAt + " " + P.refused.slice().sort((a, b) => a - b).join(","));
 
-		// Whether the input ran out where it was refused, as the C# parser tells Starved from NoMatch: it stopped at the
+		// Whether the input ran out where it was refused, as the C# parser tells Incomplete from NoMatch: it stopped at the
 		// end, or where a positive look began that ran out.
 		const starved = P.outOfInput === P.refusedAt + 1 || P.refusedAt >= text.length;
 

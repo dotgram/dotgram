@@ -193,10 +193,10 @@ public sealed class RecoveryFromALookTests
 				// The look's body ran out where it began (`b`) or further on — the recovery stepped over
 				// to the end and `'.'` was wanted there, `R` wanted its `x` or `(` after the `(` — so the
 				// look is starved where it began (§7.5); only a refusal on input that was there is NoMatch.
-				data.Add(rows, "b", -1, "Starved", 1, direct);
-				data.Add(rows, "bq", -1, "Starved", 1, direct);
-				data.Add(rows, "xb;", 1, "Starved", 2, direct);
-				data.Add(nested, "x(", 1, "Starved", 1, direct);
+				data.Add(rows, "b", -1, "Incomplete", 1, direct);
+				data.Add(rows, "bq", -1, "Incomplete", 1, direct);
+				data.Add(rows, "xb;", 1, "Incomplete", 2, direct);
+				data.Add(nested, "x(", 1, "Incomplete", 1, direct);
 				data.Add(guarded, "yq", -1, "NoMatch", 1, direct);
 			}
 

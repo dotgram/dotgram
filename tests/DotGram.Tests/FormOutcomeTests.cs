@@ -52,11 +52,11 @@ public sealed partial class FormOutcomeTests
 	{
 		// A lookahead that refuses is a refusal at its own place: the furthest position the parse
 		// reached (§7.5). The direct reader records nothing for it and answers from before it.
-		["LookRefusedAtItsPlace"] = new("R0 = 'z' & ?!(('a')?) & eof\npositional parse R0\n", "z", "string", 0, "Starved@1"),
+		["LookRefusedAtItsPlace"] = new("R0 = 'z' & ?!(('a')?) & eof\npositional parse R0\n", "z", "string", 0, "Incomplete@1"),
 
 		// The same after an optional: `any+` reads to the end, the look is refused there, and more
-		// input could still fit — Starved at 2, not NoMatch at 0.
-		["LookRefusedAfterRun"] = new("R0 = 'b' & any+ & ?='b' & eof\npositional parse R0\n", "ba", "string", 0, "Starved@2"),
+		// input could still fit — Incomplete at 2, not NoMatch at 0.
+		["LookRefusedAfterRun"] = new("R0 = 'b' & any+ & ?='b' & eof\npositional parse R0\n", "ba", "string", 0, "Incomplete@2"),
 
 		// A positive lookahead the engine keeps on its arena records nothing when it fails, and the
 		// alternative before it was dispatched past without recording: the answer is then the
@@ -76,7 +76,7 @@ public sealed partial class FormOutcomeTests
 
 		// The trivia a positional reading starts on is skipped, not read: `Position` says where the
 		// value began, past it (§6.3). The direct reader gives the trivia back to the rule.
-		["LeadingTriviaIsSkipped"] = new("trivia = ' '*\nR0 : @int = any => @(0)\npositional parse R0\n", " ", "at", 0, "Starved@1"),
+		["LeadingTriviaIsSkipped"] = new("trivia = ' '*\nR0 : @int = any => @(0)\npositional parse R0\n", " ", "at", 0, "Incomplete@1"),
 
 		// A recovering repetition tries the complete continuation first (§8.2); from a position the
 		// continuation is nothing and succeeds, so a refused element ends the repetition.
@@ -85,7 +85,7 @@ public sealed partial class FormOutcomeTests
 
 		// A literal the input ends inside has run out where every character agrees with it (§7.5):
 		// the engine reads the rule as a scan and loses that reach.
-		["ScannedLiteralRanOut"] = new("R0 = ((R1 & 'r')*)? & eof\nR1 = (\"ab\")?\npositional parse R0\n", "a", "string", 0, "Starved@1"),
+		["ScannedLiteralRanOut"] = new("R0 = ((R1 & 'r')*)? & eof\nR1 = (\"ab\")?\npositional parse R0\n", "a", "string", 0, "Incomplete@1"),
 
 		// A negative lookahead over a braced choice (`eol` is one) after a repetition that can give
 		// back: the body refusing is the look succeeding, and the reading goes on to accept. The
@@ -99,23 +99,23 @@ public sealed partial class FormOutcomeTests
 
 		// A run-out inside a positive look nested in a negative one is the negative look's business
 		// (it holds where its body refuses): the parse is refused at 0 by input that was there. The
-		// engine reads R1 as a scan, which marks the run-out and answers Starved at 1, inside the look.
+		// engine reads R1 as a scan, which marks the run-out and answers Incomplete at 1, inside the look.
 		["RunOutInsidePositiveLookInsideNegativeLook"] = new("R1 = ?!(any & ?=(\"kK\"i))\nR0 : @int = R1 => @(parserText.Length)\npositional parse R0\n", "b", "string", 0, "NoMatch@0"),
 
 		// The same rule called where no construction reads its text: both readers scan it and answer
-		// Starved at 1, where the inline spelling `R0 = ?!(any & ?=("kK"i)) & 'q'` is not starved.
+		// Incomplete at 1, where the inline spelling `R0 = ?!(any & ?=("kK"i)) & 'q'` is not starved.
 		["RunOutInsidePositiveLookInsideNegativeLookScanned"] = new("R1 = ?!(any & ?=(\"kK\"i))\nR0 : @int = R1 => @(0)\npositional parse R0\n", "b", "string", 0, "NoMatch@0"),
 
 		// A positive look that ran out inside a repetition, beside a comment trivia: the string form of
 		// both readers is starved at 0; the direct reader over a reader says NoMatch (the engine agrees
 		// with the string form).
-		["PositiveLookRanOutOverReader"] = new("trivia = (' ' | \"--\" & [^ '\\n']* & ?=eol)*\nR0 = (?=(\"xy\" & \"σς\"i & when @(true)) & \"aσ\"i){1,2}\npositional parse R0\n", "x", "reader", 0, "Starved@0"),
+		["PositiveLookRanOutOverReader"] = new("trivia = (' ' | \"--\" & [^ '\\n']* & ?=eol)*\nR0 = (?=(\"xy\" & \"σς\"i & when @(true)) & \"aσ\"i){1,2}\npositional parse R0\n", "x", "reader", 0, "Incomplete@0"),
 
 		// Both readers were starved at 0 before: `"ab"` inside `?=(H1)` runs out on `a` in a positive
 		// look, which keeps the mark. The engine now says NoMatch: the mark it lost is the one the
 		// negative look of the first alternative used to leave behind, and its positive look over a
 		// guarded rule never wrote one of its own.
-		["RunOutInPositiveLookAfterNegativeAlternative"] = new("R0 = ?!(\"ab\") | ?=(H1)\nH1 : @int = g: ('a' | \"ab\") & when @(g.Length > 1) => @(g.Length)\npositional parse R0\n", "a", "string", 0, "Starved@0"),
+		["RunOutInPositiveLookAfterNegativeAlternative"] = new("R0 = ?!(\"ab\") | ?=(H1)\nH1 : @int = g: ('a' | \"ab\") & when @(g.Length > 1) => @(g.Length)\npositional parse R0\n", "a", "string", 0, "Incomplete@0"),
 
 		// A look refused inside the trivia records nothing, and leaves nothing behind either: the
 		// negative look after the trivia is refused at 1 in every form of the engine, as in the
@@ -181,15 +181,15 @@ public sealed partial class FormOutcomeTests
 		// And where the input ran out inside the trivia the parse is starved there: a literal the
 		// input ends inside, a terminal refused at the end, a positive look whose body ran out — a
 		// comment left open at the end of the input wanted more.
-		["BracedTriviaTurnAtTheEnd"] = new("trivia = { ('#' & 'y'+)* }\nR0 = 'z'\npositional parse R0\n", "#", "string", 0, "Starved@1"),
-		["BracedTriviaTurnAtTheEndRead"] = new("trivia = { ('#' & 'y'+)* }\nR0 = 'z'\npositional parse R0\n", "#", "reader", 0, "Starved@1"),
-		["TriviaRunAtTheEnd"] = new("trivia = (' ' | '#' & ('y'){2,})*\nR0 = 'z'\npositional parse R0\n", "#", "string", 0, "Starved@1"),
-		["PositiveLookRanOutInTrivia"] = new("trivia = (' ' | '#' & ?=\"ab\" & [^ ' ']*)*\nR0 = 'c'\npositional parse R0\n", "#a", "string", 0, "Starved@1"),
-		["PositiveLookRanOutInTriviaRead"] = new("trivia = (' ' | '#' & ?=\"ab\" & [^ ' ']*)*\nR0 = 'c'\npositional parse R0\n", "#a", "reader", 0, "Starved@1"),
-		["PositiveLookAtTheEndInTrivia"] = new("trivia = (' ' | '#' & ?=\"ab\" & [^ ' ']*)*\nR0 = 'c'\npositional parse R0\n", "#", "string", 0, "Starved@1"),
-		["PositiveLookOverAGuardedRuleRanOutInTrivia"] = new("trivia = { (' ' | '#' & ?=H & [^ ' ']*)* }\nH : @int = g: ('a' | \"ab\") & when @(g.Length > 1) => @(g.Length)\nR0 = 'c'\npositional parse R0\n", "#a", "string", 0, "Starved@1"),
-		["PositiveLookOverAGuardedRuleRanOutInTriviaRead"] = new("trivia = { (' ' | '#' & ?=H & [^ ' ']*)* }\nH : @int = g: ('a' | \"ab\") & when @(g.Length > 1) => @(g.Length)\nR0 = 'c'\npositional parse R0\n", "#a", "reader", 0, "Starved@1"),
-		["UnclosedCommentAtTheEnd"] = new("trivia = (' ' | \"--\" & [^ '\\n']* & ?=eol)*\nR0 = ['a'..'c']+\npositional parse R0\n", "--", "string", 0, "Starved@2"),
+		["BracedTriviaTurnAtTheEnd"] = new("trivia = { ('#' & 'y'+)* }\nR0 = 'z'\npositional parse R0\n", "#", "string", 0, "Incomplete@1"),
+		["BracedTriviaTurnAtTheEndRead"] = new("trivia = { ('#' & 'y'+)* }\nR0 = 'z'\npositional parse R0\n", "#", "reader", 0, "Incomplete@1"),
+		["TriviaRunAtTheEnd"] = new("trivia = (' ' | '#' & ('y'){2,})*\nR0 = 'z'\npositional parse R0\n", "#", "string", 0, "Incomplete@1"),
+		["PositiveLookRanOutInTrivia"] = new("trivia = (' ' | '#' & ?=\"ab\" & [^ ' ']*)*\nR0 = 'c'\npositional parse R0\n", "#a", "string", 0, "Incomplete@1"),
+		["PositiveLookRanOutInTriviaRead"] = new("trivia = (' ' | '#' & ?=\"ab\" & [^ ' ']*)*\nR0 = 'c'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@1"),
+		["PositiveLookAtTheEndInTrivia"] = new("trivia = (' ' | '#' & ?=\"ab\" & [^ ' ']*)*\nR0 = 'c'\npositional parse R0\n", "#", "string", 0, "Incomplete@1"),
+		["PositiveLookOverAGuardedRuleRanOutInTrivia"] = new("trivia = { (' ' | '#' & ?=H & [^ ' ']*)* }\nH : @int = g: ('a' | \"ab\") & when @(g.Length > 1) => @(g.Length)\nR0 = 'c'\npositional parse R0\n", "#a", "string", 0, "Incomplete@1"),
+		["PositiveLookOverAGuardedRuleRanOutInTriviaRead"] = new("trivia = { (' ' | '#' & ?=H & [^ ' ']*)* }\nH : @int = g: ('a' | \"ab\") & when @(g.Length > 1) => @(g.Length)\nR0 = 'c'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@1"),
+		["UnclosedCommentAtTheEnd"] = new("trivia = (' ' | \"--\" & [^ '\\n']* & ?=eol)*\nR0 = ['a'..'c']+\npositional parse R0\n", "--", "string", 0, "Incomplete@2"),
 
 		// A rule both the trivia and the grammar call is read as the call stands: refused inside the
 		// trivia it says nothing, refused where the grammar called it, it is recorded as any rule.
@@ -205,8 +205,8 @@ public sealed partial class FormOutcomeTests
 
 		// §7.5's example: a block comment left open at the end of the input starves the parse where
 		// the comment stands.
-		["BlockCommentLeftOpenAtTheEnd"] = new("trivia = { (' ' | Std.BlockComment(\"/*\", \"*/\"))* }\nR0 = 'z' & 'q'\npositional parse R0\n", "z /* x", "string", 0, "Starved@6"),
-		["BlockCommentLeftOpenAtTheEndRead"] = new("trivia = { (' ' | Std.BlockComment(\"/*\", \"*/\"))* }\nR0 = 'z' & 'q'\npositional parse R0\n", "z /* x", "reader", 0, "Starved@6"),
+		["BlockCommentLeftOpenAtTheEnd"] = new("trivia = { (' ' | Std.BlockComment(\"/*\", \"*/\"))* }\nR0 = 'z' & 'q'\npositional parse R0\n", "z /* x", "string", 0, "Incomplete@6"),
+		["BlockCommentLeftOpenAtTheEndRead"] = new("trivia = { (' ' | Std.BlockComment(\"/*\", \"*/\"))* }\nR0 = 'z' & 'q'\npositional parse R0\n", "z /* x", "reader", 0, "Incomplete@6"),
 
 		// Found by review of round nine: four more sites that recorded inside the trivia where the
 		// input had not run out, or lost a run-out that had — a scanned positive look's body, a
@@ -215,8 +215,8 @@ public sealed partial class FormOutcomeTests
 		// Over a string the scan of a positive look's body kept no mark of the input that ran out
 		// inside it, and both readers answered NoMatch from the trivia's start where the reader forms
 		// (the row below) answered Starved where the look stands.
-		["ScannedPositiveLookBodyRanOutInTrivia"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Starved@1"),
-		["ScannedPositiveLookBodyRanOutInTriviaRead"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Starved@1"),
+		["ScannedPositiveLookBodyRanOutInTrivia"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Incomplete@1"),
+		["ScannedPositiveLookBodyRanOutInTriviaRead"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@1"),
 		// Known issue: a choice the engine resumes inside the trivia after a rule it called returned
 		// no longer knows it is inside the trivia, and records the alternative's refusal where the
 		// direct reader records nothing (NoMatch@3, from the rule after the trivia).
@@ -232,7 +232,7 @@ public sealed partial class FormOutcomeTests
 		// The guard after the recognizer keeps the engine from reading the turn as a scan, so the
 		// arena's own recognizer failure is what the row exercises.
 		["RecognizerRefusedInTrivia"] = new("trivia = { ('#' & 'a' & @Odd & when @(true))* }\nR0 = 'z'\npositional parse R0\n", "#az", "string", 0, "NoMatch@0"),
-		["RecognizerRefusedInTriviaAtTheEnd"] = new("trivia = { ('#' & 'a' & @Odd & when @(true))* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Starved@2"),
+		["RecognizerRefusedInTriviaAtTheEnd"] = new("trivia = { ('#' & 'a' & @Odd & when @(true))* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Incomplete@2"),
 
 		// A choice of literals inside the trivia, refused past their shared prefix on input that
 		// was there, records nothing in either reader and every form: the engine's literal walk
@@ -244,8 +244,8 @@ public sealed partial class FormOutcomeTests
 		["LiteralChoiceRefusedInBracedTrivia"] = new("trivia = { ('#' & (\"ab\" | \"ac\"))* }\nR0 = 'z'\npositional parse R0\n", "#ax", "string", 0, "NoMatch@0"),
 		["LiteralChoiceRefusedInBracedTriviaRead"] = new("trivia = { ('#' & (\"ab\" | \"ac\"))* }\nR0 = 'z'\npositional parse R0\n", "#ax", "reader", 0, "NoMatch@0"),
 		["LiteralChoiceRefusedInBracedTriviaStreamed"] = new("trivia = { ('#' & (\"ab\" | \"ac\"))* }\nR0 = 'z'\npositional parse R0\n", "#ax", "stream", 0, "NoMatch@0"),
-		["LiteralChoiceRefusedInTriviaAtTheEnd"] = new("trivia = ('#' & (\"ab\" | \"ac\"))*\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Starved@2"),
-		["LiteralChoiceRefusedInTriviaAtTheEndRead"] = new("trivia = { ('#' & (\"ab\" | \"ac\"))* }\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Starved@2"),
+		["LiteralChoiceRefusedInTriviaAtTheEnd"] = new("trivia = ('#' & (\"ab\" | \"ac\"))*\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Incomplete@2"),
+		["LiteralChoiceRefusedInTriviaAtTheEndRead"] = new("trivia = { ('#' & (\"ab\" | \"ac\"))* }\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@2"),
 		// Each walk of a literal run inside the trivia that gives way to an alternative after it: the
 		// prefix the run shares refused on input that was there (over a string, and over a reader
 		// where the walk marks the input), the run refused past the prefix (over a string, and over
@@ -253,13 +253,13 @@ public sealed partial class FormOutcomeTests
 		// shorter one that matched. Main recorded 2 in every form.
 		["LiteralChoicePrefixRefusedInTrivia"] = new("trivia = ('#' & (\"abc\" | \"abd\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#ax", "string", 0, "NoMatch@0"),
 		["LiteralChoicePrefixRefusedInTriviaRead"] = new("trivia = ('#' & (\"abc\" | \"abd\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#ax", "reader", 0, "NoMatch@0"),
-		["LiteralChoicePrefixAtTheEndInTrivia"] = new("trivia = ('#' & (\"abc\" | \"abd\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Starved@2"),
+		["LiteralChoicePrefixAtTheEndInTrivia"] = new("trivia = ('#' & (\"abc\" | \"abd\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@2"),
 		["LiteralChoiceGivenWayInTrivia"] = new("trivia = ('#' & (\"ab\" | \"ac\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#ax", "string", 0, "NoMatch@0"),
 		["LiteralChoiceGivenWayInTriviaRead"] = new("trivia = ('#' & (\"ab\" | \"ac\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#ax", "reader", 0, "NoMatch@0"),
-		["LiteralChoiceGivenWayAtTheEndInTrivia"] = new("trivia = ('#' & (\"ab\" | \"ac\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Starved@2"),
+		["LiteralChoiceGivenWayAtTheEndInTrivia"] = new("trivia = ('#' & (\"ab\" | \"ac\" | ['0'..'9']))*\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@2"),
 		["LiteralChoiceCarriedInTrivia"] = new("trivia = ('#' & (\"a\" | \"abc\" | \"abd\"))*\nR0 = 'z'\npositional parse R0\n", "#abx", "string", 0, "NoMatch@2"),
 		["LiteralChoiceCarriedInTriviaRead"] = new("trivia = ('#' & (\"a\" | \"abc\" | \"abd\"))*\nR0 = 'z'\npositional parse R0\n", "#abx", "reader", 0, "NoMatch@2"),
-		["LiteralChoiceCarriedAtTheEndInTrivia"] = new("trivia = ('#' & (\"a\" | \"abc\" | \"abd\"))*\nR0 = 'z'\npositional parse R0\n", "#ab", "string", 0, "Starved@3"),
+		["LiteralChoiceCarriedAtTheEndInTrivia"] = new("trivia = ('#' & (\"a\" | \"abc\" | \"abd\"))*\nR0 = 'z'\npositional parse R0\n", "#ab", "string", 0, "Incomplete@3"),
 
 		// A braced trivia that is an optional call to a repeating rule — the SQL:2023 grammar's
 		// `{ Separator? }` — over a reader: the rule after the trivia is refused where it stands, as
@@ -273,41 +273,41 @@ public sealed partial class FormOutcomeTests
 		// Known issue: an optional call to a rule that is itself a repetition loses, in the engine's
 		// string form, the run-out recorded inside the rule, where the reader and the engine's other
 		// forms starve the parse there; main answered so too.
-		["OptionalNullableRuleTrivia"] = new("trivia = { Sep? }\nSep = (' ' | '#' & 'y')*\nR0 = 'b' & eof\npositional parse R0\n", "#", "string", 0, "Starved@1", Engine: "NoMatch@0"),
-		["OptionalNullableRuleTriviaRead"] = new("trivia = { Sep? }\nSep = (' ' | '#' & 'y')*\nR0 = 'b' & eof\npositional parse R0\n", "#", "reader", 0, "Starved@1"),
+		["OptionalNullableRuleTrivia"] = new("trivia = { Sep? }\nSep = (' ' | '#' & 'y')*\nR0 = 'b' & eof\npositional parse R0\n", "#", "string", 0, "Incomplete@1", Engine: "NoMatch@0"),
+		["OptionalNullableRuleTriviaRead"] = new("trivia = { Sep? }\nSep = (' ' | '#' & 'y')*\nR0 = 'b' & eof\npositional parse R0\n", "#", "reader", 0, "Incomplete@1"),
 
 		// Known issue: a counted repetition's extra turn refused at the end of the input inside a
 		// braced trivia is recorded by the engine, where the input ran out, and not by the direct
 		// reader, which gives the turn back; main answered so too.
-		["CountedTurnAtTheEndOfBracedTrivia"] = new("trivia = { ('#' & ([^ '\\n'] & any){1,2} & ?!('#'?))* }\nR0 = any & eof\npositional parse R0\n", "#cp", "string", 0, "NoMatch@1", Engine: "Starved@3"),
+		["CountedTurnAtTheEndOfBracedTrivia"] = new("trivia = { ('#' & ([^ '\\n'] & any){1,2} & ?!('#'?))* }\nR0 = any & eof\npositional parse R0\n", "#cp", "string", 0, "NoMatch@1", Engine: "Incomplete@3"),
 
 		// Over kinds, a repetition short of its minimum that stopped at the end of the tokens says
 		// what it wanted: the direct reader says nothing and answers from the start.
-		["TokenRepetitionBelowMinimum"] = new(Lexical + "R0 = Lexical.Digits & ['a'..'c']+\npositional parse R0\n", "0", "string", 0, "Starved@1", Lexical: true),
+		["TokenRepetitionBelowMinimum"] = new(Lexical + "R0 = Lexical.Digits & ['a'..'c']+\npositional parse R0\n", "0", "string", 0, "Incomplete@1", Lexical: true),
 
 		// A positive look over a rule the engine reads as a scan: the literal the input ends inside
 		// marks the input as run out (§7.5), as it does read by methods, and the look keeps the
 		// mark. The scanner lost it, and the engine's string form said NoMatch where its buffered
 		// forms and the direct reader said Starved.
-		["LookOverScannedLiteralRanOut"] = new("R0 : @int = ?=R1 & when @(true) & 'z' => @(0)\nR1 = { \"ab\" }\npositional parse R0\n", "a", "string", 0, "Starved@0"),
+		["LookOverScannedLiteralRanOut"] = new("R0 : @int = ?=R1 & when @(true) & 'z' => @(0)\nR1 = { \"ab\" }\npositional parse R0\n", "a", "string", 0, "Incomplete@0"),
 
 		// A positive look whose body ran out past its first item is starved where it began (§7.5): the
 		// literal or the test that ran out stands further on, and the look is refused where it began.
 		// Every form of both readers said NoMatch there, on a prefix of an input both accept.
-		["LookRanOutPastItsStart"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "string", 0, "Starved@1"),
-		["LookRanOutPastItsStartRead"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "reader", 0, "Starved@1"),
-		["LookRanOutPastItsStartStreamed"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "stream", 0, "Starved@1"),
-		["LookRefusedAtTheEndPastItsStart"] = new("R0 = 'x' & ?=(['a'..'b'] & 'c') & ['a'..'b'] & 'c'\npositional parse R0\n", "xa", "string", 0, "Starved@1"),
-		["LookRefusedAtTheEndPastItsStartRead"] = new("R0 = 'x' & ?=(['a'..'b'] & 'c') & ['a'..'b'] & 'c'\npositional parse R0\n", "xa", "reader", 0, "Starved@1"),
+		["LookRanOutPastItsStart"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "string", 0, "Incomplete@1"),
+		["LookRanOutPastItsStartRead"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "reader", 0, "Incomplete@1"),
+		["LookRanOutPastItsStartStreamed"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "stream", 0, "Incomplete@1"),
+		["LookRefusedAtTheEndPastItsStart"] = new("R0 = 'x' & ?=(['a'..'b'] & 'c') & ['a'..'b'] & 'c'\npositional parse R0\n", "xa", "string", 0, "Incomplete@1"),
+		["LookRefusedAtTheEndPastItsStartRead"] = new("R0 = 'x' & ?=(['a'..'b'] & 'c') & ['a'..'b'] & 'c'\npositional parse R0\n", "xa", "reader", 0, "Incomplete@1"),
 		// The same inside a rule the engine and the reader read as a scan over a string.
-		["ScannedLookRanOutPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\" }\npositional parse R0\n", "xac", "string", 0, "Starved@1"),
-		["ScannedLookRefusedAtTheEndPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & 'c') & any }\npositional parse R0\n", "xa", "string", 0, "Starved@1"),
+		["ScannedLookRanOutPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\" }\npositional parse R0\n", "xac", "string", 0, "Incomplete@1"),
+		["ScannedLookRefusedAtTheEndPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & 'c') & any }\npositional parse R0\n", "xa", "string", 0, "Incomplete@1"),
 
 		// A look of a rule another rule calls, whose body ran out: the engine said NoMatch where the
 		// reader said Starved, and where the shorter literal came first both said NoMatch.
-		["LookRanOutInACalledRule"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "string", 0, "Starved@0", Rule: "Start"),
-		["LookRanOutInACalledRuleRead"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "reader", 0, "Starved@0", Rule: "Start"),
-		["LookRanOutAfterALongerLiteral"] = new("R0 = ?=((\"aa\" | 'a') & 'b')\npositional parse R0\n", "a", "string", 0, "Starved@0"),
+		["LookRanOutInACalledRule"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "string", 0, "Incomplete@0", Rule: "Start"),
+		["LookRanOutInACalledRuleRead"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "reader", 0, "Incomplete@0", Rule: "Start"),
+		["LookRanOutAfterALongerLiteral"] = new("R0 = ?=((\"aa\" | 'a') & 'b')\npositional parse R0\n", "a", "string", 0, "Incomplete@0"),
 
 		// A positive look that holds wants nothing more of the input, whatever its body tried on the
 		// way: `"aa"` ran out, `'a'` held, and `'b'` is refused by the `a` that is there. The engine

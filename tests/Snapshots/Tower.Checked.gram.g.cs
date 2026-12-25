@@ -73,7 +73,7 @@ namespace DotGram.Snapshots
 						? "Expected more input."
 						: "Input does not match 'Tower'.";
 
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+					return Match<int>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				return Match<int>.Success(recognized, 0, end);
@@ -106,7 +106,7 @@ namespace DotGram.Snapshots
 						? "Expected more input."
 						: "Input does not match 'Tower'.";
 
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+					return Match<int>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				return Match<int>.Success(recognized, 0, end);
@@ -200,7 +200,7 @@ namespace DotGram.Snapshots
 						? "Expected more input."
 						: "Input does not match 'Tower'.";
 
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+					return Match<int>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				return Match<int>.Success(recognized, began, end - began);
@@ -241,7 +241,7 @@ namespace DotGram.Snapshots
 						? "Expected more input."
 						: "Input does not match 'Tower'.";
 
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+					return Match<int>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				return Match<int>.Success(recognized, began, end - began);
@@ -353,7 +353,7 @@ namespace DotGram.Snapshots
 						? "Expected more input."
 						: "Input does not match 'Tower'.";
 
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+					return Match<int>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				return Match<int>.Success(recognized, began, end - began);
@@ -396,7 +396,7 @@ namespace DotGram.Snapshots
 						? "Expected more input."
 						: "Input does not match 'Tower'.";
 
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+					return Match<int>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				return Match<int>.Success(recognized, began, end - began);
@@ -3291,7 +3291,7 @@ namespace DotGram.Snapshots
 				Success,
 
 				/// <summary>The input ran out where more was needed.</summary>
-				Starved,
+				Incomplete,
 			}
 
 			/// <summary>What a publication answers with: the value, or why there is none.</summary>

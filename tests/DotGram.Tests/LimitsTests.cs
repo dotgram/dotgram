@@ -344,11 +344,11 @@ public sealed class LimitsTests
 		// Read twice where refused, the second time handed what the first began with.
 		Assert.Contains("Limits = failure.Limits", DeepSource(), StringComparison.Ordinal);
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
-		Assert.Equal("Starved", Run(host, open, "Try"));
+		Assert.Equal("Incomplete", Run(host, open, "Try"));
 
 		// Unlimited as it begins, limited to one stack from the first reading's first hand-off on.
 		Call(host, "SwapOnHandOff");
-		Assert.Equal("Starved", Run(host, open, "Try"));
+		Assert.Equal("Incomplete", Run(host, open, "Try"));
 		Assert.Equal(1, Get(host, "MaxExtraStacks"));
 
 		// The call begun after the swap reads it.

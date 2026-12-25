@@ -94,16 +94,16 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	/// </summary>
 	[Theory]
 	[InlineData("TransactSql", "SELECT 1",            "Success")]
-	[InlineData("TransactSql", "SELECT 1 FROM",       "Starved")]
+	[InlineData("TransactSql", "SELECT 1 FROM",       "Incomplete")]
 	[InlineData("TransactSql", "SELECT 1 FROM )",     "NoMatch")]
 	[InlineData("StandardSql", "SELECT 1 FROM t",     "Success")]
-	[InlineData("StandardSql", "SELECT 1 FROM",       "Starved")]
+	[InlineData("StandardSql", "SELECT 1 FROM",       "Incomplete")]
 	[InlineData("StandardSql", "SELECT 1 FROM )",     "NoMatch")]
 	[InlineData("Sql92",       "SELECT a FROM t",     "Success")]
-	[InlineData("Sql92",       "SELECT a FROM",       "Starved")]
+	[InlineData("Sql92",       "SELECT a FROM",       "Incomplete")]
 	[InlineData("Sql92",       "SELECT a FROM )",     "NoMatch")]
 	[InlineData("PostgreSql",  "SELECT 1",            "Success")]
-	[InlineData("PostgreSql",  "SELECT 1 FROM",       "Starved")]
+	[InlineData("PostgreSql",  "SELECT 1 FROM",       "Incomplete")]
 	[InlineData("PostgreSql",  "SELECT 1 FROM )",     "NoMatch")]
 	public void Each_outcome_is_the_one_of_the_same_name(string dialect, string text, string outcome)
 	{

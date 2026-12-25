@@ -186,7 +186,7 @@ sealed class Sql92DialectParser : SqlParserCore, IStandardSqlParser
 		{
 			case Sql92Parser.Outcome.Success: return SqlOutcome.Success;
 			case Sql92Parser.Outcome.NoMatch: return SqlOutcome.NoMatch;
-			case Sql92Parser.Outcome.Starved: return SqlOutcome.Starved;
+			case Sql92Parser.Outcome.Incomplete: return SqlOutcome.Incomplete;
 			default:                          throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null);
 		}
 	}

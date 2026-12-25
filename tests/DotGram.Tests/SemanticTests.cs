@@ -3794,8 +3794,8 @@ public sealed class SemanticTests
 	[Theory]
 	[InlineData("ab",  "Success")]
 	[InlineData("ax",  "NoMatch")]
-	[InlineData("a",   "Starved")]
-	[InlineData("",    "Starved")]
+	[InlineData("a",   "Incomplete")]
+	[InlineData("",    "Incomplete")]
 	[InlineData("abc", "NoMatch")]
 	public void A_match_says_which_kind_of_answer_it_is(string input, string expected)
 	{

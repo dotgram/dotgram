@@ -354,9 +354,9 @@ public sealed class LexicalBindingProbe
 	/// only trivia is left; the whole input of trivia alone is read on both forms.
 	/// </summary>
 	[Theory]
-	[InlineData("",       0, 0, "Success", "Starved")]
-	[InlineData("ab  ab", 2, 2, "Success", "Starved")]
-	[InlineData("ab  ",   2, 2, "Success", "Starved")]
+	[InlineData("",       0, 0, "Success", "Incomplete")]
+	[InlineData("ab  ab", 2, 2, "Success", "Incomplete")]
+	[InlineData("ab  ",   2, 2, "Success", "Incomplete")]
 	public void A_window_holding_only_trivia_is_starved_over_tokens_and_read_over_characters(string input, int at, int length, string overCharacters, string overTokens)
 	{
 		const string grammar =
@@ -389,8 +389,8 @@ public sealed class LexicalBindingProbe
 	/// The whole input of trivia alone is read on both forms.
 	/// </summary>
 	[Theory]
-	[InlineData("ab  ", 2, "Success", "Starved")]
-	[InlineData("  ",   0, "Success", "Starved")]
+	[InlineData("ab  ", 2, "Success", "Incomplete")]
+	[InlineData("  ",   0, "Success", "Incomplete")]
 	[InlineData("  ",  -1, "Success", "Success")]
 	public void A_reading_with_only_trivia_left_is_starved_over_tokens_and_whole_trivia_input_is_read(string input, int at, string overCharacters, string overTokens)
 	{

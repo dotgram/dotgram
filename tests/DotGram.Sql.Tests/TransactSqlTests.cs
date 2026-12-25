@@ -16660,17 +16660,17 @@ public sealed class TransactSqlTests
 	/// reach the end, so where the statement can end before that token it does: the last column.
 	/// </remarks>
 	[Theory]
-	[InlineData("SELECT 'abc", "Starved")]
+	[InlineData("SELECT 'abc", "Incomplete")]
 	[InlineData("SELECT 'it''", "Success")]
-	[InlineData("SELECT [abc", "Starved")]
-	[InlineData("SELECT \"abc", "Starved")]
-	[InlineData("SELECT $", "Starved")]
+	[InlineData("SELECT [abc", "Incomplete")]
+	[InlineData("SELECT \"abc", "Incomplete")]
+	[InlineData("SELECT $", "Incomplete")]
 	[InlineData("SELECT a FROM t WHERE b = 'x", "Success")]
 	public void A_statement_the_text_ends_inside_a_token_of_is_starved(string input, string positioned)
 	{
 		var whole = TransactSqlParser.TryParseStatement(input);
 
-		Assert.Equal(TransactSqlParser.Outcome.Starved, whole.Outcome);
+		Assert.Equal(TransactSqlParser.Outcome.Incomplete, whole.Outcome);
 		Assert.Equal(input.Length, whole.Position);
 		Assert.False(TransactSqlParser.TryParseStatement(input, out _));
 

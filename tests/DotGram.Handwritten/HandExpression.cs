@@ -444,13 +444,13 @@ public static class HandExpression
 			// Refused where a look that ran out of tokens began: starved there (Reader.RanOut).
 			if (furthest == ranOut)
 				return ExpressionParser.Match<LambdaExpression>.Failed(
-					ExpressionParser.Outcome.Starved, "Expected more input.", tokens.Starts[furthest], null, null);
+					ExpressionParser.Outcome.Incomplete, "Expected more input.", tokens.Starts[furthest], null, null);
 
 			return furthest < tokens.Count - (tokens.Cut ? 1 : 0)
 				? ExpressionParser.Match<LambdaExpression>.Failed(
 					ExpressionParser.Outcome.NoMatch, "Input does not match 'Lambda'.", tokens.Starts[furthest], null, null)
 				: ExpressionParser.Match<LambdaExpression>.Failed(
-					ExpressionParser.Outcome.Starved, "Expected more input.", text.Length, null, null);
+					ExpressionParser.Outcome.Incomplete, "Expected more input.", text.Length, null, null);
 		}
 		finally
 		{
@@ -509,11 +509,11 @@ public static class HandExpression
 				return Match.Success(value!, at, end == 0 ? -at : Over(tokens, end) - at);
 
 			if (furthest == ranOut)
-				return Match.Failed(ExpressionParser.Outcome.Starved, "Expected more input.", tokens.Starts[furthest], null, null);
+				return Match.Failed(ExpressionParser.Outcome.Incomplete, "Expected more input.", tokens.Starts[furthest], null, null);
 
 			return furthest < tokens.Count - (tokens.Cut ? 1 : 0)
 				? Match.Failed(ExpressionParser.Outcome.NoMatch, "Input does not match.", tokens.Starts[furthest], null, null)
-				: Match.Failed(ExpressionParser.Outcome.Starved, "Expected more input.", stopped >= 0 ? stopped : at + length, null, null);
+				: Match.Failed(ExpressionParser.Outcome.Incomplete, "Expected more input.", stopped >= 0 ? stopped : at + length, null, null);
 		}
 		finally
 		{

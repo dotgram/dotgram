@@ -828,7 +828,7 @@ static partial class CSharpEmitter
 			Success,
 
 			/// <summary>The input ran out where more was needed.</summary>
-			Starved,
+			Incomplete,
 		}
 		""");
 
@@ -3574,7 +3574,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 
 		file.Line();
 		file.Line(
-			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Incomplete : {OutcomeType}.NoMatch, " +
 			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, {(named is null ? "failure.Expected" : "wanted")}, tied).Error!;");
 		file.Line();
 

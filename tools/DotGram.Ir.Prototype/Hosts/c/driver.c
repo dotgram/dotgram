@@ -119,7 +119,7 @@ static void *run(void *unused)
 
 				printf("\n");
 
-				/* Whether the input ran out where it was refused, as the C# parser tells Starved from NoMatch. */
+				/* Whether the input ran out where it was refused, as the C# parser tells Incomplete from NoMatch. */
 				printf("O %d\n", P.outOfInput == P.refusedAt + 1 || P.refusedAt >= length ? 1 : 0);
 			}
 		}
