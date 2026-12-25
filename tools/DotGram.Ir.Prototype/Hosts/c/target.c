@@ -115,28 +115,17 @@ static dotgram_match *publication_utf8(const char *bytes, size_t length, const d
 	return answer(&parser, arena, r, dotgram_internal_replaced_source_offset(&replaced, (size_t)r.at), 0);
 }
 
-/* The UTF-16 form: the caller's units read where they lie, positions in units. A lone surrogate is refused at
-   the first, before the reading, or, replacing, read as U+FFFD from a copy in the match's arena. */
+/* The UTF-16 form: the caller's units read where they lie, positions in units; a lone surrogate is a unit like any other. */
 static dotgram_match *publication_utf16(const char16_t *units, size_t length, const dotgram_options *options)
 {
-	dotgram_arena  *arena = dotgram_arena_new();
-	const char16_t *read  = units;
+	dotgram_arena *arena = dotgram_arena_new();
+
+	(void)options;
 
 	if (arena == NULL)
 		return NULL;
 
-	size_t lone = dotgram_internal_utf16_validate(units, length);
-
-	if (lone < length && illFormed(options) == DOTGRAM_ILL_FORMED_STRICT)
-		return dotgram_internal_match_not_utf16(arena, lone);
-
-	if (lone < length && (read = dotgram_internal_utf16_to_well_formed(arena, units, length)) == NULL)
-	{
-		dotgram_arena_free(arena);
-		return NULL;
-	}
-
-	reading r = readOnce(&parser, read, length);
+	reading r = readOnce(&parser, units, length);
 
 	if (r.end >= 0)
 		return answer(&parser, arena, r, 0, (size_t)r.end);

@@ -278,12 +278,11 @@ static size_t illFormedPart(const unsigned char *in, size_t left)
 
 /* The fast paths of text that is mostly ASCII, sixteen bytes or eight units at a time with SSE2, eight
    bytes or one unit at a time without: whether the DOTGRAM_RUN bytes at `in` are ASCII, and, where they
-   are, the units they make at `out`; whether the DOTGRAM_HALVES units at `units` hold no surrogate. */
+   are, the units they make at `out`. */
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #include <emmintrin.h>
 
-#define DOTGRAM_RUN    16
-#define DOTGRAM_HALVES 8
+#define DOTGRAM_RUN 16
 
 static int widened(const unsigned char *in, char16_t *out)
 {
@@ -299,17 +298,8 @@ static int widened(const unsigned char *in, char16_t *out)
 
 	return 1;
 }
-
-static int noHalves(const char16_t *units)
-{
-	__m128i chunk = _mm_loadu_si128((const __m128i *)(const void *)units);
-	__m128i top   = _mm_and_si128(chunk, _mm_set1_epi16((short)0xF800));
-
-	return _mm_movemask_epi8(_mm_cmpeq_epi16(top, _mm_set1_epi16((short)0xD800))) == 0;
-}
 #else
-#define DOTGRAM_RUN    8
-#define DOTGRAM_HALVES 1
+#define DOTGRAM_RUN 8
 
 static int widened(const unsigned char *in, char16_t *out)
 {
@@ -325,12 +315,9 @@ static int widened(const unsigned char *in, char16_t *out)
 
 	return 1;
 }
-
-static int noHalves(const char16_t *units)
-{
-	return (units[0] & 0xF800) != 0xD800;
-}
 #endif
+
+#define DOTGRAM_MARK 1024
 
 int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *bytes, size_t length, dotgram_internal_replaced *replaced)
 {
@@ -342,16 +329,32 @@ int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *byt
 	if (units == NULL)
 		return 0;
 
-	size_t *offsets = NULL;
-	size_t  parts   = 0;
-	size_t  made    = 0;
-	size_t  at      = 0;
+	/* A mark, a unit offset with its byte offset, every DOTGRAM_MARK units at a place where a character begins:
+	   the table is a small part of the units whatever the input, and a position is found by reading on from the
+	   mark before it. */
+	size_t *marks = length / DOTGRAM_MARK > SIZE_MAX / (2 * sizeof(size_t)) - 1 ? NULL : dotgram_arena_alloc(arena, (length / DOTGRAM_MARK + 1) * 2 * sizeof(size_t));
+
+	if (marks == NULL)
+		return 0;
+
+	size_t parts = 0;
+	size_t next  = 0;
+	size_t made  = 0;
+	size_t at    = 0;
 
 	replaced->ill_formed      = length;
 	replaced->ill_formed_unit = 0;
 
 	while (at < length)
 	{
+		if (made >= next)
+		{
+			marks[parts * 2]     = made;
+			marks[parts * 2 + 1] = at;
+			parts++;
+			next = made + DOTGRAM_MARK;
+		}
+
 		uint32_t lead = in[at];
 
 		/* ASCII, a run at a time where it goes on; a letter of two bytes, the most common beyond it, at once. */
@@ -393,39 +396,14 @@ int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *byt
 		}
 		else
 		{
-			/* The first ill-formed part: how many there are from here, so that their offsets are allocated once. */
-			if (offsets == NULL)
+			if (replaced->ill_formed == length)
 			{
-				size_t count = 0;
-
-				for (size_t ahead = at; ahead < length;)
-				{
-					size_t part = decoded(in + ahead, length - ahead, &scalar);
-
-					if (part == 0)
-					{
-						part = illFormedPart(in + ahead, length - ahead);
-						count++;
-					}
-
-					ahead += part;
-				}
-
-				offsets = count > SIZE_MAX / (2 * sizeof(size_t)) ? NULL : dotgram_arena_alloc(arena, count * 2 * sizeof(size_t));
-
-				if (offsets == NULL)
-					return 0;
-
 				replaced->ill_formed      = at;
 				replaced->ill_formed_unit = made;
 			}
 
 			width         = illFormedPart(in + at, length - at);
 			units[made++] = 0xFFFD;
-
-			offsets[parts * 2]     = made;
-			offsets[parts * 2 + 1] = at + width;
-			parts++;
 		}
 
 		at += width;
@@ -433,8 +411,9 @@ int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *byt
 
 	replaced->text.units  = units;
 	replaced->text.length = made;
+	replaced->bytes       = bytes;
 	replaced->source      = length;
-	replaced->offsets     = offsets;
+	replaced->marks       = marks;
 	replaced->count       = parts;
 
 	return 1;
@@ -442,8 +421,7 @@ int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *byt
 
 size_t dotgram_internal_replaced_source_offset(const dotgram_internal_replaced *replaced, size_t position)
 {
-	const char16_t *units  = replaced->text.units;
-	size_t          length = replaced->text.length;
+	size_t length = replaced->text.length;
 
 	/* Every byte one unit: the place is the same. The end is the end. */
 	if (position >= length)
@@ -452,7 +430,7 @@ size_t dotgram_internal_replaced_source_offset(const dotgram_internal_replaced *
 	if (length == replaced->source)
 		return position;
 
-	/* The last replacement at or before the position: past it each character is read from its own bytes. */
+	/* The last mark at or before the position, then on from there, character by character, as the bytes were read. */
 	size_t low  = 0;
 	size_t high = replaced->count;
 
@@ -460,83 +438,33 @@ size_t dotgram_internal_replaced_source_offset(const dotgram_internal_replaced *
 	{
 		size_t middle = low + (high - low) / 2;
 
-		if (replaced->offsets[middle * 2] <= position)
+		if (replaced->marks[middle * 2] <= position)
 			low = middle + 1;
 		else
 			high = middle;
 	}
 
-	size_t at    = low == 0 ? 0 : replaced->offsets[(low - 1) * 2];
-	size_t bytes = low == 0 ? 0 : replaced->offsets[(low - 1) * 2 + 1];
+	size_t               at    = replaced->marks[(low - 1) * 2];
+	size_t               bytes = replaced->marks[(low - 1) * 2 + 1];
+	const unsigned char *in    = (const unsigned char *)replaced->bytes;
 
 	while (at < position)
 	{
-		char16_t unit = units[at];
+		uint32_t scalar;
+		size_t   width = in[bytes] < 0x80 ? 1 : decoded(in + bytes, replaced->source - bytes, &scalar);
 
 		/* A pair, the only place two units come from one character; a place between its halves is the character's. */
-		if (unit >= 0xD800 && unit <= 0xDBFF)
-		{
-			if (at + 1 == position)
-				break;
+		if (width == 4 && at + 1 == position)
+			break;
 
-			bytes += 4;
-			at    += 2;
-			continue;
-		}
+		if (width == 0)
+			width = illFormedPart(in + bytes, replaced->source - bytes);
 
-		bytes += unit < 0x80 ? 1 : unit < 0x800 ? 2 : 3;
-		at++;
+		at    += width == 4 ? 2 : 1;
+		bytes += width;
 	}
 
 	return bytes;
-}
-
-size_t dotgram_internal_utf16_validate(const char16_t *units, size_t length)
-{
-	for (size_t at = 0; at < length; at++)
-	{
-		if (length - at >= DOTGRAM_HALVES && noHalves(units + at))
-		{
-			at += DOTGRAM_HALVES - 1;
-			continue;
-		}
-
-		char16_t unit = units[at];
-
-		if (unit < 0xD800 || unit > 0xDFFF)
-			continue;
-
-		if (unit > 0xDBFF || at + 1 == length || units[at + 1] < 0xDC00 || units[at + 1] > 0xDFFF)
-			return at;
-
-		at++;
-	}
-
-	return length;
-}
-
-const char16_t *dotgram_internal_utf16_to_well_formed(dotgram_arena *arena, const char16_t *units, size_t length)
-{
-	char16_t *copy = length > SIZE_MAX / sizeof(char16_t) ? NULL : dotgram_arena_alloc(arena, (length == 0 ? 1 : length) * sizeof(char16_t));
-
-	if (copy == NULL)
-		return NULL;
-
-	for (size_t at = 0; at < length; at++)
-	{
-		char16_t unit = units[at];
-
-		if (unit >= 0xD800 && unit <= 0xDBFF && at + 1 < length && units[at + 1] >= 0xDC00 && units[at + 1] <= 0xDFFF)
-		{
-			copy[at]     = unit;
-			copy[at + 1] = units[at + 1];
-			at++;
-		}
-		else
-			copy[at] = unit >= 0xD800 && unit <= 0xDFFF ? 0xFFFD : unit;
-	}
-
-	return copy;
 }
 
 /* -- The match ---------------------------------------------------------------------------------- */
@@ -550,7 +478,7 @@ struct dotgram_match
 	void           *value;
 
 	/* A refusal's record: the sets said, by number in the parser's table, and the rule it names
-	   where they name nothing; or, for input that is not UTF-8 (notText 8) or not UTF-16 (16), neither. */
+	   where they name nothing; or, for input that is not UTF-8 (notText), neither. */
 	const dotgram_internal_set *sets;
 	int32_t           *said;
 	size_t             count;
@@ -628,17 +556,7 @@ dotgram_match *dotgram_internal_match_not_utf8(dotgram_arena *arena, size_t posi
 	dotgram_match *match = made(arena, DOTGRAM_NO_MATCH, position, 0, NULL);
 
 	if (match != NULL)
-		match->notText = 8;
-
-	return match;
-}
-
-dotgram_match *dotgram_internal_match_not_utf16(dotgram_arena *arena, size_t position)
-{
-	dotgram_match *match = made(arena, DOTGRAM_NO_MATCH, position, 0, NULL);
-
-	if (match != NULL)
-		match->notText = 16;
+		match->notText = 1;
 
 	return match;
 }
@@ -843,7 +761,7 @@ static char *spoken(const dotgram_match *match)
 
 	if (match->notText != 0)
 	{
-		sayz(&out, match->notText == 8 ? "Input is not UTF-8." : "Input is not UTF-16.");
+		sayz(&out, "Input is not UTF-8.");
 		return written(&out);
 	}
 

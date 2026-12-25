@@ -435,10 +435,9 @@ static void conversions(void)
 			if (forms[i].illFormed == 0)
 			{
 				CHECK(replaced.ill_formed == lead && replaced.ill_formed_unit == lead16, "the first ill-formed byte is found, and its U+FFFD");
-				CHECK(replaced.count >= 1 && replaced.offsets[replaced.count * 2 - 1] <= length, "each replacement is noted");
 			}
 			else
-				CHECK(replaced.ill_formed == length && replaced.count == 0, "well-formed text is well-formed");
+				CHECK(replaced.ill_formed == length, "well-formed text is well-formed");
 
 			CHECK(dotgram_internal_replaced_source_offset(&replaced, 0) == 0, "the start is the start");
 			CHECK(dotgram_internal_replaced_source_offset(&replaced, lead16) == lead, "the form begins where its bytes do");
@@ -514,7 +513,7 @@ static void positions(void)
 	char                     *text  = exactly(longer, length);
 
 	CHECK(dotgram_internal_convert_utf8_to_utf16(arena, text, length, &replaced) && replaced.text.length == 3 * 29, "a long text is turned");
-	CHECK(replaced.ill_formed == 29 && replaced.ill_formed_unit == 27 && replaced.count == 3, "its first bad byte found, and three replacements");
+	CHECK(replaced.ill_formed == 29 && replaced.ill_formed_unit == 27, "its first bad byte found");
 
 	for (size_t round = 0; round < 3; round++)
 	{
@@ -528,6 +527,34 @@ static void positions(void)
 	}
 
 	free(text);
+	dotgram_arena_free(arena);
+
+	/* Many marks: every position of a text of two hundred rounds is found, whatever mark it is read on from. */
+	enum { ROUNDS = 200 };
+
+	char *many = malloc(ROUNDS * 32);
+
+	for (size_t round = 0; round < ROUNDS; round++)
+	{
+		memcpy(many + round * 32, "the quick brown fox jumps", 25);
+		memcpy(many + round * 32 + 25, "\xF0\x9F\x98\x80\xFF\xD0\xB6", 7);
+	}
+
+	arena = dotgram_arena_new();
+
+	CHECK(dotgram_internal_convert_utf8_to_utf16(arena, many, ROUNDS * 32, &replaced) && replaced.text.length == ROUNDS * 29 && replaced.count > 4, "a text with many marks is turned");
+
+	static const size_t within[29] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 25, 29, 30 };
+
+	size_t wrong = 0;
+
+	for (size_t position = 0; position < ROUNDS * 29; position++)
+		wrong += dotgram_internal_replaced_source_offset(&replaced, position) != position / 29 * 32 + within[position % 29];
+
+	CHECK(wrong == 0, "every position is given back in the bytes");
+	CHECK(replaced.count <= replaced.text.length / 1000 + 1, "the table is a small part of the units");
+
+	free(many);
 	dotgram_arena_free(arena);
 }
 
@@ -543,36 +570,28 @@ static void utf16(void)
 	const char *bytes = dotgram_text_from_utf16(arena, good, 5, &size);
 
 	CHECK(bytes != NULL && size == 10 && memcmp(bytes, goodBytes, 11) == 0, "a value's text is copied as UTF-8, with a NUL after it");
-	CHECK(dotgram_internal_utf16_validate(good, 5) == 5, "well-formed UTF-16 is well-formed");
 
 	bytes = dotgram_text_from_utf16(arena, good, 0, &size);
 
 	CHECK(bytes != NULL && size == 0 && bytes[0] == '\0', "the empty text too");
 
-	/* Lone surrogates: found at the first; replaced, each one U+FFFD, a unit for a unit. */
+	/* Lone surrogates: a value's text holds U+FFFD for each, three bytes. */
 	static const struct
 	{
 		char16_t units[4];
 		size_t   length;
-		size_t   lone;
-		char16_t replaced[4];
 		size_t   bytes;
 	} lone[] =
 	{
-		{ { 'a', 0xD800 },                 2, 1, { 'a', 0xFFFD },                 4 }, /* a high half at the end */
-		{ { 0xDC00, 'a' },                 2, 0, { 0xFFFD, 'a' },                 4 }, /* a low half first */
-		{ { 0xD83D, 'x', 0xDE00 },         3, 0, { 0xFFFD, 'x', 0xFFFD },         7 }, /* halves apart */
-		{ { 0xDE00, 0xD83D },              2, 0, { 0xFFFD, 0xFFFD },              6 }, /* in the wrong order */
-		{ { 'a', 0xD83D, 0xDE00, 0xDFFF }, 4, 3, { 'a', 0xD83D, 0xDE00, 0xFFFD }, 8 },
+		{ { 'a', 0xD800 },                 2, 4 }, /* a high half at the end */
+		{ { 0xDC00, 'a' },                 2, 4 }, /* a low half first */
+		{ { 0xD83D, 'x', 0xDE00 },         3, 7 }, /* halves apart */
+		{ { 0xDE00, 0xD83D },              2, 6 }, /* in the wrong order */
+		{ { 'a', 0xD83D, 0xDE00, 0xDFFF }, 4, 8 },
 	};
 
 	for (size_t i = 0; i < sizeof lone / sizeof lone[0]; i++)
 	{
-		const char16_t *copy = dotgram_internal_utf16_to_well_formed(arena, lone[i].units, lone[i].length);
-
-		CHECK(dotgram_internal_utf16_validate(lone[i].units, lone[i].length) == lone[i].lone, "a lone surrogate is found at the first");
-		CHECK(copy != NULL && memcmp(copy, lone[i].replaced, lone[i].length * sizeof(char16_t)) == 0, "the copy holds U+FFFD for each");
-
 		bytes = dotgram_text_from_utf16(arena, lone[i].units, lone[i].length, &size);
 
 		CHECK(bytes != NULL && size == lone[i].bytes, "a value's text holds U+FFFD for each, three bytes");
@@ -580,7 +599,6 @@ static void utf16(void)
 
 	/* A length no copy can be made for is no memory. */
 	CHECK(dotgram_text_from_utf16(arena, good, SIZE_MAX, &size) == NULL, "no memory is NULL");
-	CHECK(dotgram_internal_utf16_to_well_formed(arena, good, SIZE_MAX) == NULL, "for the copy too");
 
 	/* A NUL is a character like any other. */
 	static const char16_t nul[] = { 'a', 0, 'b' };
@@ -590,13 +608,6 @@ static void utf16(void)
 	CHECK(bytes != NULL && size == 3 && bytes[1] == 0 && bytes[2] == 'b', "NUL is copied too");
 
 	dotgram_arena_free(arena);
-
-	dotgram_match *match = dotgram_internal_match_not_utf16(dotgram_arena_new(), 4);
-
-	CHECK(strcmp(dotgram_match_error(match), "Input is not UTF-16.") == 0, "input that is not UTF-16 is said so");
-	CHECK(strcmp(dotgram_match_message(match), "Input is not UTF-16 at 4.") == 0, "and where");
-
-	dotgram_match_free(match);
 }
 
 int main(int argc, char **argv)

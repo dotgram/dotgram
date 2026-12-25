@@ -530,16 +530,17 @@ public sealed class TargetRuntimeTests
 	}
 
 	/// <summary>
-	/// Texts a C# string holds and UTF-16 does not: a lone surrogate. The UTF-16 form refuses each at its first, where
-	/// the C# parser reads it as a unit (a stated difference), and replacing, reads what C# reads over the text with each
-	/// replaced by U+FFFD.
+	/// Texts a C# string holds and UTF-16 does not: a lone surrogate. The UTF-16 form reads each as a unit like any other,
+	/// as the C# parser does, in either mode.
 	/// </summary>
-	static readonly (string Name, string Text, long First)[] LoneSurrogates =
+	static readonly (string Name, string Text)[] LoneSurrogates =
 	[
-		("lone high in a string", "[\"a\uD800b\"]", 3),
-		("lone low alone", "\uDC00", 0),
-		("high at the end", "[1,\"x\uD83D", 5),
-		("halves in the wrong order", "\"\uDE00\uD83D\"", 1),
+		("lone high in a string", "[\"a\uD800b\"]"),
+		("lone low alone", "\uDC00"),
+		("high at the end", "[1,\"x\uD83D"),
+		("halves in the wrong order", "\"\uDE00\uD83D\""),
+		("lone high after a refusal", "x\uD800"),
+		("lone high before a refusal", "[1] \uD800"),
 	];
 
 	[Fact]
@@ -639,43 +640,25 @@ public sealed class TargetRuntimeTests
 
 		Assert.Equal((string.Join(", ", RefusedByTheGrammarFirst), AcceptedReplaced), (string.Join(", ", earlier), accepted));
 
-		// Texts with a lone surrogate, through UTF-16: refused at the first; replacing, read as C# reads them replaced.
+		// Texts with a lone surrogate, through UTF-16: read as the C# parser reads them, in either mode.
 		for (var j = 0; j < LoneSurrogates.Length; j++)
 		{
-			var (name, text, first) = LoneSurrogates[j];
-			var one = answers[corpus.Count + 1 + broken.Count + j];
-			var at  = first.ToString(CultureInfo.InvariantCulture);
+			var (name, text) = LoneSurrogates[j];
+			var one          = answers[corpus.Count + 1 + broken.Count + j];
+			var expected     = Reference(text);
 
-			Assert.Equal(new Answer("NoMatch", first, 0, null, "Input is not UTF-16.", "Input is not UTF-16 at " + at + "."), one["U"].Answer);
+			foreach (var mark in new[] { "U", "W" })
+			{
+				var answer = one[mark].Answer;
 
-			var replaced = Reference(Lone(text));
-
-			Assert.True(replaced with { Error = one["W"].Answer.Error, Message = one["W"].Answer.Error is null ? null : Said(one["W"].Answer.Error!, replaced.Position) } == one["W"].Answer, $"{name}: expected {replaced}, answered {one["W"].Answer}");
+				Assert.True(expected with { Error = answer.Error, Message = answer.Error is null ? null : Said(answer.Error!, expected.Position) } == answer, $"{name} ({mark}): expected {expected}, answered {answer}");
+			}
 		}
 	}
 
 	static bool Same(int[]? one, int[]? other)
 	{
 		return one is null ? other is null : other is not null && one.SequenceEqual(other);
-	}
-
-	/// <summary>A text with each lone surrogate replaced by U+FFFD, as the UTF-16 form replaces it.</summary>
-	static string Lone(string text)
-	{
-		var replaced = new StringBuilder();
-
-		for (var at = 0; at < text.Length; at++)
-		{
-			if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
-			{
-				replaced.Append(text, at, 2);
-				at++;
-			}
-			else
-				replaced.Append(char.IsSurrogate(text[at]) ? '\uFFFD' : text[at]);
-		}
-
-		return replaced.ToString();
 	}
 
 	/// <summary>What the UTF-8 form answers replacing: the C# parser over the text .NET's replacing decoder makes, in the bytes each unit came from; its words held apart, to the renderer.</summary>

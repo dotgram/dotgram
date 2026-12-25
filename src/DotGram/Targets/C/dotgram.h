@@ -13,19 +13,20 @@
    in the reading's arena (ASCII sixteen bytes at a time where the compiler targets SSE2, eight elsewhere), reads that, and
    gives every position back once, at the end of the call, as a byte offset into the caller's bytes:
    a place between the halves of a character of four bytes is where its bytes begin. The copy takes
-   two bytes for every byte of input while the match lives. A byte order mark is not skipped: it is
+   two bytes for every byte of input, and a table that gives positions back, a sixty-fourth of that more,
+   whatever the input, while the match lives. A byte order mark is not skipped: it is
    the character U+FEFF, as it is in a C# string that begins with one, and the parser answers as the
    C# parser answers over that string.
 
-   Text that is not well-formed is the caller's choice (dotgram_options): refused, the default, or each
-   ill-formed part read as U+FFFD. The _utf8 form always makes the copy with each maximal ill-formed
+   Text that is not well-formed is the caller's choice (dotgram_options) for the _utf8 form: refused, the
+   default, or each ill-formed part read as U+FFFD. The _utf16 form reads the units as they lie, a lone
+   surrogate a unit like any other, as the C# parser reads a string that holds one, and the option does
+   not touch it. The _utf8 form always makes the copy with each maximal ill-formed
    part one U+FFFD, as .NET's UTF8Encoding replaces it, and reads that; replacing, its answer stands.
    Refusing, ill-formed UTF-8 is answered at its first ill-formed byte, unless the grammar refuses in
    front of it: a refusal at a place before that byte's U+FFFD stands, as the C# parser's over the text
    replaced, and every other answer is "Input is not UTF-8." at the byte. So a matched text is
-   well-formed in every byte. For the _utf16 form ill-formed text is a lone surrogate: refusing, it is
-   answered at the first in the text, before the reading; replacing, the units are copied into the
-   arena with each lone surrogate U+FFFD, a unit for a unit, and only where there is one.
+   well-formed in every byte.
 
    What actions see. A value's text is a slice of UTF-16 units, a dotgram_text: for the _utf16 form
    into the caller's units, good while the call lasts; for the _utf8 form into the arena's copy. Text
@@ -34,7 +35,7 @@
    a character of four bytes, as a grammar's element is a unit.
 
    Ownership. A match owns its arena, and the arena holds everything the reading made: the value and
-   all it points to, the UTF-16 copy of a UTF-8 input or a well-formed one of a UTF-16 input, the
+   all it points to, the UTF-16 copy of a UTF-8 input, the
    sentence of a refusal. One call, dotgram_match_free, releases all of it; nothing a match hands out
    outlives it. The input itself is the caller's and is not kept.
 
@@ -100,7 +101,7 @@ typedef struct dotgram_text
 	size_t          length;
 } dotgram_text;
 
-/* What a publication does with text that is not well-formed. */
+/* What a _utf8 publication does with text that is not well-formed. */
 typedef enum dotgram_ill_formed
 {
 	DOTGRAM_ILL_FORMED_STRICT  = 0, /* answered NO_MATCH where it stops being so */
@@ -196,19 +197,17 @@ dotgram_match *dotgram_internal_match_refused(
 /* A refusal of input that is not UTF-8, at the byte where it stops being so, taking the arena. */
 dotgram_match *dotgram_internal_match_not_utf8(dotgram_arena *arena, size_t position);
 
-/* A refusal of input that is not UTF-16, at its first lone surrogate, taking the arena. */
-dotgram_match *dotgram_internal_match_not_utf16(dotgram_arena *arena, size_t position);
-
 /* The units a _utf8 form reads: its caller's bytes turned into UTF-16, each maximal ill-formed part one
    U+FFFD, with what gives a position in them back in those bytes. */
 typedef struct dotgram_internal_replaced
 {
 	dotgram_text  text;            /* the units, in the arena */
-	size_t        source;          /* how many bytes they were made from */
+	const char   *bytes;           /* the bytes they were made from, the caller's: good while the call lasts */
+	size_t        source;          /* how many of them */
 	size_t        ill_formed;      /* the offset of the first ill-formed byte, or `source` where there is none */
 	size_t        ill_formed_unit; /* where the U+FFFD of that byte stands in the units */
-	const size_t *offsets;         /* after each replacement, a pair: the offset in the units, the offset in the bytes */
-	size_t        count;           /* how many replacements */
+	const size_t *marks;           /* pairs, the first at 0: an offset in the units where a character begins, and in the bytes */
+	size_t        count;           /* how many marks, a thousand units or so apart */
 } dotgram_internal_replaced;
 
 /* UTF-8 (RFC 3629: no overlong form, no surrogate, nothing past U+10FFFF, no character cut short)
@@ -217,16 +216,9 @@ int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *byt
 
 /* A position in the units, in the bytes they were made from: where the character that holds it
    begins, so a place between the halves of a pair is where its four bytes begin. At once where every
-   byte made one unit or where the position is the end; otherwise a walk from the last replacement in
-   front of it. */
+   byte made one unit or where the position is the end; otherwise a walk over the bytes from the last mark
+   in front of it. */
 size_t dotgram_internal_replaced_source_offset(const dotgram_internal_replaced *replaced, size_t position);
-
-/* Where UTF-16 stops being well-formed: the offset of its first lone surrogate, or length where it
-   has none. */
-size_t dotgram_internal_utf16_validate(const char16_t *units, size_t length);
-
-/* A copy of UTF-16 in the arena with each lone surrogate U+FFFD; NULL where there is no memory. */
-const char16_t *dotgram_internal_utf16_to_well_formed(dotgram_arena *arena, const char16_t *units, size_t length);
 
 #ifdef __cplusplus
 }
