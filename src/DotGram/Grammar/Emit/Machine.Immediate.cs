@@ -56,7 +56,7 @@ sealed partial class Machine
 	/// The stacks a list is taken off together with the element read before its mark
 	/// (<see cref="ImmediateCarrier.ListedRequirements"/>); null where none is.
 	/// </param>
-	internal static string ImmediateValuesClass(IReadOnlyList<string> valueTypes, IReadOnlyCollection<string> stacks, string? stateType = null, bool markPositions = false, Func<string, bool>? isReference = null, IReadOnlyCollection<string>? listed = null)
+	internal static string ImmediateValuesClass(IReadOnlyList<string> valueTypes, IReadOnlyCollection<string> stacks, string? stateType = null, bool markPositions = false, Func<string, bool>? isReference = null, IReadOnlyCollection<string>? listed = null, bool fuels = false, bool counts = false)
 	{
 		var text = new StringBuilder();
 
@@ -254,9 +254,22 @@ sealed partial class Machine
 			else
 				text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(") High").Append(tag).Append(" = Count").Append(tag).Append(";\n\t}\n\n");
 
+			// What a list costs to build is its length, counted against the work budget on the failure the
+			// reader hands over (Machine.Fuel.cs).
+			var handed = fuels ? ", ref Failure failure" : "";
+			var spent  = !fuels ? "" :
+				(counts
+					? "\t\t#if DOTGRAM_COUNTS\n" +
+					  "\t\t#pragma warning disable IL2026, IL3050 // A count for a measurement, summed on a host that may ask for what a trimmed program lacks.\n" +
+					  "\t\tFuel_DotGram += count; // list\n" +
+					  "\t\t#pragma warning restore IL2026, IL3050\n" +
+					  "\t\t#endif\n"
+					: "") +
+				"\t\tif ((failure.StepsLeft -= count) <= 0)\n\t\t\tfailure.OutOfFuel();\n\n";
+
 			text.Append("\t/// <summary>What was pushed since the mark, as one array, and the stack back at the mark.</summary>\n");
-			text.Append("\tinternal ").Append(type).Append("[] Take").Append(tag).Append("(int from)\n\t{\n");
-			text.Append("\t\tvar taken = Peek").Append(tag).Append("(from);\n\n");
+			text.Append("\tinternal ").Append(type).Append("[] Take").Append(tag).Append("(int from").Append(handed).Append(")\n\t{\n");
+			text.Append("\t\tvar taken = Peek").Append(tag).Append("(from").Append(fuels ? ", ref failure" : "").Append(");\n\n");
 			text.Append("\t\tCount").Append(tag).Append(" = from;\n\n");
 			text.Append("\t\treturn taken;\n\t}\n\n");
 
@@ -266,8 +279,9 @@ sealed partial class Machine
 			if (listed is not null && listed.Contains(tag))
 			{
 				text.Append("\t/// <summary>The value read before the mark, then what was pushed since the mark, as one array, and the stack back at the mark.</summary>\n");
-				text.Append("\tinternal ").Append(type).Append("[] TakeAfter").Append(tag).Append('(').Append(type).Append(" first, int from)\n\t{\n");
+				text.Append("\tinternal ").Append(type).Append("[] TakeAfter").Append(tag).Append('(').Append(type).Append(" first, int from").Append(handed).Append(")\n\t{\n");
 				text.Append("\t\tvar count = Count").Append(tag).Append(" - from;\n");
+				text.Append(spent);
 				text.Append("\t\tvar taken = ").Append(Made("count + 1")).Append(";\n\n");
 				text.Append("\t\ttaken[0] = first;\n\n");
 				text.Append("\t\tif (count <= ").Append(ShortCopy).Append(")\n\t\t{\n");
@@ -280,8 +294,9 @@ sealed partial class Machine
 			}
 
 			text.Append("\t/// <summary>What was pushed since the mark, as one array, the stack left as it is.</summary>\n");
-			text.Append("\tinternal ").Append(type).Append("[] Peek").Append(tag).Append("(int from)\n\t{\n");
+			text.Append("\tinternal ").Append(type).Append("[] Peek").Append(tag).Append("(int from").Append(handed).Append(")\n\t{\n");
 			text.Append("\t\tvar count = Count").Append(tag).Append(" - from;\n\n");
+			text.Append(spent);
 			text.Append("\t\tif (count == 0)\n\t\t\treturn global::System.Array.Empty<").Append(type).Append(">();\n\n");
 			text.Append("\t\tvar taken = ").Append(Made("count")).Append(";\n\n");
 
@@ -1173,7 +1188,7 @@ sealed partial class Machine
 
 			var joins = pairs && machine.JoinsText;
 			var stack = pairs ? Gathering("Spans") : StackOf(machine._results.ValueOf(member.Member.Rule));
-			var taken = $"values.Take{stack}({from}_{stack})";
+			var taken = $"values.Take{stack}({from}_{stack}{(machine.Fuels ? ", ref failure" : "")})";
 
 			machine.JoinedText |= joins;
 
@@ -1320,7 +1335,7 @@ sealed partial class Machine
 
 				ListedRequirements.Add(taken.Stack);
 
-				return $"{into} = values.TakeAfter{taken.Stack}({Value(members[0])}!, {taken.From}_{taken.Stack});";
+				return $"{into} = values.TakeAfter{taken.Stack}({Value(members[0])}!, {taken.From}_{taken.Stack}{(machine.Fuels ? ", ref failure" : "")});";
 			}
 
 			var call = $"{made.Method}({string.Join(", ", arguments)})";
@@ -1502,7 +1517,7 @@ sealed partial class Machine
 		{
 			var stack = text ? Gathering("Text") : StackOf(type);
 
-			code.Line($"var {handed} = values.Peek{stack}({from}_{stack});");
+			code.Line($"var {handed} = values.Peek{stack}({from}_{stack}{(machine.Fuels ? ", ref failure" : "")});");
 		}
 
 		public override IEnumerable<string> Rent()
@@ -1538,7 +1553,7 @@ sealed partial class Machine
 
 		public override string RenderStore(IReadOnlyList<string> valueTypes, string? stateType)
 		{
-			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType, SharedListed ?? ListedRequirements);
+			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType, SharedListed ?? ListedRequirements, machine.Fuels, machine.CountsRules);
 		}
 
 		/// <remarks>

@@ -1437,7 +1437,7 @@ sealed partial class Machine
 
 		public override string Collect(DirectMember member, string from, bool pairs)
 		{
-			return $"ways.Collect({from}, {member.Mask}L, {(pairs ? "true" : "false")});";
+			return $"ways.Collect({from}, {member.Mask}L, {(pairs ? "true" : "false")}{(machine.Fuels ? ", ref failure" : "")});";
 		}
 
 		public override string End(string gatheredFrom)

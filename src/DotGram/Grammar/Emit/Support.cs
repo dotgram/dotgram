@@ -4482,7 +4482,9 @@ static partial class CSharpEmitter
 						// <fuel>
 						// And the replay this answers with.
 						#if DOTGRAM_COUNTS
+						#pragma warning disable IL2026, IL3050 // A count for a measurement, summed on a host that may ask for what a trimmed program lacks.
 						Fuel_DotGram += looked + 1; // retry
+						#pragma warning restore IL2026, IL3050
 						#endif
 						if ((failure.StepsLeft -= looked + 1) <= 0)
 							failure.OutOfFuel();
@@ -4496,7 +4498,9 @@ static partial class CSharpEmitter
 
 				// <fuel>
 				#if DOTGRAM_COUNTS
+				#pragma warning disable IL2026, IL3050 // A count for a measurement, summed on a host that may ask for what a trimmed program lacks.
 				Fuel_DotGram += looked; // retry
+				#pragma warning restore IL2026, IL3050
 				#endif
 				if ((failure.StepsLeft -= looked) <= 0)
 					failure.OutOfFuel();
@@ -4872,6 +4876,18 @@ static partial class CSharpEmitter
 						else
 							Put(Refs[at + 1]);
 					}
+
+				// <fuel>
+				// What was gathered since the rule began is walked for every member collected: its length,
+				// counted against the work budget (Machine.Fuel.cs).
+				#if DOTGRAM_COUNTS
+				#pragma warning disable IL2026, IL3050 // A count for a measurement, summed on a host that may ask for what a trimmed program lacks.
+				Fuel_DotGram += (RefsCount - from) / 3; // list
+				#pragma warning restore IL2026, IL3050
+				#endif
+				if ((failure.StepsLeft -= (RefsCount - from) / 3) <= 0)
+					failure.OutOfFuel();
+				// </fuel>
 			}
 		}
 

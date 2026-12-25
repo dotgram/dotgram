@@ -1562,7 +1562,11 @@ static partial class CSharpEmitter
 			regioned = Region(regioned, "fuel", options.Fuel != FuelPoints.None);
 
 			if (options.Fuel != FuelPoints.None)
-				regioned = regioned.Replace("internal bool Retry(int segment)", $"internal bool Retry(int segment, ref {FailureType} failure)");
+			{
+				regioned = regioned
+					.Replace("internal bool Retry(int segment)", $"internal bool Retry(int segment, ref {FailureType} failure)")
+					.Replace("internal void Collect(int from, long slots, bool pairs)", $"internal void Collect(int from, long slots, bool pairs, ref {FailureType} failure)");
+			}
 
 			// A reading that is quiet writes down how far it got where the reading after it tries the
 			// turns behind shut doors from there (Machine.KeepsDoors); a trace build keeps every reading as it was.
