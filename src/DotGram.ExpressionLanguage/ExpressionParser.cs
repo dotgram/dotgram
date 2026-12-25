@@ -559,7 +559,8 @@ namespace DotGram.ExpressionLanguage;
 		& when @(context.Awaits(Awaited.Of(one, first, rest), parserSpan))
 		& body: Held
 		& when @(context.Scoped(parserSpan) && context.Settles(parserSpan))
-		=> @(context.Deferred(Awaited.Of(one, first, rest), body, TryParseBody))
+		=> @(context.Deferred(Awaited.Of(one, first, rest), body,
+			static (text, at, length, state) => LimitedTry_DotGram_ParseBody(state.NestedLimits(), text, at, length, state)))
 
 	Awaiting : @Awaited = name: Identifier => @(new Awaited(name, parserSpan.Start))
 
@@ -795,8 +796,8 @@ namespace DotGram.ExpressionLanguage;
 		           (args != null || context.Resolves(ExpressionParser.Dotted(head, part)))) on fail "Expected a known type."
 		  => @(args is null
 		       ? context.Here(parserSpan).TypeNamed(ExpressionParser.Dotted(head, part))
-		       : context.Here(parserSpan).Generic(
-		           ExpressionParser.Dotted(head, part, more), ExpressionParser.Types(first!, rest)))
+		       : context.Within(context.Here(parserSpan).Generic(
+		           ExpressionParser.Dotted(head, part, more), ExpressionParser.Types(first!, rest))))
 
 	// What is left of a dotted name where it has more parts than any type in reach, read whole: a
 	// rule over kinds gives nothing back, so a name that turns out to be no generic type is not
@@ -933,7 +934,7 @@ namespace DotGram.ExpressionLanguage;
 	// may hold.
 	ImplicitArray : @Expression
 		= "new" & "[]" & '{' & (first: Expression & (',' & rest: Expression)* & ','?)? & '}'
-		=> @(ExpressionParser.Implicit(ExpressionParser.Listed(first, rest)))
+		=> @(context.Within(ExpressionParser.Implicit(ExpressionParser.Listed(first, rest))))
 
 	// `typeof`, and the two `new` forms that make one value rather than an array (a constructor
 	// call, and an object or collection initializer with the parentheses left out), read `Strict`
@@ -1474,27 +1475,29 @@ namespace DotGram.ExpressionLanguage;
 	// type argument list wants one `>` and would be handed a shift. Written this way there
 	// is no `>>` for the lexer to make, `~` says the two stand with nothing between them,
 	// and `a > > b` is refused exactly as C# refuses it.
+	// A run of operators is a loop too, and an operator of the host's may give back a type one level deeper than
+	// its operand, so what each gives back is held to the reading's `MaxDepth` (State.Within), as a chain's step is.
 	Binary : @Expression on fail "Expected an expression."
-		= left: Binary & "||" &         right: Binary <<  1 => @(ExpressionParser.Logical(Expression.OrElse, left, right))
-		| left: Binary & "&&" &         right: Binary <<  2 => @(ExpressionParser.Logical(Expression.AndAlso, left, right))
-		| left: Binary & '|'  & ?!'|' & right: Binary <<  3 => @(ExpressionParser.Integral(Expression.Or, left, right))
-		| left: Binary & '^'  &         right: Binary <<  4 => @(ExpressionParser.Integral(Expression.ExclusiveOr, left, right))
-		| left: Binary & '&'  & ?!'&' & right: Binary <<  5 => @(ExpressionParser.Integral(Expression.And, left, right))
-		| left: Binary & "==" &         right: Binary <<  6 => @(ExpressionParser.Equality(Expression.Equal, left, right))
-		| left: Binary & "!=" &         right: Binary <<  6 => @(ExpressionParser.Equality(Expression.NotEqual, left, right))
-		| left: Binary & "is" &         type:  Tested <<  7 => @(Expression.TypeIs(left, type))
-		| left: Binary & "as" &         type:  Tested <<  7 => @(Expression.TypeAs(left, type))
-		| left: Binary & "<=" &         right: Binary <<  7 => @(ExpressionParser.Relational(Expression.LessThanOrEqual, left, right))
-		| left: Binary & ">=" &         right: Binary <<  7 => @(ExpressionParser.Relational(Expression.GreaterThanOrEqual, left, right))
-		| left: Binary & '<'  & ?!'<' & right: Binary <<  7 => @(ExpressionParser.Relational(Expression.LessThan, left, right))
-		| left: Binary & '>'  & ?!'>' & right: Binary <<  7 => @(ExpressionParser.Relational(Expression.GreaterThan, left, right))
-		| left: Binary & '<' ~ '<' &    right: Binary <<  8 => @(ExpressionParser.Shift(Expression.LeftShift, left, right))
-		| left: Binary & '>'  ~ '>' &   right: Binary <<  8 => @(ExpressionParser.Shift(Expression.RightShift, left, right))
-		| left: Binary & '+'  &         right: Binary <<  9 => @(ExpressionParser.Add(left, right, parserState))
-		| left: Binary & '-'  &         right: Binary <<  9 => @(ExpressionParser.Subtract(left, right, parserState))
-		| left: Binary & '*'  &         right: Binary << 10 => @(ExpressionParser.Multiply(left, right, parserState))
-		| left: Binary & '/'  &         right: Binary << 10 => @(ExpressionParser.Arithmetic(Expression.Divide, left, right))
-		| left: Binary & '%'  &         right: Binary << 10 => @(ExpressionParser.Arithmetic(Expression.Modulo, left, right))
+		= left: Binary & "||" &         right: Binary <<  1 => @(context.Within(ExpressionParser.Logical(Expression.OrElse, left, right)))
+		| left: Binary & "&&" &         right: Binary <<  2 => @(context.Within(ExpressionParser.Logical(Expression.AndAlso, left, right)))
+		| left: Binary & '|'  & ?!'|' & right: Binary <<  3 => @(context.Within(ExpressionParser.Integral(Expression.Or, left, right)))
+		| left: Binary & '^'  &         right: Binary <<  4 => @(context.Within(ExpressionParser.Integral(Expression.ExclusiveOr, left, right)))
+		| left: Binary & '&'  & ?!'&' & right: Binary <<  5 => @(context.Within(ExpressionParser.Integral(Expression.And, left, right)))
+		| left: Binary & "==" &         right: Binary <<  6 => @(context.Within(ExpressionParser.Equality(Expression.Equal, left, right)))
+		| left: Binary & "!=" &         right: Binary <<  6 => @(context.Within(ExpressionParser.Equality(Expression.NotEqual, left, right)))
+		| left: Binary & "is" &         type:  Tested <<  7 => @(context.Within(Expression.TypeIs(left, type)))
+		| left: Binary & "as" &         type:  Tested <<  7 => @(context.Within(Expression.TypeAs(left, type)))
+		| left: Binary & "<=" &         right: Binary <<  7 => @(context.Within(ExpressionParser.Relational(Expression.LessThanOrEqual, left, right)))
+		| left: Binary & ">=" &         right: Binary <<  7 => @(context.Within(ExpressionParser.Relational(Expression.GreaterThanOrEqual, left, right)))
+		| left: Binary & '<'  & ?!'<' & right: Binary <<  7 => @(context.Within(ExpressionParser.Relational(Expression.LessThan, left, right)))
+		| left: Binary & '>'  & ?!'>' & right: Binary <<  7 => @(context.Within(ExpressionParser.Relational(Expression.GreaterThan, left, right)))
+		| left: Binary & '<' ~ '<' &    right: Binary <<  8 => @(context.Within(ExpressionParser.Shift(Expression.LeftShift, left, right)))
+		| left: Binary & '>'  ~ '>' &   right: Binary <<  8 => @(context.Within(ExpressionParser.Shift(Expression.RightShift, left, right)))
+		| left: Binary & '+'  &         right: Binary <<  9 => @(context.Within(ExpressionParser.Add(left, right, parserState)))
+		| left: Binary & '-'  &         right: Binary <<  9 => @(context.Within(ExpressionParser.Subtract(left, right, parserState)))
+		| left: Binary & '*'  &         right: Binary << 10 => @(context.Within(ExpressionParser.Multiply(left, right, parserState)))
+		| left: Binary & '/'  &         right: Binary << 10 => @(context.Within(ExpressionParser.Arithmetic(Expression.Divide, left, right)))
+		| left: Binary & '%'  &         right: Binary << 10 => @(context.Within(ExpressionParser.Arithmetic(Expression.Modulo, left, right)))
 
 		// C#'s `x switch { … }`, standing where C# puts it: over a unary and under the ladder,
 		// so `a * b switch { … }` switches on `b` and `-x switch { … }` on `-x`. The tail is
@@ -1627,16 +1630,16 @@ namespace DotGram.ExpressionLanguage;
 
 	Primary : @Expression
 		= "new" & type: Type & '[' & size: Expression & ']'
-		  => @(Expression.NewArrayBounds(type, size))
+		  => @(context.Within(Expression.NewArrayBounds(type, size)))
 		// `new int[] { … }`: the `[]` is the array type's own — `Type` reads it as one token,
 		// the lexer taking the longest match — and the braces are what tell this from a
 		// constructor. Over kinds a rule's answer stands (§4), so `Type` is not asked to give
 		// the `[]` back for a `"[]"` written here; the guard asks for an array type instead.
 		| "new" & type: Type & when @(type is { IsArray: true }) on fail "Expected an array type."
 		  & '{' & (first: Expression & (',' & rest: Expression)* & ','?)? & '}'
-		  => @(Expression.NewArrayInit(
+		  => @(context.Within(Expression.NewArrayInit(
 		       type.GetElementType()!,
-		       ExpressionParser.Converted(ExpressionParser.Listed(first, rest), type.GetElementType()!)))
+		       ExpressionParser.Converted(ExpressionParser.Listed(first, rest), type.GetElementType()!))))
 		// An initializer is written after the constructor's own arguments, and which of the
 		// two it is is what stands inside the braces: `Name = value` sets a member, and an
 		// expression is an element to add. Both are one optional tail rather than three
@@ -1742,10 +1745,14 @@ namespace DotGram.ExpressionLanguage;
 		| token: Char      => @(Expression.Constant(token[0]))
 
 		// Its holes are read here, each over its own window of the text, by the publication
-		// below — this reading's own, whichever carrier it is.
-		| literal: Interpolated         => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan), TryParseHole))
-		| literal: VerbatimInterpolated => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan), TryParseHole))
-		| literal: RawLiteral           => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan), TryParseHole))
+		// below — this reading's own, whichever carrier it is — with the levels of `MaxDepth`
+		// the readings around it left (State.NestedLimits).
+		| literal: Interpolated         => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan),
+		     static (text, at, length, state) => LimitedTry_DotGram_ParseHole(state.NestedLimits(), text, at, length, state)))
+		| literal: VerbatimInterpolated => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan),
+		     static (text, at, length, state) => LimitedTry_DotGram_ParseHole(state.NestedLimits(), text, at, length, state)))
+		| literal: RawLiteral           => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan),
+		     static (text, at, length, state) => LimitedTry_DotGram_ParseHole(state.NestedLimits(), text, at, length, state)))
 
 		| "true"  => @(Expression.Constant(true))
 		| "false" => @(Expression.Constant(false))
@@ -1766,10 +1773,12 @@ namespace DotGram.ExpressionLanguage;
 		  => @(context.Read(read))
 
 	// `( … )` read once whichever of its forms it turns out to be, as `Primary` says above.
+	// A tuple's elements are a repetition and no level of the reading, and its type nests one level for every
+	// seven of them (the eighth element is a tuple of the rest), so its type is held to `MaxDepth` (State.Within).
 	Parenthesised : @Expression
 		= '(' & (named: Identifier & ':')? & first: Expression
 		  & (',' & (later: Identifier & ':')? & rest: Expression)* & ')'
-		  => @(ExpressionParser.Bracketed(first, rest, named, later))
+		  => @(context.Within(ExpressionParser.Bracketed(first, rest, named, later)))
 
 	// The guard is what makes this rule readable speculatively, which it has to be: an
 	// assignment reads its target as a name before it knows which operator follows, and
@@ -1920,7 +1929,7 @@ public static partial class ExpressionParser
 	static LambdaExpression Parse(string text, ResolutionScope scope, Type? target, Type? delegated = null)
 	{
 		var limits = Limits;
-		var state  = new State(scope) { Text = text, Target = target, Delegated = delegated, MaxDepth = limits.MaxDepth };
+		var state  = new State(scope) { Text = text, Target = target, Delegated = delegated, Limits = limits };
 		Match<LambdaExpression> match;
 
 		try
@@ -1989,7 +1998,7 @@ public static partial class ExpressionParser
 	public static Match<LambdaExpression> TryParse(string text, ResolutionScope scope)
 	{
 		var limits = Limits;
-		var state  = new State(scope) { Text = text, MaxDepth = limits.MaxDepth };
+		var state  = new State(scope) { Text = text, Limits = limits };
 		Match<LambdaExpression> match;
 
 		try
@@ -2411,9 +2420,12 @@ public static partial class ExpressionParser
 			}
 
 			// What a hole is read with is the reading's own state, so what that says of the last
-			// `if` read is put back after it (State.Ended).
+			// `if` read is put back after it (State.Ended). The hole is a level of the nesting,
+			// which the reading of the string, a lexeme to it, never sees (State.EnterInner).
 			var ended = context.Ended;
 			Match<Expression> match;
+
+			context.EnterInner();
 
 			try
 			{
@@ -2421,6 +2433,7 @@ public static partial class ExpressionParser
 			}
 			finally
 			{
+				context.LeaveInner();
 				context.Ended = ended;
 			}
 
@@ -4130,10 +4143,85 @@ public static partial class ExpressionParser
 		internal string? Text { get; set; }
 
 		/// <summary>
-		/// How deep a type this reading makes may nest (<c>ParserLimits.MaxDepth</c>), the same number the
-		/// reading's nesting is held to; <c>int.MaxValue</c>, where nothing set it, asks nothing.
+		/// The limits the reading began with, which <see cref="Parse(string)"/> and <see cref="TryParse(string)"/>
+		/// read once; null where the reading was begun otherwise, and the parser reads the class's own.
 		/// </summary>
-		internal int MaxDepth { get; init; } = int.MaxValue;
+		internal ParserLimits? Limits
+		{
+			get
+			{
+				return _limits;
+			}
+
+			init
+			{
+				_limits  = value;
+				MaxDepth = value?.MaxDepth ?? int.MaxValue;
+			}
+		}
+
+		readonly ParserLimits? _limits;
+
+		/// <summary>
+		/// How deep the text, and a type it makes, may nest (<c>ParserLimits.MaxDepth</c>); <c>int.MaxValue</c>,
+		/// where nothing set it, asks nothing.
+		/// </summary>
+		internal int MaxDepth { get; private init; } = int.MaxValue;
+
+		/// <summary>How many readings begun inside this one are open (<see cref="EnterInner"/>).</summary>
+		int _inner;
+
+		/// <summary>
+		/// One reading more begun inside this one — a hole of an interpolated string, the body of a lambda read
+		/// again once its parameters have types: a level of the nesting, refused past <see cref="MaxDepth"/> with
+		/// the exception the reading throws past its own.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reading of the text takes a string as one lexeme and steps over the body of such a lambda, so it
+		/// counts no level inside either; each is read afterwards, by a reading of its own, which would count its
+		/// levels from the whole limit again. So a string in a hole of a string, as deep as the text writes it,
+		/// went unbounded, and cost the square of its depth to read. Such a reading is a level here instead, and
+		/// is read with the levels the ones around it left (<see cref="NestedLimits"/>).
+		/// </para>
+		/// <para>
+		/// What the reading around it had spent where it stands is not known here, so that is not taken off: the
+		/// readings nest at most <c>MaxDepth</c> deep, the one <c>k</c> deep is held to <c>MaxDepth - k + 1</c>
+		/// levels, its own among them, and the text as a whole nests fewer than <c>MaxDepth × (MaxDepth + 3) / 2</c>
+		/// levels — the square of the limit, where a text read in one reading nests no deeper than the limit.
+		/// </para>
+		/// </remarks>
+		internal void EnterInner()
+		{
+			if (MaxDepth == int.MaxValue)
+				return;
+
+			if (_inner >= MaxDepth)
+				throw new InsufficientExecutionStackException(
+					"The input nests deeper than MaxDepth allows (" + MaxDepth.ToString(CultureInfo.InvariantCulture) + " levels).");
+
+			_inner++;
+		}
+
+		/// <summary>The reading <see cref="EnterInner"/> entered, done.</summary>
+		internal void LeaveInner()
+		{
+			if (MaxDepth != int.MaxValue)
+				_inner--;
+		}
+
+		/// <summary>
+		/// The limits a reading begun inside this one is read with (<see cref="EnterInner"/>): the reading's own,
+		/// with as many levels as the readings around it left, the level of the one being begun among them —
+		/// the reading counts that one itself as it enters what it reads.
+		/// </summary>
+		internal ParserLimits? NestedLimits()
+		{
+			if (MaxDepth == int.MaxValue || _limits is null)
+				return _limits;
+
+			return _limits.WithMaxDepth(MaxDepth - _inner + 1);
+		}
 
 		/// <summary>How deep each type <see cref="Within(Type)"/> was asked about nests, so that a type is walked once.</summary>
 		Dictionary<Type, int>? _depths;
@@ -4144,8 +4232,10 @@ public static partial class ExpressionParser
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Asked where the text makes a type in a loop rather than by nesting — a rank, a step of a chain —
-		/// since what nests is held to the limit by the reading itself. Past it, the type is refused with the
+		/// Asked where the text makes a type in a loop or from a list rather than by nesting — a rank, a step of
+		/// a chain, an operator, the elements of a tuple or an array, the arguments of a generic type — since
+		/// what nests is held to the limit by the reading itself. A flat tuple is the sharpest of them: its
+		/// type nests a level for every seven elements. Past it, the type is refused with the
 		/// exception the reading throws past its own: the runtime names, compares and compiles such a type
 		/// by recursion of its own, and a few hundred levels end the process on a small stack, in the message
 		/// of an operator it does not have as much as anywhere.
@@ -4160,7 +4250,11 @@ public static partial class ExpressionParser
 			if (MaxDepth == int.MaxValue)
 				return type;
 
-			var depths  = _depths ??= [];
+			var depths = _depths ??= [];
+
+			if (depths.ContainsKey(type))
+				return type;
+
 			var pending = new Stack<Type>();
 
 			pending.Push(type);
@@ -6505,8 +6599,12 @@ public static partial class ExpressionParser
 
 				Reread(body.At, body.Length, text.Length);
 
+				// The body is a level of the nesting, which the reading that stepped over it never
+				// counted (EnterInner).
 				var ended = Ended;
 				Match<Expression> match;
+
+				EnterInner();
 
 				try
 				{
@@ -6514,6 +6612,7 @@ public static partial class ExpressionParser
 				}
 				finally
 				{
+					LeaveInner();
 					Ended = ended;
 				}
 
