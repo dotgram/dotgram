@@ -123,6 +123,13 @@ sealed partial class Machine
 					file.Line("var candidate = entries[capturedAt];");
 					file.Line("if (candidate.Kind == ParserEntry.RuleCapture && !built[candidate.Position])");
 					file.Then("values[candidate.Position] = parser;");
+
+					// What building a value threw where it was read is thrown where the value is reached
+					// (BuildsInOrder): by a guard, or by a construction built where it is read in turn.
+					if (HoldsOrdered)
+						file.Line(
+							"else if (candidate.Kind == ParserEntry.RuleCapture && " +
+							"values[candidate.Position] is Parser_DotGram.Fault held) held.Thrown.Throw();");
 				}
 			}
 		}
@@ -1418,7 +1425,9 @@ sealed partial class Machine
 	/// also kept at the construction that built it, and a walk begins after the last one kept:
 	/// §3.6 builds a value a guard asks for once and reuses it on acceptance, and a guard in
 	/// every step that folded from the base each time would be quadratic in the steps. The
-	/// keeping is <c>built</c>'s, so a derivation given up takes its values with it. With
+	/// keeping is <c>built</c>'s, so a derivation given up takes its values with it. A fold whose
+	/// constructions are built where they are read (<see cref="ContextBuilders"/>) keeps them too,
+	/// so that none runs twice. With
 	/// <paramref name="soFar"/> the walk is <see cref="FoldSoFar"/>'s, over a call that
 	/// has not ended, and hands the value back rather than writing it for the call.
 	/// </remarks>
@@ -1426,7 +1435,7 @@ sealed partial class Machine
 		Writer file, RuleSymbol rule, string type, int offset,
 		IReadOnlyList<Factory> factories, bool soFar = false)
 	{
-		var keeps = soFar || FoldAsked(rule);
+		var keeps = soFar || FoldAsked(rule) || ContextBuilders.Contains(rule);
 
 		file.Line($"{type} accumulated = default!;");
 		file.Line("var hasAccumulated = false;");
@@ -1443,6 +1452,10 @@ sealed partial class Machine
 				"if (entries[keptAt].Kind == ParserEntry.Construct && entries[keptAt].CallIndex == completedAt && " +
 				"built[keptAt])"))
 			{
+				// A step built where it was read that threw is thrown where the value so far is asked for.
+				if (HoldsOrdered)
+					file.Line("if (values[keptAt] is Parser_DotGram.Fault held) held.Thrown.Throw();");
+
 				file.Line($"accumulated = {ValueFrom(type, "keptAt")};");
 				file.Line("hasAccumulated = true;");
 				file.Line("constructFrom = partFrom = keptAt + 1;");
@@ -1481,6 +1494,11 @@ sealed partial class Machine
 					file.Line("values[captured.Position] = parser;");
 					file.Line("buildFrom = global::System.Math.Min(buildFrom, captured.Position);");
 				}
+
+				if (HoldsOrdered)
+					file.Line(
+						"else if (captured.Kind == ParserEntry.RuleCapture && captured.CallIndex == completedAt && " +
+						"values[captured.Position] is Parser_DotGram.Fault held) held.Thrown.Throw();");
 			}
 
 			file.Line(

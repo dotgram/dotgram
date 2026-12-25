@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 using DotGram.Grammar.Binding;
@@ -228,6 +229,216 @@ sealed partial class Machine
 		}
 
 		return (constructing, hooked);
+	}
+
+	/// <summary>
+	/// The rules whose constructions the engine runs where they are read rather than once the
+	/// reading is accepted: under the immediate carrier, asked for or left to choose, the rules of
+	/// <see cref="ContextSharing"/> where a hook names the context. Empty otherwise.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The engine records what it reads and builds once the reading stands, which is the tape's
+	/// order. Under the immediate carrier a construction runs the moment it has been read, and a
+	/// <c>when</c>, a <c>switch</c> selector or a recognizer after it sees what it did: a length
+	/// recorded in the context and the field after it read by that length. A machine is put on the
+	/// engine for reasons of its own (a <c>find</c> beside a parse, a recovery the methods cannot
+	/// read, a window), and its answers would then depend on which of them it met. So the engine
+	/// builds such a construction where the immediate carrier would, through the walk a guard that
+	/// names a value already uses (<see cref="BuildsInOrder"/>), and answers as the methods do.
+	/// </para>
+	/// <para>
+	/// Named, the tape keeps its order: a grammar that asks for <see cref="CarrierKind.Deferred"/>
+	/// asks for every construction after the reading has been accepted.
+	/// </para>
+	/// </remarks>
+	HashSet<RuleSymbol> ContextBuilders
+	{
+		get
+		{
+			if (field is not null)
+				return field;
+
+			var sharing = ContextSharing();
+
+			return field = _settings.Carrier == CarrierKind.Immediate && sharing.Hooked ? [.. sharing.Constructing] : [];
+		}
+	}
+
+	/// <summary>Whether the engine builds anything where it is read (<see cref="ContextBuilders"/>).</summary>
+	internal bool OrdersContext => ContextBuilders.Count > 0;
+
+	/// <summary>
+	/// Whether what a construction built where it is read throws is held (<see cref="BuildsInOrder"/>):
+	/// where the grammar says its constructions may throw.
+	/// </summary>
+	internal bool HoldsOrdered => ConstructionsMayThrow && OrdersContext;
+
+	/// <summary>
+	/// Writes a construction built where it is read (<see cref="ContextBuilders"/>): <paramref name="build"/>,
+	/// where <paramref name="asked"/> says the methods would run it (null where they always would), and,
+	/// where the grammar says its constructions may throw, held as the methods hold it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A capture builds its call and what it is built of, through the incremental walk a guard asks
+	/// for its values with; a fold's step builds the value so far. What is built is marked built, so
+	/// the walk once the parse has accepted keeps it rather than building it again, and an arena given
+	/// back takes the mark with it (<c>Truncate</c>, <c>Reopen</c>), as for a value a guard built. A
+	/// reading given up has then run the construction, which is what the immediate carrier does too.
+	/// </para>
+	/// <para>
+	/// The methods build what the answer is made of and nothing else (<see cref="Demand"/>): nothing
+	/// under a call nobody captures, a call inside a lookahead among them. Where the reading a
+	/// construction stands in may be one of those, the engine asks the live calls above it
+	/// (<see cref="AskedCallsHelper"/>), and builds nothing the methods would not.
+	/// </para>
+	/// <para>
+	/// What a construction throws there is held where its value would be and marked built
+	/// (<c>Hold</c>), so that it runs once, as by methods: thrown once the parse is accepted, or where a
+	/// guard is handed the value it was raised under, and given back with the reading. While one is
+	/// held, nothing more is built where it is read, as the methods build nothing more while they
+	/// hold one: the parse throws it at the end, or the reading it was raised in is given up first.
+	/// </para>
+	/// </remarks>
+	void BuildsInOrder(Writer writer, string? asked, string at, string from, string build, bool marks)
+	{
+		var conditions = new List<string>();
+
+		if (marks)
+			conditions.Add($"!parser.Materialized()[{at}]");
+
+		if (HoldsOrdered)
+			conditions.Add("parser.Held(entries.Count) == null");
+
+		if (asked is not null)
+			conditions.Add(asked);
+
+		using (writer.Block(""))
+		{
+			if (marks)
+				writer.Line("var orderedValues = parser.Materialization(entries.Count);");
+
+			using (writer.Block(conditions.Count == 0 ? "" : $"if ({string.Join(" && ", conditions)})"))
+			{
+				if (marks)
+					writer.Line($"orderedValues[{at}] = parser;");
+
+				writer.Line(HoldsOrdered
+					? $"try {{ {build} }} catch (global::System.Exception thrown) {{ parser.Hold({at}, {from}, thrown, entries.Count); }}"
+					: build);
+			}
+		}
+	}
+
+	/// <summary>
+	/// The test <see cref="BuildsInOrder"/> asks of a construction in a reading of <paramref name="owner"/>
+	/// whose live call is <paramref name="frame"/>: null where every reading of the owner is built, or the
+	/// call the construction is read at says it is built (<paramref name="site"/>, asked by a guard after it).
+	/// </summary>
+	string? Asked(RuleSymbol owner, Node.Call? site, string frame)
+	{
+		if (site is not null && Demands.Of(site) == Demand.Kind.Always || !Demands.ReadUnbuilt(owner))
+			return null;
+
+		_asksCalls = true;
+
+		return $"{Tag.Named("RecognizeAsked")}(entries, {frame})";
+	}
+
+	/// <summary>
+	/// Whether a call of the engine resumes where nothing asks for what it reads, or where a guard does:
+	/// the states its calls return to, by what the call is (<see cref="Demand"/>), noted as the calls are
+	/// compiled and written once the layout has numbered them (<see cref="AskedCallsHelper"/>).
+	/// </summary>
+	void NoteCallDemand(Node.Call call, RuleSymbol rule, int resume)
+	{
+		// A rule lifted out of an element keeps its captures in the slots of the rule it was lifted
+		// from: its call stands for that rule's reading, and asks nothing of its own.
+		if (_lowering || !OrdersContext || _graph.Lifted.TryGetValue(rule, out var lift) && lift.Transparent)
+			return;
+
+		switch (Demands.Of(call))
+		{
+			case Demand.Kind.Never:
+				_unaskedResumes.Add(resume);
+				break;
+
+			case Demand.Kind.Always:
+				_askingResumes.Add(resume);
+				break;
+		}
+	}
+
+	readonly HashSet<int> _unaskedResumes = [];
+	readonly HashSet<int> _askingResumes  = [];
+
+	/// <summary>Whether a construction anywhere asks the live calls (<see cref="Asked"/>).</summary>
+	bool _asksCalls;
+
+	/// <summary>
+	/// The walk <see cref="Asked"/> names, written once the engine's states are numbered: up the live
+	/// calls from one, whether the reading there is one whose value the methods build.
+	/// </summary>
+	/// <remarks>
+	/// A call resumes at a state of its own call site, so the state it is to return to says what that
+	/// site is: a call nobody captures, or one inside a lookahead, builds nothing under it; one a guard
+	/// after it names builds whatever stands around it; one captured only for the rule it stands in is
+	/// built where that rule's reading is, so the walk goes on to the caller. A rule no reading of which
+	/// is unbuilt ends the walk at once, and the walk ends where the parse began.
+	/// </remarks>
+	string AskedCallsHelper()
+	{
+		var helper  = new Writer(0);
+		var unasked = _unaskedResumes.Select(Numbered).Distinct().OrderBy(static number => number).ToList();
+		var asking  = _askingResumes.Select(Numbered).Distinct().Where(number => !unasked.Contains(number)).OrderBy(static number => number).ToList();
+		var unbuilt = _rules.Where(rule => ValueRule(rule) >= 0 && Demands.ReadUnbuilt(rule)).Select(rule => _ruleIds[rule]).OrderBy(static id => id).ToList();
+
+		using (helper.Block($"static bool {Tag.Named("RecognizeAsked")}(ParserArena_DotGram entries, int at)"))
+		{
+			using (helper.Block("for (; at >= 0; at = entries[at].CallIndex)"))
+			{
+				if (unasked.Count > 0 || asking.Count > 0)
+				{
+					using (helper.Block("switch (entries[at].State)"))
+					{
+						Cases(unasked, "return false;");
+						Cases(asking, "return true;");
+					}
+
+					helper.Line();
+				}
+
+				using (helper.Block("switch (entries[at].RuleIndex)"))
+				{
+					Cases(unbuilt, "break;");
+					helper.Line("default:");
+
+					using (helper.Indent())
+					{
+						helper.Line("if (entries[at].RuleIndex >= 0) return true;");
+						helper.Line("break;");
+					}
+				}
+			}
+
+			helper.Line();
+			helper.Line("return true;");
+		}
+
+		return helper.ToString();
+
+		void Cases(List<int> numbers, string then)
+		{
+			if (numbers.Count == 0)
+				return;
+
+			foreach (var number in numbers)
+				helper.Line($"case {number.ToString(CultureInfo.InvariantCulture)}:");
+
+			using (helper.Indent())
+				helper.Line(then);
+		}
 	}
 
 	/// <summary>Why a loop does not defer building on a give-back, or null where it does.</summary>

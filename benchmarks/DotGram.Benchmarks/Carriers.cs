@@ -174,7 +174,10 @@ static class Carriers
 		text.AppendLine("A carrier is settled per machine, and a grammar has one machine per publication group and input");
 		text.AppendLine("form, so the grammar's row is a **summary** and shows the worst of its machines. What a machine");
 		text.AppendLine("answers is in the table below it, and that is the row to read before expecting anything of a");
-		text.AppendLine("change: a deferred grammar may have a machine that is not.");
+		text.AppendLine("change: a deferred grammar may have a machine that is not. A machine on the engine under the");
+		text.AppendLine("immediate carrier whose constructions share `context` with a hook is `deferred` here, yet the engine");
+		text.AppendLine("builds those constructions as they are read, as methods would, and only the rest once the parse");
+		text.AppendLine("is accepted (`GRAM5024`, `GRAM5007`).");
 		text.AppendLine();
 		text.AppendLine("| Grammar (summary) | Machines | Deferred | Carrier | Gate | Reasons | Told | Building | Replayed | Direct | Read again | Refused | Alone | Points |");
 		text.AppendLine("| --- | ---: | ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
