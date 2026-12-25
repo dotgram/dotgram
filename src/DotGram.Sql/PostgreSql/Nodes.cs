@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 
+using DotGram.Grammar;
 using DotGram.Sql.Ast;
 
 namespace DotGram.Sql.PostgreSql;
@@ -37,7 +38,7 @@ static partial class Nodes
 	{
 		var unicodeEscape = EscapeCharacter(escape);
 		var value         = QuotedText.String(SqlDialect.PostgreSql, text, unicodeEscape, out var national, out var plain)
-			?? throw new ArgumentException($"`{text}` is no string PostgreSQL reads.", nameof(text));
+			?? throw new ArgumentException($"`{RefusalText.Quoted(text)}` is no string PostgreSQL reads.", nameof(text));
 
 		return new LiteralValue.String(value, national) { Spelling = QuotedText.Spelling(text, plain, unicodeEscape) };
 	}
@@ -55,7 +56,7 @@ static partial class Nodes
 	public static LiteralValue BitStringLiteral(string text)
 	{
 		var digits = QuotedText.Bits(SqlDialect.PostgreSql, text, out var hexadecimal, out var plain)
-			?? throw new ArgumentException($"`{text}` is no bit string PostgreSQL reads.", nameof(text));
+			?? throw new ArgumentException($"`{RefusalText.Quoted(text)}` is no bit string PostgreSQL reads.", nameof(text));
 
 		return new LiteralValue.BitString(digits) { Hexadecimal = hexadecimal, Spelling = QuotedText.Spelling(text, plain) };
 	}
