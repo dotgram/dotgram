@@ -119,7 +119,7 @@ public sealed class LookMemoMarkTests
 		Assert.True(differing.Count == 0, $"{name}, {carrier}, {texts.Count} texts; first that differ:\n" + string.Join("\n", differing));
 
 		// Or the texts never ran a look out of input, and the marks were not asked for.
-		Assert.Contains("Starved", outcomes);
+		Assert.Contains("Incomplete", outcomes);
 		Assert.Contains("NoMatch", outcomes);
 	}
 

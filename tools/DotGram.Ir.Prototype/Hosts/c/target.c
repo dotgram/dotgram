@@ -79,7 +79,7 @@ static dotgram_match *answer(Parser *P, dotgram_arena *arena, reading r, size_t 
 	if (r.end >= 0)
 		return dotgram_internal_match_success(arena, P->rv.ptr, position, length);
 
-	return dotgram_internal_match_refused(arena, r.starved ? DOTGRAM_STARVED : DOTGRAM_NO_MATCH, position, target_sets, said, r.count, rule);
+	return dotgram_internal_match_refused(arena, r.starved ? DOTGRAM_INCOMPLETE : DOTGRAM_NO_MATCH, position, target_sets, said, r.count, rule);
 }
 
 static dotgram_ill_formed illFormed(const dotgram_options *options)
@@ -141,7 +141,7 @@ static void hex(const char *text)
 
 static void say(Parser *P, dotgram_match *match, const char *prefix)
 {
-	printf("%sO %s\n", prefix, dotgram_match_outcome(match) == DOTGRAM_SUCCESS ? "Success" : dotgram_match_outcome(match) == DOTGRAM_STARVED ? "Starved" : "NoMatch");
+	printf("%sO %s\n", prefix, dotgram_match_outcome(match) == DOTGRAM_SUCCESS ? "Success" : dotgram_match_outcome(match) == DOTGRAM_INCOMPLETE ? "Incomplete" : "NoMatch");
 	printf("%sP %zu\n%sN %zu\n", prefix, dotgram_match_position(match), prefix, dotgram_match_length(match));
 
 	if (dotgram_match_outcome(match) == DOTGRAM_SUCCESS)

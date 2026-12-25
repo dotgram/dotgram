@@ -76,7 +76,7 @@ test("a refusal says what the C# parser says over the same sets", () =>
 		const match = refusal(7, one.starved, one.said, one.sets, one.rule);
 
 		assert.equal(match.error, one.words, "refusal-words.txt line " + one.line);
-		assert.equal(match.outcome, one.starved ? "Starved" : "NoMatch");
+		assert.equal(match.outcome, one.starved ? "Incomplete" : "NoMatch");
 	}
 });
 
@@ -110,7 +110,7 @@ test("a refusal has no value, and says where and why", () =>
 	assert.equal(match.length, 0);
 	assert.equal(match.position, 5);
 	assert.equal(match.toString(), "NoMatch at 5: Expected ',' or ']'.");
-	assert.equal(refusal(9, true, [], [], "Json").toString(), "Starved at 9: Expected more input.");
+	assert.equal(refusal(9, true, [], [], "Json").toString(), "Incomplete at 9: Expected more input.");
 });
 
 test("the throwing form throws the sentence with where, before its full stop", () =>

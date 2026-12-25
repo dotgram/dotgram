@@ -492,7 +492,7 @@ public sealed class RefusalParityRowsTests
 
 		var outcome = cell.Outcome switch
 		{
-			"Starved" => "starved",
+			"Incomplete" => "starved",
 			"NoMatch" => "no",
 			_         => "",
 		};

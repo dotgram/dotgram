@@ -36,7 +36,7 @@ public sealed class ParseFormContractTests
 		Assert.Equal(UrlGrammar.Outcome.NoMatch, match.Outcome);
 		Assert.Equal(0, (int)UrlGrammar.Outcome.NoMatch);
 		Assert.Equal(1, (int)UrlGrammar.Outcome.Success);
-		Assert.Equal(2, (int)UrlGrammar.Outcome.Starved);
+		Assert.Equal(2, (int)UrlGrammar.Outcome.Incomplete);
 		Assert.Null(match.Error);
 	}
 

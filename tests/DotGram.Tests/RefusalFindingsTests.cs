@@ -29,13 +29,13 @@ public sealed class RefusalFindingsTests
 	/// literal's first characters agreed and the input ended; the readers said <c>Starved</c> at the end.
 	/// </summary>
 	[Theory]
-	[InlineData("R = ['a'..'b']+ & \"cd\"\nT = R",       "ac",  "Starved@2")]
-	[InlineData("R = ['a'..'b']+ & \"cd\"\nT = R",       "aac", "Starved@3")]
-	[InlineData("R = ['a'..'b']* & \"cd\"\nT = R",       "c",   "Starved@1")]
-	[InlineData("R = \"ac\"+\nT = 'x' & R",              "xa",  "Starved@2")]
+	[InlineData("R = ['a'..'b']+ & \"cd\"\nT = R",       "ac",  "Incomplete@2")]
+	[InlineData("R = ['a'..'b']+ & \"cd\"\nT = R",       "aac", "Incomplete@3")]
+	[InlineData("R = ['a'..'b']* & \"cd\"\nT = R",       "c",   "Incomplete@1")]
+	[InlineData("R = \"ac\"+\nT = 'x' & R",              "xa",  "Incomplete@2")]
 	[InlineData("R = \"ac\"+\nT = 'x' & R",              "xax", "NoMatch@2")]
-	[InlineData("R = \"ac\"i+\nT = any & R",             "aA",  "Starved@2")]
-	[InlineData("R = \"ab\" & ['a'..'b']+ & \"cd\"\nT = R", "abac", "Starved@4")]
+	[InlineData("R = \"ac\"i+\nT = any & R",             "aA",  "Incomplete@2")]
+	[InlineData("R = \"ab\" & ['a'..'b']+ & \"cd\"\nT = R", "abac", "Incomplete@4")]
 	public void A_run_then_a_literal_the_input_ends_inside_is_starved_over_a_string(string grammar, string input, string expected)
 	{
 		AssertEveryReading(grammar, input, expected);
@@ -65,10 +65,10 @@ public sealed class RefusalFindingsTests
 	/// for an input that one more character turns into a match.
 	/// </summary>
 	[Theory]
-	[InlineData("T = \"ac\"? & \"ab\" & ?='x' & 'x'",  "ab",  "Starved@2")]
+	[InlineData("T = \"ac\"? & \"ab\" & ?='x' & 'x'",  "ab",  "Incomplete@2")]
 	[InlineData("T = \"ac\"? & \"ab\" & ?='x' & 'x'",  "abx", "Success@3")]
-	[InlineData("T = 'a'? & \"ab\" & ?='x' & 'x'",     "ab",  "Starved@2")]
-	[InlineData("T = \"a\" & \"aab\"? & \"ab\" & ?='x' & any", "aab",  "Starved@3")]
+	[InlineData("T = 'a'? & \"ab\" & ?='x' & 'x'",     "ab",  "Incomplete@2")]
+	[InlineData("T = \"a\" & \"aab\"? & \"ab\" & ?='x' & any", "aab",  "Incomplete@3")]
 	[InlineData("T = \"a\" & \"aab\"? & \"ab\" & ?='x' & any", "aabx", "Success@4")]
 	public void A_look_at_the_end_after_a_literal_that_disagreed_is_starved(string grammar, string input, string expected)
 	{

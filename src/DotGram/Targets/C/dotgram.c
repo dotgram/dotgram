@@ -833,7 +833,7 @@ static char *spoken(const dotgram_match *match)
 
 	if (n == 0)
 	{
-		if (match->outcome == DOTGRAM_STARVED)
+		if (match->outcome == DOTGRAM_INCOMPLETE)
 			sayz(&out, "Expected more input.");
 		else
 		{

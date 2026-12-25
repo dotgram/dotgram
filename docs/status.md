@@ -473,11 +473,11 @@ recorded in the scanned rule's name, as its refusal is.
 at every rule of a grammar read over kinds (`Lexical = true`), whose answer stands (§4), a look decides
 what is committed to. Where it decided on input that ran out — a positive look that held although
 something in it ran out, a negative look that held because its body did — more input may commit the
-other way and be accepted, and the refusal after the commit should be `Starved` (§7.5). Every reading
+other way and be accepted, and the refusal after the commit should be `Incomplete` (§7.5). Every reading
 says `NoMatch` there: `{ ?!"xab" & 'x' | "xab" } & 'y'` refuses `xa` at 1, though `xaby` reads, and
 `{ 'a' & ?!"bcd" | "abcd" } & 'q'` refuses `ab` at 1, though `abcdq` reads; over kinds,
 `R0 = A & 'y'` with `A = ?!('x' & 'a' & 'b') & 'x' | 'x' & 'a' & 'b'` refuses `x a` at 2, with no braces.
-Over characters and without the braces the first two are `Starved` at 2.
+Over characters and without the braces the first two are `Incomplete` at 2.
 
 `Failure` now also carries `Expected` — §0/§11's first tier, built live beside
 `Position` rather than re-derived afterward: every literal or element test that fails
@@ -1149,7 +1149,7 @@ parse's invariants on with it.
 The one consequence: a publication that reaches one gets no streaming overloads. The method is
 handed a span and told nothing about where it came from, so it cannot tell the end of a
 window from the end of the input — and, unlike a literal, has no way to say which it hit,
-which is exactly the distinction `Starved` exists to carry. It would read a record cut in
+which is exactly the distinction `Incomplete` exists to carry. It would read a record cut in
 half as a record that ended.
 
 ## A C# predicate stands where an element does
@@ -1421,7 +1421,7 @@ no generated code at all. `SourceSpan` remains, and has since moved out of the
 namespace into each host class, where being public collides with nothing because the name
 is the host's — so a publication can hand one back after all. Three types
 were deleted then. `Outcome` has since come back, emitted beside `Match<T>` in each host
-as `Success`, `NoMatch` and `Starved`, which is the row the table marks built;
+as `Success`, `NoMatch` and `Incomplete`, which is the row the table marks built;
 `Diagnostic` and `RecognitionResult<T>` are still not emitted.
 
 `GRAM0001` went with it — it reported two assemblies both publishing — and is the one
@@ -1646,8 +1646,8 @@ as the parse has written it by then: `GRAM5019` warns of a guard naming `context
 token the second reading refuses throws `InvalidOperationException` naming the terminal. A
 grammar whose terminals depend on what the syntax has read is one for `Lexical = false`.
 
-**A window that holds no token is Starved over kinds.** A window, or a position, whose text is
-empty or trivia alone gives the syntactic half no token to read, and it answers `Starved` there,
+**A window that holds no token is Incomplete over kinds.** A window, or a position, whose text is
+empty or trivia alone gives the syntactic half no token to read, and it answers `Incomplete` there,
 which is what docs/syntax.md §6.3 specifies; over characters an empty repetition reads it.
 
 ## Carriers

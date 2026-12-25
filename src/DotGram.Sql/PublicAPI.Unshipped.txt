@@ -326,8 +326,8 @@ DotGram.Sql.SqlMatch<T>.Position.get -> int
 DotGram.Sql.SqlMatch<T>.SqlMatch() -> void
 DotGram.Sql.SqlMatch<T>.Value.get -> T
 DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.Incomplete = 2 -> DotGram.Sql.SqlOutcome
 DotGram.Sql.SqlOutcome.NoMatch = 0 -> DotGram.Sql.SqlOutcome
-DotGram.Sql.SqlOutcome.Starved = 2 -> DotGram.Sql.SqlOutcome
 DotGram.Sql.SqlOutcome.Success = 1 -> DotGram.Sql.SqlOutcome
 DotGram.Sql.SqlParseException
 DotGram.Sql.SqlParseException.Position.get -> int

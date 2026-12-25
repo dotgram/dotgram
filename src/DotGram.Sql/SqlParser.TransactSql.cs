@@ -475,7 +475,7 @@ sealed class TransactSqlDialectParser : SqlParserCore, ITransactSqlParser
 		{
 			case TransactSqlParser.Outcome.Success: return SqlOutcome.Success;
 			case TransactSqlParser.Outcome.NoMatch: return SqlOutcome.NoMatch;
-			case TransactSqlParser.Outcome.Starved: return SqlOutcome.Starved;
+			case TransactSqlParser.Outcome.Incomplete: return SqlOutcome.Incomplete;
 			default:                                throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null);
 		}
 	}

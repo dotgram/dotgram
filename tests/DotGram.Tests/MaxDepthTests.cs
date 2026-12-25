@@ -157,7 +157,7 @@ public sealed class MaxDepthTests
 	{
 		var host = Deep(address, 8);
 
-		Assert.Equal("Starved", Call(host, "Try", new string('(', 8) + "a"));
+		Assert.Equal("Incomplete", Call(host, "Try", new string('(', 8) + "a"));
 		Assert.Equal("deep", Call(host, "Try", new string('(', 9) + "a"));
 	}
 

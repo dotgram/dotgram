@@ -20,7 +20,7 @@ import { Match, ParseError } from "../../../src/DotGram/Targets/JavaScript/runti
 export function consume(ok, matches, parse)
 {
 	/** @type {Outcome[]} */
-	const outcomes = ["Success", "NoMatch", "Starved"];
+	const outcomes = ["Success", "NoMatch", "Incomplete"];
 
 	/** @type {Utf8Options[]} */
 	const forms = [{}, { illFormed: "refuse" }, { illFormed: "replace" }];
@@ -53,7 +53,7 @@ export function consume(ok, matches, parse)
 			ok(typeof error === "string", "a refusal's error is a string");
 			ok(match.value === undefined, "a refusal's value is undefined");
 			ok(match.length === 0, "a refusal's length is 0");
-			ok(match.outcome === "NoMatch" || match.outcome === "Starved", "a refusal says which");
+			ok(match.outcome === "NoMatch" || match.outcome === "Incomplete", "a refusal says which");
 		}
 	}
 
@@ -71,10 +71,10 @@ export function consume(ok, matches, parse)
 			/** @type {number} */
 			const at = thrown.position;
 
-			/** @type {"NoMatch" | "Starved"} */
+			/** @type {"NoMatch" | "Incomplete"} */
 			const outcome = thrown.outcome;
 
-			ok(typeof at === "number" && (outcome === "NoMatch" || outcome === "Starved") && thrown.name === "ParseError" && typeof thrown.message === "string", "it says where and why");
+			ok(typeof at === "number" && (outcome === "NoMatch" || outcome === "Incomplete") && thrown.name === "ParseError" && typeof thrown.message === "string", "it says where and why");
 		}
 	}
 }

@@ -680,7 +680,7 @@ public sealed class SuccessMemoTests
 		var text = string.Concat(Enumerable.Repeat("[! a / ", 2000)) + tail;
 
 		Assert.Equal(OnStack(with, text, 512 << 20), OnStack(with, text, 256 << 10));
-		Assert.StartsWith("Starved", OnStack(with, text, 256 << 10), StringComparison.Ordinal);
+		Assert.StartsWith("Incomplete", OnStack(with, text, 256 << 10), StringComparison.Ordinal);
 
 		static string OnStack(Assembly assembly, string input, int size)
 		{

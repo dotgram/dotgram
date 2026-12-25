@@ -51,16 +51,16 @@ public sealed class RecoveryTurnRecordTests
 	[Theory]
 	[InlineData(false, "bacc", "ok@4 2")]
 	[InlineData(false, "baccc", "ok@5 2")]
-	[InlineData(false, "bac", "no@3 Starved Expected 'c'.")]
-	[InlineData(false, "baa", "no@3 Starved Expected 'c'.")]
-	[InlineData(false, "bbaccc", "no@6 Starved Expected 'c'.")]
-	[InlineData(false, "bbacccc", "no@7 Starved Expected 'c'.")]
+	[InlineData(false, "bac", "no@3 Incomplete Expected 'c'.")]
+	[InlineData(false, "baa", "no@3 Incomplete Expected 'c'.")]
+	[InlineData(false, "bbaccc", "no@6 Incomplete Expected 'c'.")]
+	[InlineData(false, "bbacccc", "no@7 Incomplete Expected 'c'.")]
 	[InlineData(false, "bq7", "ok@3 0")]
 	[InlineData(true, "bac", "ok@3 2")]
 	[InlineData(true, "bacc", "ok@4 2")]
-	[InlineData(true, "baa", "no@3 Starved Expected 'c'.")]
-	[InlineData(true, "bbacc", "no@5 Starved Expected 'c'.")]
-	[InlineData(true, "bbaccc", "no@6 Starved Expected 'c'.")]
+	[InlineData(true, "baa", "no@3 Incomplete Expected 'c'.")]
+	[InlineData(true, "bbacc", "no@5 Incomplete Expected 'c'.")]
+	[InlineData(true, "bbaccc", "no@6 Incomplete Expected 'c'.")]
 	public void A_turn_record_given_back_is_not_read_as_a_call(bool optional, string input, string expected)
 	{
 		foreach (var direct in new[] { true, false })

@@ -768,7 +768,7 @@ static partial class CSharpEmitter
 				file.Line(machine.ReadsRecovery && !machine.InPlace
 					? "var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.End && !text.Peek(failure.Position, out _);"
 					: "var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);");
-				var failed = $"{match}.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+				var failed = $"{match}.Failed(starved ? {OutcomeType}.Incomplete : {OutcomeType}.NoMatch, " +
 					// Named, as the string form names it: the two forms of one publication answer
 					// alike or the difference is one we have said out loud (BufferedInputTests).
 					$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", " +

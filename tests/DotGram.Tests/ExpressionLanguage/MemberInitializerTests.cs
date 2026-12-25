@@ -101,7 +101,7 @@ public sealed class MemberInitializerTests
 	{
 		var match = Both.TryParse(text, typeof(Box).Assembly);
 
-		Assert.Equal(ExpressionParser.Outcome.Starved, match.Outcome);
+		Assert.Equal(ExpressionParser.Outcome.Incomplete, match.Outcome);
 	}
 
 	/// <summary>
@@ -123,7 +123,7 @@ public sealed class MemberInitializerTests
 	{
 		var match = Both.TryParse(text, typeof(Box).Assembly);
 
-		Assert.Equal(ExpressionParser.Outcome.Starved, match.Outcome);
+		Assert.Equal(ExpressionParser.Outcome.Incomplete, match.Outcome);
 		Assert.Equal("Expected an expression.", match.Error);
 	}
 
@@ -196,7 +196,7 @@ public sealed class MemberInitializerTests
 	[InlineData("using System.Collections.Generic; (int x) => new List<bool> { true, [0] =")]
 	public void But_not_before_the_assignment_is_one(string text)
 	{
-		Assert.Equal(ExpressionParser.Outcome.Starved, Both.TryParse(text, typeof(Box).Assembly).Outcome);
+		Assert.Equal(ExpressionParser.Outcome.Incomplete, Both.TryParse(text, typeof(Box).Assembly).Outcome);
 	}
 
 	/// <summary>A comma after a comma is no entry, and is refused as the parser refuses it.</summary>
