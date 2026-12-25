@@ -2434,20 +2434,13 @@ namespace DotGram.Snapshots
 				}, null) ?? ExpectedItems_DotGram!;
 			var starts = ExpectedStarts_DotGram;
 			var at = 0;
-			int value;
 
 			if (starts == null)
 			{
 				starts = new int[8];
 
 				for (var i = 0; i < starts.Length; i++)
-				{
-					value = 0;
-					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
-					starts[i] = value;
-				}
+					starts[i] = ExpectedNumber_DotGram(data, ref at);
 
 				for (var i = 0; i < starts.Length; i++)
 					starts[i] += at;
@@ -2456,23 +2449,25 @@ namespace DotGram.Snapshots
 			}
 
 			at = starts[id];
-			value = 0;
-			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
 
-			var set = new string[value];
+			var set = new string[ExpectedNumber_DotGram(data, ref at)];
 
 			for (var i = 0; i < set.Length; i++)
-			{
-				value = 0;
-				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
-				set[i] = items[value];
-			}
+				set[i] = items[ExpectedNumber_DotGram(data, ref at)];
 
 			return global::System.Threading.Interlocked.CompareExchange(ref built[id], set, null) ?? set;
+		}
+
+		static int ExpectedNumber_DotGram(string data, ref int at)
+		{
+			global::System.ReadOnlySpan<byte> alphabet = new byte[] { 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 48, 49, 50, 51, 95, 52, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 53, 54, 55, 56, 57 };
+			var value = 0;
+			int one;
+
+			while ((one = global::System.MemoryExtensions.IndexOf(alphabet, (byte)data[at++])) >= 32)
+				value = value << 5 | one & 31;
+
+			return (value << 5 | one) - 1;
 		}
 	}
 }

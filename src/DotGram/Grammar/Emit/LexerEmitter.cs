@@ -415,10 +415,16 @@ static class LexerEmitter
 				Spell(text, cells);
 
 			text.Line();
-			text.Line("/// <summary>The cells out of the bytes they are written in, once, when the class is first used.</summary>");
 
+			// The cells out of the characters they are written in, once, when the class is first
+			// used: each character turned back into its byte through SpelledNumbers' table.
 			using (text.Braces($"static {type}[] Lex_DotGram{tag}_Decode(global::System.ReadOnlySpan<byte> cells, int count)"))
 			{
+				var bytes = new StringBuilder("var bytes   = ");
+
+				SpelledNumbers.AppendTable(bytes);
+				bytes.Append(';');
+				text.Line(bytes.ToString());
 				text.Line($"var decoded = new {type}[count];");
 				text.Line("var at      = 0;");
 				text.Line("var value   = 0;");
@@ -426,10 +432,12 @@ static class LexerEmitter
 
 				using (text.Braces("for (var i = 0; i < cells.Length; i++)"))
 				{
-					text.Line($"value = value << {SpelledNumbers.Bits} | cells[i] & {(1 << SpelledNumbers.Bits) - 1};");
+					text.Line($"var one = bytes[cells[i] - '{SpelledNumbers.Lowest}'];");
+					text.Line();
+					text.Line($"value = value << {SpelledNumbers.Bits} | one & {(1 << SpelledNumbers.Bits) - 1};");
 					text.Line();
 
-					using (text.Braces($"if (cells[i] < 0x{SpelledNumbers.More:X2})"))
+					using (text.Braces($"if (one < 0x{SpelledNumbers.More:X2})"))
 					{
 						text.Line(Wide ? "decoded[at++] = value - 1;" : "decoded[at++] = (short)(value - 1);");
 						text.Line("value = 0;");

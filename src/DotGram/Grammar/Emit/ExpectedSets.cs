@@ -219,7 +219,7 @@ sealed class ExpectedSets
 
 		// What the numbers say: where each set begins, after the starts, then each set as how many
 		// items it has and the number of each in the list. Every number is SpelledNumbers': groups
-		// of five bits, the last of a number below 0x60.
+		// of five bits, each a character of its alphabet, read by ExpectedNumber_DotGram.
 		using (file.Block("static string[] ExpectedDecoded_DotGram(int id)"))
 		{
 			var line = new StringBuilder("var data = ");
@@ -245,20 +245,14 @@ sealed class ExpectedSets
 
 			file.Line("var starts = ExpectedStarts_DotGram;");
 			file.Line("var at = 0;");
-			file.Line("int value;");
 			file.Line();
 
 			using (file.Block("if (starts == null)"))
 			{
 				file.Line($"starts = new int[{size}];");
 				file.Line();
-
-				using (file.Block("for (var i = 0; i < starts.Length; i++)"))
-				{
-					Read(file);
-					file.Line("starts[i] = value;");
-				}
-
+				file.Line("for (var i = 0; i < starts.Length; i++)");
+				file.Then("starts[i] = ExpectedNumber_DotGram(data, ref at);");
 				file.Line();
 				file.Line("for (var i = 0; i < starts.Length; i++)");
 				file.Then("starts[i] += at;");
@@ -268,32 +262,45 @@ sealed class ExpectedSets
 
 			file.Line();
 			file.Line("at = starts[id];");
-			Read(file);
 			file.Line();
-			file.Line("var set = new string[value];");
+			file.Line("var set = new string[ExpectedNumber_DotGram(data, ref at)];");
 			file.Line();
-
-			using (file.Block("for (var i = 0; i < set.Length; i++)"))
-			{
-				Read(file);
-				file.Line("set[i] = items[value];");
-			}
-
+			file.Line("for (var i = 0; i < set.Length; i++)");
+			file.Then("set[i] = items[ExpectedNumber_DotGram(data, ref at)];");
 			file.Line();
 			file.Line("return global::System.Threading.Interlocked.CompareExchange(ref built[id], set, null) ?? set;");
 		}
 
-		return file.ToString();
+		file.Line();
 
-		// One number into `value`, from `at` on.
-		static void Read(Writer file)
+		// One number, from `at` on: each character's place in SpelledNumbers' alphabet is the byte it
+		// stands for less 0x40, five bits of the number and, from 32 on, more to follow. Found by
+		// IndexOf and not through a table: what a refusal decodes is a few thousand characters at
+		// the most, once, and every grammar that refuses carries this, the smallest ones too.
+		var more = SpelledNumbers.More - 0x40;
+
+		using (file.Block($"static int ExpectedNumber_DotGram({(utf8 ? "global::System.ReadOnlySpan<byte>" : "string")} data, ref int at)"))
 		{
-			var mask = $"0x{(1 << SpelledNumbers.Bits) - 1:X2}";
+			var alphabet = new StringBuilder();
 
-			file.Line("value = 0;");
-			file.Line($"while (data[at] >= 0x{SpelledNumbers.More:X2})");
-			file.Then($"value = value << {SpelledNumbers.Bits} | data[at++] & {mask};");
-			file.Line($"value = (value << {SpelledNumbers.Bits} | data[at++] & {mask}) - 1;");
+			SpelledNumbers.AppendAlphabet(alphabet, utf8);
+
+			var find = utf8
+				? $"global::System.MemoryExtensions.IndexOf({alphabet}, data[at++])"
+				: "global::System.MemoryExtensions.IndexOf(alphabet, (byte)data[at++])";
+
+			if (!utf8)
+				file.Line($"global::System.ReadOnlySpan<byte> alphabet = {alphabet};");
+
+			file.Line("var value = 0;");
+			file.Line("int one;");
+			file.Line();
+			file.Line($"while ((one = {find}) >= {more})");
+			file.Then($"value = value << {SpelledNumbers.Bits} | one & {more - 1};");
+			file.Line();
+			file.Line($"return (value << {SpelledNumbers.Bits} | one) - 1;");
 		}
+
+		return file.ToString();
 	}
 }

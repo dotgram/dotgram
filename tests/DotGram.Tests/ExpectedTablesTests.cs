@@ -201,9 +201,11 @@ public sealed class ExpectedTablesTests
 
 		for (var at = 0; at < bytes.Length; at++)
 		{
-			value = value << SpelledNumbers.Bits | bytes[at] & ((1 << SpelledNumbers.Bits) - 1);
+			var one = SpelledNumbers.Byte(bytes[at]);
 
-			if (bytes[at] < SpelledNumbers.More)
+			value = value << SpelledNumbers.Bits | one & ((1 << SpelledNumbers.Bits) - 1);
+
+			if (one < SpelledNumbers.More)
 			{
 				numbers.Add(value - 1);
 				ends.Add(at + 1);
