@@ -1949,17 +1949,28 @@ failed rule from its start rather than resuming a way, and the replay used to re
 everything in front of the way it moved: a run of one character scanned to its end and cut
 back, every turn of a repetition called again, a host recognizer inside it with it. A way
 cost O(n), and the reader grew n^3.7 where the engine grew n^2.9 (k = 3). Now a replay
-reads where a giving-back run ended, and steps over the turns of a repetition whose body
-only recognizes (no value, capture, guard, look or mark), off the tape, so the reader grows
+reads where a giving-back run ended, and steps over the turns of a repetition that leave
+nothing behind but how far they read (no value, capture or record; a look, a count, a guard
+that names neither a built value nor `context`, and on the immediate carrier a mark leave
+nothing), off the tape, so the reader grows
 as the engine does, a constant three to four times above it (`ReaderGiveBackGrowthTests`).
 That holds where a turn opens ways of its own too — an attribute whose optional value begins
 with the space the next attribute begins with: a tag of n such attributes that never reaches
 its `>` was refused in n(n+1)/2 entries of the attribute rule, and is now refused in 2n: the
 first reading and the first replay call every turn, and the replay writes them down for the
 replays after it (`OpeningTurnStepTests`).
+On the immediate carrier it holds for turns that build as well — the items of a list, the
+steps of a fold, a turn under a guard that asks a value built before it. A reading that
+builds calls every turn: the first reading, the first replay, and the reading of an attempt
+that stood. Every replay between them builds nothing, and steps over the turns that are
+finished. A list of 1,024 items, each of which may end two ways, refused after the last,
+entered its rules 6,305,798 times and enters them 29,693 times; the refusal grows with the
+list and no longer with its square (`FinishedTurnStepTests`). The deferred carrier calls a
+turn that records again, as before: what the turn recorded is no longer in the log where a
+replay reaches it.
 What still costs more than the engine: a replayed choice calls its alternative again, and a
-construct in front of the moved way that is neither of the two (a literal, a rule called
-before it, a turn that builds a value) is read again, so a long head before the
+construct in front of the moved way that is none of these (a literal, a rule called
+before it, a turn of a repetition with a most) is read again, so a long head before the
 repetitions multiplies the search by its length. The n^k itself is the language's: where
 nothing after the first repetition can want its characters back, `{ ws* }` says so, writes
 nothing on the tape and reads the same input in linear time.

@@ -185,58 +185,187 @@ sealed partial class Machine
 	}
 
 	/// <summary>
-	/// Whether a node does nothing but say how far it reads: no value, capture, binding, guard,
-	/// look, mark or state, here or in a rule it calls.
+	/// The rules a reading of which that held may leave a way a retry can still move, once it is
+	/// known — null while the first pass is still finding out, which is read as "any of them might".
 	/// </summary>
 	/// <remarks>
-	/// What a replay may step over without calling it again (<c>EmitTurns</c>): called again, it
-	/// would read the same characters to the same end and leave nothing behind but that end. A
-	/// recognizer of the host is let in, as long as it hands back no value and reads no context:
-	/// the engine resumes a way where it was opened and does not call it again either. A rule
-	/// that calls itself is answered no while it is being asked, which is only ever too careful.
+	/// Fewer than the rules that put something on the tape (<see cref="_opens"/>): what braces or a
+	/// look keep is sealed where they end, and a way that is spent is read again but never moved. A
+	/// repetition that keeps no way per turn asks this of its turn (<c>EmitTurns</c>): only a turn
+	/// that may leave such a way is ever read again from inside once it has ended. Taken too wide,
+	/// it costs such a repetition a way it did not need; too narrow, the step over its turns.
 	/// </remarks>
-	internal bool OnlyRecognizes(Node node)
+	HashSet<RuleSymbol>? _leaves;
+
+	HashSet<RuleSymbol> Leaves(IReadOnlyList<RuleSymbol> rules, HashSet<RuleSymbol> leaves)
 	{
-		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
-		if (DeepStack.Low)
-			return DeepStack.Run(() => OnlyRecognizes(node));
-
-		switch (node)
+		// A rule that calls one, where nothing seals what the call left, is one. Not over kinds,
+		// where a rule seals what it opened the moment it answers (Opens).
+		for (var again = !OverKinds; again; )
 		{
-			case Node.Empty or Node.Element or Node.Literal or Node.Glue:
-				return true;
+			again = false;
 
-			case Node.External external:
-				return !external.HasValue && !external.UsesContext;
+			foreach (var rule in rules)
+				if (!leaves.Contains(rule) && Unsealed(_graph.Bodies[rule]).Any(leaves.Contains))
+				{
+					leaves.Add(rule);
+					again = true;
+				}
+		}
 
-			case Node.Choice choice when choice.Selection is not null:
-				return false;
+		return leaves;
+	}
 
-			case Node.Sequence or Node.Choice or Node.Atomic or Node.Repeat:
-				return node.Children.All(OnlyRecognizes);
+	/// <summary>The rules a node calls where neither braces nor a look seal what the call left.</summary>
+	IEnumerable<RuleSymbol> Unsealed(Node node)
+	{
+		var pending = new Stack<Node>();
 
-			case Node.Call call:
-			{
-				if (!call.Arguments.All(OnlyRecognizes))
-					return false;
+		pending.Push(node);
 
-				if (_recognizesOnly.TryGetValue(call.Rule, out var known))
-					return known;
+		while (pending.Count > 0)
+		{
+			var current = pending.Pop();
 
-				if (Valued(call.Rule) || _graph.Externals.ContainsKey(call.Rule) || !_graph.Bodies.TryGetValue(call.Rule, out var body))
-					return _recognizesOnly[call.Rule] = false;
+			if (current is Node.Atomic or Node.Lookahead)
+				continue;
 
-				_recognizesOnly[call.Rule] = false;
+			if (current is Node.Call(var called, _))
+				yield return called;
 
-				return _recognizesOnly[call.Rule] = OnlyRecognizes(body);
-			}
+			foreach (var child in current.Children)
+				pending.Push(child);
 
-			default:
-				return false;
+			if (_graph.Recoveries.TryGetValue(current, out var recovery))
+				pending.Push(recovery.Sync);
 		}
 	}
 
-	readonly Dictionary<RuleSymbol, bool> _recognizesOnly = [];
+	/// <summary>
+	/// Whether a rule a node calls may leave a way a retry can still move, where nothing seals it
+	/// (<see cref="_leaves"/>).
+	/// </summary>
+	bool Leaves(Node node)
+	{
+		return _leaves is null || Unsealed(node).Any(_leaves.Contains);
+	}
+
+	/// <summary>
+	/// Whether a node does nothing but say how far it reads: it leaves no value, capture, binding
+	/// or record behind, here or in a rule it calls.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// What a replay may step over without calling it again (<c>EmitTurns</c>): called again, it
+	/// would read the same characters to the same end and leave nothing behind but that end. A
+	/// recognizer of the host is let in, as long as it hands back no value and reads no context:
+	/// the engine resumes a way where it was opened and does not call it again either.
+	/// </para>
+	/// <para>
+	/// So are a look, a count, a text read again, and a guard or a <c>switch</c> that names neither
+	/// a built value nor the context: each answers from the text and from what the rule held before
+	/// it, the same whenever it is asked (§7.2), and what a look decided is sealed where it ends. A
+	/// guard that names a built value is not: where the tape carries, the value is built for it out
+	/// of the log and stays built, which is something written, and where values are built as they
+	/// are read, the guard throws what building it threw. Nor is one that names the context, which
+	/// may tell how many times it was asked. A mark names no capture and is put back where its
+	/// operand ends (§7.8): a count the reader keeps where values are built as they are read, which
+	/// nothing under a turn that builds nothing reads, and a pair of records where the tape carries
+	/// (<c>ValueCarrier.Mark</c>), so it is let in on the first alone.
+	/// </para>
+	/// <para>
+	/// Rules are answered together, so that one which calls itself, or two which call each other,
+	/// leave nothing where nothing else under them does (<see cref="LeavingBehind"/>).
+	/// </para>
+	/// </remarks>
+	internal bool OnlyRecognizes(Node node)
+	{
+		var leaving = _leavingBehind ??= LeavingBehind();
+
+		return !NodeWalk.Descendants(node).Any(one => LeavesBehind(one, leaving));
+	}
+
+	HashSet<RuleSymbol>? _leavingBehind;
+
+	/// <summary>
+	/// The rules a reading of which leaves something behind beside how far it read: a value of its
+	/// own, something a node of its body leaves, or what a rule it calls leaves.
+	/// </summary>
+	HashSet<RuleSymbol> LeavingBehind()
+	{
+		var leaving = new HashSet<RuleSymbol>();
+		var callers = new Dictionary<RuleSymbol, List<RuleSymbol>>();
+		var pending = new Stack<RuleSymbol>();
+
+		foreach (var rule in _rules)
+		{
+			var leaves = Valued(rule) || _graph.Externals.ContainsKey(rule);
+
+			foreach (var node in NodeWalk.Descendants(_graph.Bodies[rule]))
+			{
+				leaves |= LeavesBehind(node, leaving);
+
+				if (node is not Node.Call(var called, _))
+					continue;
+
+				if (!callers.TryGetValue(called, out var calling))
+					callers[called] = calling = [];
+
+				calling.Add(rule);
+			}
+
+			if (leaves)
+				pending.Push(rule);
+		}
+
+		// What a rule leaves behind, every rule that calls it leaves behind as well.
+		while (pending.Count > 0)
+		{
+			var rule = pending.Pop();
+
+			if (leaving.Add(rule) && callers.TryGetValue(rule, out var calling))
+				foreach (var caller in calling)
+					pending.Push(caller);
+		}
+
+		return leaving;
+	}
+
+	/// <summary>
+	/// Whether one node leaves something of its own behind, or calls a rule among
+	/// <paramref name="leaving"/> (<see cref="OnlyRecognizes"/>). A kind this does not name is
+	/// taken to leave something.
+	/// </summary>
+	bool LeavesBehind(Node node, HashSet<RuleSymbol> leaving)
+	{
+		if (_graph.Recoveries.ContainsKey(node))
+			return true;
+
+		switch (node)
+		{
+			case Node.Empty or Node.Element or Node.Literal or Node.Glue or Node.Sequence or Node.Choice or Node.Atomic or Node.Repeat:
+			case Node.Lookahead or Node.Behind or Node.Reading or Node.Condition or Node.Same or Node.Counted:
+				return false;
+
+			case Node.External external:
+				return external.HasValue || external.UsesContext;
+
+			case Node.Guard guard:
+				return !_owners.TryGetValue(guard, out var asking) || GuardAsksValue(asking, guard) ||
+					CSharpEmitter.Uses(_graph, guard.Text, "context");
+
+			case Node.Marked marked:
+				return Carrier is not ImmediateCarrier || CSharpEmitter.Uses(_graph, marked.Text, "context");
+
+			// A rule of another machine is not asked: its readers are not written here.
+			case Node.Call call:
+				return leaving.Contains(call.Rule) || !_ruleIds.ContainsKey(call.Rule) || Valued(call.Rule) ||
+					_graph.Externals.ContainsKey(call.Rule);
+
+			default:
+				return true;
+		}
+	}
 
 	/// <summary>
 	/// What may follow a rule where it is called, which is what says whether a run inside
@@ -285,15 +414,93 @@ sealed partial class Machine
 	internal bool KeepsPlaces;
 
 	/// <summary>
-	/// Whether a reader of this machine steps over turns that open ways of their own, so that the
-	/// support keeps what writes each such turn down beside its place (<c>Ways_DotGram.Place</c>).
+	/// Whether a reader of this machine steps over turns that open ways of their own or build, so
+	/// that the support keeps what a replay writes each such turn down with
+	/// (<c>Ways_DotGram.Chain</c>).
 	/// </summary>
 	internal bool ChainsTurns;
 
 	/// <summary>
-	/// Whether a replay calls again every turn of a repetition that opens ways of its own, as it did
-	/// before it stepped over them (<c>EmitTurns</c>): set only by the tests that hold the step to the
-	/// calls it replaces, which compile the same grammar both ways.
+	/// Whether a reader of this machine steps over turns that may move the ceiling of a rule read at
+	/// a strength, so that the support keeps the ceiling each such turn began under
+	/// (<c>Ways_DotGram.Ceilings</c>).
+	/// </summary>
+	internal bool KeepsCeilings;
+
+	/// <summary>
+	/// Whether a reader of this machine steps over the turns of a repetition that keeps no way per
+	/// turn, so that the support keeps what writes those turns down (<c>Ways_DotGram.Turns</c>).
+	/// </summary>
+	internal bool StepsTurns;
+
+	/// <summary>
+	/// Whether a replay that builds nothing may step over a finished turn of <paramref name="owner"/>
+	/// that leaves a value behind, whatever else it does: a guard it asks, a look, a mark it stands
+	/// under.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Only on the carrier that builds as it reads, and only while its count of readings that
+	/// build nothing is above zero (<c>unbuilt</c>), which the reader asks where it stands: there no
+	/// construction runs, so what a turn stepped over would have built is read by nothing, and what
+	/// it recognized is on the tape. A guard, a <c>switch</c> and a recognizer of the host answer
+	/// from their arguments and the text alone (§7.2), so one asked again in a turn that stands
+	/// would answer as it did; a mark is put back where its operand ends (§7.8). The replay that
+	/// builds calls every turn, as it always did.
+	/// </para>
+	/// <para>
+	/// Not where something reads, while the rule is read, what the turn leaves: a call whose value
+	/// is built whatever the count says, for a guard that asks it
+	/// (<see cref="ImmediateCarrier.BuildsAsked"/>), or a guard that names a member the turn
+	/// captures. The text of a mark is not asked, as it names no capture
+	/// (<see cref="GrammarNormalizer.MarkNamesCapture"/>). Not in a grammar with a <c>context</c>,
+	/// which a hook may read and write as the text never is, nor in one that recovers, which the
+	/// count is not kept for. Nor where the reader holds what a construction throws and some call is
+	/// built for a guard: the exceptions held are counted turn by turn, and a turn stepped over would
+	/// not have been counted.
+	/// </para>
+	/// <para>
+	/// The carrier that defers has no such reading. What a turn recorded stands in a log and a stack
+	/// that end where the reader is, and a replay writes over both past that end before it reaches
+	/// the repetition: a look, and a turn that fails as it did the first time, record and take back
+	/// exactly as far as they read. So the records of a turn stepped over are not there to go back
+	/// to, as its ways are, and its turns that record are called again.
+	/// </para>
+	/// </remarks>
+	internal bool StepsUnbuilt(RuleSymbol owner, Node turn)
+	{
+		if (Carrier is not ImmediateCarrier carrier || !carrier.Unbuilding || !Demands.ReadUnbuilt(owner))
+			return false;
+
+		if (_graph.Context is not null || _graph.Recoveries.Count > 0 || carrier.Holds && carrier.Asks)
+			return false;
+
+		var captured = new HashSet<int>();
+
+		foreach (var node in NodeWalk.Descendants(turn))
+		{
+			if (node is Node.Call call && carrier.BuildsAsked(call))
+				return false;
+
+			if (node is Node.Capture && _captureSlots.TryGetValue(node, out var slot))
+				captured.Add(slot - _captureOffsets[owner]);
+		}
+
+		var named = _graph.Results[owner].Where(member => member.Slots.Any(captured.Contains)).ToList();
+
+		foreach (var node in NodeWalk.Descendants(_graph.Bodies[owner]))
+			if (node is Node.Guard guard && named.Exists(member => CSharpEmitter.Uses(_graph, guard.Text, member.Name)))
+				return false;
+
+		return true;
+	}
+
+	/// <summary>
+	/// Whether a replay calls again every turn of a repetition it could step over, as it did before
+	/// it stepped over them (<c>EmitTurns</c>): the turns that open ways of their own, the steps of
+	/// a rule read at strengths, the turns that build, and the turns of a repetition that keeps no
+	/// way per turn. Set only by the tests that hold the step to the calls it replaces, which
+	/// compile the same grammar both ways.
 	/// </summary>
 	internal static readonly System.Threading.AsyncLocal<bool> CallsOpeningTurnsAgain = new();
 
@@ -390,6 +597,9 @@ sealed partial class Machine
 		// traversal: it also creates helpers and gathers state needed before carrier selection.
 		var opens = new HashSet<RuleSymbol>();
 
+		// And which of them may leave one a retry can still move (Leaves).
+		var live = new HashSet<RuleSymbol>();
+
 		// The flagged alternatives the readers count around (Machine.Memo.cs), known before they are rendered.
 		ChoosePending(rules);
 
@@ -403,6 +613,9 @@ sealed partial class Machine
 
 			if (reader.ObservedOpen)
 				opens.Add(rule);
+
+			if (reader.ObservedLive)
+				live.Add(rule);
 		}
 
 		SettlePending();
@@ -414,7 +627,8 @@ sealed partial class Machine
 		// themselves as well.
 		var own = new HashSet<RuleSymbol>(opens);
 
-		_opens = Opens(rules, opens);
+		_opens  = Opens(rules, opens);
+		_leaves = Leaves(rules, live);
 
 		// And the gates are asked now, knowing which rules open a way: what they say decides no
 		// carrier, and is said of the grammar (GateReasons).
@@ -2510,6 +2724,32 @@ sealed partial class Machine
 		/// <summary>Whether the provisional method or any of its parts writes an open way.</summary>
 		public bool ObservedOpen { get; private set; }
 
+		/// <summary>
+		/// Whether the method or any of its parts writes an open way that nothing seals where the part
+		/// ends: braces and a look seal what they keep (<see cref="Machine._leaves"/>).
+		/// </summary>
+		public bool ObservedLive { get; private set; }
+
+		/// <summary>
+		/// Whether the method itself has opened a way, said where each one is written
+		/// (<see cref="Opening"/>, and the turns an <c>until</c> keeps to give back from): what
+		/// <see cref="ObservedLive"/> is of the method before its parts are counted in. The way a
+		/// repetition opens spent for itself is not one (<c>Ways_DotGram.OpenSpent</c>).
+		/// </summary>
+		bool _opened;
+
+		/// <summary>
+		/// Whether the part <see cref="Called"/> was last asked for may leave a way a retry can still
+		/// move: one it opens itself, or one a rule it calls leaves.
+		/// </summary>
+		bool _calledLive;
+
+		/// <summary>
+		/// Whether the part <see cref="Called"/> was last asked for is handed the ceiling it leaves
+		/// (<see cref="Handing"/>): a part that moves the ceiling, or hands it to one that does.
+		/// </summary>
+		bool _calledCeils;
+
 		bool _character;
 
 		/// <summary>Ways opened and marks taken, which only a reading over characters has.</summary>
@@ -2584,6 +2824,9 @@ sealed partial class Machine
 			}
 
 			code.Line(Succeeds("p"));
+
+			// What the method opened itself: what its parts opened was counted in where each was called.
+			ObservedLive |= _opened;
 
 			if (analyzing)
 			{
@@ -4888,7 +5131,7 @@ sealed partial class Machine
 			code.Line("else");
 
 			using (code.Block(""))
-				code.Line($"{way} = ways.Open(0, {alternatives.Count - 1});");
+				code.Line($"{way} = {Opening($"0, {alternatives.Count - 1}")};");
 
 			code.Line();
 			code.Line($"var {tried} = -1;");
@@ -5054,7 +5297,8 @@ sealed partial class Machine
 		/// </returns>
 		(string Call, string Undo, bool Opens, bool Leaves) Called(Node part, FollowSets.Continuation following, bool quiet = false)
 		{
-			_calledBare = null;
+			_calledBare  = null;
+			_calledCeils = false;
 
 			var (captured, used) = Reaches(part);
 			var elsewhere        = Elsewhere(part);
@@ -5078,6 +5322,7 @@ sealed partial class Machine
 				machine.Carrier.AroundCall(owner, bare, "q") is null)
 			{
 				_calledBare = bare;
+				_calledLive = machine.Leaves(part);
 
 				return (
 					Framed(bare, machine.ReaderOf(bare.Rule), machine.DirectStrengthOf(bare, bare.Rule)),
@@ -5098,7 +5343,9 @@ sealed partial class Machine
 
 			var written = apart.Render(part, following);
 			ObservedOpen |= apart.ObservedOpen;
+			ObservedLive |= apart.ObservedLive;
 			_pushed      |= apart._pushed;
+			_calledLive   = apart.ObservedLive || machine.Leaves(part);
 
 			// A part that is a unit of the memo asks where it begins whether it failed here already, and says so where
 			// it fails (Machine.MemoUnits.cs): written before what it is handed is settled, since it names what its key takes.
@@ -5113,8 +5360,10 @@ sealed partial class Machine
 			// Asked by how each is used, not by the name alone, which a #line directive may carry
 			// as part of a path.
 			var ceilings = (
-				_ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
-				_ceils && Mentions("ceiled", written, apart.Parts));
+				Found: _ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
+				Left:  _ceils && Mentions("ceiled", written, apart.Parts));
+
+			_calledCeils = ceilings.Left;
 
 			// The rule's start and its log mark likewise, only to a part that reads them or hands them on:
 			// its own parts are written first, and hand them on only where they read them.
@@ -5208,6 +5457,20 @@ sealed partial class Machine
 		{
 			return written.Contains(local, StringComparison.Ordinal) ||
 				parts.Exists(one => one.Body.Contains(local, StringComparison.Ordinal));
+		}
+
+		/// <summary>
+		/// The call that opens a way, which says as it is written that this method opens one
+		/// (<see cref="_opened"/>). Every way a reader opens is written through here, but the one for
+		/// the turns an <c>until</c> passes over, which says so itself
+		/// (<see cref="Machine.EmitUntilSkip"/>): whether the method opened a way is then what it wrote,
+		/// and not what its text is found to hold.
+		/// </summary>
+		string Opening(string arguments)
+		{
+			_opened = true;
+
+			return $"ways.Open({arguments})";
 		}
 
 		/// <summary>The positions handed over, as a signature or as a call.</summary>
@@ -5508,7 +5771,7 @@ sealed partial class Machine
 					EmitRun(code, body, test, min, max, settled);
 				}
 				else
-					EmitTurns(code, repeat, inside, settled);
+					EmitTurns(code, repeat, inside, settled, ends: Determinism.NeverFails(following.Taught.Plain));
 
 				return;
 			}
@@ -6080,10 +6343,10 @@ sealed partial class Machine
 					if (replays)
 					{
 						machine.KeepsPlaces = true;
-						code.Line($"ways.Open(0, p - {floor}, p);");
+						code.Line($"{Opening($"0, p - {floor}, p")};");
 					}
 					else
-						code.Line($"ways.Open(p - {floor});");
+						code.Line($"{Opening($"p - {floor}")};");
 				}
 
 				code.Line();
@@ -6594,14 +6857,18 @@ sealed partial class Machine
 		/// Whether nothing after the loop can ever want what a turn took, in which case no
 		/// turn is owed and the loop writes nothing on the tape.
 		/// </param>
-		void EmitTurns(Writer code, Node.Repeat repeat, FollowSets.Continuation inside, bool settled)
+		/// <param name="ends">
+		/// Whether nothing follows the loop but a stop (<see cref="Determinism.NeverFails"/>): the end of
+		/// what keeps its first reading, after which nothing fails and asks anything before it again.
+		/// </param>
+		void EmitTurns(Writer code, Node.Repeat repeat, FollowSets.Continuation inside, bool settled, bool ends)
 		{
 			var (body, min, max) = repeat;
 
 			if (max == 0)
 				return;
 
-			EmitTurns(code, body, repeat, min > 0 ? Number(min) : null, max is { } most ? Number(most) : null, inside, settled);
+			EmitTurns(code, body, repeat, min > 0 ? Number(min) : null, max is { } most ? Number(most) : null, inside, settled, ends);
 		}
 
 		/// <summary>The same, with the bounds as C# expressions read where the loop runs.</summary>
@@ -6609,7 +6876,8 @@ sealed partial class Machine
 		/// <param name="min">The fewest turns, or null where the fewest is none.</param>
 		/// <param name="max">The most turns, or null where there is no most.</param>
 		void EmitTurns(
-			Writer code, Node body, Node.Repeat? repeat, string? min, string? max, FollowSets.Continuation inside, bool settled)
+			Writer code, Node body, Node.Repeat? repeat, string? min, string? max, FollowSets.Continuation inside, bool settled,
+			bool ends = false)
 		{
 			var turn     = min is not null || max is not null ? $"t{_turns++}" : null;
 
@@ -6643,6 +6911,12 @@ sealed partial class Machine
 			// Where the turn is one call and nothing else, that call (EmitCall names it as any call).
 			var bareTurn = _calledBare;
 
+			// Whether a turn that held may leave a way a retry can still move (Machine._leaves).
+			var live = _calledLive;
+
+			// Whether the turn is handed the ceiling it leaves, and so moves what the next one begins under.
+			var moves = _calledCeils;
+
 			// `(?!X & any)*` goes straight to where X may begin (Machine.UntilStops). Where a
 			// turn may be asked back, the turns passed over are one way, as a run's are
 			// (EmitRun); not where the fewest turns would have to be counted against it. The turns
@@ -6659,26 +6933,62 @@ sealed partial class Machine
 			// way is one way, so the turns are ways side by side from the first and the one to stand
 			// at is a subtraction. A turn that opens ways of its own — an optional tail inside it, a
 			// choice — has them between its way and the next turn's. The first replay calls the turns
-			// again, as it always did, and writes each down as it goes: beside its place, the way of
-			// the turn before it, and beside the first turn's, the last turn's. A replay that finds
-			// them written down walks back from the last turn to the first that is still on the tape:
-			// a way it passes is one a retry cut, and the last is written again where the loop ends,
-			// so no way is walked over twice. The first reading writes down only that nothing is: a
-			// turn read once costs what it did before (written down on the first reading, every turn
-			// of a quoted string or a domain literal in an address list cost 10-24% more, and most of
-			// them are never replayed). Without this a refusal after n such turns gave each one back
-			// by calling every turn before it again, n²/2 calls: an open tag of n attributes that
-			// never reaches its '>' (`'<' & Name & Attr* & '>'`, an attribute's optional value
-			// beginning with the space the next attribute begins with). A turn that
-			// writes a record, runs a guard or keeps a mark is called again, as is any in a trace
-			// build, which reports every call. Not where there is a most, as for a run: the turns a
-			// replay could step over are then as few as the most.
-			var steps = max is null && !settled && undo.Length == 0 && until is null && !analyzing && machine.Tracing is null &&
-				!(_ceils && repeat is not null && _graph.Folds.TryGetValue(owner, out var folding) && ReferenceEquals(folding.Loop, repeat)) &&
-				machine.OnlyRecognizes(body) && !(opens && CallsOpeningTurnsAgain.Value);
-			var head  = steps ? $"h{_ways++}" : null;
-			var chain = steps && opens ? $"l{_ways++}" : null;
-			var noted = chain is not null ? $"k{_ways++}" : null;
+			// again, as it always did, and writes each down as it goes: beside its place, the turn
+			// written down before it, and beside the first turn's way, the last one. A replay that
+			// finds them written down walks back from the last to the first that is still on the tape:
+			// a way it passes is one a retry cut, and leaves the chain there, so no way is walked over
+			// twice. The first reading writes nothing down, not even that nothing is: that the turns
+			// are written down is said in the first turn's way itself (Ways_DotGram.Chain), which a
+			// way opened again in its place does not say. So a turn read once costs what it did before
+			// any of this (written down on the first reading, every turn of a quoted string or a
+			// domain literal in an address list cost 10-24% more, and most of them are never
+			// replayed). Without this a refusal after n such turns gave each one back by calling every
+			// turn before it again, n²/2 calls: an open tag of n attributes that never reaches its '>'
+			// (`'<' & Name & Attr* & '>'`, an attribute's optional value beginning with the space the
+			// next attribute begins with). Any turn in a trace build is called again, which reports
+			// every call. Not where there is a most, as for a run: the turns a replay could step over
+			// are then as few as the most.
+			//
+			// A turn that leaves a value behind, whatever else it does, is stepped over the same way,
+			// but only by a replay that builds nothing (Machine.StepsUnbuilt), which the reader asks
+			// where it finds the turns written down: what such a turn recognized is on the tape, and
+			// nothing reads what it would have built. The replay that builds calls every
+			// turn and writes none down, and what was written down before it is forgotten there: the
+			// first replay that builds nothing after it writes the turns down again, and the ones
+			// after that step. Without this the refusal of a list of n values, each of which came back
+			// with a way still open, read the rule again from its start for every one of those ways.
+			//
+			// A turn that is handed the ceiling moves what the next one begins under: the step of a
+			// rule read at strengths. The ceiling such a turn began under is written down beside it and
+			// taken up again where a replay steps to it (Ways_DotGram.Ceilings), whether the turn
+			// builds or only recognizes. It is the replay that writes it, as it writes the turns of a
+			// repetition whose turns open ways, so the first reading of a fold writes no ceiling.
+			var folded     = _ceils && repeat is not null && _graph.Folds.TryGetValue(owner, out var folding) && ReferenceEquals(folding.Loop, repeat);
+			var plain      = max is null && undo.Length == 0 && until is null && !analyzing && machine.Tracing is null;
+			var ceilinged  = folded || moves;
+			var recognizes = plain && machine.OnlyRecognizes(body);
+			var builds     = plain && !recognizes && !CallsOpeningTurnsAgain.Value && machine.StepsUnbuilt(owner, body);
+			var steps      = !settled && (recognizes && !((opens || ceilinged) && CallsOpeningTurnsAgain.Value) || builds);
+			var head       = steps ? $"h{_ways++}" : null;
+			var chain      = steps && (opens || ceilinged || builds);
+			var ceils      = moves && chain;
+
+			// A repetition nothing can ask a turn back from keeps no way per turn, and its turns come
+			// back with ways open all the same: whatever retries around it gives each of them back, and
+			// every give-back called every turn before the way that changed. Such a repetition opens
+			// one way for itself where it first offers a turn, spent as it is opened, and a replay
+			// writes its turns down beside the first way each one opened (Ways_DotGram.Turns): one
+			// that finds them written down goes on from the last turn that began before the way that
+			// changed, or from where the repetition ended where that way is past it. The first reading
+			// pays for that one way and for nothing else, so it is opened only where a turn that held
+			// may leave a way a retry can still move, and something after the loop may fail and have
+			// it moved: a turn whose ways are all spent where it ends is never read again from inside,
+			// and neither is one at the end of what keeps its first reading. Not where a turn may stand
+			// still, which is given a way of its own, nor where it moves the ceiling.
+			var own        = settled && !stands && !ends && opens && live && !moves && !CallsOpeningTurnsAgain.Value &&
+				(recognizes || builds)
+				? $"h{_ways++}"
+				: null;
 
 			if (turn is not null)
 				code.Line($"var {turn} = 0;");
@@ -6689,11 +6999,19 @@ sealed partial class Machine
 				code.Line($"var {head} = -1;");
 			}
 
-			if (chain is not null)
-			{
+			if (chain)
 				machine.ChainsTurns = true;
-				code.Line($"var {chain} = -1;");
-				code.Line($"var {noted} = false;");
+
+			if (ceils)
+				machine.KeepsCeilings = true;
+
+			// Below zero until the repetition's own way is met: -1 before that, -2 where this reading
+			// opened it, which has nothing to write down.
+			if (own is not null)
+			{
+				machine.KeepsPlaces = true;
+				machine.StepsTurns  = true;
+				code.Line($"var {own} = -1;");
 			}
 
 			using (code.Block("while (true)"))
@@ -6710,7 +7028,7 @@ sealed partial class Machine
 				if (until is not null)
 				{
 					_character = true;
-					machine.EmitUntilSkip(code, until, turns: turn, gave: settled ? null : $"d{_ways++}");
+					_opened   |= machine.EmitUntilSkip(code, until, turns: turn, gave: settled ? null : $"d{_ways++}");
 					code.Line();
 				}
 
@@ -6829,28 +7147,69 @@ sealed partial class Machine
 						{
 							code.Line();
 
-							using (code.Block($"if ({head} < 0)"))
+							// A reading that builds calls every turn again and steps over none, so it writes
+							// none down either: it only takes back what a reading before it wrote, whose turns
+							// above the way that changed are cut from the tape and not from what was written.
+							// The head stays below zero for it, at -2, and the turns after the first write
+							// nothing. One give-back in a loop is what a text that is accepted commonly has,
+							// and it is read so: written down there, every turn cost a text that was never
+							// going to be refused what only a refusal gets back.
+							if (builds)
+							{
+								using (code.Block($"if ({head} == -1 && unbuilt == 0)"))
+								{
+									code.Line($"ways.Unchain(w{way});");
+									code.Line($"{head} = -2;");
+								}
+
+								code.Line();
+							}
+
+							using (code.Block(builds ? $"if ({head} == -1)" : $"if ({head} < 0)"))
 							{
 								code.Line($"{head} = w{way};");
 
 								// A replay writes its turns down as it reads them, and one that finds them written
-								// down already steps over them. Past the fewest, the count of turns is only ever held
-								// to the fewest, which it already reached where the first way was opened: the turns
-								// stepped over leave it.
-								if (chain is not null)
+								// down already steps over them: the first turn's way says so itself, by two more
+								// than the alternative it is in force at. The walk ends at that way at the latest,
+								// which is on the tape, and the chain is cut where it ends: the turns read again
+								// from here are written down after the one stepped to. Past the fewest, the count
+								// of turns is only ever held to the fewest, which it already reached where the
+								// first way was opened: the turns stepped over leave it.
+								if (chain)
 								{
-									code.Line($"{noted} = true;");
 									code.Line();
 
-									using (code.Block($"if (ways.Places[w{way} * 2 + 1] >= 0)"))
+									using (code.Block($"if (ways.Items[w{way} * 2] >= 2)"))
 									{
-										code.Line($"w{way} = ways.Places[w{way} * 2 + 1];");
+										code.Line($"w{way} = ways.Places[{head} * 2 + 1];");
 										code.Line();
 										code.Line($"while (w{way} >= ways.Count)");
 										code.Then($"w{way} = ways.Places[w{way} * 2 + 1];");
 										code.Line();
-										code.Line($"p = ways.Places[w{way} * 2];");
+										code.Line($"ways.Places[{head} * 2 + 1] = w{way};");
+										code.Line();
+
+										// The first turn begins where the loop does. The ceiling is the one the
+										// turns stepped over left for this one, which the top of the turn took
+										// up before it was known where the turn is.
+										if (ceils)
+										{
+											using (code.Block($"if (w{way} != {head})"))
+											{
+												code.Line($"p = ways.Places[w{way} * 2];");
+												code.Line(folded ? $"ceiling = ceiled = ways.Ceilings[w{way}];" : $"ceiled = ways.Ceilings[w{way}];");
+											}
+										}
+										else
+										{
+											code.Line($"if (w{way} != {head})");
+											code.Then($"p = ways.Places[w{way} * 2];");
+										}
 									}
+
+									code.Line("else");
+									code.Then($"ways.Chain({head});");
 								}
 								else
 								{
@@ -6862,14 +7221,27 @@ sealed partial class Machine
 								}
 							}
 
-							if (chain is not null)
+							// A turn after the first that a replay reads again began where the first turn's way
+							// was read again too, in this reading of the loop: it is written down, unless the
+							// reading builds.
+							var later = builds ? $"else if ({head} >= 0)" : "else";
+
+							if (chain && ceils)
 							{
-								code.Line($"else if ({noted})");
-								code.Then($"ways.Place(w{way}, p, {chain});");
+								using (code.Block(later))
+								{
+									code.Line($"ways.Place({head}, w{way}, p);");
+									code.Line($"ways.Ceil(w{way}, ceiled);");
+								}
+							}
+							else if (chain)
+							{
+								code.Line(later);
+								code.Then($"ways.Place({head}, w{way}, p);");
 							}
 
 							code.Line();
-							code.Line($"d{way} = ways.Items[w{way} * 2];");
+							code.Line(chain ? $"d{way} = ways.Items[w{way} * 2] & 1;" : $"d{way} = ways.Items[w{way} * 2];");
 							code.Line($"ways.Cursor = w{way} + 1;");
 						}
 						else
@@ -6881,45 +7253,86 @@ sealed partial class Machine
 
 					code.Line("else");
 
-					// The first reading of turns that open ways writes down only that they are not written
-					// down, beside the first turn's place: what the turns cost to read the first time is what
-					// they cost without the step. A replay, which calls each of them again, writes each down
-					// beside its place, with the way of the turn before it, and the first turn's with the last
-					// turn's, where the loop ends.
-					if (chain is not null)
+					// A turn the first reading takes opens its way and writes nothing down, whether a
+					// replay will step over the turns or not: only a replay writes them down, as it reads
+					// them again. Where the turns open no way of their own, their places are written as
+					// they are opened, side by side.
+					if (head is not null && !chain)
 						using (code.Block(""))
 						{
-							code.Line($"if ({noted})");
-							code.Then($"w{way} = ways.Open(0, 1, p, {chain});");
-							code.Line($"else if ({head} < 0)");
-							code.Then($"{head} = w{way} = ways.Open(0, 1, p, -1);");
-							code.Line("else");
-							code.Then($"w{way} = ways.Open(1);");
-						}
-					else if (head is not null)
-						using (code.Block(""))
-						{
-							code.Line($"w{way} = ways.Open(0, 1, p);");
+							code.Line($"w{way} = {Opening("0, 1, p")};");
 							code.Line();
 							code.Line($"if ({head} < 0)");
 							code.Then($"{head} = w{way};");
 						}
 					else
 						using (code.Block(""))
-							code.Line($"w{way} = ways.Open(1);");
+							code.Line($"w{way} = {Opening("1")};");
 
 					code.Line();
-
-					if (chain is not null)
-					{
-						code.Line($"{chain} = w{way};");
-						code.Line();
-					}
-
 					code.Line($"if (d{way} == 1)");
 					code.Then("break;");
 
 					offering?.Dispose();
+
+					code.Line();
+				}
+				else if (own is not null)
+				{
+					// The repetition's own way, where it first offers a turn: opened by the first
+					// reading, which writes nothing else, and read again by a replay, which writes the
+					// turns down from here on and, where an earlier one did and said so in the way,
+					// steps over them — to where the repetition ended, which leaves the loop, or to the
+					// last turn that began before the way that changed. That turn was read from here
+					// before, so the door that let it in is not asked again. A reading that builds steps
+					// over nothing and writes nothing down, as where every turn has a way: it takes back
+					// what the way said, and goes on as the reading that opened the way does.
+					using (code.Block(stops is null ? $"if ({own} == -1)" : $"if ({own} == -1 && {stops})"))
+					{
+						using (code.Block("if (ways.Cursor < ways.Count)"))
+						{
+							code.Line($"{own} = ways.Cursor;");
+							code.Line($"ways.Cursor = {own} + 1;");
+							code.Line();
+
+							if (builds)
+							{
+								using (code.Block("if (unbuilt == 0)"))
+								{
+									code.Line($"ways.Unclose({own});");
+									code.Line($"{own} = -2;");
+								}
+							}
+
+							// Where to go on comes back as the answer, below zero where it is past the
+							// repetition: handed `ref p`, the place would live in memory for the whole method.
+							using (code.Block(builds ? $"else if (ways.Items[{own} * 2] != 0)" : $"if (ways.Items[{own} * 2] != 0)"))
+							{
+								var stepped = $"q{own}";
+
+								code.Line($"var {stepped} = ways.Step({own}, p);");
+								code.Line();
+
+								using (code.Block($"if ({stepped} < 0)"))
+								{
+									code.Line($"p = ~{stepped};");
+									code.Line("break;");
+								}
+
+								code.Line();
+								code.Line($"p = {stepped};");
+							}
+
+							code.Line("else");
+							code.Then($"ways.Forget({own});");
+						}
+
+						using (code.Block("else"))
+						{
+							code.Line("ways.OpenSpent();");
+							code.Line($"{own} = -2;");
+						}
+					}
 
 					code.Line();
 				}
@@ -7041,10 +7454,15 @@ sealed partial class Machine
 						code.Line();
 					}
 
+					// Where a replay writes the turns down, the first turn's way may say so, in both its
+					// integers (Ways_DotGram.Chain): written whole here, it stops and is spent whatever
+					// it said, and the turns after it are cut from the tape with what was written down.
+					var stopped = chain ? $"ways.Next(w{way}, 1, 1);" : $"ways.Next(w{way}, 1);";
+
 					if (stops is null)
 					{
 						if (records)
-							code.Line($"ways.Next(w{way}, 1);");
+							code.Line(stopped);
 					}
 					else
 					{
@@ -7054,7 +7472,7 @@ sealed partial class Machine
 						if (records)
 						{
 							code.Line($"if ({stops})");
-							code.Then($"ways.Next(w{way}, 1);");
+							code.Then(stopped);
 							code.Line();
 						}
 
@@ -7079,6 +7497,16 @@ sealed partial class Machine
 
 				code.Line();
 
+				// A turn that opened a way is written down beside the first it opened, by a reading
+				// that read the repetition's own way again: before a turn that took nothing ends the
+				// loop, whose ways stand as any turn's do.
+				if (own is not null)
+				{
+					code.Line($"if ({own} >= 0 && ways.Cursor > s{segment})");
+					code.Then($"ways.Note({own}, s{segment}, p);");
+					code.Line();
+				}
+
 				if (nullable)
 				{
 					code.Line($"if ({took} == p)");
@@ -7092,12 +7520,21 @@ sealed partial class Machine
 					code.Line($"{turn}++;");
 			}
 
-			// Where the turns stopped, for the replay that steps over them: the last way they took.
-			if (head is not null)
+			// Where the turns stopped, for the replay that steps over them: the last way they took,
+			// where they are ways side by side. A chain of them says it as it is written down.
+			if (head is not null && !chain)
 			{
 				code.Line();
-				code.Line(noted is not null ? $"if ({noted})" : $"if ({head} >= 0)");
-				code.Then($"ways.Places[{head} * 2 + 1] = {chain ?? "ways.Cursor - 1"};");
+				code.Line($"if ({head} >= 0)");
+				code.Then($"ways.Places[{head} * 2 + 1] = ways.Cursor - 1;");
+			}
+
+			// And where a repetition that keeps no way per turn ended, where its own way was read again.
+			if (own is not null)
+			{
+				code.Line();
+				code.Line($"if ({own} >= 0)");
+				code.Then($"ways.Close({own}, p);");
 			}
 
 			// A count whose most is below its fewest stops at the most and is short of the
@@ -7139,7 +7576,11 @@ sealed partial class Machine
 			// the star before it, and `{ A* & ?!B }` what the refusal lets through.
 			var segment             = _ways++;
 			var took                = $"q{_calls++}";
+			var live                = ObservedLive;
 			var (call, undo, opens, leaves) = Called(kept, FollowSets.Continuation.Sealed);
+
+			// What the group opened is sealed where it ends: none of it is left to be moved.
+			ObservedLive = live;
 
 			// Where nothing under the group can open a way, there is nothing to take back into it
 			// and nothing to seal: the loop never went round, the seal spent nothing, and the one
@@ -7567,7 +8008,7 @@ sealed partial class Machine
 				{
 					var selector = EmitGuardCall(code, selection.Selector, selection);
 					code.Line($"{call} = {selector};");
-					code.Line($"ways.Open({call}, {call});");
+					code.Line($"{Opening($"{call}, {call}")};");
 				}
 			}
 			else
@@ -7722,6 +8163,7 @@ sealed partial class Machine
 			}
 
 			var seen = $"q{_calls++}";
+			var live = ObservedLive;
 
 			// Inside, the body is sealed — the same continuation an atomic group hands its
 			// contents (EmitAtomic), and the same reason: a look is decided at its first
@@ -7729,6 +8171,9 @@ sealed partial class Machine
 			// body is never asked for a shorter reading and owes no way. `?!LogSeparator`
 			// over `' '* & '|' & ' '*` was opening one for the trailing run of spaces.
 			var (call, undo, opens, _) = Called(inside, FollowSets.Continuation.Sealed);
+
+			// And what it opened is sealed where the look ends, as a group's is (EmitAtomic).
+			ObservedLive = live;
 
 			// What a look recorded is dropped whether it saw or not: its outcome is one bit,
 			// and what it captured on the way to it is not the rule's. Over the tape, the body

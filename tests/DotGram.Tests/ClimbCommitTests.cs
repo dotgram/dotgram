@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
@@ -234,14 +235,22 @@ public sealed class ClimbCommitTests
 	/// A long chain refused at a ')' after its last term: read in rule entries linear in its length with
 	/// the braces, and in entries that grow with its square without them.
 	/// </summary>
+	/// <remarks>
+	/// Counted where a replay calls every turn again (<c>Machine.CallsOpeningTurnsAgain</c>), with the
+	/// braces and without them, so that the braces are what is measured: a replay that steps over the
+	/// finished turns of a chain that builds reads it in entries linear in its length without them as
+	/// well (<see cref="FinishedTurnStepTests"/>).
+	/// </remarks>
 	[Theory]
 	[MemberData(nameof(Braced))]
 	public void A_long_chain_refused_after_its_last_term_is_read_in_entries_linear_in_its_length(string name)
 	{
 		var row     = Rows.Single(one => one.Name == name);
 		var grammar = row.Published;
-		var with    = EmittedCode.Compile(Source(grammar, direct: true, counts: true, commit: true), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
-		var without = EmittedCode.Compile(Source(grammar, direct: true, counts: true, commit: false), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
+		var with    = EmittedCode.Compile(
+			Source(grammar, direct: true, counts: true, commit: true, again: true), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
+		var without = EmittedCode.Compile(
+			Source(grammar, direct: true, counts: true, commit: false, again: true), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
 		var failed  = new List<string>();
 
 		foreach (var chain in row.Chains)
@@ -383,23 +392,37 @@ public sealed class ClimbCommitTests
 		return made;
 	}
 
+	/// <param name="again">Whether a replay calls every turn of a repetition again instead of stepping over those it could.</param>
 	static string Source(
-		string grammar, bool direct, bool counts, bool commit, bool ceilings = true, CarrierKind carrier = CarrierKind.Auto)
+		string grammar, bool direct, bool counts, bool commit, bool ceilings = true, CarrierKind carrier = CarrierKind.Auto,
+		bool again = false)
 	{
-		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+		var flag = (AsyncLocal<bool>)typeof(GramCompiler).Assembly.GetType("DotGram.Grammar.Emit.Machine", throwOnError: true)!
+			.GetField("CallsOpeningTurnsAgain", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+
+		flag.Value = again;
+
+		try
 		{
-			ClassName        = "Grammar",
-			CSharpScanner    = RoslynCSharpScanner.Instance,
-			Direct           = direct,
-			CountRules       = counts,
-			CommitClimbCalls = commit,
-			WriteCeilings    = ceilings,
-			Carrier          = carrier,
-		});
+			var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+			{
+				ClassName        = "Grammar",
+				CSharpScanner    = RoslynCSharpScanner.Instance,
+				Direct           = direct,
+				CountRules       = counts,
+				CommitClimbCalls = commit,
+				WriteCeilings    = ceilings,
+				Carrier          = carrier,
+			});
 
-		EmittedCode.Quiet(result.Diagnostics);
+			EmittedCode.Quiet(result.Diagnostics);
 
-		return Assert.Single(result.Sources).Text;
+			return Assert.Single(result.Sources).Text;
+		}
+		finally
+		{
+			flag.Value = false;
+		}
 	}
 
 	static RecognitionGraph Normalized(string text)
