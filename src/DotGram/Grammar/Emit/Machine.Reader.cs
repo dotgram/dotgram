@@ -7026,14 +7026,17 @@ sealed partial class Machine
 			//
 			// Where nothing is read before the first turn is offered, that place is where the loop
 			// begins, and the stamp is written or found there, before the loop: a door that turns
-			// the first turn away leaves the repetition with no turns either way. The loop then
-			// asks nothing about it as a turn is offered, which on the strict address lists of
-			// comments was a third of what the stamp cost a text that is never refused. The `own`
-			// local is below zero where nothing is to be written down: -1 until a repetition with a
-			// fewest offers its first turn, -2 where this reading stamped it; and then its notes
-			// (Ways_DotGram.Notes).
+			// the first turn away leaves the repetition with no turns either way. The loop is then
+			// written twice, once for each: the first reading's asks nothing about the stamp, and
+			// only the replay's writes turns down and where the repetition ended. Asked in one loop,
+			// on every turn, that was two thirds of what the stamp cost the strict address lists of
+			// comments, a text that is never refused. The `own` local is below zero where nothing is
+			// to be written down: -1 until a repetition with a fewest offers its first turn, -2
+			// where this reading stamped it; and then its notes (Ways_DotGram.Notes).
 			var repetition = own is not null ? machine.Stamped++ : 0;
 			var hoisted    = own is not null && min is null;
+			var outer      = code;
+			var noting     = (From: 0, To: 0);
 
 			void FindStamp(string leave)
 			{
@@ -7078,16 +7081,12 @@ sealed partial class Machine
 				code.Line($"var {own} = {(hoisted ? -2 : -1)};");
 			}
 
+			// Written once, here, and copied into both branches below: a turn written twice would
+			// ask its door and count its locals twice.
 			if (hoisted)
 			{
 				code.Line();
-
-				using (code.Block("if (ways.Cursor < ways.Count)"))
-					FindStamp($"goto e{own};");
-
-				code.Line("else");
-				code.Then("ways.Stamp();");
-				code.Line();
+				code = new Writer(0);
 			}
 
 			using (code.Block("while (true)"))
@@ -7538,9 +7537,11 @@ sealed partial class Machine
 				// loop, whose ways stand as any turn's do.
 				if (own is not null)
 				{
+					noting.From = code.Length;
 					code.Line($"if ({own} >= 0 && ways.Cursor > s{segment})");
 					code.Then($"ways.Note({own}, s{segment}, p);");
 					code.Line();
+					noting.To = code.Length;
 				}
 
 				if (nullable)
@@ -7566,13 +7567,33 @@ sealed partial class Machine
 			}
 
 			// And where a repetition that keeps no way per turn ended, where a replay found its stamp.
-			if (own is not null)
+			if (hoisted)
+			{
+				var loop = code.ToString();
+
+				code = outer;
+
+				using (code.Block("if (ways.Cursor < ways.Count)"))
+				{
+					FindStamp($"goto e{own};");
+					code.Line();
+					code.Write(loop);
+					code.Line();
+					code.Line($"e{own}:");
+					code.Line($"if ({own} >= 0)");
+					code.Then($"ways.Close({own}, p);");
+				}
+
+				using (code.Block("else"))
+				{
+					code.Line("ways.Stamp();");
+					code.Line();
+					code.Write(loop.Remove(noting.From, noting.To - noting.From));
+				}
+			}
+			else if (own is not null)
 			{
 				code.Line();
-
-				if (hoisted)
-					code.Line($"e{own}:");
-
 				code.Line($"if ({own} >= 0)");
 				code.Then($"ways.Close({own}, p);");
 			}
