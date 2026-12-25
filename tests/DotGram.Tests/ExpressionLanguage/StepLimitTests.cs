@@ -21,12 +21,13 @@ namespace DotGram.Tests.ExpressionLanguage;
 /// with <c>TimeoutException</c>, once it has taken more steps than any text this suite reads needs.
 /// </para>
 /// <para>
-/// Time is asserted only as a bound a hundred times what the limit costs alone (about half a second): beside the rest
-/// of the suite on a loaded machine one such reading was seen to take thirty seconds. What is held exactly is that
-/// the reading is stopped at all, at a size where it would otherwise not finish in hours.
+/// What is held is that the reading is stopped, at a size where it would otherwise not finish in hours: the limit is
+/// counted in steps, which the same text takes on every machine. The time it took is written to the test's output and
+/// not asserted. Alone a reading is stopped in about half a second; beside the whole suite on a loaded machine one
+/// was seen to take a minute and a half, which a bound in seconds would have to allow for and then would hold nothing.
 /// </para>
 /// </remarks>
-public sealed class StepLimitTests
+public sealed class StepLimitTests(ITestOutputHelper output)
 {
 	/// <summary>The limit the package ships with.</summary>
 	const int Default = 10_000_000;
@@ -62,7 +63,8 @@ public sealed class StepLimitTests
 			watch.Stop();
 
 			Assert.Contains("step limit", thrown.Message, StringComparison.Ordinal);
-			Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60), $"{shape} at {text.Length} characters: stopped after {watch.Elapsed.TotalSeconds:F1} s.");
+
+			output.WriteLine($"{shape} at {text.Length} characters: stopped after {watch.Elapsed.TotalMilliseconds:F0} ms.");
 		}
 	}
 

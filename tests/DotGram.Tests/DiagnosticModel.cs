@@ -58,7 +58,7 @@ static class DiagnosticModel
 	{
 		Success,
 		NoMatch,
-		Starved,
+		Incomplete,
 	}
 
 	/// <summary>What became of a record.</summary>
@@ -149,7 +149,7 @@ static class DiagnosticModel
 
 		public override string ToString()
 		{
-			return IsSuccess ? "ok" : $"{(Outcome == Said.Starved ? "starved" : "no")}@{Position} {Message}";
+			return IsSuccess ? "ok" : $"{(Outcome == Said.Incomplete ? "starved" : "no")}@{Position} {Message}";
 		}
 	}
 
@@ -175,7 +175,7 @@ static class DiagnosticModel
 	public static string Sentence(IReadOnlyList<string> expected, Said outcome, string rule)
 	{
 		if (expected.Count == 0)
-			return outcome == Said.Starved ? "Expected more input." : $"Input does not match '{rule}'.";
+			return outcome == Said.Incomplete ? "Expected more input." : $"Input does not match '{rule}'.";
 
 		if (expected.Count == 1)
 			return "Expected " + expected[0] + ".";
@@ -238,7 +238,7 @@ static class DiagnosticModel
 			var counted = _records.Where(static one => one.Fate is not (Fate.LookHeld or Fate.Unnamed)).ToList();
 			var at      = counted.Count == 0 ? 0 : counted.Max(static one => one.Position);
 			var starved = counted.Any(one => one.Position == at && one.Starved);
-			var outcome = starved ? Said.Starved : Said.NoMatch;
+			var outcome = starved ? Said.Incomplete : Said.NoMatch;
 			var said    = _records.Where(one => one.Fate == Fate.Alive && one.Position == at && !one.Silent).ToList();
 
 			// A rule's own words are the whole answer; of several, the first the grammar writes.
