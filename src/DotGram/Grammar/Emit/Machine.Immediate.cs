@@ -776,14 +776,27 @@ sealed partial class Machine
 			if (!demands.ReadUnbuilt(owner))
 				return null;
 
-			// A call the report does not know is built as it always was: asking again for
-			// what is under it is what every reading did before demand was asked at all.
-			// Not where the rule called builds nothing and reaches nothing that does: there
-			// is nothing under it to ask for, and the count is read by nothing it runs.
-			if (kind == Demand.Kind.Always || !demands.Knows(call) && demands.Builds(call.Rule))
+			if (BuildsAsked(call))
 				return ($"var {local}u = unbuilt; unbuilt = 0;", $"unbuilt = {local}u;");
 
 			return null;
+		}
+
+		/// <summary>
+		/// Whether what <paramref name="call"/> reads is built whatever the count says, the count put to
+		/// zero around it (<see cref="Unbuilt"/>): a call something asks the value of while reading.
+		/// </summary>
+		/// <remarks>
+		/// A call the report does not know is built as it always was: asking again for what is under
+		/// it is what every reading did before demand was asked at all. Not where the rule called
+		/// builds nothing and reaches nothing that does: there is nothing under it to ask for, and
+		/// the count is read by nothing it runs.
+		/// </remarks>
+		internal bool BuildsAsked(Node.Call call)
+		{
+			var demands = machine.Demands;
+
+			return demands.Of(call) == Demand.Kind.Always || !demands.Knows(call) && demands.Builds(call.Rule);
 		}
 
 		/// <remarks>

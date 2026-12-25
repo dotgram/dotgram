@@ -439,7 +439,7 @@ sealed partial class Machine
 						}
 
 						code.Line("else");
-						code.Then($"{way} = ways.Open(0, {count} - 1);");
+						code.Then($"{way} = {Opening($"0, {count} - 1")};");
 					}
 				}
 
