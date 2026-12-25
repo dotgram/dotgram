@@ -123,6 +123,43 @@ static partial class CSharpEmitter
 			public ParserLimits? Limits;
 		""";
 
+	/// <summary>
+	/// The count of the steps a pass over the input has left, where the grammar asked for
+	/// <c>MaxSteps</c> (Machine.Steps.cs): on the failure because the failure is what goes with a
+	/// reading everywhere it goes — into each rule by <c>ref</c>, onto a stack of its own and back —
+	/// so the count goes too, with no field of its own on any reader.
+	/// </summary>
+	const string StepsField = """
+
+			/// <summary>
+			/// How many steps this pass over the input may still take, one more than what is left of
+			/// <c>MaxSteps</c>; nought until a reading begins the count. The step that brings it to
+			/// nought is the one past the limit.
+			/// </summary>
+			public long StepsLeft;
+
+			/// <summary>
+			/// Begins the count where nothing has yet: <c>MaxSteps</c> and one, so that a pass of
+			/// exactly that many steps is let through; <c>int.MaxValue</c> counts and never gets there.
+			/// </summary>
+			public void BeginSteps(ParserLimits limits)
+			{
+				if (StepsLeft == 0)
+					StepsLeft = limits.MaxSteps == int.MaxValue ? long.MaxValue : limits.MaxSteps + 1L;
+			}
+
+			/// <summary>The step past <c>MaxSteps</c>: the parse is given up.</summary>
+			/// <exception cref="global::System.TimeoutException">Always.</exception>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			public void PassedMaxSteps()
+			{
+				throw new global::System.TimeoutException(
+					"The parse passed its step limit (MaxSteps = " +
+					Limits!.MaxSteps.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					"): the input takes more work to read than the limit allows.");
+			}
+		""";
+
 	const string DoorsField = """
 
 			/// <summary>
@@ -720,22 +757,34 @@ static partial class CSharpEmitter
 	/// (<paramref name="buffered"/>): a reading of a whole string or array has nothing for it to limit,
 	/// and a member that does nothing is one a caller sets and trusts in vain.
 	/// </para>
+	/// <para>
+	/// <c>MaxSteps</c> only where the author asked for the count (<paramref name="steps"/>): a reader
+	/// compiled without it has nothing to hold the member to, and the class of a grammar that did not
+	/// ask is written as it always was.
+	/// </para>
 	/// </remarks>
-	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered)
+	/// <param name="steps">The default of <c>MaxSteps</c> where the readings count their steps; null where they do not.</param>
+	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered, int? steps)
 	{
 		var text = buffered
 			? LimitsTemplate.Replace("{{b}}", "").Replace("{{/b}}", "").Replace("{{pad}}", "        ")
 			: System.Text.RegularExpressions.Regex.Replace(LimitsTemplate, @"\{\{b\}\}.*?\{\{/b\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline).Replace("{{pad}}", "");
 
+		text = steps is not null
+			? text.Replace("{{s}}", "").Replace("{{/s}}", "").Replace("{{stepsPad}}", buffered ? "              " : "      ")
+			: System.Text.RegularExpressions.Regex.Replace(text, @"\{\{s\}\}.*?\{\{/s\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+
 		return text
 			.Replace("{{maxRetained}}", maxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture))
-			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture))
+			.Replace("{{steps}}", (steps ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
 	/// What <see cref="LimitsSupport"/> fills in: what stands between <c>{{b}}</c> and <c>{{/b}}</c> is
 	/// written only for a buffered reading, and <c>{{pad}}</c> aligns what follows it with the member
-	/// only that one has.
+	/// only that one has; what stands between <c>{{s}}</c> and <c>{{/s}}</c> only where the steps are
+	/// counted, <c>{{stepsPad}}</c> aligning it.
 	/// </summary>
 	const string LimitsTemplate = """
 		/// <summary>
@@ -769,12 +818,13 @@ static partial class CSharpEmitter
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}});
+			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}}{{s}}, {{steps}}{{/s}});
 
-			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks)
+			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks{{s}}, int maxSteps{{/s}})
 			{
 				{{b}}MaxBufferedInputLength = maxBufferedInputLength;
-				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;
+				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;{{s}}
+				MaxSteps{{stepsPad}} = maxSteps;{{/s}}
 			}
 
 			{{b}}/// <summary>
@@ -789,7 +839,16 @@ static partial class CSharpEmitter
 			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
-			public int MaxExtraStacks { get; }{{b}}
+			public int MaxExtraStacks { get; }{{s}}
+
+			/// <summary>
+			/// How many steps one pass of a parse over its input may take — the tokenizing of a text, or
+			/// a reading of it — where a step is a rule entered, a call an engine makes or a failure it goes
+			/// back from. The step past it throws <c>TimeoutException</c>: the bound on the work of an input
+			/// written to take more of it than its length says. Zero is no step at all; <c>int.MaxValue</c>
+			/// is no limit.
+			/// </summary>
+			public int MaxSteps { get; }{{/s}}{{b}}
 
 			/// <summary>These limits with <see cref="MaxBufferedInputLength"/> changed.</summary>
 			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
@@ -798,7 +857,7 @@ static partial class CSharpEmitter
 				if (value <= 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits(value, MaxExtraStacks);
+				return new ParserLimits(value, MaxExtraStacks{{s}}, MaxSteps{{/s}});
 			}{{/b}}
 
 			/// <summary>These limits with <see cref="MaxExtraStacks"/> changed.</summary>
@@ -808,8 +867,18 @@ static partial class CSharpEmitter
 				if (value < 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value);
-			}
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value{{s}}, MaxSteps{{/s}});
+			}{{s}}
+
+			/// <summary>These limits with <see cref="MaxSteps"/> changed.</summary>
+			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
+			public ParserLimits WithMaxSteps(int value)
+			{
+				if (value < 0)
+					throw new global::System.ArgumentOutOfRangeException(nameof(value));
+
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}MaxExtraStacks, value);
+			}{{/s}}
 		}
 		""";
 
@@ -1505,6 +1574,7 @@ static partial class CSharpEmitter
 		Seaming         = 1 << 15,
 		Limits          = 1 << 16,
 		Looked          = 1 << 17,
+		Steps           = 1 << 18,
 	}
 
 	/// <summary>
@@ -1569,6 +1639,9 @@ static partial class CSharpEmitter
 			.Replace(
 				"\t{{limits}}" + Lines.Ending,
 				(fields & FailureFields.Limits) != 0 ? Lines.Normalize(LimitsField) + Lines.Ending : "")
+			.Replace(
+				"\t{{steps}}" + Lines.Ending,
+				(fields & FailureFields.Steps) != 0 ? Lines.Normalize(StepsField) + Lines.Ending : "")
 			.Replace(
 				"\t{{trace}}" + Lines.Ending,
 				(fields & FailureFields.Trace) != 0 ? Lines.Normalize(TraceField) + Lines.Ending : "")
@@ -1709,6 +1782,7 @@ static partial class CSharpEmitter
 			{{unasked}}
 			{{doors}}
 			{{limits}}
+			{{steps}}
 			{{trace}}
 		}
 		""";

@@ -318,6 +318,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.BufferSize"/>
 	public int BufferSize { get => Author.BufferSize; set => Author.BufferSize = value; }
 
+	/// <inheritdoc cref="AuthorOptions.MaxSteps"/>
+	public int? MaxSteps { get => Author.MaxSteps; set => Author.MaxSteps = value; }
+
 	/// <inheritdoc cref="AuthorOptions.Stacks"/>
 	public int Stacks { get => Author.Stacks; set => Author.Stacks = value; }
 
@@ -753,6 +756,19 @@ sealed class AuthorOptions
 
 	/// <summary>A buffered overload's initial capacity where the call does not say.</summary>
 	public int BufferSize { get; set; } = 4096;
+
+	/// <summary>
+	/// How many steps one pass of a parse over its input may take, where the author asked for the count;
+	/// null, the default, compiles no count at all.
+	/// </summary>
+	/// <remarks>
+	/// Asking is writing <c>MaxSteps</c> on <c>[Gram]</c>: the readers then count the rules they enter and
+	/// the engines their calls and the failures they go back from (Machine.Steps.cs), the class's
+	/// <c>ParserLimits</c> gains <c>MaxSteps</c> with this as its default, and the step past it fails with
+	/// <c>TimeoutException</c>. <c>int.MaxValue</c> counts without a limit, for a library whose callers set
+	/// one. Not asked, nothing of it is written.
+	/// </remarks>
+	public int? MaxSteps { get; set; }
 
 	/// <summary>
 	/// How many stacks one parse may take beyond the one it began on; nought is none,

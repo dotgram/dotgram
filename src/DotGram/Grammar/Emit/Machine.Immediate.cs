@@ -548,6 +548,14 @@ sealed partial class Machine
 		bool? _builds;
 
 		/// <summary>
+		/// What stands after the <c>catch</c> that holds what a construction throws: where the steps are counted
+		/// (Machine.Steps.cs), a <c>TimeoutException</c> is not held. It is a reading the construction began —
+		/// a window of the text read by a publication of the grammar — that passed the limit, and the parse
+		/// is given up with it rather than going on to read another way and pay for that reading again.
+		/// </summary>
+		string Unless => machine.CountsSteps ? " when (thrown is not global::System.TimeoutException)" : "";
+
+		/// <summary>
 		/// Whether the reader holds what a construction throws (<see cref="Holds"/>) and some call of
 		/// this machine reads a value something asks for while reading — a guard, a <c>switch</c>, the
 		/// text of a <c>with state</c> (<see cref="Demand.Kind.Always"/>) — so that it has to know
@@ -598,7 +606,12 @@ sealed partial class Machine
 		/// failure is kept before the replay and put back after it, and the ties the replay added
 		/// are dropped: the message is the attempt's own, said once.
 		/// </remarks>
-		static void ReplayMethods(Writer file)
+		/// <param name="file">Where the reader's methods are written.</param>
+		/// <param name="steps">
+		/// Whether the failure counts the pass's steps (Machine.Steps.cs), whose count the failure put back keeps
+		/// where it got to: reading an attempt again is work the pass did.
+		/// </param>
+		static void ReplayMethods(Writer file, bool steps)
 		{
 			file.Line("/// <summary>An attempt stood after this loop gave a way back twice: read unbuilt, it is read once more to be built (3), with the failure kept to be put back; or the reading that built it stood, and the failure is put back (0).</summary>");
 			file.Line(NoInlining);
@@ -628,8 +641,16 @@ sealed partial class Machine
 			using (file.Block("void Replayed_DotGram()"))
 			{
 				file.Line("var more = failure.ExpectedMore;");
+
+				if (steps)
+					file.Line("var stepsLeft = failure.StepsLeft;");
+
 				file.Line();
 				file.Line("failure = replayed;");
+
+				if (steps)
+					file.Line("failure.StepsLeft = stepsLeft;");
+
 				file.Line();
 				file.Line("if (more != null && more.Count > replayedMore)");
 				file.Then("Untied_DotGram(more, replayedMore);");
@@ -1232,7 +1253,7 @@ sealed partial class Machine
 
 			var skipped = Asks ? $"faults != 0 && (asking == 0 || faults > {mark}f)" : "faults != 0";
 
-			return $"{{ if ({skipped}) {{ {fold}{into} = default!; }} else {{ try {{ {fold}{built} }} catch (global::System.Exception thrown) {{ {fold}{into} = default!; Faulted_DotGram(thrown); }} }} }}";
+			return $"{{ if ({skipped}) {{ {fold}{into} = default!; }} else {{ try {{ {fold}{built} }} catch (global::System.Exception thrown){Unless} {{ {fold}{into} = default!; Faulted_DotGram(thrown); }} }} }}";
 		}
 
 		string Built(RuleSymbol rule)
@@ -1345,7 +1366,7 @@ sealed partial class Machine
 				var file = new Writer(0);
 
 				if (machine.Replays)
-					ReplayMethods(file);
+					ReplayMethods(file, machine.CountsSteps);
 
 				if (Holds)
 					HoldMethods(file);
@@ -1431,7 +1452,7 @@ sealed partial class Machine
 			var made      = $"{Last(element)} = {plan.Method}({arguments});";
 
 			if (Holds)
-				made = $"try {{ {made} }} catch (global::System.Exception thrown) {{ {Last(element)} = default!; Faulted_DotGram(thrown); }}";
+				made = $"try {{ {made} }} catch (global::System.Exception thrown){Unless} {{ {Last(element)} = default!; Faulted_DotGram(thrown); }}";
 
 			// A yield's step keeps its element as the item it hands out, gathering nothing.
 			var built     = (WordsOnce(plan.Recovery, "expecting") is { } once ? once + " " : "") + (plan.Recovery.YieldStep

@@ -3325,6 +3325,34 @@ grammars at once through `WebParsers.Limits`, one setter at a time. Each grammar
 limits, so change them before parsing: while they change, the grammars of `DotGram.Web` may
 briefly see different values.
 
+#### `MaxSteps`, how much work a pass may take
+
+A grammar that backtracks can be handed input written to make it read the same text many ways:
+its length then says nothing of what reading it costs, and the generator's warnings about such
+rules (`GRAM4016`, `GRAM4054`) are about the grammar, not about what a caller sends. Where the
+author writes `MaxSteps`, the parser counts its work and stops at the limit:
+
+```csharp
+[Gram("…", MaxSteps = 1_000_000)]
+public partial class MyParser { }
+```
+
+A step is a rule a reader by methods enters, a remembered answer included, and a call a
+table-driven engine makes or a failure it goes back from. They are counted per pass over the
+input: the tokenizing of a text is one pass, from its first token to its last, and each reading
+of it is another — the reading of a refused input made again for its message, a token read again
+for its value and a reading a construction starts over a window of the text (an interpolated
+string's hole) each count from the limit again. The step past the limit throws
+`TimeoutException`, from `Parse` and `TryParse` alike: it is no answer about the input, only that
+reading it took more work than allowed. Zero is no step at all; `int.MaxValue` counts and sets no
+limit, which is what a library writes so that its callers can set one.
+
+Writing it, at any value, is what asks for the count. The class's `ParserLimits` then has
+`MaxSteps` and `WithMaxSteps(int value)` (negative: `ArgumentOutOfRangeException`), and `Limits`
+starts with the value written here; a negative one on the attribute is `GRAM0009`. Left out,
+nothing is counted and nothing of it is generated: the parser is the one it was without it. With
+it, each step costs a decrement and a compare.
+
 ### 6.6 `[GramParserVariant]`, a second reading of the same grammar
 
 `[Gram]` is written once: it says *which* grammar, which is a thing a class has one of.
@@ -3521,6 +3549,7 @@ of it fails a build.
 | `DefaultAlias` | the class's own name | `[Gram]` only: the name another grammar includes this one under where its `[GramInclude]` gives no `Alias` (§6.7). |
 | `Name` | none — the host class itself | `[Gram]` only: the nested class the first reading goes into (§6.6). A `[GramParserVariant]` names its class as its one, required argument: `[GramParserVariant("Immediate", …)]`. |
 | `TargetMethodPartSize` | `0`, the measured default | how large the parts of a divided recognizer are aimed to be (§6.4). |
+| `MaxSteps` | not written: nothing counted | how many steps one pass of a parse may take, where the class's `Limits` is not set; past it `TimeoutException`. Written at any value, the parser counts (§6.5). |
 | `MaxExtraStacks` | `int.MaxValue`, no limit | how many stacks one parse may take beyond the one it began on, where the class's `Limits` is not set (§6.5). |
 | `ExportGrammar` | not set: exported when the class and every class around it are public | whether the grammar's text travels on the class, for an include across a project reference (§6.7). Written as `true`, it also marks a grammar that publishes nothing as one for other assemblies to include (`GRAM4059`). |
 | `Lexical` | `false` | read the input as tokens, the grammar cut into a lexer and a syntactic half (§4, §7.1). A grammar that cannot be cut is `GRAM5004`. The lexer's `Scan(text, pos, out kind)` is internal: the kind it answers with is the grammar's own numbering, which changes with the grammar. A host that wants token boundaries writes a method of its own under another name that calls it. |

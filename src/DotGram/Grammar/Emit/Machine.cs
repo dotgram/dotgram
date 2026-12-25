@@ -2861,6 +2861,13 @@ sealed partial class Machine
 			file.Line("recognized = null;");
 			file.Line();
 
+			// The count of the pass's steps, begun here where no reading began it on this failure (Machine.Steps.cs).
+			if (CountsSteps)
+			{
+				BeginSteps(file);
+				file.Line();
+			}
+
 			// Settled before a line of it is written, because what it decides — which states
 			// exist — is what says which of the locals below anything still reads.
 			PlanLayout();
@@ -3186,6 +3193,7 @@ sealed partial class Machine
 				file.Line("Fail:");
 
 				CountStep(file);
+				TakeStep(file);
 
 				// The calls open where the failure was (below), read before anything is skipped.
 				if (_saidOnFail.Count > 0)
@@ -4602,6 +4610,7 @@ sealed partial class Machine
 					using (writer.Block("if (scalarEnd >= 0)"))
 					{
 						CountStep(writer);
+						TakeStep(writer);
 						writer.Line("completedCall = entries.Count;");
 						writer.Line(
 							$"entries.Add(new ParserEntry(ParserEntry.Completed, {Resuming(writer, next)}, p, " +
@@ -4628,6 +4637,7 @@ sealed partial class Machine
 				EngineReentering(writer, rule);
 
 				CountStep(writer);
+				TakeStep(writer);
 				writer.Line("var callIndex = entries.Count;");
 				writer.Line(
 					$"entries.Add(new ParserEntry(ParserEntry.Call, {Resuming(writer, next)}, p, call, atomic, repeat, " +

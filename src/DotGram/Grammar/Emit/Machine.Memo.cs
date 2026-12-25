@@ -977,7 +977,7 @@ sealed partial class Machine
 			$"if ({power}(uint)({index}) < (uint)memo.Length && " +
 			$"(memo[{index}] & {MemoBit(slot)}) != 0)");
 
-		if (CountsRules || Tracing is not null)
+		if (CountsRules || Tracing is not null || CountsSteps)
 		{
 			using (file.Block(""))
 			{
@@ -986,6 +986,13 @@ sealed partial class Machine
 					file.Line("#if DOTGRAM_COUNTS");
 					file.Line($"{EnteredOf(rule)}++;");
 					file.Line("#endif");
+					file.Line();
+				}
+
+				// A remembered answer is a rule entered, for the steps as for the count (Machine.Steps.cs).
+				if (CountsSteps)
+				{
+					TakeStep(file);
 					file.Line();
 				}
 
@@ -1007,7 +1014,7 @@ sealed partial class Machine
 	/// <summary>What follows the test of a failure's bit: the rule answered as failed, counted and told where a build counts or traces.</summary>
 	void MemoAnswered(Writer file, RuleSymbol rule)
 	{
-		if (CountsRules || Tracing is not null)
+		if (CountsRules || Tracing is not null || CountsSteps)
 		{
 			using (file.Block(""))
 			{
@@ -1016,6 +1023,13 @@ sealed partial class Machine
 					file.Line("#if DOTGRAM_COUNTS");
 					file.Line($"{EnteredOf(rule)}++;");
 					file.Line("#endif");
+					file.Line();
+				}
+
+				// A remembered answer is a rule entered, for the steps as for the count (Machine.Steps.cs).
+				if (CountsSteps)
+				{
+					TakeStep(file);
 					file.Line();
 				}
 
@@ -1048,6 +1062,12 @@ sealed partial class Machine
 				file.Line("#if DOTGRAM_COUNTS");
 				file.Line($"{EnteredOf(rule)}++;");
 				file.Line("#endif");
+				file.Line();
+			}
+
+			if (CountsSteps)
+			{
+				TakeStep(file);
 				file.Line();
 			}
 
@@ -1390,6 +1410,12 @@ sealed partial class Machine
 					file.Line("#if DOTGRAM_COUNTS");
 					file.Line($"{EnteredOf(rule)}++;");
 					file.Line("#endif");
+					file.Line();
+				}
+
+				if (CountsSteps)
+				{
+					TakeStep(file);
 					file.Line();
 				}
 

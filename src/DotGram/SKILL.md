@@ -553,6 +553,7 @@ call came from — write nothing in them that assumes it is.
 	LocationType          = typeof(ISqlSpan),     // offer every rule the range it matched
 	Carrier               = GramCarrier.Deferred, // run no construction for a parse that fails (§3.7)
 	ConstructionsMayThrow = true,                 // on Immediate, throw only what Deferred would; ignored by Deferred (§7.5)
+	MaxSteps              = 1_000_000,            // count the work of each pass; the step past it throws TimeoutException
 	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; int.MaxValue (the default) is no limit, 0 is none
 	TargetMethodPartSize  = 120,                  // target size of a divided recognizer's parts, in estimated basic blocks; 0 is the measured default
 	DefaultAlias          = "Lex",                // the name an including grammar gets without `Alias`
@@ -593,6 +594,12 @@ public static partial class Brackets
 	}
 }
 ```
+
+Written at any value, `MaxSteps` makes the parser count its work — the rules it enters, the calls
+and failures of an engine — in each pass over the input, the tokenizing of a text and each reading
+of it, and adds `MaxSteps` and `WithMaxSteps` to its `Limits`; the step past the limit throws
+`TimeoutException`. Left out, nothing is counted or generated. Write it on a grammar that reads text
+someone else wrote and that backtracks: the length of such a text does not bound the work of reading it.
 
 A parse reads it once, as it begins, so setting it while other threads parse is safe: a parse
 already running keeps what it began with. Only a class with a buffered reading (a `TextReader`, a

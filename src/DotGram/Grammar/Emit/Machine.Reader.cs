@@ -651,6 +651,14 @@ sealed partial class Machine
 						file.Line();
 					}
 
+					// And a step of the pass, where the author asked for MaxSteps (Machine.Steps.cs), at
+					// the same place for the same reason.
+					if (CountsSteps)
+					{
+						TakeStep(file);
+						file.Line();
+					}
+
 					// Entered once it is read, here: a rule remembered as failing is not, and one
 					// carried onto another stack is entered there.
 					if (Tracing is not null)
@@ -2165,6 +2173,10 @@ sealed partial class Machine
 
 				if (!ends && OpenEnds)
 					file.Line("reader.open = true;");
+
+				// The count of the pass's steps, begun by the first reading made on the failure and gone on
+				// with by every reading after it (Machine.Steps.cs).
+				BeginSteps(file, "reader.failure");
 
 				// A reading nothing asks the value of — the second reading of a refused input, made
 				// for its message — begins with the count raised, and the carrier that builds as it

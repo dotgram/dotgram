@@ -199,6 +199,27 @@ static class SupportEmitter
 				public int InitialBufferSize { get; set; } = 4096;
 
 				/// <summary>
+				/// How many steps one pass of a parse over its input may take: the tokenizing of a
+				/// text, or a reading of it.
+				/// </summary>
+				/// <remarks>
+				/// A step is a rule a reader enters, or a call a table-driven engine makes or a
+				/// failure it goes back from: the work a grammar that backtracks can be made to
+				/// repeat by input written for it, which its length does not bound.
+				///
+				/// Writing it, at any value, is what asks for the count: the parser is then generated
+				/// counting its steps, and the class's <c>Limits</c> gains <c>MaxSteps</c>, which starts
+				/// as what is written here and which a program may change while it runs. Left out,
+				/// nothing is counted and nothing of it is generated.
+				///
+				/// The step past this many fails with `TimeoutException`, from <c>Parse</c> and
+				/// <c>TryParse</c> alike: no answer about the input, only that reading it took more
+				/// work than allowed. Zero is no step at all; <c>int.MaxValue</c> counts and sets no
+				/// limit, which is what a library writes so that its callers can set one.
+				/// </remarks>
+				public int MaxSteps { get; set; } = int.MaxValue;
+
+				/// <summary>
 				/// How many stacks one parse may take beyond the one it began on.
 				/// </summary>
 				/// <remarks>

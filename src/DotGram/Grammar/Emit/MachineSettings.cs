@@ -154,6 +154,12 @@ sealed record MachineSettings
 	/// </summary>
 	public bool InPlace { get; init; }
 
+	/// <summary>
+	/// Whether the machine counts its steps, for <c>ParserLimits.MaxSteps</c>
+	/// (<see cref="GramCompilerOptions.MaxSteps"/>).
+	/// </summary>
+	public bool CountsSteps { get; init; }
+
 	/// <summary>Whether a build asked for the carriers report.</summary>
 	public bool Reporting { get; init; }
 

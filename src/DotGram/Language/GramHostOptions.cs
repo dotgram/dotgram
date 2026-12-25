@@ -68,6 +68,12 @@ sealed record GramHostOptions
 	public int Carrier { get; init; }
 
 	/// <summary>
+	/// How many steps one pass of a parse may take, where the attribute (or the first reading's) wrote it;
+	/// null where neither did, which compiles no count.
+	/// </summary>
+	public int? MaxSteps { get; init; }
+
+	/// <summary>
 	/// How many stacks a parse may take past the one it began on. <c>int.MaxValue</c>, the
 	/// default, is as many as there is memory for; nought is none at all.
 	/// </summary>
@@ -123,6 +129,7 @@ sealed record GramHostOptions
 			ExportGrammar          = Named(attribute, nameof(ExportGrammar)) as bool? ?? first?.ExportGrammar ?? Visible(type),
 			ExportGrammarWritten   = Named(attribute, nameof(ExportGrammar)) as bool? ?? first?.ExportGrammarWritten,
 			LocationType           = (Named(attribute, nameof(LocationType)) as INamedTypeSymbol)?.ToDisplayString() ?? first?.LocationType,
+			MaxSteps               = Named(attribute, nameof(MaxSteps)) as int? ?? first?.MaxSteps,
 			Carrier                = Named(attribute, nameof(Carrier)) as int? ?? first?.Carrier ?? 0,
 			MaxExtraStacks         = Named(attribute, nameof(MaxExtraStacks)) as int? ?? first?.MaxExtraStacks ?? int.MaxValue,
 			Name                   = attribute.AttributeClass?.Name == "GramParserVariantAttribute"
@@ -165,6 +172,7 @@ sealed record GramHostOptions
 		options.PartSize              = TargetMethodPartSize == 0 ? null : TargetMethodPartSize;
 		options.Lexical               = Lexical;
 		options.Portable              = ExportGrammar;
+		options.MaxSteps              = MaxSteps;
 		options.Carrier               = (CarrierKind)Carrier;
 		options.Stacks                = MaxExtraStacks;
 		options.Suffix                = Name;

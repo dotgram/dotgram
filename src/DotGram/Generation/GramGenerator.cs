@@ -1370,8 +1370,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <param name="InputDeclared">And of the view of the input a recognizer takes.</param>
 	/// <param name="MaxRetained">The default of the limits this reading reads from the host, where it shares them.</param>
 	/// <param name="Stacks">The same, of the extra stacks.</param>
+	/// <param name="Steps">The same, of the steps, where the readings count them; null where they do not.</param>
 	readonly record struct SharedTypesOf(
-		string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, bool InputDeclared, int MaxRetained, int Stacks);
+		string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, bool InputDeclared, int MaxRetained, int Stacks, int? Steps);
 
 	/// <summary>
 	/// The files of the hosts with several readings: each host's types, each written where one of
@@ -1394,7 +1395,7 @@ sealed class GramGenerator : IIncrementalGenerator
 
 			if (needs != SharedNeeds.None)
 				files.Add(new GeneratedSource(
-					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, first.InputDeclared, limits.MaxRetained, limits.Stacks)));
+					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, first.InputDeclared, limits.MaxRetained, limits.Stacks, limits.Steps)));
 		}
 
 		return new EquatableArray<GeneratedSource>(files.ToImmutable());
@@ -1541,7 +1542,16 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		// A limit or a capacity of nothing is no reading of any input: say so where it is
 		// written, rather than let every call throw ArgumentOutOfRangeException. A count of
-		// stacks below nought is no count at all; nought itself is a limit.
+		// stacks below nought is no count at all; nought itself is a limit. So is a count of steps.
+		if (host.Options.MaxSteps < 0)
+		{
+			reports.Add(Report.Of(
+				Diagnostics.BufferOptionOutOfRange, Site.Attribute, nameof(GramHostOptions.MaxSteps),
+				host.Options.MaxSteps.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), " is negative; it has to be 0 or more"));
+
+			return new Grammar(host, null, null, default, default, Values(reports));
+		}
+
 		if (host.Options.MaxExtraStacks < 0)
 		{
 			reports.Add(Report.Of(
@@ -1879,7 +1889,8 @@ sealed class GramGenerator : IIncrementalGenerator
 					host.SpanDeclared && !host.AccessUnstated.Items.Contains("SourceSpan"),
 					host.InputDeclared && !host.AccessUnstated.Items.Contains("ParserInput"),
 					host.Options.MaxBufferedInputLength,
-					host.Options.MaxExtraStacks)
+					host.Options.MaxExtraStacks,
+					host.Options.MaxSteps)
 				: null);
 	}
 
@@ -2364,6 +2375,7 @@ sealed class GramGenerator : IIncrementalGenerator
 						// And the limits a caller sets, by every reading that leaves their defaults the
 						// first's: one setting bounds them all (CSharpHostShape.SharesLimits).
 						SharesLimits = readings.Count > 1 &&
+							options.MaxSteps               == firstOptions.MaxSteps &&
 							options.MaxBufferedInputLength == firstOptions.MaxBufferedInputLength &&
 							options.MaxExtraStacks         == firstOptions.MaxExtraStacks,
 					},

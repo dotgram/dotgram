@@ -104,7 +104,7 @@ static class Diagnostics
 		defaultSeverity:    DiagnosticSeverity.Error,
 		isEnabledByDefault: true,
 		helpLinkUri:        HelpLink("GRAM0009"),
-		description:        "MaxBufferedInputLength is the most input a buffered parse may hold and InitialBufferSize the capacity it starts with; neither can be zero or negative. MaxExtraStacks is how many extra stacks a parse may take, and cannot be negative.");
+		description:        "MaxBufferedInputLength is the most input a buffered parse may hold and InitialBufferSize the capacity it starts with; neither can be zero or negative. MaxExtraStacks is how many extra stacks a parse may take, and cannot be negative; nor can MaxSteps, how many steps a pass may take.");
 
 	/// <summary>
 	/// A location type the generated code cannot tell a place through: said once, on the attribute,

@@ -374,6 +374,7 @@ static partial class CSharpEmitter
 			ExpectedTables        = expectedTables,
 			ExpectedSets          = expectedSets,
 			Tracing               = tracing,
+			CountsSteps           = options.MaxSteps is not null,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
@@ -625,6 +626,8 @@ static partial class CSharpEmitter
 					ExpectedSets = expectedSets,
 					// The failure of a trace build has no place for how far a quiet reading got.
 					KeepsDoors   = tracing is null,
+					// The tokens it measures are a pass's steps as much as the syntax's are (Machine.Steps.cs).
+					CountsSteps  = options.MaxSteps is not null,
 				})
 			: null;
 
@@ -1353,6 +1356,9 @@ static partial class CSharpEmitter
 				// The limits a parse began with, carried to every reading of it, where a reader may
 				// carry a reading onto another stack (Machine.Reader.cs, Rec).
 				(machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes) ? FailureFields.Limits : 0) |
+				// The count of the steps a pass has left, and the limits it is held to, where the author asked
+				// for MaxSteps (Machine.Steps.cs).
+				(options.MaxSteps is not null ? FailureFields.Steps | FailureFields.Limits : 0) |
 				(tracing is not null ? FailureFields.Trace : 0)));
 			file.Line();
 
@@ -1412,7 +1418,7 @@ static partial class CSharpEmitter
 
 		if (limitsNeeded && !limitsShared)
 		{
-			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered));
+			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered, options.MaxSteps));
 			file.Line();
 		}
 
@@ -3834,6 +3840,11 @@ static partial class CSharpEmitter
 	{
 		var file = new Writer(0);
 
+		// Whether the tokens measured count their steps (Machine.Steps.cs), and what a measuring's
+		// failure begins with then: the count where the token before it left it.
+		var counting = valuing?.CountsSteps == true;
+		var stepsGo  = counting ? ", StepsLeft = stepsLeft" : "";
+
 		file.Write(LexerEmitter.Emit(lexical.Inventory.Machine!, utf8: utf8Literals));
 		file.Line();
 
@@ -4274,6 +4285,11 @@ file.Line("return spare;");
 			file.Line("var p       = from;");
 			file.Line("var stopped = -1;");
 
+			// The count of the steps the tokenizing has left, where the grammar counts them: handed from
+			// each token measured to the next, so that the tokenizing of a text is one pass (Machine.Steps.cs).
+			if (counting)
+				file.Line("var stepsLeft = 0L;");
+
 			// Where a pair the trivia counts opened at or after the place the trivia stopped, and the
 			// text ended inside it (Machine.RecordsRunOut).
 			var runsOut = skipping.Name is not null && seam.ScannerRunsOut(skipping.Rule);
@@ -4462,12 +4478,16 @@ file.Line("return spare;");
 
 							using (continuation.Tagged is not null ? file.Block("if (tagged != 0)") : null)
 							{
-								file.Line($"var failure  = new {FailureType} {{ Quiet = true }};");
+								file.Line($"var failure  = new {FailureType} {{ Quiet = true{stepsGo} }};");
 								// The whole input where a construction in that machine asks for it: a
 								// terminal's value may be a piece of the text it has to read again later.
 								file.Line(
 									$"var measured = {Named("Measure", IdentifierOf(rule))}(text, {from}, ref failure{output}" +
 									$"{measuring});");
+
+								if (counting)
+									file.Line("stepsLeft    = failure.StepsLeft;");
+
 								file.Line();
 
 								// A terminal that binds text: its rule decides the token, from the
@@ -4499,11 +4519,15 @@ file.Line("return spare;");
 										// (-1, below): more input could still complete it.
 										using (file.Block("if (kind == 0 && measured < 0)"))
 										{
-											file.Line($"var again = new {FailureType}();");
+											file.Line(counting ? $"var again = new {FailureType} {{ StepsLeft = stepsLeft }};" : $"var again = new {FailureType}();");
 											file.Line();
 											file.Line(
 												$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
 												$"{measuring});");
+
+											if (counting)
+												file.Line("stepsLeft = again.StepsLeft;");
+
 											file.Line();
 											file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
 										}
@@ -4517,11 +4541,15 @@ file.Line("return spare;");
 									// where the token did not close.
 									using (file.Block("if (measured < 0)"))
 									{
-										file.Line($"var again = new {FailureType}();");
+										file.Line(counting ? $"var again = new {FailureType} {{ StepsLeft = stepsLeft }};" : $"var again = new {FailureType}();");
 										file.Line();
 										file.Line(
 											$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
 											$"{measuring});");
+
+										if (counting)
+											file.Line("stepsLeft = again.StepsLeft;");
+
 										file.Line();
 										file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
 									}
@@ -4571,10 +4599,13 @@ file.Line("return spare;");
 							{
 								var output = valuing!.Results.QualifiedOf(rule) is null ? "" : ", out _";
 
-								file.Line($"var failure  = new {FailureType} {{ Quiet = true }};");
+								file.Line($"var failure  = new {FailureType} {{ Quiet = true{stepsGo} }};");
 								file.Line(
 									$"var measured = {Named("Measure", IdentifierOf(rule))}(text, {from}, ref failure{output}" +
 									$"{measuring});");
+
+								if (counting)
+									file.Line("stepsLeft    = failure.StepsLeft;");
 							}
 							else
 							{
@@ -6350,8 +6381,9 @@ file.Line("return spare;");
 	/// <param name="inputDeclared">And of the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).</param>
 	/// <param name="maxRetained">The default of the limits the readings that share them read (<see cref="SharedNeeds.Limits"/>).</param>
 	/// <param name="stacks">The same, of the extra stacks.</param>
+	/// <param name="steps">The same, of the steps, where the readings count them; null where they do not.</param>
 	internal static string SharedTypes(
-		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks)
+		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks, int? steps)
 	{
 		var file  = new Writer(0);
 		var scope = new Stack<IDisposable>();
@@ -6387,7 +6419,7 @@ file.Line("return spare;");
 
 		if ((needs & SharedNeeds.Limits) != 0)
 		{
-			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0));
+			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0, steps));
 			file.Line();
 		}
 
