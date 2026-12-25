@@ -276,12 +276,14 @@ static size_t illFormedPart(const unsigned char *in, size_t left)
 	return part;
 }
 
-/* Whether the DOTGRAM_RUN bytes at `in` are ASCII, and, where they are, the units they make at `out`:
-   the fast path of a text that is mostly ASCII, sixteen bytes at a time with SSE2, eight without. */
+/* The fast paths of text that is mostly ASCII, sixteen bytes or eight units at a time with SSE2, eight
+   bytes or one unit at a time without: whether the DOTGRAM_RUN bytes at `in` are ASCII, and, where they
+   are, the units they make at `out`; whether the DOTGRAM_HALVES units at `units` hold no surrogate. */
 #if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
 #include <emmintrin.h>
 
-#define DOTGRAM_RUN 16
+#define DOTGRAM_RUN    16
+#define DOTGRAM_HALVES 8
 
 static int widened(const unsigned char *in, char16_t *out)
 {
@@ -297,8 +299,17 @@ static int widened(const unsigned char *in, char16_t *out)
 
 	return 1;
 }
+
+static int noHalves(const char16_t *units)
+{
+	__m128i chunk = _mm_loadu_si128((const __m128i *)(const void *)units);
+	__m128i top   = _mm_and_si128(chunk, _mm_set1_epi16((short)0xF800));
+
+	return _mm_movemask_epi8(_mm_cmpeq_epi16(top, _mm_set1_epi16((short)0xD800))) == 0;
+}
 #else
-#define DOTGRAM_RUN 8
+#define DOTGRAM_RUN    8
+#define DOTGRAM_HALVES 1
 
 static int widened(const unsigned char *in, char16_t *out)
 {
@@ -313,6 +324,11 @@ static int widened(const unsigned char *in, char16_t *out)
 		out[i] = in[i];
 
 	return 1;
+}
+
+static int noHalves(const char16_t *units)
+{
+	return (units[0] & 0xF800) != 0xD800;
 }
 #endif
 
@@ -336,10 +352,32 @@ int dotgram_internal_convert_utf8_to_utf16(dotgram_arena *arena, const char *byt
 
 	while (at < length)
 	{
-		if (length - at >= DOTGRAM_RUN && widened(in + at, units + made))
+		uint32_t lead = in[at];
+
+		/* ASCII, a run at a time where it goes on; a letter of two bytes, the most common beyond it, at once. */
+		if (lead < 0x80)
 		{
-			made += DOTGRAM_RUN;
-			at   += DOTGRAM_RUN;
+			size_t from = at;
+
+			while (length - at >= DOTGRAM_RUN && widened(in + at, units + made))
+			{
+				made += DOTGRAM_RUN;
+				at   += DOTGRAM_RUN;
+			}
+
+			if (at == from)
+			{
+				units[made++] = (char16_t)lead;
+				at++;
+			}
+
+			continue;
+		}
+
+		if (lead >= 0xC2 && lead <= 0xDF && length - at >= 2 && (in[at + 1] & 0xC0) == 0x80)
+		{
+			units[made++] = (char16_t)((lead & 0x1F) << 6 | (uint32_t)(in[at + 1] & 0x3F));
+			at += 2;
 			continue;
 		}
 
@@ -457,6 +495,12 @@ size_t dotgram_internal_utf16_validate(const char16_t *units, size_t length)
 {
 	for (size_t at = 0; at < length; at++)
 	{
+		if (length - at >= DOTGRAM_HALVES && noHalves(units + at))
+		{
+			at += DOTGRAM_HALVES - 1;
+			continue;
+		}
+
 		char16_t unit = units[at];
 
 		if (unit < 0xD800 || unit > 0xDFFF)
