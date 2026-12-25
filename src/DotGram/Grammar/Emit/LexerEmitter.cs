@@ -1056,11 +1056,12 @@ static class LexerEmitter
 		// other members whose names carry the mark.
 		// How far the machine read, which is past where the token ends wherever longest match went on and
 		// came back: what the scan cost, for a tokenizer that counts its work against a budget
-		// (Machine.Fuel.cs).
+		// (Machine.Fuel.cs). The grammar's own scanner then carries the mark as the tagged ones do, and the
+		// plain name stays the one function it was: a host, and whatever finds it by its name, sees no second one.
 		var reached = reach ? ", out int reach" : "";
 
-		text.Line(tag.Length == 0
-			? $"internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind{reached})"
+		text.Line(tag.Length == 0 && !reach
+			? "internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)"
 			: $"static int Lex_DotGram{tag}(global::System.ReadOnlySpan<char> text, int pos, out int kind{reached})");
 
 		using (text.Braces())
@@ -1149,7 +1150,7 @@ static class LexerEmitter
 			text.Line("/// <summary>One token, for a caller that does not ask how far the machine read.</summary>");
 
 			using (text.Braces("internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)"))
-				text.Line("return Scan(text, pos, out kind, out _);");
+				text.Line("return Lex_DotGram(text, pos, out kind, out _);");
 		}
 
 		// Asked only where Scan found nothing, so the loop above is not touched: what it costs is

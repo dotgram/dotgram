@@ -3869,6 +3869,7 @@ static partial class CSharpEmitter
 		var counting = valuing?.CountsSteps == true || fuels;
 		var stepsGo  = counting ? ", StepsLeft = stepsLeft" : "";
 		var reached  = fuels ? ", out reach" : "";
+		var scan     = fuels ? "Lex_DotGram" : "Scan";
 
 		// What a scan cost against the budget: how far the automaton read from the place named, and one
 		// for the scan itself, so that every turn of the tokenizer and every scan over again is counted.
@@ -4456,7 +4457,7 @@ file.Line("return spare;");
 					}
 
 					file.Line("if (kind == 0)");
-					file.Then($"end = Scan(text, p, out kind{reached});");
+					file.Then($"end = {scan}(text, p, out kind{reached});");
 
 					if (fuels)
 					{
@@ -4466,7 +4467,7 @@ file.Line("return spare;");
 				}
 				else
 				{
-					file.Line($"var end = Scan(text, p, out var kind{reached});");
+					file.Line($"var end = {scan}(text, p, out var kind{reached});");
 				}
 
 				file.Line();
@@ -4740,7 +4741,7 @@ file.Line("return spare;");
 						if (relexes)
 							file.Line("limit = end - 1;");
 
-						file.Line($"end = Scan(text.Slice(0, end - 1), p, out kind{reached});");
+						file.Line($"end = {scan}(text.Slice(0, end - 1), p, out kind{reached});");
 						file.Line();
 						Scanned("p");
 
