@@ -831,6 +831,12 @@ static partial class GramCompiler
 	public const string BufferedOnEngine = "GRAM5014";
 
 	/// <summary>
+	/// <c>MaxDepth</c> is written, and a publication of a grammar that nests is read by the engine, which does not
+	/// count levels: a warning, since the limit a caller sets would hold nothing there.
+	/// </summary>
+	public const string DepthUncounted = "GRAM5026";
+
+	/// <summary>
 	/// A grammar left to choose is carried as Immediate, and the tape would be safer: constructions
 	/// share <c>context</c> with hooks that run during recognition, or a refused input rebuilds lists.
 	/// </summary>

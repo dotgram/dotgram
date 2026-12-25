@@ -161,6 +161,7 @@ except where the table says so.
 | `InitialBufferSize` | `4096` | the capacity a buffered parse starts with, where a call does not say. At least 1 (`GRAM0009`). |
 | `MaxBufferedInputLength` | `int.MaxValue`, no limit | the most input, in characters or bytes, a buffered parse holds at once, where a call does not say; past it the parse throws `IOException`. At least 1 (`GRAM0009`). The default of the class's `Limits`, which a program may change ([below](#limits-a-program-sets)). |
 | `MaxExtraStacks` | `int.MaxValue`, no limit | how many extra stacks one parse may take when input nests deeper than the thread's stack allows; past it the parse throws `InsufficientExecutionStackException`, and `0` allows none. The default of the class's `Limits`, which a program may change ([below](#limits-a-program-sets)). |
+| `MaxDepth` | not written: nothing counted | how many levels one parse may nest — a bracket, a parenthesis, a prefix operator is a level; a repetition and left recursion are none; past it the parse throws `InsufficientExecutionStackException`. Writing it, at any value, is what asks for the count, and `int.MaxValue` counts without a limit. At least 1 (`GRAM0009`). The default of the class's `Limits`, which a program may change ([below](#limits-a-program-sets)); the engine does not count (`GRAM5026`). |
 | `TargetMethodPartSize` | `0`, the measured default | how large the parts of a recognizer too big for one method are aimed to be. A wish: no value fails a build. |
 | `LocationType` | none | an interface (or a class) the grammar's values implement to be told where in the input they were read. |
 | `Trace` | `false` | a trace build: the parser reports what it reads to a sink, for finding out why an input is refused. Changes no answer. |
@@ -229,7 +230,7 @@ public static partial class Numbers;
 
 ### Limits a program sets
 
-`MaxExtraStacks` and `MaxBufferedInputLength` are fixed when the parser is generated, but they are
+`MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are fixed when the parser is generated, but they are
 only where the limits start. The class holds them in a static property, `Limits`, whose value is
 immutable: a program that reads text from someone else sets it once, at start-up, to what it is
 willing to spend.
@@ -256,7 +257,9 @@ Brackets.Limits.WithMaxExtraStacks(2).MaxExtraStacks → 2
 two extra stacks. A parse reads `Limits` once, as it begins, so one already running keeps what it
 began with. A buffered call's own `maxBufferedInputLength` still wins over `Limits.MaxBufferedInputLength`
 for that call; a class with no buffered reading, like this one, has no `MaxBufferedInputLength` in its
-limits at all. The setting is the process's, one for each grammar class; the full rules are in
+limits at all, and one whose `[Gram]` does not write `MaxDepth` has no `MaxDepth` and no `WithMaxDepth`:
+`[Gram("…", MaxDepth = int.MaxValue)]` counts without a limit, so that a program can set one with
+`Limits.WithMaxDepth(n)`. The setting is the process's, one for each grammar class; the full rules are in
 [`syntax.md` §6.5](../../syntax.md#limits-at-run-time).
 
 ### Where a value was read: `LocationType`

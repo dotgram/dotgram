@@ -734,6 +734,19 @@ static partial class CSharpEmitter
 		if (plan.Refused)
 			return null;
 
+		// MaxDepth asks the readers to count their levels, and the engine counts none: where it reads a
+		// publication of a grammar that nests, the input nests as deep as it likes whatever the limit says,
+		// and the member a caller sets would be trusted in vain without a word.
+		if (options.Depth is not null && diagnostics is not null)
+			foreach (var compiled in printed)
+				if (compiled.Plan.Strategy == ReadingStrategy.Jump && compiled.Machine.Probes)
+					foreach (var publication in compiled.Publications)
+						diagnostics.Add(new GramDiagnostic(GramCompiler.DepthUncounted,
+							$"MaxDepth is written, and '{publication.MethodName}' is read by the engine, which does not count " +
+							"levels: it reads input nested as deep as it goes, bounded only by MaxExtraStacks. Read it by methods " +
+							"(let the generator choose, or avoid what puts it on the engine), or bound its input otherwise.",
+							publication.At.Position, publication.At.Length, GramSeverity.Warning));
+
 		// The printer: everything after this writes the file, from the plan.
 		var machines = printed;
 

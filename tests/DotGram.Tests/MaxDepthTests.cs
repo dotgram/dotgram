@@ -68,6 +68,40 @@ public sealed class MaxDepthTests
 	}
 
 	/// <summary>
+	/// The engine counts no levels, so where it reads a publication of a grammar that nests, MaxDepth would hold nothing
+	/// there and the build says so, at the publication (GRAM5026); read by methods, or where nothing nests, it is silent.
+	/// </summary>
+	[Theory]
+	[InlineData("V = '(' & V & ')' | 'a'\nparse V", false, true)]
+	[InlineData("V = '(' & V & ')' | 'a'\nparse V", true, false)]
+	[InlineData("V = '(' & 'a'* & ')' | 'a'\nparse V", false, false)]
+	[InlineData("V = '(' & V & ')' | 'a'\nparse V stream", true, true)]
+	public void Where_the_engine_reads_what_nests_the_build_says_that_MaxDepth_holds_nothing(string grammar, bool methods, bool told)
+	{
+		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			Direct        = methods,
+			Depth         = 64,
+		});
+
+		var said = result.Diagnostics.Where(static one => one.Id == GramCompiler.DepthUncounted).ToArray();
+
+		if (!told)
+		{
+			Assert.Empty(said);
+
+			return;
+		}
+
+		var warning = Assert.Single(said);
+
+		Assert.Equal(GramSeverity.Warning, warning.Severity);
+		Assert.Contains("MaxDepth", warning.Message, StringComparison.Ordinal);
+		Assert.InRange(warning.Position, grammar.IndexOf("parse V", StringComparison.Ordinal), grammar.Length);
+	}
+
+	/// <summary>
 	/// D levels are read and the one past them is refused, before it is read, with the exception <c>MaxExtraStacks</c>
 	/// throws and a message that names the limit. A level is a bracket: the call of <c>Value</c> inside one is the call
 	/// back into the rule the reading is in; the first call of it, from <c>Start</c>, is none.

@@ -1561,7 +1561,7 @@ and never where the smaller one streams.
 **`[GramParserVariant]`** carries what `[Gram]` does except which grammar. Both derive from the abstract
 `GramReadingAttribute`, which declares the options they share: `TargetMethodPartSize`,
 `Lexical`, `Carrier`, `ConstructionsMayThrow`, `BufferedText`, `BufferedBytes`, `UseSpanCaptures`,
-`MaxBufferedInputLength`, `InitialBufferSize`, `MaxExtraStacks`, `LocationType`, `ExportGrammar` and
+`MaxBufferedInputLength`, `InitialBufferSize`, `MaxExtraStacks`, `MaxDepth`, `LocationType`, `ExportGrammar` and
 `Trace`. `[Gram]` adds the source, `DefaultAlias` and an optional `Name`; `[GramParserVariant]` adds
 `UsePerCallLocations`, and takes the name of its class as its one, required argument. Every
 `[GramParserVariant("…")]` on a class is a compilation of its own in the nested class it names —

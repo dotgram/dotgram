@@ -3296,8 +3296,17 @@ a comparison and two updates of a field for each level it enters.
 
 The count is the reader's. A reading by the engine — `Direct = false`, and the buffered `TextReader`
 and `Stream` forms of a recursive grammar ([`GRAM5014`](diagnostics.md#gram5014)) — keeps its levels
-in memory rather than on the stack, and does not count them. A positional publication read from an
-action of the grammar, as a hole of a string is read again, counts its own levels from the limit.
+in memory rather than on the stack, and does not count them; where `MaxDepth` is written and such a
+publication nests, the build says so ([`GRAM5026`](diagnostics.md#gram5026)). A positional publication
+read from an action of the grammar, as a hole of a string is read again, counts its own levels from the
+limits it is given: an action that reads one passes what is left, or the nest goes on unbounded there.
+
+**The limit bounds how deep the reading nests, not how deep a tree it builds.** Left recursion is a
+loop, so `x + x + … + x` of a hundred thousand terms is read under any limit, and its value is a tree
+a hundred thousand deep where its constructions build one: `Expression.ToString()`, a visitor or a
+printer that recurses over it can overflow the stack long after the parse. Where code of yours walks
+what a grammar built, bound the text's length before the parse, and check the stack in your own walk
+(`RuntimeHelpers.TryEnsureSufficientExecutionStack()`), as [untrusted-input.md](untrusted-input.md) says.
 
 #### Limits at run time
 

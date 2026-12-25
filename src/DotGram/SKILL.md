@@ -580,7 +580,10 @@ parse throws nothing. It costs every construction a little; leave it off where n
 parenthesis, a prefix operator — and not a repetition or left recursion; the call past it throws
 `InsufficientExecutionStackException`, as `MaxExtraStacks` does. Only a grammar that writes it counts,
 and its `ParserLimits` then has `MaxDepth` and `WithMaxDepth`. Write it on a grammar that reads a
-stranger's text.
+stranger's text. The engine does not count (`GRAM5026` says where it reads what nests), and an action
+that reads a positional publication again passes the limits on itself. It bounds how deep the reading
+nests, not the tree: a run of a left-recursive operator builds a tree as deep as it is long, so a walk of
+yours over the value checks its stack, and the text's length is bounded before the parse.
 
 `MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are only where the limits start. Every generated
 class has a static `Limits` holding an immutable `ParserLimits`, which a program facing input it
@@ -1018,6 +1021,7 @@ runs each shape, refused and rewritten, and this grammar.
 | `GRAM5016` | constructions that share `context` with guards, on the default carrier: `Carrier = GramCarrier.Deferred` |
 | `GRAM5021` | a rule comes back to itself past a hook that may not move: information where it is read safely, an error with the fixes where its cycle is no chain |
 | `GRAM5024` | the default carrier fell back to the slower `Deferred`, and why — often a recognizer with an `out` value: drop the value, or name `Carrier = GramCarrier.Deferred` |
+| `GRAM5026` | `MaxDepth` is written and the engine reads a publication that nests: the limit holds nothing there; read it by methods |
 
 The message names the section of `docs/syntax.md` that settles the question. Read it
 rather than guessing at the notation.
