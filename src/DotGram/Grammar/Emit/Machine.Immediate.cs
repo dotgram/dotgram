@@ -1553,7 +1553,7 @@ sealed partial class Machine
 
 		public override string RenderStore(IReadOnlyList<string> valueTypes, string? stateType)
 		{
-			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType, SharedListed ?? ListedRequirements, machine.Fuels, machine.CountsRules);
+			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType, SharedListed ?? ListedRequirements, machine.Fuels, machine._settings.SumsFuel);
 		}
 
 		/// <remarks>

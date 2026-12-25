@@ -376,6 +376,7 @@ static partial class CSharpEmitter
 			Tracing               = tracing,
 			CountsSteps           = options.MaxSteps is not null,
 			Fuel                  = options.Fuel,
+			SumsFuel              = options.CountRules,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
@@ -630,6 +631,7 @@ static partial class CSharpEmitter
 					// The tokens it measures are a pass's steps as much as the syntax's are (Machine.Steps.cs).
 					CountsSteps  = options.MaxSteps is not null,
 					Fuel         = options.Fuel,
+					SumsFuel     = options.CountRules,
 				})
 			: null;
 
@@ -1528,7 +1530,7 @@ static partial class CSharpEmitter
 		// calls the same one.
 		if (lexical is not null)
 		{
-			file.Write(Lexical(lexical, valuing, utf8, expectedSets, plan.Machines.Single(static one => one.Name == SeamPlanName)));
+			file.Write(Lexical(lexical, valuing, utf8, expectedSets, plan.Machines.Single(static one => one.Name == SeamPlanName), options.Fuel != FuelPoints.None, options.CountRules));
 			file.Line();
 		}
 
@@ -2881,7 +2883,10 @@ static partial class CSharpEmitter
 					TracedRead(file, call, built, declare: true, read: "explained", failure: "unlexed", end: "reached");
 				}
 
-				file.Line("catch (global::System.Exception)");
+				// A reading given up at its work budget is given up here as well: nothing explains it.
+				file.Line(options.Fuel != FuelPoints.None
+					? "catch (global::System.Exception thrown) when (thrown is not FuelSpentException)"
+					: "catch (global::System.Exception)");
 
 				using (file.Block(""))
 				{
@@ -3854,16 +3859,37 @@ static partial class CSharpEmitter
 	/// of every other pattern, and it ran for ten minutes without finishing.
 	/// </para>
 	/// </remarks>
-	static string Lexical(LexicalSplit lexical, Machine? valuing, bool utf8Literals, ExpectedSets expectedSets, MachinePlan seamPlan)
+	static string Lexical(LexicalSplit lexical, Machine? valuing, bool utf8Literals, ExpectedSets expectedSets, MachinePlan seamPlan, bool fuels = false, bool sums = false)
 	{
 		var file = new Writer(0);
 
 		// Whether the tokens measured count their steps (Machine.Steps.cs), and what a measuring's
-		// failure begins with then: the count where the token before it left it.
-		var counting = valuing?.CountsSteps == true;
+		// failure begins with then: the count where the token before it left it. A tokenizer that counts
+		// its work against a budget counts it whether or not a token is measured (Machine.Fuel.cs).
+		var counting = valuing?.CountsSteps == true || fuels;
 		var stepsGo  = counting ? ", StepsLeft = stepsLeft" : "";
+		var reached  = fuels ? ", out reach" : "";
 
-		file.Write(LexerEmitter.Emit(lexical.Inventory.Machine!, utf8: utf8Literals));
+		// What a scan cost against the budget: how far the automaton read from the place named, and one
+		// for the scan itself, so that every turn of the tokenizer and every scan over again is counted.
+		void Scanned(string from)
+		{
+			if (!fuels)
+				return;
+
+			if (sums)
+			{
+				file.Line("#if DOTGRAM_COUNTS");
+				file.Line($"Fuel_DotGram += reach - {from} + 1; // token");
+				file.Line("#endif");
+			}
+
+			file.Line($"if ((stepsLeft -= reach - {from} + 1) <= 0)");
+			file.Then($"new {FailureType}().OutOfFuel();");
+			file.Line();
+		}
+
+		file.Write(LexerEmitter.Emit(lexical.Inventory.Machine!, utf8: utf8Literals, reach: fuels));
 		file.Line();
 
 		// And the same machine without the terminals that bind text, answering in the first
@@ -3871,7 +3897,7 @@ static partial class CSharpEmitter
 		// position is lexed as if the terminal were not there.
 		if (lexical.Inventory.Masked is { } masked)
 		{
-			file.Write(LexerEmitter.Emit(masked, "_Unbound", utf8: utf8Literals, kinds: lexical.Inventory.MaskedKinds));
+			file.Write(LexerEmitter.Emit(masked, "_Unbound", utf8: utf8Literals, kinds: lexical.Inventory.MaskedKinds, reach: fuels));
 			file.Line();
 		}
 
@@ -3881,7 +3907,7 @@ static partial class CSharpEmitter
 		foreach (var continuation in lexical.Inventory.Continued)
 			if (continuation.Tagged is { } tagged)
 			{
-				file.Write(LexerEmitter.Emit(tagged, $"_Tag{continuation.Kind}", utf8: utf8Literals));
+				file.Write(LexerEmitter.Emit(tagged, $"_Tag{continuation.Kind}", utf8: utf8Literals, reach: fuels));
 				file.Line();
 			}
 
@@ -4305,7 +4331,16 @@ file.Line("return spare;");
 
 			// The count of the steps the tokenizing has left, where the grammar counts them: handed from
 			// each token measured to the next, so that the tokenizing of a text is one pass (Machine.Steps.cs).
-			if (counting)
+			if (fuels)
+			{
+				file.Line($"var budget  = new {FailureType}();");
+				file.Line();
+				file.Line("budget.BeginFuel(text.Length);");
+				file.Line();
+				file.Line("var stepsLeft = budget.StepsLeft;");
+				file.Line("var reach     = 0;");
+			}
+			else if (counting)
 				file.Line("var stepsLeft = 0L;");
 
 			// Where a pair the trivia counts opened at or after the place the trivia stopped, and the
@@ -4319,6 +4354,13 @@ file.Line("return spare;");
 
 			using (file.Block("while (true)"))
 			{
+				// Where the turn began, before the trivia: what it skipped is counted with the token's scan.
+				if (fuels)
+				{
+					file.Line("var began = p;");
+					file.Line();
+				}
+
 				if (skipping.Name is { } scanner)
 				{
 					file.Line($"var skipped = {scanner}(text, p{(runsOut ? ", ref ranOut" : "")}{(seam.ScannerReports(skipping.Rule) ? ", out _" : "")});");
@@ -4414,14 +4456,21 @@ file.Line("return spare;");
 					}
 
 					file.Line("if (kind == 0)");
-					file.Then("end = Scan(text, p, out kind);");
+					file.Then($"end = Scan(text, p, out kind{reached});");
+
+					if (fuels)
+					{
+						file.Line("else");
+						file.Then("reach = end;");
+					}
 				}
 				else
 				{
-					file.Line("var end = Scan(text, p, out var kind);");
+					file.Line($"var end = Scan(text, p, out var kind{reached});");
 				}
 
 				file.Line();
+				Scanned("began");
 
 				// A terminal the lexer only begins goes on from where its beginning ended, and
 				// is measured there by the host or by its rule's machine over characters. Asked
@@ -4490,8 +4539,9 @@ file.Line("return spare;");
 							// and stands as the automaton gave it (TerminalInventory.Continuation.Tagged).
 							if (continuation.Tagged is not null)
 							{
-								file.Line($"Lex_DotGram_Tag{continuation.Kind}(text, p, out var tagged);");
+								file.Line($"Lex_DotGram_Tag{continuation.Kind}(text, p, out var tagged{reached});");
 								file.Line();
+								Scanned("p");
 							}
 
 							using (continuation.Tagged is not null ? file.Block("if (tagged != 0)") : null)
@@ -4529,8 +4579,9 @@ file.Line("return spare;");
 
 									using (file.Block("else if (measured != end)"))
 									{
-										file.Line("end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);");
+										file.Line($"end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind{reached});");
 										file.Line();
+										Scanned("p");
 
 										// Nothing else stands here either. Where the rule refused at the
 										// end of the text, the token is cut short rather than refused
@@ -4689,8 +4740,9 @@ file.Line("return spare;");
 						if (relexes)
 							file.Line("limit = end - 1;");
 
-						file.Line("end = Scan(text.Slice(0, end - 1), p, out kind);");
+						file.Line($"end = Scan(text.Slice(0, end - 1), p, out kind{reached});");
 						file.Line();
+						Scanned("p");
 
 						// A shorter token that is a terminal the lexer only begins is measured as
 						// the first was, and asked again after.
@@ -8288,7 +8340,7 @@ file.Line("return spare;");
 				{
 					file.Line($"var text    = {text};");
 					file.Line();
-					file.Line($"Lex_DotGram_Tag{one.Kind}(text, at, out var tagged);");
+					file.Line($"Lex_DotGram_Tag{one.Kind}(text, at, out var tagged{(valuing.Fuels ? ", out _" : "")});");
 					file.Line();
 					file.Line($"if (tagged == 0 && {one.Read}(text, at, ref failure, out {one.Type} through{input}) == at + length)");
 					file.Then($"return {one.Method}({string.Join(", ", one.Arguments)});");

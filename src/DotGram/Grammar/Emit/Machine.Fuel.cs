@@ -54,7 +54,7 @@ sealed partial class Machine
 		if (!Fuels)
 			return;
 
-		if (CountsRules)
+		if (_settings.SumsFuel)
 		{
 			writer.Line("#if DOTGRAM_COUNTS");
 			writer.Line($"Fuel_DotGram += {amount}; // {kind}");
