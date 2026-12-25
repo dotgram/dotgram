@@ -6,6 +6,8 @@ using System.Text;
 using System.Buffers;
 #endif
 
+using DotGram.Grammar;
+
 namespace DotGram.Sql;
 
 /// <summary>
@@ -736,7 +738,7 @@ sealed class SqlScriptReader
 				if (!_variables.TryGetValue(variable, out var value))
 				{
 					Diagnostics.Add(new ScriptDiagnostic(
-						ScriptSeverity.Warning, $"'{variable}' scripting variable not defined.", line.Location));
+						ScriptSeverity.Warning, $"'{RefusalText.Quoted(variable)}' scripting variable not defined.", line.Location));
 					_pending.Clear();
 					return;
 				}
@@ -927,12 +929,12 @@ sealed class SqlScriptReader
 
 		if (source is null)
 		{
-			Diagnostics.Add(new ScriptDiagnostic(ScriptSeverity.Error, $"'{path}': Invalid filename.", line.Location));
+			Diagnostics.Add(new ScriptDiagnostic(ScriptSeverity.Error, $"'{RefusalText.Quoted(path)}': Invalid filename.", line.Location));
 			return;
 		}
 
 		if (source.Text is null)
-			throw new ArgumentException($"ScriptOptions.ResolveInclude gave '{path}' a ScriptSource with no Text.", "options");
+			throw new ArgumentException($"ScriptOptions.ResolveInclude gave '{RefusalText.Quoted(path)}' a ScriptSource with no Text.", "options");
 
 		// A file is known by its name, so one without a name is never a cycle; the depth bounds it.
 		foreach (var open in _open)
@@ -948,13 +950,13 @@ sealed class SqlScriptReader
 		if (_open.Count >= Deepest)
 		{
 			Diagnostics.Add(new ScriptDiagnostic(
-				ScriptSeverity.Error, $"'{path}': included more than {Deepest} deep.", line.Location));
+				ScriptSeverity.Error, $"'{RefusalText.Quoted(path)}': included more than {Deepest} deep.", line.Location));
 			return;
 		}
 
 		if (++_includes > _options.MaxIncludes)
 		{
-			Fatal($"'{path}': more than {_options.MaxIncludes} files included (ScriptOptions.MaxIncludes).", line);
+			Fatal($"'{RefusalText.Quoted(path)}': more than {_options.MaxIncludes} files included (ScriptOptions.MaxIncludes).", line);
 			return;
 		}
 
@@ -1035,7 +1037,7 @@ sealed class SqlScriptReader
 				else
 				{
 					Diagnostics.Add(new ScriptDiagnostic(
-						ScriptSeverity.Warning, $"'{variable}' scripting variable not defined.", line.Location));
+						ScriptSeverity.Warning, $"'{RefusalText.Quoted(variable)}' scripting variable not defined.", line.Location));
 					result.Append(text, end, name + 1 - end);
 				}
 
@@ -1108,7 +1110,7 @@ sealed class SqlScriptReader
 			{
 				Diagnostics.Add(new ScriptDiagnostic(
 					ScriptSeverity.Warning,
-					$"'{run.Name}' scripting variable not defined.",
+					$"'{RefusalText.Quoted(run.Name)}' scripting variable not defined.",
 					new ScriptLocation(run.Origin.Name, new SqlSpan(run.At, run.Length))));
 			}
 

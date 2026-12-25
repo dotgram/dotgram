@@ -124,12 +124,18 @@ static class RefusalParityMatrix
 			.Append(CSharpSyntaxTree.ParseText(Usings, parse, "Usings.cs", cancellationToken: TestContext.Current.CancellationToken))
 			.ToList();
 
-		// What the package's build adds from the repository's one source (Directory.Build.targets) where the package walks deep.
-		if (File.ReadAllText(Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.csproj").Single()).Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal))
-		{
-			var shared = Path.Combine(SourceRoot.Directory, "src", "Shared", "WalkStack.cs");
+		// What the package's build adds from the repository's one source of each (Directory.Build.targets): the walk of deep
+		// trees where the package walks deep, and the bound on what a refusal quotes where its own refusals quote the input.
+		var project = File.ReadAllText(Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.csproj").Single());
 
-			trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared, cancellationToken: TestContext.Current.CancellationToken));
+		foreach (var (property, shared) in new[]
+		{
+			("<DotGramWalksDeep>true</DotGramWalksDeep>",     Path.Combine(SourceRoot.Directory, "src", "Shared", "WalkStack.cs")),
+			("<DotGramQuotesInput>true</DotGramQuotesInput>", Path.Combine(SourceRoot.Directory, "src", "DotGram", "Grammar", "RefusalText.cs")),
+		})
+		{
+			if (project.Contains(property, StringComparison.Ordinal))
+				trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared, cancellationToken: TestContext.Current.CancellationToken));
 		}
 
 		var files   = Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.gram", SearchOption.AllDirectories)

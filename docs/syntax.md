@@ -4605,6 +4605,17 @@ rule's own `on fail`, one spelled in literals alone, or any lexeme of a grammar 
 buffer — still says, where it matched, what it would have taken next, in every way of reading
 alike.
 
+**However many things could have stood there, `Error` names at most 100.** Past 100 it names the
+first of them, in the order above, and how many more there were, once each:
+`Expected '.', "::", "COLLATE"i, …, … and 1114 more.` — a T-SQL script
+refused where any statement could have begun, whose list of every word a statement begins with
+was nineteen thousand characters. A list of 100 or fewer is said whole, as above, and "among
+others" still follows where the ties were cut. The sentence a recovery hands the host
+(`parserMessage`, `parserExpected`), a trace's path, and guards that said no where nothing else
+was named (`when @(A()) or when @(B()), … and 3 more said no.`) are bounded by the same 100. Only
+the text is: the position is what it was, building the text costs what was recorded and no more,
+and a trace build's `Path.Expected` still holds every thing wanted.
+
 **A rule's own `on fail` (§4) is what `Error` says, where that rule is the refusal.** The
 rule has to have been entered where the parse stopped and read nothing: a rule that read
 part of what it wanted and failed further in is not what went wrong here, and what it
