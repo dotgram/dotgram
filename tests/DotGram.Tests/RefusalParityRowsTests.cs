@@ -70,7 +70,7 @@ public sealed class RefusalParityRowsTests
 			Row    = Quoted & ';'
 			parse Row
 			""",
-			"ParseRow", "\"ab", "starved@3 Expected '\"' or ['a'..'z']."),
+			"ParseRow", "\"ab", "starved@3 Expected ['a'..'z'] or '\"'."),
 		["hexdig run before a dot"] = new(RefusalParity.StopInside,
 			"""
 			Hexdig = ['0'..'9' | 'a'..'f']
@@ -163,7 +163,7 @@ public sealed class RefusalParityRowsTests
 			Row    = 'a' & 'b'
 			parse Row
 			""",
-			"ParseRow", "a ", "starved@2 Expected [' '] or 'b'."),
+			"ParseRow", "a ", "starved@2 Expected 'b' or [' ']."),
 		["positive look in a turn"] = new("look",
 			"""
 			Row = 'a' & (?='b' & ['a'..'z'])* & ';'
@@ -195,7 +195,7 @@ public sealed class RefusalParityRowsTests
 			Row    = Param & (';' & Param)*
 			parse Row
 			""",
-			"ParseRow", "q=\"0.9", "starved@6 Expected '\"', Qd or '\\\\'."),
+			"ParseRow", "q=\"0.9", "starved@6 Expected Qd, '\\\\' or '\"'."),
 	};
 
 	/// <summary>
@@ -207,30 +207,30 @@ public sealed class RefusalParityRowsTests
 	public static readonly Dictionary<string, WebRow> WebRows = new(StringComparer.Ordinal)
 	{
 		["cookie value begun"] = new(RefusalParity.StopInside, typeof(DotGram.Web.Rfc6265), "ParseCookies", "a=\"bc",
-			"starved@5 Expected '\"' or CookieOctet."),
+			"starved@5 Expected CookieOctet or '\"'."),
 		["port"] = new(RefusalParity.StopOutside, typeof(DotGram.Web.Rfc3986), "ParseReference",
 			"https://@ser:pa%20ss@example.com:8080/a/b%2Fc/d;p=1?x=1&y=%41#frag/x?y",
 			"no@13 Expected Digit, '/', '?', '#' or end of input."),
 		["path segment"] = new(RefusalParity.StopOutside, typeof(DotGram.Web.Rfc3986), "ParseReference", "http://h/a\"",
-			"no@10 Expected Unreserved, PctEncoded, SubDelims, '/', [':' | '@'], '?', '#' or end of input."),
+			"no@10 Expected '/', Unreserved, PctEncoded, SubDelims, [':' | '@'], '?', '#' or end of input."),
 		["optional spacing"] = new(RefusalParity.StopOutside, typeof(DotGram.Web.Rfc9110), "ParseContentType", "text/html@",
-			"no@9 Expected ['\\t' | ' '], ';' or end of input."),
+			"no@9 Expected ';', ['\\t' | ' '] or end of input."),
 		["future address"] = new(RefusalParity.StopInside, typeof(DotGram.Web.Rfc3986), "ParseReference", "http://[v1",
 			"starved@10 Expected Hexdig or '.'."),
 		["future address read on"] = new(RefusalParity.LexemeEnd, typeof(DotGram.Web.Rfc3986), "ParseReference", "http://[v1.f",
 			"starved@12 Expected ']'."),
 		["quoted file name"] = new(RefusalParity.StopInside, typeof(DotGram.Web.Rfc6266), "ParseContentDisposition", "attachment; filename=\"ab",
-			"starved@24 Expected '\"', ['\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\u0080'..'\u00ff'] or '\\\\'.", GuardsHold: true),
+			"starved@24 Expected ['\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\u0080'..'\u00ff'], '\\\\' or '\"'.", GuardsHold: true),
 		["quoted weight"] = new(RefusalParity.StopInside, typeof(DotGram.Web.Rfc9110), "ParseAccept", "text/html;q=\"0.9",
-			"starved@16 Expected '\"', ['\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\u0080'..'\u00ff'] or '\\\\'.", GuardsHold: true),
+			"starved@16 Expected ['\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\u0080'..'\u00ff'], '\\\\' or '\"'.", GuardsHold: true),
 		["variant read on"] = new(RefusalParity.StopOutside, typeof(DotGram.Web.Rfc5646), "ParseTag", "sl-Latn-IT-rozaj\"",
-			"no@16 Expected end of input, Alphanum or '-'."),
+			"no@16 Expected '-', Alphanum or end of input."),
 		["integer wanted"] = new(RefusalParity.ReadNothing, typeof(DotGram.Web.Rfc9651), "ParseDictionary", "a=@",
 			"starved@3 Expected SfInteger."),
 		["template literal"] = new(RefusalParity.ReadNothing, typeof(DotGram.Web.Rfc6570), "ParseTemplate", "h\"ttp",
-			"no@1 Expected '{', PctEncoded, LiteralChar or end of input."),
+			"no@1 Expected '{', LiteralChar, PctEncoded or end of input."),
 		["comment"] = new(RefusalParity.Order, typeof(DotGram.Web.Rfc5322), "ParseAddrSpec", "(ser@example.com",
-			"starved@16 Expected \"\\r\\n\", Wsp, '(', CommentText, '\\\\', ObsQp or ')'."),
+			"starved@16 Expected '(', CommentText, '\\\\', ObsQp, ')', \"\\r\\n\" or Wsp."),
 		["subtag end"] = new(RefusalParity.LookOnly, typeof(DotGram.Web.Rfc5646), "ParseTag", "sl-rozaj1994",
 			"no@11 Input does not match 'LanguageTag'."),
 	};
@@ -303,10 +303,8 @@ public sealed class RefusalParityRowsTests
 		[("positive look in a turn", RefusalParityMatrix.Methods)] = "no@1 Expected ';'.",
 		[("positive look in a turn", RefusalParityMatrix.Engine)] = "no@1 Expected ';'.",
 		[("positive look in a turn", RefusalParityMatrix.Flat)] = "no@1 Expected ';'.",
-		[("quote beside a give-back", RefusalParityMatrix.Methods)] = "starved@6 Expected Qd, '\\\\\\\\' or '\"'.",
 		[("quote beside a give-back", RefusalParityMatrix.Engine)] = "starved@6 Expected '\"'.",
 		[("quote beside a give-back", RefusalParityMatrix.Flat)] = "starved@6 Expected '\"'.",
-		[("cookie value begun", RefusalParityMatrix.Engine)] = "starved@5 Expected CookieOctet or '\"'.",
 		[("port", RefusalParityMatrix.Methods)] = "no@13 Expected '?', '#' or end of input.",
 		[("port", RefusalParityMatrix.Engine)] = "no@13 Expected '?', '#' or end of input.",
 		[("path segment", RefusalParityMatrix.Methods)] = "no@10 Expected '?', '#' or end of input.",
@@ -315,7 +313,6 @@ public sealed class RefusalParityRowsTests
 		[("optional spacing", RefusalParityMatrix.Engine)] = "no@9 Expected ';' or end of input.",
 		[("future address", RefusalParityMatrix.Methods)] = "starved@10 Expected '.'.",
 		[("future address read on", RefusalParityMatrix.Engine)] = "starved@12 Expected Unreserved, SubDelims, ':' or ']'.",
-		[("quoted file name", RefusalParityMatrix.Methods)] = "starved@24 Expected ['\\\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\\u0080'..'\\u00FF'], '\\\\\\\\' or '\"'.",
 		[("quoted file name", RefusalParityMatrix.Engine)] = "starved@24 Expected '\"'.",
 		[("quoted weight", RefusalParityMatrix.Engine)] = "starved@16 Expected '\"'.",
 		[("variant read on", RefusalParityMatrix.Methods)] = "no@16 Expected '-' or end of input.",
