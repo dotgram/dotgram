@@ -250,10 +250,12 @@ var total = ExpressionParser.Compile<Func<int[], int>>(
    overflow in the runtime's own code. Set the limit once, at start-up:
    `ExpressionParser.Limits = ExpressionParser.Limits.WithMaxDepth(128);` — past it, `Parse`,
    `TryParse` and `Compile` throw `InsufficientExecutionStackException`, which `TryParse` does not
-   turn into a failed match. At 128 what a text makes runs on a 1 MiB stack; take 64 on 256 KiB.
-   The limit bounds nesting, not the tree: `x + x + … + x` is read under any limit and builds a
-   tree as deep as it is long, so bound the text's length too before `Expression.ToString()` or a
-   recursive walk of your own.
+   turn into a failed match. At 128 the types a text makes nest in a way that runs on a 1 MiB stack; take 64 on 256 KiB.
+   The limit bounds nesting, not the tree or the size of a value: `x + x + … + x` is read under any
+   limit and builds a tree as deep as it is long, and a long run of `&&` or `||` overflows the
+   runtime's own `Compile` (about 1,800 operands on 256 KiB), so bound the text's length too before
+   `Expression.ToString()`, `Compile` or a recursive walk of your own; `.Select(a => (a, a))` fifteen
+   times makes a value that ends the process when it runs on 256 KiB.
 
 ## Cold start
 

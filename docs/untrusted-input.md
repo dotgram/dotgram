@@ -36,8 +36,10 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   tuple or an array — a flat tuple's type nests a level for every seven elements. A hole of an interpolated
   string and the body of a lambda read again once its parameters have types are read by readings of their
   own: each is a level, refused past `n` of them inside one another, and the one `k` deep is read with
-  `n − k + 1` levels, so the text as a whole nests fewer than `n × (n + 3) / 2` levels — `n` where it has
-  no such reading. The query language holds its parse to
+  `n − k + 1` levels, so the text as a whole nests at most `n × (n + 3) / 2` levels — `n` where it has
+  no such reading. Refusing a text of nested holes costs about `n` re-reads of it, Θ(length × n): at 128, a
+  megabyte of holes in holes takes 20 to 25 seconds to refuse here, where with no limit the cost is the
+  square of the length. Bound the text's length against the time. The query language holds its parse to
   four levels of the grammar for each level of `QueryOptions.MaxSyntaxDepth`, so a text nested far past
   that bound is refused before it is read whole. The readings by the engine (the buffered `TextReader`
   and `Stream` forms of a recursive grammar) do not count.
@@ -131,13 +133,28 @@ Plainly, as of this version:
   seven elements and wider at each: on 256 KiB, running one of 700 elements ends the process. With the
   limit set at 128, every such text the tests know is read and compiled on a thread of 256 KiB, and one
   level more is refused while it is read; each runs there too, except a flat tuple at the limit (896
-  elements), which runs on 1 MiB. At 64, every one of them runs on 256 KiB.
+  elements), which runs on 1 MiB. At 64, every one of these shapes runs on 256 KiB. That is said of depth only:
+  `MaxDepth` bounds neither how large a value is nor how long a run of `&&` is (below).
 - **`MaxDepth` bounds how deep the text nests, not how deep a tree its value is.** Left recursion is a
   loop and no level, so `x + x + … + x` of a hundred thousand terms is read under any limit, and the
   expression language builds a tree a hundred thousand deep from it. The packages' own walks check their
-  stack; `Expression.ToString()` (the runtime's `ExpressionStringBuilder`), and a visitor or a printer of
+  stack; `Expression.ToString()` (the runtime's `ExpressionStringBuilder`), compiling a run of `&&` or `||`
+  (below), and a visitor or a printer of
   yours that recurses over the tree, do not, and overflow on such a tree long after the parse. Bounding the
   text's length bounds the tree, a character a level at least.
+- **`MaxDepth` does not bound how large a value is.** `.Select(a => (a, a))` fifteen times (330 characters)
+  makes a value type of 128 KB, which a compiled lambda holds in its own frame, and running it ends the
+  process on a 256 KiB stack (seventeen times on 1 MiB); one size below, the runtime refuses it with a
+  `TypeLoadException`, and a wider chain takes over a minute to compile. The type nests only as deep as the
+  chain is long, so no depth limit sees it. A text from a stranger that is run needs a bound on its length
+  and a stack far larger than the one documented here, or should not be run.
+- **A long run of `&&` or `||` overflows the runtime's compiler.** The run is left recursion, so it is no
+  level, and the tree is as deep as the run is long. `LambdaExpression.Compile` — and so
+  `ExpressionParser.Compile` — recurses over it with no check of the stack, and with dynamic code ends the
+  process at about 1,800 operands (9 KB of text) on a 256 KiB stack and 8,000 (40 KB) on 1 MiB, whatever
+  the limit is; this is the runtime's own limit, the same without `MaxDepth`. Bound the text's length, or
+  compile on a thread with a stack large enough for it (16 MiB holds over 120,000 operands). Another
+  refusal at compile time is catchable: a run of 100,000 `?.` links throws `InvalidProgramException`.
 - **No timeout and no cancellation.** A parse runs until it accepts or refuses.
 - **A FIX stream stops at the first thing that is not a message.** `ReadMessages` throws
   `FormatException` there: it does not look for the next `8=` and go on.
@@ -157,14 +174,15 @@ Plainly, as of this version:
   spare, so that a nest past it fails in levels, before the stacks are taken; and on the expression language before it reads a stranger's text, once at start-up:
   `ExpressionParser.Limits = ExpressionParser.Limits.WithMaxDepth(128)`. That bounds the types the text
   makes too: at 128, what it makes compiles on a 256 KiB stack and runs on 1 MiB, the default of a thread
-  on Windows; 64 runs on 256 KiB, and a larger stack takes a larger limit.
+  on Windows; 64 runs on 256 KiB, and a larger stack takes a larger limit. That is about depth: the limit
+  bounds neither the size of a value nor a run of `&&`, which the bullets above say.
 - **Give a recursive walk of your own the same check.** Where code of yours recurses over what a
   grammar read — an action that walks its operands, a printer or a visitor over the result — ask
   `RuntimeHelpers.TryEnsureSufficientExecutionStack()` at every level and, where it says no, go on
   on a thread of your own with a larger stack and wait for it, or refuse the input. Without that, the
   depth the parser accepts on extra stacks is a depth your walk overflows on — and with `MaxDepth` set too,
   since a run of a left-recursive operator builds a tree as deep as it is long. Do not call
-  `Expression.ToString()` on a tree from a stranger's text without a bound on the text's length.
+  `Expression.ToString()`, or compile, a tree from a stranger's text without a bound on the text's length.
 - **Treat every `GRAM4051`, `GRAM4052`, `GRAM4016`, `GRAM4054`, `GRAM5022` and `GRAM5023`** in a grammar that reads untrusted
   text as a defect to fix, not a warning to silence.
 - **Keep business checks out of the parser.** What it accepts is what is *written* correctly; whether

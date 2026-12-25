@@ -113,7 +113,8 @@ public sealed class DepthLimitTests
 	/// And at the limit itself, 128, each of them is built, compiled and run on that stack: the limit is one a host can
 	/// use there, and not only one that refuses. A flat tuple at the limit, of 896 elements, is the one exception in
 	/// running: building its value takes stack that grows with the square of its length, and it runs on 1 MiB. At 64,
-	/// every one of them runs on 256 KiB.
+	/// every one of these shapes runs on 256 KiB. That is a statement about depth: the limit bounds neither how large a
+	/// value is nor how long a run of <c>&amp;&amp;</c> the runtime compiles.
 	/// </summary>
 	[Theory]
 	[InlineData("parentheses")]
@@ -227,6 +228,42 @@ public sealed class DepthLimitTests
 				built = "new[] { x }.Select(y" + at + " => " + built + ").First()";
 
 			return "(int x) => " + built;
+		}
+	}
+
+	/// <summary>
+	/// A refusal says the limit the user set, whichever reading raised it: one inside a hole was left fewer levels,
+	/// and does not name those. A limit of one is "1 level".
+	/// </summary>
+	[Theory]
+	[InlineData(128, "holes of strings in holes", "(128 levels)")]
+	[InlineData(128, "parentheses", "(128 levels)")]
+	[InlineData(1,   "holes of strings in holes", "(1 level)")]
+	[InlineData(1,   "parentheses", "(1 level)")]
+	public void A_refusal_names_the_limit_that_was_set(int depth, string nest, string said)
+	{
+		var assembly = typeof(DepthLimitTests).Assembly;
+
+		try
+		{
+			ExpressionParser.Limits = ExpressionParser.Limits.WithMaxDepth(depth);
+
+			var refused = Assert.Throws<InsufficientExecutionStackException>(() => ExpressionParser.Parse(Nest(nest, depth + 1), assembly));
+
+			Assert.Contains("deeper than MaxDepth allows " + said, refused.Message, StringComparison.Ordinal);
+
+			var inner = Assert.Throws<InsufficientExecutionStackException>(() => ExpressionParser.Parse(Within(depth), assembly));
+
+			Assert.Contains("deeper than MaxDepth allows " + said, inner.Message, StringComparison.Ordinal);
+		}
+		finally
+		{
+			ExpressionParser.Limits = ExpressionParser.ParserLimits.Default;
+		}
+
+		static string Within(int depth)
+		{
+			return "(int x) => $\"{" + Repeated("Math.Abs(", depth + 1) + "x" + Repeated(")", depth + 1) + "}\"";
 		}
 	}
 

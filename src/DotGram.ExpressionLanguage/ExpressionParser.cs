@@ -2428,6 +2428,10 @@ public static partial class ExpressionParser
 			{
 				match = read(context.NestedLimits(), input, part.At, part.Length, context);
 			}
+			catch (InsufficientExecutionStackException refusal) when (State.IsDepthRefusal(refusal))
+			{
+				throw context.Restated(refusal);
+			}
 			finally
 			{
 				context.LeaveInner();
@@ -4184,7 +4188,7 @@ public static partial class ExpressionParser
 		/// <para>
 		/// What the reading around it had spent where it stands is not known here, so that is not taken off: the
 		/// readings nest at most <c>MaxDepth</c> deep, the one <c>k</c> deep is held to <c>MaxDepth - k + 1</c>
-		/// levels, its own among them, and the text as a whole nests fewer than <c>MaxDepth × (MaxDepth + 3) / 2</c>
+		/// levels, its own among them, and the text as a whole nests at most <c>MaxDepth × (MaxDepth + 3) / 2</c>
 		/// levels — the square of the limit, where a text read in one reading nests no deeper than the limit.
 		/// </para>
 		/// </remarks>
@@ -4194,10 +4198,31 @@ public static partial class ExpressionParser
 				return;
 
 			if (_inner >= MaxDepth)
-				throw new InsufficientExecutionStackException(
-					"The input nests deeper than MaxDepth allows (" + MaxDepth.ToString(CultureInfo.InvariantCulture) + " levels).");
+				throw new InsufficientExecutionStackException(DeeperThanAllowed("The input", MaxDepth));
 
 			_inner++;
+		}
+
+		/// <summary>The message of a refusal at <paramref name="limit"/> levels: the limit as the user set it, in the singular where it is one.</summary>
+		static string DeeperThanAllowed(string subject, int limit)
+		{
+			return subject + " nests deeper than MaxDepth allows (" +
+				limit.ToString(CultureInfo.InvariantCulture) + (limit == 1 ? " level)." : " levels).");
+		}
+
+		/// <summary>
+		/// Whether the exception is a refusal for depth, by what it says: one a reading begun inside this one
+		/// raised, which names the levels it was left (<see cref="NestedLimits"/>) and not the limit the user set.
+		/// </summary>
+		internal static bool IsDepthRefusal(InsufficientExecutionStackException refusal)
+		{
+			return refusal.Message.Contains(" nests deeper than MaxDepth allows (", StringComparison.Ordinal);
+		}
+
+		/// <summary>The refusal the user's limit makes of one a reading begun inside this one raised (<see cref="IsDepthRefusal"/>).</summary>
+		internal InsufficientExecutionStackException Restated(InsufficientExecutionStackException refusal)
+		{
+			return new InsufficientExecutionStackException(DeeperThanAllowed("The input", MaxDepth), refusal);
 		}
 
 		/// <summary>The reading <see cref="EnterInner"/> entered, done.</summary>
@@ -4286,9 +4311,7 @@ public static partial class ExpressionParser
 					continue;
 
 				if (deepest > MaxDepth)
-					throw new InsufficientExecutionStackException(
-						"The text makes a type that nests deeper than MaxDepth allows (" +
-						MaxDepth.ToString(CultureInfo.InvariantCulture) + " levels).");
+					throw new InsufficientExecutionStackException(DeeperThanAllowed("The text makes a type that", MaxDepth));
 
 				depths[top] = deepest;
 				pending.Pop();
@@ -6607,6 +6630,10 @@ public static partial class ExpressionParser
 				try
 				{
 					match = read(NestedLimits(), text, body.At, body.Length, this);
+				}
+				catch (InsufficientExecutionStackException refusal) when (IsDepthRefusal(refusal))
+				{
+					throw Restated(refusal);
 				}
 				finally
 				{

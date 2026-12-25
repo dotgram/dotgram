@@ -3304,7 +3304,8 @@ limits it is given: an action that reads one passes what is left, or the nest go
 **The limit bounds how deep the reading nests, not how deep a tree it builds.** Left recursion is a
 loop, so `x + x + … + x` of a hundred thousand terms is read under any limit, and its value is a tree
 a hundred thousand deep where its constructions build one: `Expression.ToString()`, a visitor or a
-printer that recurses over it can overflow the stack long after the parse. Where code of yours walks
+printer that recurses over it can overflow the stack long after the parse, and so can the runtime's own
+compiler (`LambdaExpression.Compile`, `ExpressionParser.Compile`) over a long run of `&&` or `||`. Where code of yours walks
 what a grammar built, bound the text's length before the parse, and check the stack in your own walk
 (`RuntimeHelpers.TryEnsureSufficientExecutionStack()`), as [untrusted-input.md](untrusted-input.md) says.
 

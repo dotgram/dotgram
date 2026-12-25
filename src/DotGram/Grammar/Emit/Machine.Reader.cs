@@ -1331,7 +1331,8 @@ sealed partial class Machine
 			{
 				file.Line(
 					"throw new global::System.InsufficientExecutionStackException(\"The input nests deeper than MaxDepth allows (\" + " +
-					"this.failure.Limits!.MaxDepth.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + \" levels).\");");
+					"this.failure.Limits!.MaxDepth.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " +
+					"(this.failure.Limits!.MaxDepth == 1 ? \" level).\" : \" levels).\"));");
 			}
 		}
 
