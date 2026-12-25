@@ -34,6 +34,17 @@ LEFT OUT OF THE 0.4.0 NOTES
 - NEW. Match<T>.ToString(): Success at 0: value, NoMatch at 7: Expected ..., in the invariant culture.
 - CHANGED. A text that ends in with after an operand ("a" with, x with ) is Starved, where it was NoMatch: the look for with { ... } asks for the brace through a negative look, and only with itself at the end asks in the open. The place and the messages are as they were (Expected 'with'. at wih { included); nothing else moves.
 
+0.4.1
+
+FASTER
+
+- Interpolated strings nested in each other's holes, with a string in a hole that never closes or closes late, are read in time that grows with their length, where every level of the nest cost what all the levels inside it did, two to nine times over: $"a{$"""a" + $"a{$"""a" + … x}"}" was read once for every way of reading the holes around each raw string left open. A raw string left open inside a raw one still costs the square of the nesting (KNOWN ISSUES, below). Other texts read as fast as they did, within a few per cent.
+
+KNOWN ISSUES
+
+- Interpolated strings nested in one another's holes, $"{$"{$"{x}"}"}", are read in time and memory that grow with the square of the depth: about 2 s and 0.1 GB at 8 KB, 7 s and 0.3 GB at 16 KB, 2 minutes and 3 GB at 64 KB. A raw string left open in a raw string's hole, nested, $"""{$"""{$"""{ …, costs the same before the text is refused: about 1.4 s and 0.1 GB at 8 KB, 5 s and 0.3 GB at 16 KB, 2 minutes and up to 5 GB at 64 KB. Bound the size of untrusted input.
+- A chain of comparisons written as generics, a < a < a < … > b, is read in time that grows with the square of its length, because every a is tried as the start of a generic type's arguments first: 4,000 operands (about 16 KB) take about 0.4 s, 8,000 about 1.6 s. Bound the size of untrusted input.
+
 0.4.0
 
 Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.

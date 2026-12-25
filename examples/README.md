@@ -89,7 +89,7 @@ Record-oriented input: four ways over one line-oriented format, then files that 
 Two things, and nothing else:
 
 ```xml
-<PackageReference Include="DotGram" Version="0.4.0"
+<PackageReference Include="DotGram" Version="0.4.1"
                   PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 

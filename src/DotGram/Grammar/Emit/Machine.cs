@@ -2926,6 +2926,9 @@ sealed partial class Machine
 
 			using (file.Block("try"))
 			{
+				// Where a reading begins again once it remembers the endings of its calls (Machine.CallEnds.cs).
+				EndsRestart(file);
+
 				file.Line("var entries = parser.Entries;");
 
 				// What the check at a marked rule's calls keeps (Machine.Reentry.cs).
@@ -2989,6 +2992,8 @@ sealed partial class Machine
 				DeclareRanOuts(file);
 				if (_usesCompleted)
 					file.Line("var completedCall = -1;");
+
+				EndsLocals(file);
 
 				// Declared only where a written state reads or writes it: a rule every
 				// call of which was compiled as a site leaves its own states unreachable,
@@ -3166,6 +3171,7 @@ sealed partial class Machine
 				}
 
 				file.Line();
+				EndsReturned(file);
 				file.Line("call = previousCall;");
 				file.Line("Step_DotGram(\"return\", state, p, entries.Count, text, \"\");");
 				file.Line("goto Dispatch;");
@@ -3175,6 +3181,8 @@ sealed partial class Machine
 				file.Line(BufferedInput
 					? $"if (whole && text.Peek(p, out _)) {{ expected = {EndOfInputExpected()}; goto Fail; }}"
 					: $"if (whole && p != text.Length) {{ expected = {EndOfInputExpected()}; goto Fail; }}");
+
+				EndsAccepted(file);
 
 				if (hasValues || _recoveryPlans.Count > 0)
 				{
@@ -3474,6 +3482,9 @@ sealed partial class Machine
 						if (Tracing is not null) file.Line("failure.Trace?.Popped(last);");
 						if (CountsSeam)          file.Line("if (entry.RuleIndex == -2) seaming--;");
 
+						// What a reading remembers of the call, or how many calls it has taken back (Machine.CallEnds.cs).
+						EndsPopped(file);
+
 						file.Line("call   = entry.CallIndex;");
 						file.Line("atomic = entry.AtomicIndex;");
 						file.Line("repeat = entry.RepeatIndex;");
@@ -3499,6 +3510,9 @@ sealed partial class Machine
 						file.Line("repeat = entry.RepeatIndex;");
 						file.Line("lookahead = entry.LookaheadIndex;");
 					}
+
+					// A way back that hands out a remembered call's endings (Machine.CallEnds.cs).
+					EndsUnwound(file);
 					file.Line("else");
 
 					using (file.Block(""))
@@ -4664,6 +4678,15 @@ sealed partial class Machine
 
 				// A rule that may be entered again where it stands is asked first whether it is (Machine.Reentry.cs).
 				EngineReentering(writer, rule);
+
+				// A recursive rule whose endings here may be known already (Machine.CallEnds.cs).
+				if (EndsSite(node, rule, saying, seams))
+				{
+					if (ValueRule(rule) >= 0)
+						EndsExpansion();
+
+					EndsAsked(writer, rule, next);
+				}
 
 				CountStep(writer);
 				writer.Line("var callIndex = entries.Count;");
@@ -7976,6 +7999,7 @@ sealed partial class Machine
 		if (KeepsRecords(body))
 		{
 			PutOutWaysBack(atCommit, "atomic", inclusive: false);
+			EndsCut(atCommit, "atomic", removed: false);
 		}
 		else
 		{
@@ -7983,6 +8007,7 @@ sealed partial class Machine
 				atCommit.Line("parser.Truncate(atomic, entries);");
 
 			atCommit.Line("entries.RemoveRange(atomic, entries.Count - atomic);");
+			EndsCut(atCommit, "atomic", removed: true);
 		}
 
 		atCommit.Line("atomic = boundary.AtomicIndex;");
@@ -8055,7 +8080,7 @@ sealed partial class Machine
 
 			using (writer.Block(
 				"if (inside.Kind == ParserEntry.Choice || inside.Kind == ParserEntry.Run || " +
-				"inside.Kind == ParserEntry.Lookahead)"))
+				"inside.Kind == ParserEntry.Lookahead" + (RemembersCallEnds ? $" || inside.Kind == {EndsStore}.Kind" : "") + ")"))
 			{
 				writer.Line(
 					"entries[back] = new ParserEntry(ParserEntry.Dead, inside.State, inside.Position, " +
@@ -8544,6 +8569,8 @@ sealed partial class Machine
 				atAfter.Line("entries.RemoveAt(entries.Count - 1);");
 				atAfter.Line($"if (given.Kind == ParserEntry.Choice && given.RepeatIndex == repeat && given.State == {Mark(Lands, exit)}) break;");
 			}
+
+			EndsCut(atAfter, "entries.Count - 1", removed: true);
 
 			atAfter.Line($"goto {Label(atAfter, exit)};");
 		}

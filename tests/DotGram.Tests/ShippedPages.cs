@@ -203,17 +203,20 @@ static class ShippedPages
 
 	/// <summary>
 	/// An assembly as the test project itself references it: the fixtures that carry the expression
-	/// language and two examples a second time, with their tape readings, under the alias the project
-	/// gives them, so that a page naming <c>ExpressionParser</c> means the package's, as it does for a
-	/// reader.
+	/// language and two examples a second time, with their tape readings or their counters, under the
+	/// alias the project gives them, so that a page naming <c>ExpressionParser</c> means the package's,
+	/// as it does for a reader.
 	/// </summary>
 	static MetadataReference Referenced(Assembly assembly)
 	{
 		var reference = MetadataReference.CreateFromFile(assembly.Location);
 
-		return assembly.GetName().Name is "DotGram.ExpressionLanguage.Tape" or "DotGram.Examples.Tape"
-			? reference.WithAliases(["tape"])
-			: reference;
+		return assembly.GetName().Name switch
+		{
+			"DotGram.ExpressionLanguage.Tape" or "DotGram.Examples.Tape" => reference.WithAliases(["tape"]),
+			"DotGram.ExpressionLanguage.Counted"                         => reference.WithAliases(["counted"]),
+			_                                                            => reference,
+		};
 	}
 
 	/// <summary>The grammar a block holds inside its <c>[Gram(…)]</c>, or null where it holds none.</summary>

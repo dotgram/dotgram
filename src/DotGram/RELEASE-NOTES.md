@@ -91,6 +91,12 @@ LEFT OUT OF THE 0.4.0 NOTES
 - FIXED. The generator no longer writes a diamond of small rules (each a choice of two that call the one below) out to tens of thousands of nodes per rule, megabytes of C# for a few dozen lines of grammar: a small rule is written into its callers only while the copy stays within 64 times what it copies. A rule that calls such a rule many times no longer writes it out once a call into one method (forty calls were 13.8 MB of C# in one method, which the C# compiler ran out of memory on; now 60 KB). Every shipped grammar generates the same code as before.
 - NOTICE. The 0.4.0 notes did not say that the reader overloads (a TextReader, a sequence of lines) a plain parse gets without asking for them are to go: a reading form is to be generated only where the grammar asks for it (stream, BufferedText). They are still generated in this release. A program that calls a reader overload of a parse should say so in the grammar now.
 
+0.4.1
+
+FASTER (each takes effect once the parser is generated again)
+
+- In a grammar cut in two (Lexical = true), a token whose rest is read by a rule that reaches itself no longer costs time exponential in its nesting where two alternatives read the same nested text, each before it could be refused: the second read it again, at every level. The engine that reads such a token remembers, within one reading, every place each call of such a rule ended, and a later call of the rule at the same place is handed those endings and reads nothing; a reading that has taken back many calls begins again, remembering from its start. A call that can end at many places hands each of them on, so a nest of such calls still costs the square of its depth, in time and in memory. A lexer with a guard that reads a value (when @(…) over the name of a rule that builds one) remembers nothing, and is read as it was. The parsers of other grammars are generated as before.
+
 0.4.0
 
 Since 0.3.0. A rule's value without => follows its declared type alone, a rule's value may be absent (@T?), a guard may say its own refusal (on fail), a C# type may be given a name in the header (@using R = …), and a program may set a parser's limits while it runs.

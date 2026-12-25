@@ -625,6 +625,10 @@ static partial class CSharpEmitter
 					ExpectedSets = expectedSets,
 					// The failure of a trace build has no place for how far a quiet reading got.
 					KeepsDoors   = tracing is null,
+					CountsRules  = options.CountRules,
+
+					// The endings of a recursive call, remembered for the rest of one reading (Machine.CallEnds.cs).
+					RemembersCallEnds = options.RememberCallEnds && tracing is null,
 				})
 			: null;
 
@@ -1356,10 +1360,15 @@ static partial class CSharpEmitter
 				(tracing is not null ? FailureFields.Trace : 0)));
 			file.Line();
 
-			// The thread's list for a reading's ties, where some machine writes ties at all.
+			// The thread's list for a reading's ties, where some machine writes ties at all. Ties are taken back past
+			// the first so many by a reader by methods, of a reading it replays, and by the engine that reads tokens
+			// again, of a reading it begins again with the endings of its calls (Machine.CallEnds.cs).
 			if (moreField)
 			{
-				file.Write(Region(Region(Region(Region(TiesSupport, "tied", tracing is not null), "handed", tracing is null), "counted", options.CountRules), "direct", machines.Exists(static compiled => compiled.Direct)));
+				var direct = machines.Exists(static compiled => compiled.Direct);
+				var untied = direct || valuing is { RemembersCallEnds: true };
+
+				file.Write(Region(Region(Region(Region(Region(TiesSupport, "tied", tracing is not null), "handed", tracing is null), "counted", options.CountRules), "direct", direct), "untied", untied));
 				file.Line();
 			}
 
@@ -8200,6 +8209,12 @@ file.Line("return spare;");
 		if (scanners.Length > 0)
 		{
 			file.Write(scanners);
+			file.Line();
+		}
+
+		if (valuing.RenderCallEnds() is { Length: > 0 } callEnds)
+		{
+			file.Write(callEnds);
 			file.Line();
 		}
 

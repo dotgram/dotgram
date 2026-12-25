@@ -1987,7 +1987,7 @@ static partial class CSharpEmitter
 
 			more.RemoveAt(at);
 		}
-		// <direct>
+		// <untied>
 
 		/// <summary>Takes back the sets after the first so many, and out of the count where the list is counted.</summary>
 		private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
@@ -1998,6 +1998,8 @@ static partial class CSharpEmitter
 
 			more.RemoveRange(from, more.Count - from);
 		}
+		// </untied>
+		// <direct>
 
 		/// <summary>
 		/// Takes the first of a set out of the list, where it holds one: by the count where the list is

@@ -8,7 +8,7 @@ what to do about it, is in the reference, [`diagnostics.md`](../../diagnostics.m
 ## Reading a message
 
 ```text
-Hosts.cs(5,2): warning GRAM4018: Nothing reaches 'Unused': no publication names it, no rule the grammar reads calls it, and no rebinding puts it in place of one. Publish it, call it, or delete it. (https://github.com/dotgram/dotgram/blob/v0.4.0/docs/diagnostics.md#gram4018)
+Hosts.cs(5,2): warning GRAM4018: Nothing reaches 'Unused': no publication names it, no rule the grammar reads calls it, and no rebinding puts it in place of one. Publish it, call it, or delete it. (https://github.com/dotgram/dotgram/blob/v0.4.1/docs/diagnostics.md#gram4018)
 ```
 
 - **Where.** A grammar in a `.gram` file is pointed at in that file, at its line and column. A grammar

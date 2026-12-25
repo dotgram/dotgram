@@ -69,7 +69,7 @@
 		<Product>.Gram</Product>
 		<Company>DotGram</Company>
 		<Copyright>Copyright © 2026 $(Authors)</Copyright>
-		<Version>0.4.0</Version>
+		<Version>0.4.1</Version>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<RepositoryUrl>https://github.com/dotgram/dotgram</RepositoryUrl>
 		<PackageProjectUrl>https://dotgram.github.io/dotgram/</PackageProjectUrl>
