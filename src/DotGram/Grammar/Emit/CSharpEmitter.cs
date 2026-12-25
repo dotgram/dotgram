@@ -146,13 +146,16 @@ static partial class CSharpEmitter
 		if (diagnostics is null)
 			return;
 
-		var name      = default(string);
-		var bodyStart = 0;
+		var name         = default(string);
+		var bodyStart    = 0;
+		var cancellation = Ambient.Current.Cancellation;
 
 		// Inspect slices of the emitted file. Splitting every line and rebuilding each
 		// method body duplicates a large fraction of the SQL output just for warnings.
 		for (var at = 0; at <= file.Length;)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var end = file.IndexOf('\n', at);
 
 			if (end < 0)
@@ -283,6 +286,11 @@ static partial class CSharpEmitter
 		// What this file gathers as it is written: the masks of categories it tests (CategoryTests)
 		// and the methods that call the author's (HostCall).
 		Ambient.Current.Emission = new EmissionScope();
+
+		// Asked before each machine, each publication and each pass over the text that follows: a
+		// grammar with one publication is one machine, and its file is written after that machine
+		// has been compiled rule by rule.
+		var cancellation = Ambient.Current.Cancellation;
 
 		// A grammar left to choose is compiled exactly as one that asks for the immediate carrier:
 		// every machine that carrier does not refuse is carried by it, and a refused one is on the
@@ -872,6 +880,8 @@ static partial class CSharpEmitter
 			foreach (var compiled in machines)
 				foreach (var publication in compiled.Publications)
 				{
+					cancellation.ThrowIfCancellationRequested();
+
 					if (compiled.Machine.BufferedInput)
 					{
 						if (locating != true)
@@ -930,6 +940,8 @@ static partial class CSharpEmitter
 
 		foreach (var rule in results.Built)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			EmitResultType(
 				file, graph, results, rule,
 				options.TypesDeclared.Contains(results.NameOf(rule)!) ? "" : publicTypes.Contains(rule) ? "public " : "internal ");
@@ -954,6 +966,8 @@ static partial class CSharpEmitter
 
 		foreach (var rule in graph.Rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (!graph.Types.ContainsKey(rule))
 				continue;
 
@@ -1068,8 +1082,6 @@ static partial class CSharpEmitter
 		var streamedParts = new Dictionary<(RuleSymbol Rule, int Stage), (string Name, int Entry)>();
 		var streamedSyncs = new Dictionary<RuleSymbol, (string Name, int Entry)>();
 
-		var cancellation = Ambient.Current.Cancellation;
-
 		foreach (var compiled in machines)
 		{
 			cancellation.ThrowIfCancellationRequested();
@@ -1086,6 +1098,8 @@ static partial class CSharpEmitter
 		// resume. So the rule's body is compiled again, with end-of-input on the end.
 		foreach (var publication in graph.Publications)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (publication.Kind != PublishKind.Parse)
 				continue;
 
@@ -1189,6 +1203,8 @@ static partial class CSharpEmitter
 		{
 			foreach (var publication in graph.Publications)
 			{
+				cancellation.ThrowIfCancellationRequested();
+
 				if (!publication.Joined)
 					continue;
 
@@ -1211,11 +1227,15 @@ static partial class CSharpEmitter
 		// machine that named them, and a file has one set per machine. The sets a refusal
 		// names are the class's, and written once at its end (ExpectedSets).
 		foreach (var compiled in machines)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			foreach (var extra in compiled.Machine.Extras())
 			{
 				file.Write(extra);
 				file.Line();
 			}
+		}
 
 		// Where locations are decided per call, what depends on whether a reading locates — the walk
 		// that builds the values — is written once inside a generic class

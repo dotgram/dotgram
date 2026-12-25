@@ -70,8 +70,12 @@ sealed partial class Machine
 
 		_raw = new string[_states.Count];
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var i = 0; i < _states.Count; i++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			_raw[i]      = _states[i].ToString();
 			_bodies[i]   = _raw[i];
 			signposts[i] = JumpOnly(_bodies[i]);
@@ -155,6 +159,8 @@ sealed partial class Machine
 
 			while (at >= 0 && at < placed.Length && reachable[at] && !placed[at])
 			{
+				cancellation.ThrowIfCancellationRequested();
+
 				placed[at] = true;
 				_order.Add(at);
 
@@ -302,6 +308,8 @@ sealed partial class Machine
 	/// <summary>The same, for the states of one part — which is a run of them.</summary>
 	List<int> Numbering(SortedDictionary<int, int> cases, int part)
 	{
+		Ambient.Current.Cancellation.ThrowIfCancellationRequested();
+
 		var numbers = new List<int>();
 
 		foreach (var one in cases)
@@ -337,11 +345,14 @@ sealed partial class Machine
 	/// </remarks>
 	bool Merge(int?[] signposts)
 	{
-		var first  = new Dictionary<string, int>(StringComparer.Ordinal);
-		var merged = false;
+		var first        = new Dictionary<string, int>(StringComparer.Ordinal);
+		var merged       = false;
+		var cancellation = Ambient.Current.Cancellation;
 
 		for (var i = 0; i < _states.Count; i++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			// A signpost is on its way somewhere else already.
 			if (signposts[i] is not null || Tail(_bodies[i]) is null)
 				continue;
@@ -418,9 +429,15 @@ sealed partial class Machine
 	/// </remarks>
 	void Rewrite(HashSet<int>? moved)
 	{
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var i = 0; i < _states.Count; i++)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (moved is null || Names(i, moved))
 				_bodies[i] = Settle(_raw[i]);
+		}
 	}
 
 	/// <summary>Whether a state names any of them.</summary>

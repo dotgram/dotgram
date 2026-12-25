@@ -98,8 +98,9 @@ sealed partial class Machine
 
 	bool DirectReachable(RuleSymbol root)
 	{
-		var seen    = new HashSet<RuleSymbol>();
-		var pending = new Stack<RuleSymbol>();
+		var seen         = new HashSet<RuleSymbol>();
+		var pending      = new Stack<RuleSymbol>();
+		var cancellation = Ambient.Current.Cancellation;
 
 		pending.Push(root);
 
@@ -109,6 +110,8 @@ sealed partial class Machine
 
 			if (!seen.Add(rule))
 				continue;
+
+			cancellation.ThrowIfCancellationRequested();
 
 			if (_graph.Externals.ContainsKey(rule))
 				return Refused(rule, "it is an external recognizer that keeps a value");
