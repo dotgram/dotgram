@@ -4217,14 +4217,14 @@ static partial class CSharpEmitter
 			/// <summary>Opens a way at the end of the tape, in force at <paramref name="at"/>.</summary>
 			internal int Open(int at, int last)
 			{
-				// <nosealskip>
+				// <growinline>
 				if (Count * 2 + 2 > Items.Length)
 					global::System.Array.Resize(ref Items, Items.Length * 2);
-				// </nosealskip>
-				// <sealskip>
+				// </growinline>
+				// <growcall>
 				if (Count * 2 + 2 > Items.Length)
 					Grow();
-				// </sealskip>
+				// </growcall>
 
 				Items[Count * 2]     = at;
 				Items[Count * 2 + 1] = last;
@@ -4426,6 +4426,9 @@ static partial class CSharpEmitter
 			{
 				global::System.Array.Resize(ref Items, Items.Length * 2);
 				global::System.Array.Resize(ref Skip, Items.Length / 2);
+				// <turnsteps>
+				global::System.Array.Resize(ref Stamps, Items.Length / 2 + 1);
+				// </turnsteps>
 			}
 
 			// </sealskip>
@@ -4604,7 +4607,7 @@ static partial class CSharpEmitter
 			/// a repetition finds its own by its number and by where in the text it stood.
 			/// </para>
 			/// </remarks>
-			internal int[] Stamps = new int[16];
+			internal int[] Stamps = new int[17];
 
 			/// <summary>
 			/// What replays wrote down for the repetitions they found stamped, eight integers a repetition:
@@ -4640,26 +4643,28 @@ static partial class CSharpEmitter
 			/// Stamps the place on the tape where a repetition first offers a turn, in a first reading:
 			/// nothing is written down there yet.
 			/// </summary>
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			/// <remarks>
+			/// The stamps have room for one place more than the tape has for ways, and grow with it
+			/// (<see cref="Grow"/>), so that the stamp, which is written for nearly every repetition a
+			/// text has, asks nothing of their length.
+			/// </remarks>
 			internal void Stamp()
 			{
-				var stamps = Stamps;
-				var at     = Count;
-
-				if ((uint)at < (uint)stamps.Length)
-					stamps[at] = -1;
-				else
-					StampFurther();
-			}
-
-			/// <summary>The same, where the stamps have no room for the place yet.</summary>
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-			void StampFurther()
-			{
-				global::System.Array.Resize(ref Stamps, global::System.Math.Max(Stamps.Length * 2, Count + 1));
-
 				Stamps[Count] = -1;
 			}
+			// <stampgrow>
+
+			/// <summary>
+			/// More room for the ways and the stamps beside them, together: out of line, so that
+			/// <see cref="Open(int, int)"/> stays small enough to be inlined where it is called.
+			/// </summary>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			void Grow()
+			{
+				global::System.Array.Resize(ref Items, Items.Length * 2);
+				global::System.Array.Resize(ref Stamps, Items.Length / 2 + 1);
+			}
+			// </stampgrow>
 
 			/// <summary>
 			/// The notes of <paramref name="repetition"/>, which a replay comes to at the place on the tape it

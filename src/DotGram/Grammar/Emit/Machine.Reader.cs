@@ -7015,12 +7015,79 @@ sealed partial class Machine
 			if (ceils)
 				machine.KeepsCeilings = true;
 
-			// Below zero until the repetition first offers a turn: -1 before that, -2 where this reading
-			// stamped it, which has nothing to write down; and then its notes (Ways_DotGram.Notes).
+			// The repetition's stamp, where it first offers a turn: written by the first reading,
+			// which writes nothing else, and found by a replay, which writes the turns down from here
+			// on and, where an earlier one did and said so beside the stamp, steps over them — to where
+			// the repetition ended, which leaves the loop, or to the last turn that began before the way
+			// that changed. A reading that builds steps over nothing and writes nothing down, as where
+			// every turn has a way: it takes back what the stamp said, and goes on as the reading that
+			// stamped it does. The repetition is named by a number of its own in the machine, as two of
+			// them may come to one place on the tape.
+			//
+			// Where nothing is read before the first turn is offered, that place is where the loop
+			// begins, and the stamp is written or found there, before the loop: a door that turns
+			// the first turn away leaves the repetition with no turns either way. The loop then
+			// asks nothing about it as a turn is offered, which on the strict address lists of
+			// comments was a third of what the stamp cost a text that is never refused. The `own`
+			// local is below zero where nothing is to be written down: -1 until a repetition with a
+			// fewest offers its first turn, -2 where this reading stamped it; and then its notes
+			// (Ways_DotGram.Notes).
+			var repetition = own is not null ? machine.Stamped++ : 0;
+			var hoisted    = own is not null && min is null;
+
+			void FindStamp(string leave)
+			{
+				code.Line($"{own} = ways.Stamped({repetition}, p);");
+				code.Line();
+
+				if (builds)
+				{
+					using (code.Block("if (unbuilt == 0)"))
+					{
+						code.Line($"ways.Unclose({own});");
+						code.Line($"{own} = -2;");
+					}
+				}
+
+				// Where to go on comes back as the answer, below zero where it is past the
+				// repetition: handed `ref p`, the place would live in memory for the whole method.
+				using (code.Block(builds ? $"else if (ways.Notes[{own} * 8 + 3] >= 0)" : $"if (ways.Notes[{own} * 8 + 3] >= 0)"))
+				{
+					var stepped = $"q{own}";
+
+					code.Line($"var {stepped} = ways.Step({own}, p);");
+					code.Line();
+
+					using (code.Block($"if ({stepped} < 0)"))
+					{
+						code.Line($"p = ~{stepped};");
+						code.Line(leave);
+					}
+
+					code.Line();
+					code.Line($"p = {stepped};");
+				}
+
+				code.Line("else");
+				code.Then($"ways.Forget({own});");
+			}
+
 			if (own is not null)
 			{
 				machine.StepsTurns = true;
-				code.Line($"var {own} = -1;");
+				code.Line($"var {own} = {(hoisted ? -2 : -1)};");
+			}
+
+			if (hoisted)
+			{
+				code.Line();
+
+				using (code.Block("if (ways.Cursor < ways.Count)"))
+					FindStamp($"goto e{own};");
+
+				code.Line("else");
+				code.Then("ways.Stamp();");
+				code.Line();
 			}
 
 			using (code.Block("while (true)"))
@@ -7286,57 +7353,15 @@ sealed partial class Machine
 
 					code.Line();
 				}
-				else if (own is not null)
+				else if (own is not null && !hoisted)
 				{
-					// The repetition's stamp, where it first offers a turn: written by the first reading,
-					// which writes nothing else, and found by a replay, which writes the turns down from
-					// here on and, where an earlier one did and said so beside the stamp, steps over them
-					// — to where the repetition ended, which leaves the loop, or to the last turn that
-					// began before the way that changed. That turn was read from here before, so the door
-					// that let it in is not asked again. A reading that builds steps over nothing and
-					// writes nothing down, as where every turn has a way: it takes back what the stamp
-					// said, and goes on as the reading that stamped it does. The repetition is named by a
-					// number of its own in the machine, as two of them may come to one place on the tape.
-					var repetition = machine.Stamped++;
-
-					using (code.Block(stops is null ? $"if ({own} == -1)" : $"if ({own} == -1 && {stops})"))
+					// Past the fewest turns, where the stamp is written or found as the first turn after
+					// them is offered. That turn was read from here before, so the door that let it in is
+					// not asked again.
+					using (code.Block($"if ({own} == -1 && {stops})"))
 					{
 						using (code.Block("if (ways.Cursor < ways.Count)"))
-						{
-							code.Line($"{own} = ways.Stamped({repetition}, p);");
-							code.Line();
-
-							if (builds)
-							{
-								using (code.Block("if (unbuilt == 0)"))
-								{
-									code.Line($"ways.Unclose({own});");
-									code.Line($"{own} = -2;");
-								}
-							}
-
-							// Where to go on comes back as the answer, below zero where it is past the
-							// repetition: handed `ref p`, the place would live in memory for the whole method.
-							using (code.Block(builds ? $"else if (ways.Notes[{own} * 8 + 3] >= 0)" : $"if (ways.Notes[{own} * 8 + 3] >= 0)"))
-							{
-								var stepped = $"q{own}";
-
-								code.Line($"var {stepped} = ways.Step({own}, p);");
-								code.Line();
-
-								using (code.Block($"if ({stepped} < 0)"))
-								{
-									code.Line($"p = ~{stepped};");
-									code.Line("break;");
-								}
-
-								code.Line();
-								code.Line($"p = {stepped};");
-							}
-
-							code.Line("else");
-							code.Then($"ways.Forget({own});");
-						}
+							FindStamp("break;");
 
 						using (code.Block("else"))
 						{
@@ -7540,10 +7565,14 @@ sealed partial class Machine
 				code.Then($"ways.Places[{head} * 2 + 1] = ways.Cursor - 1;");
 			}
 
-			// And where a repetition that keeps no way per turn ended, where its own way was read again.
+			// And where a repetition that keeps no way per turn ended, where a replay found its stamp.
 			if (own is not null)
 			{
 				code.Line();
+
+				if (hoisted)
+					code.Line($"e{own}:");
+
 				code.Line($"if ({own} >= 0)");
 				code.Then($"ways.Close({own}, p);");
 			}
