@@ -41,6 +41,13 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
 - **What a streamed parse holds is what it cannot yet let go of.** Where the generator gives a reader
   overload, it has proved that the parse needs nothing a window has moved past: in a well-formed feed
   that is about one record. The values the caller keeps of the records are the caller's.
+- **A refusal's text is bounded, whatever the input.** A generated parser's `Error` names at most
+  100 of the things that would have fit and counts the rest
+  ([§7.5](syntax.md#75-recognition-outcomes)), and where a package's own message quotes the input —
+  `CookieDate.Parse`, a name the expression or query language does not know, a JSON Patch's paths and
+  values, a script's variable or file name — it quotes at most 80 characters of it, the last an
+  ellipsis where it is cut. A refusal of a megabyte of junk is a message of a few hundred characters,
+  and the position it carries is exact.
 - **Time.** The generator warns of the shapes it knows to read a refused input more than a linear
   number of times: `GRAM4051` and `GRAM4052` (exponential), `GRAM4016` and `GRAM4054` (a power of
   the nesting depth), `GRAM5016` (memory quadratic in a list's length), `GRAM5022` and `GRAM5023`

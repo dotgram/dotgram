@@ -202,6 +202,23 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.IsAssignableFrom<FormatException>(thrown);
 	}
 
+	/// <summary>
+	/// A refusal where any statement could have begun names the first hundred things that would have fit and counts
+	/// the rest: the message once named every word a T-SQL statement begins with, 19,590 characters. The position is
+	/// exact.
+	/// </summary>
+	[Fact]
+	public void A_refusal_where_any_statement_could_begin_is_bounded()
+	{
+		var text  = string.Concat(Enumerable.Repeat("IF 1 = 1 SELECT 1 ELSE ", 2048)) + "SELECT 2 )";
+		var match = SqlParser.TransactSql().TryParseScript(text);
+
+		Assert.False(match.IsSuccess);
+		Assert.Equal(text.Length - 1, match.Position);
+		Assert.Matches(@"^Expected .+, \u2026 and [0-9]+ more\.$", match.Error);
+		Assert.True(match.Error!.Length < 4000, match.Error.Length + " characters");
+	}
+
 	/// <summary>The static script entries the gateway reads through still say which argument is null.</summary>
 	[Fact]
 	public void The_static_script_entries_check_their_text()

@@ -136,6 +136,22 @@ public sealed class RefusalPlaceTests
 	}
 
 	/// <summary>
+	/// A name nothing declares is quoted at most eighty characters long, however long it was written: the
+	/// message is about the name, and the position says where it is.
+	/// </summary>
+	[Fact]
+	public void A_long_name_nothing_declares_is_quoted_cut()
+	{
+		var name  = new string('q', 10_000);
+		var match = Both.TryParse("(int n) => n + " + name);
+
+		Assert.False(match.IsSuccess);
+		Assert.Contains("nothing named '" + new string('q', 79) + "\u2026' is declared here.", match.Error, StringComparison.Ordinal);
+		Assert.True(match.Error!.Length < 200, match.Error.Length + " characters");
+		Assert.Equal("(int n) => n + ".Length, match.Position);
+	}
+
+	/// <summary>
 	/// A word that means something where it is written is not told as a name nothing declares:
 	/// the text is refused where its mistake is.
 	/// </summary>

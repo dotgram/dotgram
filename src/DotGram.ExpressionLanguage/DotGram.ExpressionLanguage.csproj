@@ -13,6 +13,9 @@
 		<!-- Its walks of deep trees go on on a stack of their own where this one runs low (Directory.Build.targets). -->
 		<DotGramWalksDeep>true</DotGramWalksDeep>
 
+		<!-- What its own refusals quote of their input is bounded, as a generated parser's list is (Directory.Build.targets). -->
+		<DotGramQuotesInput>true</DotGramQuotesInput>
+
 		<Description>A C#-style expression language written in .gram, compiled straight into System.Linq.Expressions trees.</Description>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageTags>expressions;expression-tree;linq;linq-expressions;parser;csharp;dsl;dotgram</PackageTags>

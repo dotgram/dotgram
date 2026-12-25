@@ -243,6 +243,27 @@ public sealed class Rfc6265Tests
 		Assert.False(CookieDate.TryParse(text, out _), $"'{text}' was read.");
 	}
 
+	/// <summary>
+	/// The refusal quotes the text it refused, at most eighty characters of it: the message of 65,536
+	/// spaces and an x once quoted every one of them.
+	/// </summary>
+	[Fact]
+	public void The_refusal_quotes_at_most_eighty_characters_of_the_text()
+	{
+		Assert.Equal(
+			"'1 Jan 2020' is no cookie-date (RFC 6265 §5.1.1).",
+			Assert.Throws<FormatException>(() => CookieDate.Parse("1 Jan 2020")).Message);
+
+		Assert.Equal(
+			"'" + new string(' ', 79) + "\u2026' is no cookie-date (RFC 6265 §5.1.1).",
+			Assert.Throws<FormatException>(() => CookieDate.Parse(new string(' ', 65536) + "x")).Message);
+
+		// A character of two halves where the cut falls is left out whole.
+		Assert.Equal(
+			"'" + new string('a', 78) + "\u2026' is no cookie-date (RFC 6265 §5.1.1).",
+			Assert.Throws<FormatException>(() => CookieDate.Parse(new string('a', 78) + "\U0001F600" + "bc")).Message);
+	}
+
 	// ── §4.2.1 ───────────────────────────────────────────────────────────────────
 
 	[Theory]
