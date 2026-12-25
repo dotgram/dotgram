@@ -106,9 +106,12 @@
 		     read on parsers that never asked for it. Not a supported setting.
 
 		     Every public parser then has MaxSteps in its limits, which no PublicAPI file declares: RS0016
-		     is turned off for such a build alone, whose assemblies are measured and never shipped. -->
+		     is turned off for such a build alone, whose assemblies are measured and never shipped.
+
+		     So is CS0649: a grammar lowered whole to a scan has no step to count, and its Failure then
+		     declares a Limits field that nothing assigns. -->
 		<DefineConstants Condition="'$(DotGramStepsAlways)' == 'true'">$(DefineConstants);DOTGRAM_STEPS_ALWAYS</DefineConstants>
-		<NoWarn Condition="'$(DotGramStepsAlways)' == 'true'">$(NoWarn);RS0016</NoWarn>
+		<NoWarn Condition="'$(DotGramStepsAlways)' == 'true'">$(NoWarn);RS0016;CS0649</NoWarn>
 
 		<!-- Off everywhere unless a caller sets it: the generator's own generated code analysed
 		     for dead or redundant emitter output (tools/DotGram.GeneratedAnalyzers), which each
