@@ -1,7 +1,7 @@
 | Grammars | Fragments | Portable as written | Of them with no call, member or `new` | Not portable |
 | --- | ---: | ---: | ---: | ---: |
 | T-SQL | 1605 | 1399 (87.2 %) | 384 | 206 |
-| SQL standard | 1251 | 943 (75.4 %) | 250 | 308 |
+| SQL standard | 1251 | 944 (75.5 %) | 250 | 307 |
 | SQL-92 | 155 | 132 (85.2 %) | 32 | 23 |
 | PostgreSQL | 752 | 660 (87.8 %) | 108 | 92 |
 | Web | 171 | 137 (80.1 %) | 63 | 34 |
@@ -12,11 +12,11 @@
 | Examples | 267 | 252 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
 | Markdown | 40 | 40 (100.0 %) | 5 | 0 |
-| All | 4712 | 3970 (84.3 %) | 1068 | 742 |
+| All | 4712 | 3971 (84.3 %) | 1068 | 741 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
-| CollectionExpression | 164 | 135 | T-SQL 70, SQL standard 53, SQL-92 7, PostgreSQL 26, Web 2, Expression language 3, Examples 3 |
+| CollectionExpression | 163 | 135 | T-SQL 70, SQL standard 52, SQL-92 7, PostgreSQL 26, Web 2, Expression language 3, Examples 3 |
 | ObjectInitializerExpression | 162 | 134 | T-SQL 3, SQL standard 116, SQL-92 6, PostgreSQL 37 |
 | SuppressNullableWarningExpression | 95 | 76 | T-SQL 21, SQL standard 35, SQL-92 9, PostgreSQL 7, Web 16, Expression language 3, Query language 1, Examples 3 |
 | WithExpression | 76 | 66 | T-SQL 35, SQL standard 27, SQL-92 2, PostgreSQL 4, Web 6, Expression language 2 |
@@ -25,8 +25,8 @@
 | BitwiseAndExpression | 33 | 25 | SQL standard 33 |
 | CastExpression | 29 | 20 | T-SQL 11, SQL standard 2, PostgreSQL 13, Expression language 2, Examples 1 |
 | GenericName | 28 | 27 | T-SQL 8, SQL standard 9, SQL-92 1, PostgreSQL 1, Web 7, Query language 2 |
-| ConditionalAccessExpression | 23 | 12 | T-SQL 19, SQL standard 4 |
 | ArrayCreationExpression | 22 | 20 | T-SQL 22 |
+| ConditionalAccessExpression | 22 | 12 | T-SQL 19, SQL standard 3 |
 | TypeOfExpression | 22 | 22 | Expression language 22 |
 | ElementAccessExpression | 21 | 2 | SQL standard 14, PostgreSQL 5, Web 1, Expression language 1 |
 | RecursivePattern | 14 | 12 | T-SQL 5, SQL standard 4, PostgreSQL 1, Expression language 4 |
@@ -47,4 +47,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: 98a2be95b3e18e3a
+Verdicts: 062870c749753f95
