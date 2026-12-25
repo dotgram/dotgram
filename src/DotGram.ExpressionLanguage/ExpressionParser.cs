@@ -559,8 +559,7 @@ namespace DotGram.ExpressionLanguage;
 		& when @(context.Awaits(Awaited.Of(one, first, rest), parserSpan))
 		& body: Held
 		& when @(context.Scoped(parserSpan) && context.Settles(parserSpan))
-		=> @(context.Deferred(Awaited.Of(one, first, rest), body,
-			static (text, at, length, state) => LimitedTry_DotGram_ParseBody(state.NestedLimits(), text, at, length, state)))
+		=> @(context.Deferred(Awaited.Of(one, first, rest), body, LimitedTry_DotGram_ParseBody))
 
 	Awaiting : @Awaited = name: Identifier => @(new Awaited(name, parserSpan.Start))
 
@@ -1747,12 +1746,9 @@ namespace DotGram.ExpressionLanguage;
 		// Its holes are read here, each over its own window of the text, by the publication
 		// below — this reading's own, whichever carrier it is — with the levels of `MaxDepth`
 		// the readings around it left (State.NestedLimits).
-		| literal: Interpolated         => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan),
-		     static (text, at, length, state) => LimitedTry_DotGram_ParseHole(state.NestedLimits(), text, at, length, state)))
-		| literal: VerbatimInterpolated => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan),
-		     static (text, at, length, state) => LimitedTry_DotGram_ParseHole(state.NestedLimits(), text, at, length, state)))
-		| literal: RawLiteral           => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan),
-		     static (text, at, length, state) => LimitedTry_DotGram_ParseHole(state.NestedLimits(), text, at, length, state)))
+		| literal: Interpolated         => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan), LimitedTry_DotGram_ParseHole))
+		| literal: VerbatimInterpolated => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan), LimitedTry_DotGram_ParseHole))
+		| literal: RawLiteral           => @(ExpressionParser.Interpolation(literal, context.Here(parserSpan), LimitedTry_DotGram_ParseHole))
 
 		| "true"  => @(Expression.Constant(true))
 		| "false" => @(Expression.Constant(false))
@@ -2379,14 +2375,15 @@ public static partial class ExpressionParser
 	/// array past that. So does this.
 	/// </para>
 	/// <para>
-	/// Each hole is read by <paramref name="read"/> over its window, which the lexer ended where
+	/// Each hole is read by <paramref name="read"/> over its window, with the limits the readings
+	/// around it left (<see cref="State.NestedLimits"/>). The lexer ended the window where
 	/// C#'s lexer ends one — at the colon standing at its top. A conditional written there
 	/// without brackets is therefore cut in half, and is refused in C#'s words (CS8361). What is
 	/// left of the window after the expression is its alignment, or nothing.
 	/// </para>
 	/// </remarks>
 	internal static Expression Interpolation(
-		InterpolatedText literal, State context, Func<string, int, int, State, Match<Expression>> read)
+		InterpolatedText literal, State context, Func<ParserLimits?, string, int, int, State, Match<Expression>> read)
 	{
 		var (parts, input) = literal;
 
@@ -2429,7 +2426,7 @@ public static partial class ExpressionParser
 
 			try
 			{
-				match = read(input, part.At, part.Length, context);
+				match = read(context.NestedLimits(), input, part.At, part.Length, context);
 			}
 			finally
 			{
@@ -6559,7 +6556,8 @@ public static partial class ExpressionParser
 		/// then the one chosen — and <see cref="Unbuilt"/> keeps each. Every build gives the
 		/// parameters their types, forgets the label an earlier build made for its
 		/// <c>return</c>s, and reads the body again over its own text with
-		/// <paramref name="read"/>, which is this reading's own publication of the body.
+		/// <paramref name="read"/>, which is this reading's own publication of the body, given the limits
+		/// the readings around it left (<see cref="NestedLimits"/>).
 		/// </para>
 		/// <para>
 		/// The body has to be read whole: a reading that stops short of where the first one
@@ -6572,7 +6570,7 @@ public static partial class ExpressionParser
 		/// beginning, and that is where the label its returns go to is kept.
 		/// </remarks>
 		internal Expression Deferred(
-			Awaited[] parameters, Held body, Func<string, int, int, State, Match<Expression>> read)
+			Awaited[] parameters, Held body, Func<ParserLimits?, string, int, int, State, Match<Expression>> read)
 		{
 			if (parameters is null)
 				throw new ArgumentNullException(nameof(parameters));
@@ -6608,7 +6606,7 @@ public static partial class ExpressionParser
 
 				try
 				{
-					match = read(text, body.At, body.Length, this);
+					match = read(NestedLimits(), text, body.At, body.Length, this);
 				}
 				finally
 				{
