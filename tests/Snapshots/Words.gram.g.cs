@@ -2369,7 +2369,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaKaMaOaUaWaYa\u005Ba\u005Da\u005FbAbCbFbH@bOBABBBCBDBEBFBGBHBIBJBKBLBMBNBOLMLKJIHGFEONBPBQFRSTUVBWBVBXBUBTBSBRCRSBYGRSTUVYBZ";
+			var data = "ACEGIKMOQSUWYaAaCaEaQaSaUbAbCbEbGbIbKbMbObRbT@cABABBBCBDBEBFBGBHBIBJBKBLBMBNBOLMLKJIHGFEONBPBQFRSTUVBWBVBXBUBTBSBRCRSBYGRSTUVYBa@";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[31], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -2402,20 +2402,13 @@ namespace DotGram.Snapshots
 				}, null) ?? ExpectedItems_DotGram!;
 			var starts = ExpectedStarts_DotGram;
 			var at = 0;
-			int value;
 
 			if (starts == null)
 			{
 				starts = new int[31];
 
 				for (var i = 0; i < starts.Length; i++)
-				{
-					value = 0;
-					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
-					starts[i] = value;
-				}
+					starts[i] = ExpectedNumber_DotGram(data, ref at);
 
 				for (var i = 0; i < starts.Length; i++)
 					starts[i] += at;
@@ -2424,23 +2417,23 @@ namespace DotGram.Snapshots
 			}
 
 			at = starts[id];
-			value = 0;
-			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
 
-			var set = new string[value];
+			var set = new string[ExpectedNumber_DotGram(data, ref at)];
 
 			for (var i = 0; i < set.Length; i++)
-			{
-				value = 0;
-				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
-				set[i] = items[value];
-			}
+				set[i] = items[ExpectedNumber_DotGram(data, ref at)];
 
 			return global::System.Threading.Interlocked.CompareExchange(ref built[id], set, null) ?? set;
+		}
+
+		static int ExpectedNumber_DotGram(string data, ref int at)
+		{
+			var value = 0;
+
+			while (data[at] >= 0x60)
+				value = value * 26 + (data[at++] & 31);
+
+			return value * 26 + (data[at++] & 31) - 1;
 		}
 	}
 }

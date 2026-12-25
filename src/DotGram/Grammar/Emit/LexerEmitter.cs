@@ -426,7 +426,7 @@ static class LexerEmitter
 
 				using (text.Braces("for (var i = 0; i < cells.Length; i++)"))
 				{
-					text.Line($"value = value << {SpelledNumbers.Bits} | cells[i] & {(1 << SpelledNumbers.Bits) - 1};");
+					text.Line($"value = value * {SpelledNumbers.Radix} + (cells[i] & 31);");
 					text.Line();
 
 					using (text.Braces($"if (cells[i] < 0x{SpelledNumbers.More:X2})"))
@@ -477,8 +477,8 @@ static class LexerEmitter
 	[ThreadStatic] static IReadOnlyList<int>? Kinds;
 
 	/// <summary>
-	/// The cells as one UTF-8 string literal, each the cell plus one in groups of
-	/// <see cref="SpelledNumbers.Bits"/> bits, the highest first, and then how many cells there are.
+	/// The cells as one UTF-8 string literal, each the cell plus one in base
+	/// <see cref="SpelledNumbers.Radix"/>, the highest digit first, and then how many cells there are.
 	/// </summary>
 	/// <remarks>
 	/// The spelling is <see cref="SpelledNumbers"/>'s: exact for every cell, narrow or wide.

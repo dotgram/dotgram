@@ -201,7 +201,9 @@ public sealed class ExpectedTablesTests
 
 		for (var at = 0; at < bytes.Length; at++)
 		{
-			value = value << SpelledNumbers.Bits | bytes[at] & ((1 << SpelledNumbers.Bits) - 1);
+			Assert.Contains(bytes[at], SpelledNumbers.Alphabet);
+
+			value = value * SpelledNumbers.Radix + (bytes[at] & 31);
 
 			if (bytes[at] < SpelledNumbers.More)
 			{
