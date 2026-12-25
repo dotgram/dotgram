@@ -93,10 +93,15 @@ sealed partial class Machine
 		_parts  = [];
 		_partOf = new int[_states.Count];
 
-		var whole = 0;
+		var whole        = 0;
+		var cancellation = Ambient.Current.Cancellation;
 
 		foreach (var index in _order)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			whole += Branches(_bodies[index]);
+		}
 
 		// One method for as long as it fits, which is every grammar small enough not to
 		// care — and byte for byte what was written before any of this.
@@ -116,7 +121,11 @@ sealed partial class Machine
 		var prefix = new int[_order.Count + 1];
 
 		for (var i = 0; i < _order.Count; i++)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			prefix[i + 1] = prefix[i] + Branches(_bodies[_order[i]]);
+		}
 
 		// A tenth under the part size, because the cut moves to where it is cleanest and
 		// that costs a little either way. Dividing to the size exactly and then moving the
@@ -184,6 +193,8 @@ sealed partial class Machine
 
 			for (var at = start; at < end; at++)
 			{
+				cancellation.ThrowIfCancellationRequested();
+
 				_partOf[_order[at]] = _parts.Count;
 
 				part.Add(_order[at]);
@@ -243,13 +254,19 @@ sealed partial class Machine
 			if (Resolved(state) is var landed && landed >= First && Written(landed))
 				cases[state] = PartOf(landed);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var index in _order)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			foreach (var jump in Recorded(index).Jumps)
 				if (Resolved(jump) is var target && target >= First && Written(target) &&
 					PartOf(target) != PartOf(index + First))
 				{
 					cases[target] = PartOf(target);
 				}
+		}
 
 		return cases;
 	}

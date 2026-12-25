@@ -126,8 +126,12 @@ sealed class ExpectedSets
 		var starts  = new int[count];
 		var width   = 0;
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var id = 0; id < count; id++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (!Used.Contains(Call(id)))
 			{
 				starts[id] = -1;

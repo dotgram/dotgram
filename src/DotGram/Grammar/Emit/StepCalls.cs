@@ -36,12 +36,15 @@ static class StepCalls
 		if (steps || (text.IndexOf(Call, StringComparison.Ordinal) < 0 && text.IndexOf(Marked, StringComparison.Ordinal) < 0))
 			return text;
 
-		var lines  = text.Split('\n');
-		var kept   = new List<string>(lines.Length);
-		var at     = 0;
+		var lines        = text.Split('\n');
+		var kept         = new List<string>(lines.Length);
+		var at           = 0;
+		var cancellation = Ambient.Current.Cancellation;
 
 		while (at < lines.Length)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var line = lines[at];
 			var code = line.Trim();
 

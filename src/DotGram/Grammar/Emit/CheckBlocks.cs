@@ -31,12 +31,15 @@ static class CheckBlocks
 		if (checks || text.IndexOf(Opens, StringComparison.Ordinal) < 0)
 			return text;
 
-		var output = new StringBuilder(text.Length);
-		var inside = 0;
-		var at     = 0;
+		var output       = new StringBuilder(text.Length);
+		var inside       = 0;
+		var at           = 0;
+		var cancellation = Ambient.Current.Cancellation;
 
 		while (at < text.Length)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var end  = text.IndexOf('\n', at);
 			var next = end < 0 ? text.Length : end + 1;
 			var code = text.Substring(at, next - at).Trim();

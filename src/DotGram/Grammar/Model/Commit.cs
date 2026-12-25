@@ -132,12 +132,17 @@ static class Commit
 		if (replay is null)
 			throw new ArgumentNullException(nameof(replay));
 
-		var follow = FollowSets.Of(graph);
-		var pass   = new Pass(graph, replay, Called(graph));
+		var follow       = FollowSets.Of(graph);
+		var pass         = new Pass(graph, replay, Called(graph));
+		var cancellation = Ambient.Current.Cancellation;
 
 		foreach (var rule in graph.Rules)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (graph.Bodies.TryGetValue(rule, out var body))
 				pass.Rule(rule, body, follow.TryGetValue(rule, out var after) ? after : FollowSets.Continuation.All);
+		}
 
 		return pass.Settle();
 	}

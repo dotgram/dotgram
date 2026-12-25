@@ -617,10 +617,13 @@ sealed partial class Machine
 		_rules            = settings.Only ?? graph.Rules;
 		_guardValues      = HasTypedGuards(graph);
 
-		var doors = Doors.ByRule(graph.Rules, graph.Bodies);
+		var doors        = Doors.ByRule(graph.Rules, graph.Bodies);
+		var cancellation = Ambient.Current.Cancellation;
 
 		foreach (var rule in _rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var layout = CaptureLayout.Of(
 				graph.Bodies[rule], other => graph.BuildsValue(other),
 				lifted: graph.LiftedBody);
@@ -766,6 +769,9 @@ sealed partial class Machine
 		_plan    = ExecutionPlan.Of(graph);
 
 		foreach (var rule in _rules)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (graph.Bodies.TryGetValue(rule, out var checking))
 				foreach (var node in NodeWalk.Reading(checking, graph))
 				{
@@ -800,6 +806,7 @@ sealed partial class Machine
 					if (node is Node.Reading)
 						UsesReading = true;
 				}
+		}
 
 		// A token's value is built from this machine by the machine that reads the token again over
 		// its text, and that one is handed the context and the reading from here where it asks for
@@ -935,8 +942,12 @@ sealed partial class Machine
 	/// </remarks>
 	bool HasTypedGuards(RecognitionGraph graph)
 	{
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var own in _rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			// A guard of a rule lifted out of an element reads the members of the rule it was
 			// lifted from (§8.2), numbered there.
 			var rule   = graph.ValueOwner(own);
@@ -3657,10 +3668,13 @@ sealed partial class Machine
 		// bodies, the states the dispatch lands on, the ones named from outside it, and the
 		// ones a part is entered at — so computing it per part was the same answer found
 		// again, over every body, with a regex, once per part.
-		var named = NamedForRender(dispatched);
+		var named        = NamedForRender(dispatched);
+		var cancellation = Ambient.Current.Cancellation;
 
 		for (var written = 0; written < order.Count; written++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var i    = order[written];
 			var body = _bodies[i];
 
@@ -6731,8 +6745,12 @@ sealed partial class Machine
 
 		var rest   = run > 0 ? Begins(alternatives, last - run + 1, last) : Decidable(alternatives[last]);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var i = last - run - (run > 0 ? 0 : 1); i >= 0; i--)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			// Alternatives that are all text need neither. Nothing is written down to
 			// come back to and the position is not moved until one of them has
 			// matched, so where they differ is where the next is tried — which is
@@ -6993,14 +7011,19 @@ sealed partial class Machine
 	int CompilePredictedChoice(
 		IReadOnlyList<Node> alternatives, string[] tests, int next, FollowSets.Continuation following)
 	{
-		var targets  = new int[alternatives.Count];
-		var advanced = new bool[alternatives.Count];
+		var targets      = new int[alternatives.Count];
+		var advanced     = new bool[alternatives.Count];
+		var cancellation = Ambient.Current.Cancellation;
 
 		for (var i = 0; i < alternatives.Count; i++)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (CompileTested(alternatives[i], tests[i], next, following) is { } entered)
 				(targets[i], advanced[i]) = (entered, true);
 			else
 				targets[i] = Compile(alternatives[i], next, following);
+		}
 
 		var state = Reserve(out var writer);
 
@@ -8619,10 +8642,13 @@ sealed partial class Machine
 
 	HashSet<int> Named()
 	{
-		var named = new HashSet<int>();
+		var named        = new HashSet<int>();
+		var cancellation = Ambient.Current.Cancellation;
 
 		for (var written = 0; written < _order.Count; written++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var body = _bodies[_order[written]];
 			var next = written + 1 < _order.Count ? Number(_order[written + 1] + First) : -1;
 			var tail = Tail(body);

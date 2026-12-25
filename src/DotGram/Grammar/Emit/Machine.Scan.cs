@@ -613,8 +613,12 @@ sealed partial class Machine
 
 		RenderScalarScanners(file);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var pair in _scanners)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (pair.Value is not { } name || !_scanned.Contains(pair.Key))
 				continue;
 

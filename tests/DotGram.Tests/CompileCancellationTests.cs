@@ -99,6 +99,115 @@ public sealed class CompileCancellationTests
 	}
 
 	/// <summary>
+	/// A cancel that comes while the parser is being written is seen within a fifth of a second on an idle
+	/// machine, wherever in the writing it comes. One publication is one machine, and a grammar of a thousand
+	/// statements spends most of its compile in that machine: compiling it rule by rule, settling and printing
+	/// its readers, and the passes over the finished text. A compile asked only before each machine and in its
+	/// rules wrote everything after them whatever it was told, so the cancel is timed late: from the end of the
+	/// analyses, at a share of the longest the emitter took on the same grammar a moment before, and smaller
+	/// again each time the compile has ended without it. Two compiles must be stopped by the emitter. Read by
+	/// methods, as the grammar is by default, and by the engine, whose states are laid out and printed after
+	/// the rules are compiled, which is most of its emission: three hundred statements are enough for that.
+	/// </summary>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void A_cancel_during_emission_ends_the_compile_at_once(bool direct)
+	{
+		var grammar  = Statements(direct ? 1000 : 300);
+		var read     = TimeSpan.Zero;
+		var emission = TimeSpan.Zero;
+
+		// Once for the JIT, then twice for the times: how long the grammar takes to read and bind, and how
+		// long the emitter takes after the analyses. The longer of the two is taken, so that the first
+		// cancel comes as late as it can.
+		GramCompiler.Compile(grammar, new GramCompilerOptions { Direct = direct });
+
+		for (var measured = 0; measured < 2; measured++)
+		{
+			var watch    = Stopwatch.StartNew();
+			var analysed = TimeSpan.Zero;
+
+			GramCompiler.Compile(grammar, new GramCompilerOptions
+			{
+				Direct                  = direct,
+				Bound                   = _ => read = watch.Elapsed,
+				SharedRecursionSearched = _ => analysed = analysed == TimeSpan.Zero ? watch.Elapsed : analysed,
+			});
+
+			if (watch.Elapsed - analysed > emission)
+				emission = watch.Elapsed - analysed;
+		}
+
+		// A fifth of a second, or what a loaded machine takes to read and bind the grammar six times over, which
+		// on an idle one is less: the bound follows the machine's pace, for the reason Bound gives.
+		var bound   = TimeSpan.FromTicks(Math.Max(TimeSpan.FromMilliseconds(200).Ticks, read.Ticks * 6));
+		var share   = 0.97;
+		var stopped = 0;
+
+		for (var attempt = 0; attempt < 12 && stopped < 2; attempt++, share *= 0.93)
+		{
+			using var cancellation = new CancellationTokenSource();
+
+			var since     = Stopwatch.StartNew();
+			var scheduled = false;
+			var options   = new GramCompilerOptions
+			{
+				CancellationToken = cancellation.Token,
+				Direct            = direct,
+
+				// The first end of the analyses: a compile that settles copies may run them twice.
+				SharedRecursionSearched = _ =>
+				{
+					if (!scheduled)
+					{
+						scheduled = true;
+						cancellation.CancelAfter(TimeSpan.FromTicks((long)(emission.Ticks * share)));
+					}
+				},
+			};
+
+			using var registration = cancellation.Token.Register(since.Restart);
+
+			OperationCanceledException? thrown = null;
+
+			try
+			{
+				GramCompiler.Compile(grammar, options);
+			}
+			catch (OperationCanceledException exception)
+			{
+				thrown = exception;
+			}
+
+			// Ended before it was told: this machine wrote the file faster than it did a moment ago.
+			if (!cancellation.IsCancellationRequested)
+				continue;
+
+			Assert.True(
+				since.Elapsed < bound,
+				$"The compile went on for {since.Elapsed.TotalMilliseconds:F0} ms after it was told to stop, at {share:P0} of " +
+				$"an emission of {emission.TotalMilliseconds:F0} ms; the bound was {bound.TotalMilliseconds:F0} ms.");
+
+			// Ended within the bound of its own accord: told after the emitter had written the file.
+			if (thrown is null)
+				continue;
+
+			Assert.Equal(cancellation.Token, thrown.CancellationToken);
+
+			// Stopped by the emitter, not by an analysis that ran late.
+			Assert.Contains(" DotGram.Grammar.Emit.", thrown.StackTrace!, StringComparison.Ordinal);
+
+			Assert.Null(Ambient.Current.Emission);
+			Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
+
+			stopped++;
+		}
+
+		Assert.True(stopped == 2, $"Only {stopped} of the compiles was stopped by the emitter; the emission took {emission.TotalMilliseconds:F0} ms.");
+	}
+
+	/// <summary>
 	/// A cancel that comes between two stages is seen at the start of the next, not only in the loops: told
 	/// once the grammar is bound, the compile ends before it is normalized; told once the analyses are done,
 	/// it ends before anything is emitted.

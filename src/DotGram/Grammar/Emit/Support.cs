@@ -1343,8 +1343,9 @@ static partial class CSharpEmitter
 			("Trace",      "Trace = ",              "no reading of this file is begun where a sink could be set"),
 		};
 
-		var assigned = new bool[fields.Length];
-		var ending   = Lines.Ending;
+		var assigned     = new bool[fields.Length];
+		var ending       = Lines.Ending;
+		var cancellation = Ambient.Current.Cancellation;
 
 		// Asked of the finished text, because that is the compiler's own question: CS0649 fires
 		// where no assignment to the field occurs in the compilation, so what decides the
@@ -1356,6 +1357,8 @@ static partial class CSharpEmitter
 		// fields right beside them.
 		for (var at = 0; at < text.Length;)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var end  = text.IndexOf(ending, at, StringComparison.Ordinal);
 			var from = at;
 			var to   = end < 0 ? text.Length : end;
@@ -1383,6 +1386,8 @@ static partial class CSharpEmitter
 
 		for (var i = 0; i < fields.Length; i++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var openAt  = text.IndexOf(Mark(fields[i].Field, true), StringComparison.Ordinal);
 			var closeAt = text.IndexOf(Mark(fields[i].Field, false), StringComparison.Ordinal);
 

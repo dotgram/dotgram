@@ -92,10 +92,15 @@ static class LexerEmitter
 
 		// The scanner is written first and the sets it asked for after it, because which sets
 		// there are is only known once every state has been written.
-		var lows = new int[machine.Next.Count];
+		var lows         = new int[machine.Next.Count];
+		var cancellation = Ambient.Current.Cancellation;
 
 		for (var state = 0; state < lows.Length; state++)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			lows[state] = Placed(machine.From(state));
+		}
 
 		Plan(machine, lows);
 
@@ -284,8 +289,12 @@ static class LexerEmitter
 		Wide = machine.Next.Count > short.MaxValue;
 		Rows.Clear();
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var state = 0; state < machine.Next.Count; state++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var found = lows[state];
 
 			// A state with no way out has nowhere to put a row, and is given one at zero that
@@ -1266,8 +1275,12 @@ static class LexerEmitter
 		var first  = 0;
 		var cost   = 0;
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var state = 0; state < machine.Next.Count; state++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			// Only what the row does not answer for reaches here, so only that is asked.
 			// Everything a state admits inside its own window was decided before this method
 			// was called, and a test for it is a line that cannot run — which was most of
