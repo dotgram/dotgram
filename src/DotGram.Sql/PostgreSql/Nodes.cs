@@ -719,12 +719,19 @@ static partial class Nodes
 	/// <summary>A select item's label: the name, and whether AS stood before it.</summary>
 	public sealed record Label(Identifier Name, bool AsKeyword);
 
+	/// <summary>
+	/// A sort key, ascending where neither ASC nor DESC was written: the manual names ascending the default for a query's
+	/// ORDER BY, and the ORDER BY of an aggregate's argument, of WITHIN GROUP and of a window refer to that clause.
+	/// </summary>
 	public static SortItem Sorted(Expression key, string? direction, string? nulls)
 	{
 		return new SortItem(
 			key,
-			direction is null ? null : (direction[0] | 0x20) == 'a' ? SortDirection.Asc : SortDirection.Desc,
-			nulls is null ? null : (nulls[0] | 0x20) == 'f' ? NullOrdering.First : NullOrdering.Last);
+			direction is not null && (direction[0] | 0x20) == 'd' ? SortDirection.Desc : SortDirection.Asc,
+			nulls is null ? null : (nulls[0] | 0x20) == 'f' ? NullOrdering.First : NullOrdering.Last)
+		{
+			DirectionOmitted = direction is null,
+		};
 	}
 
 	/// <summary>The key-word values, <c>CURRENT_DATE</c> and the rest, and a precision where one was written.</summary>
@@ -822,8 +829,13 @@ static partial class Nodes
 	{
 		var spec = specification is null ? null : (TrimSpecification?)((specification[0] | 0x20) switch { 'b' => TrimSpecification.Both, 'l' => TrimSpecification.Leading, _ => TrimSpecification.Trailing });
 
+		// BOTH is the default of the standard form, with FROM, the page says; its entry for the form without FROM names none.
 		if (t.Values.Count == 1)
-			return new Expression.Trim(spec, t.Characters, t.FromKeyword, t.Values[0]);
+		{
+			var omitted = spec is null && t.FromKeyword;
+
+			return new Expression.Trim(omitted ? TrimSpecification.Both : spec, t.Characters, t.FromKeyword, t.Values[0]) { SpecificationOmitted = omitted };
+		}
 
 		// A list of values is a call of `trim` by name, as the server reads it (btrim and its kin).
 		var arguments = new Argument[t.Values.Count + (t.Characters is null ? 0 : 1)];
@@ -958,7 +970,8 @@ static partial class Nodes
 		var kind  = upper.StartsWith("TIMESTAMP", StringComparison.Ordinal) ? DateTimeTypeKind.Timestamp : DateTimeTypeKind.Time;
 		var mode  = zone is null ? (TimeZoneMode?)null : zone.StartsWith("WITHOUT", StringComparison.OrdinalIgnoreCase) ? TimeZoneMode.Without : TimeZoneMode.With;
 
-		return new DataType.DateTime(kind, Integer(precision), mode) { Abbreviated = upper.EndsWith("TZ", StringComparison.Ordinal) };
+		// time and timestamp alone are WITHOUT TIME ZONE, the page says.
+		return new DataType.DateTime(kind, Integer(precision), mode ?? TimeZoneMode.Without) { Abbreviated = upper.EndsWith("TZ", StringComparison.Ordinal), TimeZoneOmitted = mode is null };
 	}
 
 	/// <summary>A type by name, with the modifiers written after it.</summary>
@@ -997,7 +1010,7 @@ static partial class Nodes
 
 		return distinct switch
 		{
-			null => query,
+			null => query with { Quantifier = SetQuantifier.All, QuantifierOmitted = true },
 			Distinct.Of(var quantifier) => query with { Quantifier = quantifier },
 			Distinct.On(var head, var tail) => query with { Quantifier = SetQuantifier.Distinct, DistinctOn = List(head, tail) },
 			_ => throw new ArgumentOutOfRangeException(nameof(distinct)),
@@ -1127,9 +1140,11 @@ static partial class Nodes
 	/// <summary>FETCH FIRST | NEXT [n] ROW | ROWS ONLY | WITH TIES, as the standard's reading builds it.</summary>
 	public static Limit Fetched(string position, Expression? count, string word, string ties)
 	{
+		// A count left out is 1, the page says.
 		return new Limit
 		{
-			Count        = count,
+			Count        = count ?? Number("1"),
+			CountOmitted = count is null,
 			FetchRowWord = RowWordOf(word),
 			Position     = (position[0] | 0x20) == 'f' ? FetchPosition.First : FetchPosition.Next,
 			WithTies     = (ties[0] | 0x20) == 'w',
@@ -1231,7 +1246,8 @@ static partial class Nodes
 			_   => WindowFrameUnit.Groups,
 		};
 
-		return new WindowFrame(which, extent, exclusion, null);
+		// EXCLUDE NO OTHERS is the default, the page says.
+		return new WindowFrame(which, extent, exclusion ?? WindowFrameExclusion.NoOthers, null) { ExclusionOmitted = exclusion is null };
 	}
 
 	/// <summary>A frame bound by its direction, UNBOUNDED where no value was written.</summary>
@@ -1761,14 +1777,37 @@ static partial class Nodes
 		return new Statement.StartTransaction { Modes = SqlList.Own(modes), Begin = true, Keyword = KeywordOf(word), Work = word is not null && (word[0] | 0x20) == 'w' };
 	}
 
+	/// <summary>COMMIT or END; with no AND CHAIN, NO CHAIN, the page saying that otherwise no new transaction is started.</summary>
 	public static Statement Committed(bool end, string? word, ChainMode? chain)
 	{
-		return new Statement.Commit { End = end, Keyword = KeywordOf(word), Work = word is not null && (word[0] | 0x20) == 'w', Chain = chain };
+		return new Statement.Commit
+		{
+			End          = end,
+			Keyword      = KeywordOf(word),
+			Work         = word is not null && (word[0] | 0x20) == 'w',
+			Chain        = chain ?? ChainMode.NoChain,
+			ChainOmitted = chain is null,
+		};
 	}
 
+	/// <summary>
+	/// ROLLBACK or ABORT; with no AND CHAIN, NO CHAIN, the page saying that otherwise no new transaction is started. A rollback
+	/// to a savepoint takes no chain.
+	/// </summary>
 	public static Statement RolledBack(bool abort, string? word, ChainMode? chain, Identifier? to, bool savepointOmitted)
 	{
-		return new Statement.Rollback { Abort = abort, Keyword = KeywordOf(word), Work = word is not null && (word[0] | 0x20) == 'w', Chain = chain, ToSavepoint = to, SavepointKeywordOmitted = savepointOmitted };
+		var omitted = chain is null && to is null;
+
+		return new Statement.Rollback
+		{
+			Abort                   = abort,
+			Keyword                 = KeywordOf(word),
+			Work                    = word is not null && (word[0] | 0x20) == 'w',
+			Chain                   = omitted ? ChainMode.NoChain : chain,
+			ChainOmitted            = omitted,
+			ToSavepoint             = to,
+			SavepointKeywordOmitted = savepointOmitted,
+		};
 	}
 
 	/// <summary>What a SET sets, as gram.y's set_rest and set_rest_more read it; <c>Bare</c> says the form's own SESSION was the scope word.</summary>
@@ -1799,9 +1838,16 @@ static partial class Nodes
 		return !bare || (scope is not null && (scope[0] | 0x20) == 's');
 	}
 
+	/// <summary>
+	/// A SET of its form. Where neither SESSION nor LOCAL was written the scope is SESSION, which the page of SET names the
+	/// default and the pages of SET ROLE and SET SESSION AUTHORIZATION refer to; the two forms of SET TRANSACTION, whose page
+	/// says nothing of a scope, keep none.
+	/// </summary>
 	public static Statement Set(string? scope, SetRest rest)
 	{
-		var scoped = ScopeOf(scope);
+		var scoped  = ScopeOf(scope);
+		var session = scoped ?? SetScope.Session;
+		var omitted = scoped is null;
 
 		switch (rest)
 		{
@@ -1815,10 +1861,14 @@ static partial class Nodes
 				return new Statement.SetSessionCharacteristics { Characteristics = [SqlList.Own(characteristics.Modes)], Scope = characteristics.Bare ? null : scoped };
 
 			case SetRest.Authorization authorization:
-				return new Statement.SetSessionAuthorization { Value = authorization.Value ?? new Expression.Default(), Scope = authorization.Bare ? null : scoped };
+				var value = authorization.Value ?? new Expression.Default();
+
+				return authorization.Bare
+					? new Statement.SetSessionAuthorization { Value = value, Scope = SetScope.Session, ScopeOmitted = true }
+					: new Statement.SetSessionAuthorization { Value = value, Scope = session, ScopeOmitted = omitted };
 
 			case SetRest.TimeZone zone:
-				return new Statement.SetTimeZone { Value = zone.Value, Local = zone.Local, Scope = scoped };
+				return new Statement.SetTimeZone { Value = zone.Value, Local = zone.Local, Scope = session, ScopeOmitted = omitted };
 
 			case SetRest.Schema schema:
 				return new Statement.SetSchema { Value = schema.Value, Scope = scoped };
@@ -1829,7 +1879,7 @@ static partial class Nodes
 			case SetRest.Role role:
 				var none = role.Value is Expression.Reference { Name: [{ Style: IdentifierStyle.Regular, Text: var text }] } && text.Equals("none", StringComparison.OrdinalIgnoreCase);
 
-				return new Statement.SetRole { Value = none ? null : role.Value, None = none, Scope = scoped };
+				return new Statement.SetRole { Value = none ? null : role.Value, None = none, Scope = session, ScopeOmitted = omitted };
 
 			case SetRest.Xml xml:
 				return new Statement.SetParameter(new QualifiedName(new Identifier("xmloption")), [new Expression.Reference(new QualifiedName(new Identifier(xml.Word)))]) { Scope = scoped, Spelling = ParameterSpelling.XmlOption };
@@ -1839,7 +1889,7 @@ static partial class Nodes
 
 				SqlList<Expression> values = generic.Values is { } listed ? listed : generic.Default is null ? [] : [new Expression.Default()];
 
-				return new Statement.SetParameter(generic.Name, values) { Scope = scoped, EqualsSign = generic.EqualsSign, FromCurrent = generic.FromCurrent };
+				return new Statement.SetParameter(generic.Name, values) { Scope = session, ScopeOmitted = omitted, EqualsSign = generic.EqualsSign, FromCurrent = generic.FromCurrent };
 		}
 	}
 
@@ -2010,7 +2060,7 @@ static partial class Nodes
 		return new Statement.DeclareCursor
 		{
 			Cursor      = new CursorReference(new QualifiedName(name)),
-			Properties  = new CursorProperties(sensitivity, scroll, holdability, null) { Binary = binary },
+			Properties  = new CursorProperties(sensitivity, scroll, holdability ?? CursorHoldability.WithoutHold, null) { Binary = binary, HoldabilityOmitted = holdability is null },
 			SourceValue = new CursorSource.Query((Statement.Select)query, null),
 		};
 	}
@@ -2039,7 +2089,7 @@ static partial class Nodes
 		if (word is not null && all is null && count is null)
 			return new FetchOrientation(backward ? FetchOrientationKind.Prior : FetchOrientationKind.Next) { KindSpelling = FetchOrientationSpelling.Direction };
 
-		return new FetchOrientation(backward ? FetchOrientationKind.Backward : FetchOrientationKind.Forward, count) { All = all is not null, WordOmitted = word is null };
+		return new FetchOrientation(backward ? FetchOrientationKind.Backward : FetchOrientationKind.Forward, count) { All = all is not null, KindOmitted = word is null };
 	}
 
 	/// <summary>A signed whole number as one token, as the server's SignedIconst has it.</summary>
@@ -2209,11 +2259,13 @@ static partial class Nodes
 	{
 		return new Statement.TruncateTable
 		{
-			Target       = first,
-			Others       = List(rest),
-			Identity     = identity is null ? null : (identity[0] | 0x20) == 'r' ? IdentityRestart.Restart : IdentityRestart.Continue,
-			Behavior     = behavior is null ? null : (behavior[0] | 0x20) == 'c' ? DropBehavior.Cascade : DropBehavior.Restrict,
-			TableOmitted = tableOmitted,
+			Target           = first,
+			Others           = List(rest),
+			Identity         = identity is not null && (identity[0] | 0x20) == 'r' ? IdentityRestart.Restart : IdentityRestart.Continue,
+			IdentityOmitted  = identity is null,
+			Behavior         = behavior is not null && (behavior[0] | 0x20) == 'c' ? DropBehavior.Cascade : DropBehavior.Restrict,
+			BehaviorOmitted  = behavior is null,
+			TableOmitted     = tableOmitted,
 		};
 	}
 

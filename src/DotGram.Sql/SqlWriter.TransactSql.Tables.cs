@@ -492,7 +492,7 @@ public static partial class SqlWriter
 		/// </summary>
 		bool PutTransactSqlTable(Statement.CreateTable table)
 		{
-			if (table is { Kind: null, Placements.Count: 0, Options.Count: 0 } && table.Contents is not TableContents.AsQuery { Data: null })
+			if (table is { Kind: null, Placements.Count: 0, Options.Count: 0 } && !(table.Contents is TableContents.AsQuery bare && WrittenData(bare) is null))
 				return false;
 
 			if (table.Scope is not null || table.SystemVersioning || table.OnCommit is not null)
@@ -505,7 +505,7 @@ public static partial class SqlWriter
 			{
 				// The query's own form: options before the AS, and the query bare after it. Without options the
 				// columns are what tell it from a table declared.
-				case TableContents.AsQuery { Data: null } query:
+				case TableContents.AsQuery query when WrittenData(query) is null:
 					if (table.Kind is not null || table.Placements.Count > 0)
 						throw Misplaced(table, "Kind or Placements", "on a table made of a query");
 
@@ -1417,7 +1417,7 @@ public static partial class SqlWriter
 				{
 					PutExpression(key.Key);
 
-					if (key.Direction is { } direction)
+					if (!Implied(key, key.DirectionOmitted, key.Direction, SortDirection.Asc, nameof(key.Direction)) && key.Direction is { } direction)
 						Word(SortWord(direction));
 				});
 				Close();

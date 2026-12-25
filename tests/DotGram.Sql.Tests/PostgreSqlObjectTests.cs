@@ -102,7 +102,7 @@ public sealed class PostgreSqlObjectTests
 		var made  = Holds(text);
 		var holds = expected switch
 		{
-			"table"                     => made is Statement.DropTable { Names: [{ Count: 1 }], IfExists: false, Behavior: null },
+			"table"                     => made is Statement.DropTable { Names: [{ Count: 1 }], IfExists: false, Behavior: DropBehavior.Restrict, BehaviorOmitted: true },
 			"tables"                    => made is Statement.DropTable { Names: [{ Count: 1 }, { Count: 2 }, { Count: 3 }], IfExists: true, Behavior: DropBehavior.Cascade },
 			"sequence"                  => made is Statement.DropSequence { Behavior: DropBehavior.Restrict },
 			"view"                      => made is Statement.DropView { Materialized: false },
@@ -124,9 +124,9 @@ public sealed class PostgreSqlObjectTests
 			"policy"                    => made is Statement.DropObject { Kind: ObjectKind.Policy, Objects: [ObjectReference.OnTable { Kind: ObjectKind.Policy }] },
 			"rule"                      => made is Statement.DropObject { Kind: ObjectKind.Rule, IfExists: true },
 			"type"                      => made is Statement.DropType { Names.Count: 2, Behavior: DropBehavior.Cascade },
-			"domain"                    => made is Statement.DropDomain { Names.Count: 1, Behavior: null },
+			"domain"                    => made is Statement.DropDomain { Names.Count: 1, Behavior: DropBehavior.Restrict, BehaviorOmitted: true },
 			"function bare"             => made is Statement.DropRoutine { Routines: [{ Kind: RoutineKind.Function, Parameters: null }] },
-			"functions"                 => made is Statement.DropRoutine { Routines: [{ Parameters.Count: 0 }, { Parameters: [{ Mode: null, Name: null }, { Type: DataType.Array }] }], IfExists: true },
+			"functions"                 => made is Statement.DropRoutine { Routines: [{ Parameters.Count: 0 }, { Parameters: [{ Mode: ParameterMode.In, ModeOmitted: true, Name: null }, { Type: DataType.Array }] }], IfExists: true },
 			"function modes"            => made is Statement.DropRoutine { Routines: [{ Parameters: [{ Mode: ParameterMode.In, Name.Text: "a" }, { Mode: ParameterMode.Out, Name: null }, { Mode: ParameterMode.InOut, InOutTwoWords: false }, { Mode: ParameterMode.Variadic }] }] },
 			"function in out"           => made is Statement.DropRoutine { Routines: [{ Parameters: [{ Mode: ParameterMode.InOut, InOutTwoWords: true }, { Name: null, Type: DataType.Numeric }] }] },
 			"procedure"                 => made is Statement.DropRoutine { Routines: [{ Kind: RoutineKind.Procedure }], Proc: false },
@@ -138,7 +138,7 @@ public sealed class PostgreSqlObjectTests
 			"cast"                      => made is Statement.DropCast { SourceType: DataType.Numeric, IfExists: true, Behavior: DropBehavior.Cascade },
 			"cast bare"                 => made is Statement.DropCast { IfExists: false, Behavior: null },
 			"collations"                => made is Statement.DropCollation { Names: [{ Name.Count: 1 }, { Name.Count: 2 }], IfExists: true, Behavior: DropBehavior.Cascade },
-			"collation bare"            => made is Statement.DropCollation { Names.Count: 1, IfExists: false, Behavior: null },
+			"collation bare"            => made is Statement.DropCollation { Names.Count: 1, IfExists: false, Behavior: DropBehavior.Restrict, BehaviorOmitted: true },
 			"transform"                 => made is Statement.DropObject { Kind: ObjectKind.Transform, Objects: [ObjectReference.Transform { Language.Text: "sql" }] },
 			"role"                      => made is Statement.DropRole { Word: null, Names.Count: 1 },
 			"user"                      => made is Statement.DropRole { Word: RoleWord.User, IfExists: true, Names.Count: 2 },
@@ -246,8 +246,8 @@ public sealed class PostgreSqlObjectTests
 	[InlineData("DROP COLLATION s.c CASCADE")]
 	public void A_drop_the_standard_reads_is_one_tree(string text)
 	{
-		var standard   = SqlStandardParser.ParseStatement(text);
-		var postgreSql = PostgreSqlParser.ParseStatement(text);
+		var standard   = Spellings.WithoutImpliedDefaults(SqlStandardParser.ParseStatement(text));
+		var postgreSql = Spellings.WithoutImpliedDefaults(PostgreSqlParser.ParseStatement(text));
 
 		Assert.True(standard.Equals(postgreSql), $"{text}:\n  the standard: {SqlWriter.Write(standard)}\n  PostgreSQL:   {PostgreSqlWriter.Write(postgreSql)}\n  {standard}\n  {postgreSql}");
 	}
@@ -264,7 +264,7 @@ public sealed class PostgreSqlObjectTests
 	[InlineData("DROP SCHEMA IF EXISTS s")]
 	public void A_drop_T_SQL_reads_is_one_tree(string text)
 	{
-		Assert.Equal(TransactSqlParser.ParseStatement(text), PostgreSqlParser.ParseStatement(text));
+		Assert.Equal(Spellings.WithoutImpliedDefaults(TransactSqlParser.ParseStatement(text)), Spellings.WithoutImpliedDefaults(PostgreSqlParser.ParseStatement(text)));
 	}
 
 	/// <summary>

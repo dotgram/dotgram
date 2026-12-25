@@ -51,7 +51,7 @@ public static partial class SqlWriter
 
 				case Statement.SetParameter set:
 					OnlyPostgreSql(set);
-					PutSet(set, set.Scope);
+					PutSet(set, set.Scope, set.ScopeOmitted);
 
 					// SET XML OPTION DOCUMENT: the statement's own words for xmloption and its two values.
 					if (set.Spelling is { } spelling)
@@ -280,7 +280,7 @@ public static partial class SqlWriter
 
 					Word("CURSOR");
 
-					if (properties.Holdability is { } holdability)
+					if (WrittenHoldability(properties) is { } holdability)
 						Word(holdability == CursorHoldability.WithHold ? "WITH HOLD" : "WITHOUT HOLD");
 
 					Word("FOR");

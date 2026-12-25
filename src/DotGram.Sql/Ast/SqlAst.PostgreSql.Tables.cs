@@ -12,6 +12,13 @@ public sealed partial record ParameterDefinition
 	/// <summary>PostgreSQL: CREATE FUNCTION. <c>IN OUT</c> written in two words, with Mode InOut.</summary>
 	[Spelling] public bool InOutTwoWords { get => _inOutTwoWords.Value; init => _inOutTwoWords = new(value); }
 	SqlSpelling<bool> _inOutTwoWords;
+
+	/// <summary>
+	/// PostgreSQL: CREATE FUNCTION, CREATE PROCEDURE. Written with no IN, OUT, INOUT or VARIADIC: <see cref="Mode"/> is
+	/// <see cref="ParameterMode.In"/>, which the page names the default.
+	/// </summary>
+	[Spelling] public bool ModeOmitted { get => _modeOmitted.Value; init => _modeOmitted = new(value); }
+	SqlSpelling<bool> _modeOmitted;
 }
 
 /// <summary>
@@ -34,6 +41,15 @@ public sealed record IndexElement(Expression Key, CollationName? Collation = nul
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
+
+	/// <summary>
+	/// Written with neither ASC nor DESC, where the reference of the dialect that read it names ascending the default for
+	/// that place: <see cref="Direction"/> is <see cref="SortDirection.Asc"/>. False where a word was written, and where
+	/// none was and that reference names no direction there (a partition key, which takes none), which leaves
+	/// <see cref="Direction"/> null.
+	/// </summary>
+	[Spelling] public bool DirectionOmitted { get => _directionOmitted.Value; init => _directionOmitted = new(value); }
+	SqlSpelling<bool> _directionOmitted;
 }
 
 public abstract partial record Statement
@@ -113,6 +129,13 @@ public abstract partial record TableContents
 		/// </summary>
 		[Spelling] public bool BracketsOmitted { get => _bracketsOmitted.Value; init => _bracketsOmitted = new(value); }
 		SqlSpelling<bool> _bracketsOmitted;
+
+		/// <summary>
+		/// PostgreSQL: CREATE TABLE AS. Written with neither WITH DATA nor WITH NO DATA: <see cref="Data"/> is
+		/// <see cref="WithDataMode.WithData"/>, which the page names the default.
+		/// </summary>
+		[Spelling] public bool DataOmitted { get => _dataOmitted.Value; init => _dataOmitted = new(value); }
+		SqlSpelling<bool> _dataOmitted;
 
 		/// <summary>
 		/// A table made of a query as written after AS: brackets around the whole of it are the record's own, taken off the
@@ -222,6 +245,13 @@ public sealed partial record ReferencesSpecification
 	/// where not all of the key's; empty where none were named. ON UPDATE names none: the server's grammar refuses them there.
 	/// </summary>
 	public SqlList<Identifier> OnDeleteColumns { get; init; } = [];
+
+	/// <summary>
+	/// PostgreSQL: CREATE TABLE. Written with no MATCH: <see cref="Match"/> is <see cref="MatchType.Simple"/>, which the page
+	/// names the default.
+	/// </summary>
+	[Spelling] public bool MatchOmitted { get => _matchOmitted.Value; init => _matchOmitted = new(value); }
+	SqlSpelling<bool> _matchOmitted;
 }
 
 public abstract partial record SequenceOption

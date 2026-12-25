@@ -209,7 +209,7 @@ static partial class Build
 			{
 				AsOmitted = Recover(Spelled(old), text => !AsBefore(old, text, body), false),
 				Options = RoutineOptions(old, old.Options),
-				Order   = Each(old.Order ?? [], one => one is Clause.SortSpecification sort ? Queries.Sort(sort) : throw BuildGap.Open(old, $"inventory {NameOf(one)} (in ORDER)")),
+				Order   = Each(old.Order ?? [], one => one is Clause.SortSpecification sort ? Queries.Sort(sort, false) : throw BuildGap.Open(old, $"inventory {NameOf(one)} (in ORDER)")),
 			};
 
 			return new Ast.Statement.CreateRoutine { Definition = definition, Verb = Verb(old, old.Verb) };

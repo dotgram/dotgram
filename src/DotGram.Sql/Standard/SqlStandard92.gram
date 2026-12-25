@@ -285,8 +285,8 @@ ValueFunction : @Expression
         }
       & ')'
         => @(head.From is not null
-                 ? new Expression.Trim(head.How is null ? null : Nodes.TrimSpecificationOf(head.How), head.What, true, v!)
-                 : new Expression.Trim(null, null, false, head.What!))
+                 ? Nodes.Trim(head.How is null ? null : Nodes.TrimSpecificationOf(head.How), head.What, true, v!)
+                 : Nodes.Trim(null, null, false, head.What!))
     | "CURRENT_DATE"i                                            => @(new Expression.Current(CurrentValue.Date))
     | name: "CURRENT_TIME"i      & ('(' & digits: Digits & ')')? => @(Nodes.CurrentTime(name, digits))
     | name: "CURRENT_TIMESTAMP"i & ('(' & digits: Digits & ')')? => @(Nodes.CurrentTime(name, digits))
@@ -543,7 +543,7 @@ Collate : @CollationName = "COLLATE"i & t: QualifiedName => @(new CollationName(
 // §13.1 <order by clause>, and §19's direct select that carries one. Outside §7, and
 // here because a query somebody writes has one and a query expression may not hold it.
 DirectSelect : @Statement
-    = q: QueryExpression & by: OrderByClause? => @(new Statement.Select { Query = by is null ? q : q with { OrderBy = by } })
+    = q: QueryExpression & by: OrderByClause? => @(new Statement.Select { Query = by is null ? q : q with { OrderBy = Nodes.Ascending(by) } })
 
 OrderByClause : @OrderByClause
     = "ORDER"i & "BY"i & first: SortSpecification & (',' & rest: SortSpecification)*

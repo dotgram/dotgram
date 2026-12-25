@@ -27,6 +27,15 @@ static partial class Nodes
 			nulls is null ? null : (nulls[0] | 0x20) == 'f' ? NullOrdering.First : NullOrdering.Last);
 	}
 
+	/// <summary>
+	/// An element of an exclusion constraint, ascending where neither ASC nor DESC was written: the page of CREATE TABLE sends
+	/// its ordering options to CREATE INDEX, which names ascending the default.
+	/// </summary>
+	public static IndexElement Ascending(IndexElement element)
+	{
+		return element.Direction is null ? element with { Direction = SortDirection.Asc, DirectionOmitted = true } : element;
+	}
+
 	// ── CREATE TABLE ───────────────────────────────────────────────────────────
 
 	/// <summary>A list of qualified names, the first and the rest.</summary>
@@ -119,6 +128,12 @@ static partial class Nodes
 		};
 	}
 
+	/// <summary>CREATE TABLE AS: WITH DATA where neither WITH DATA nor WITH NO DATA was written, which the page names the default.</summary>
+	static TableContents.AsQuery Queried(SqlList<Identifier> columns, Query query, WithDataMode? data)
+	{
+		return TableContents.AsQuery.Written(columns, query, data ?? WithDataMode.WithData) with { DataOmitted = data is null };
+	}
+
 	/// <summary>A CREATE TABLE of any of gram.y's shapes, in the standard's record with PostgreSQL's members.</summary>
 	public static Statement Created(Temp? temp, bool ifNotExists, QualifiedName name, TableBody body, TableTail tail)
 	{
@@ -128,11 +143,11 @@ static partial class Nodes
 		switch (body)
 		{
 			case TableBody.Elements elements when tail.Query is not null:
-				contents = TableContents.AsQuery.Written(SqlList.Own(System.Array.ConvertAll(elements.Items, static one => ((TableItem.Name)one).Value)), ((Statement.Select)tail.Query).Query, tail.Data);
+				contents = Queried(SqlList.Own(System.Array.ConvertAll(elements.Items, static one => ((TableItem.Name)one).Value)), ((Statement.Select)tail.Query).Query, tail.Data);
 				break;
 
 			case TableBody.None:
-				contents = TableContents.AsQuery.Written([], ((Statement.Select)tail.Query!).Query, tail.Data);
+				contents = Queried([], ((Statement.Select)tail.Query!).Query, tail.Data);
 				break;
 
 			case TableBody.Elements elements:
@@ -384,12 +399,21 @@ static partial class Nodes
 	/// <summary>gram.y key_actions: the update and the delete rule, and whether the delete rule was written first.</summary>
 	public sealed record KeyActions(KeyAction? Update, KeyAction? Delete, bool DeleteFirst);
 
-	/// <summary>A REFERENCES clause.</summary>
+	/// <summary>
+	/// A REFERENCES clause. A match type or an action left out is the one the page names the default: MATCH SIMPLE, and NO
+	/// ACTION for each rule.
+	/// </summary>
 	public static ReferencesSpecification References(QualifiedName table, SqlList<Identifier> columns, Identifier? period, MatchType? match, KeyActions? actions)
 	{
-		return new ReferencesSpecification(table, columns, period, match, actions?.Update?.Action, actions?.Delete?.Action, actions?.DeleteFirst ?? false)
+		var update = actions?.Update?.Action;
+		var delete = actions?.Delete?.Action;
+
+		return new ReferencesSpecification(table, columns, period, match ?? MatchType.Simple, update ?? ReferentialAction.NoAction, delete ?? ReferentialAction.NoAction, actions?.DeleteFirst ?? false)
 		{
-			OnDeleteColumns = actions?.Delete?.Columns ?? [],
+			OnDeleteColumns  = actions?.Delete?.Columns ?? [],
+			MatchOmitted     = match is null,
+			OnUpdateOmitted  = update is null,
+			OnDeleteOmitted  = delete is null,
 		};
 	}
 
@@ -473,7 +497,7 @@ static partial class Nodes
 
 		return constraint with
 		{
-			Characteristics = Characteristics(attributes),
+			Characteristics = Characteristics(attributes, constraint),
 			NotValid        = !valid,
 			NoInherit       = constraint.NoInherit || !inherit,
 		};
@@ -483,7 +507,7 @@ static partial class Nodes
 	/// The characteristics the attributes say, or null where they say none: the timing, deferrable or not, enforced or not,
 	/// and whether DEFERRABLE stood before the timing, as the standard's record keeps it.
 	/// </summary>
-	static ConstraintCharacteristics? Characteristics(IReadOnlyList<string> attributes)
+	static ConstraintCharacteristics? Characteristics(IReadOnlyList<string> attributes, Constraint constraint)
 	{
 		ConstraintTiming? timing     = null;
 		bool?             deferrable = null;
@@ -512,7 +536,13 @@ static partial class Nodes
 			}
 		}
 
-		return timing is null && deferrable is null && enforced is null ? null : new ConstraintCharacteristics(timing, deferrable, enforced, deferrable is not null && first);
+		if (timing is null && deferrable is null && enforced is null)
+			return null;
+
+		// ENFORCED is the default of a constraint that takes it, a foreign key or a CHECK, the page says.
+		var omitted = enforced is null && constraint is Constraint.ForeignKey or Constraint.Check;
+
+		return new ConstraintCharacteristics(timing, deferrable, omitted ? true : enforced, deferrable is not null && first) { EnforcedOmitted = omitted };
 	}
 
 	// ── Columns ────────────────────────────────────────────────────────────────
@@ -636,7 +666,7 @@ static partial class Nodes
 		{
 			if (attributes.Count > 0)
 			{
-				constraints[^1] = constraints[^1] with { Characteristics = Characteristics(attributes) };
+				constraints[^1] = constraints[^1] with { Characteristics = Characteristics(attributes, constraints[^1]) };
 				attributes.Clear();
 			}
 		}

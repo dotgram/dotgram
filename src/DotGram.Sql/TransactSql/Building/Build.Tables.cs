@@ -265,7 +265,7 @@ static partial class Build
 				_ when Values.Wording(option) is { } word && !word.Contains('.') => new Ast.Option(Values.Part(old, word), null, []),
 				Values.RowsetOrder(var by, var unique)                    => new Ast.Option(new Ast.Identifier("ORDER"), null, [])
 				{
-					Order = new Ast.RowOrder(Queries.Order(new Clause.OrderBy(by, null, null)).Items, unique),
+					Order = new Ast.RowOrder(Queries.Order(new Clause.OrderBy(by, null, null), false).Items, unique),
 				},
 				_                                                             => throw BuildGap.Open(old, "inventory TableReference.FunctionCall (an OPENROWSET BULK option that is not a word or a value)"),
 			};
@@ -703,7 +703,7 @@ static partial class Build
 					return new Ast.TableElement.Period(new Ast.PeriodDefinition(Ast.PeriodKind.SystemTime, null, Values.Part(old, begin), Values.Part(old, end)));
 
 				case Clause.ConstraintDefinition { Kind: "INDEX" or "UNIQUE INDEX" } index:
-					return new Ast.TableElement.Index(Index(index));
+					return new Ast.TableElement.Index(Index(index, false));
 
 				case Clause.ConstraintDefinition constraint:
 					return new Ast.TableElement.TableConstraint(Constraint(constraint, table: true));
@@ -779,7 +779,7 @@ static partial class Build
 					throw BuildGap.Open(old, "inventory Clause.ConstraintDefinition (a column's DEFAULT with FOR or WITH VALUES)");
 
 				case Clause.ConstraintDefinition { Kind: "INDEX" or "UNIQUE INDEX" } index:
-					options.Add(new Ast.ColumnOption.Index(Index(index)));
+					options.Add(new Ast.ColumnOption.Index(Index(index, false)));
 					break;
 
 				case Clause.ConstraintDefinition constraint:
@@ -871,7 +871,7 @@ static partial class Build
 
 			Ast.Constraint made = old.Kind switch
 			{
-				"PRIMARY KEY" or "UNIQUE" => Key(old),
+				"PRIMARY KEY" or "UNIQUE" => Key(old, table),
 				"FOREIGN KEY"             => new Ast.Constraint.ForeignKey(KeyNames(old), null, References(old)) { ForeignKeyWords = old.Columns.Count == 0 },
 				"REFERENCES"              => new Ast.Constraint.ForeignKey([], null, References(old)),
 				"CHECK"                   => Check(old),
@@ -896,7 +896,7 @@ static partial class Build
 		/// A PRIMARY KEY or a UNIQUE as T-SQL writes it: the keys with their directions in <c>Keys</c> whether a
 		/// direction was written or not, and the standard's <c>Columns</c> empty.
 		/// </summary>
-		static Ast.Constraint.Unique Key(Clause.ConstraintDefinition old)
+		static Ast.Constraint.Unique Key(Clause.ConstraintDefinition old, bool table)
 		{
 			Ast.Placement? on = old.Placements switch
 			{
@@ -909,7 +909,7 @@ static partial class Build
 			{
 				Clustering         = Clustering(old, old.Clustering),
 				Storage            = old.Hash ? Ast.IndexStorage.Hash : null,
-				Keys               = old.Columns.Count == 0 ? null : Each(old.Columns, Sorted),
+				Keys               = old.Columns.Count == 0 ? null : Each(old.Columns, one => Sorted(one, table)),
 				Options            = Each(old.Options ?? [], Option),
 				OptionsUnbracketed = !old.Bracketed,
 				On                 = on,
@@ -927,20 +927,23 @@ static partial class Build
 			};
 		}
 
-		/// <summary>A key's or an index's column with the direction written, which may be a graph's own <c>$node_id</c>.</summary>
-		static Ast.SortItem Sorted(Clause old)
+		/// <summary>
+		/// A key's or an index's column with the direction written, which may be a graph's own <c>$node_id</c>; ASC with
+		/// <see cref="Ast.SortItem.DirectionOmitted"/> where none was written and <paramref name="ascendingImplied"/>.
+		/// </summary>
+		static Ast.SortItem Sorted(Clause old, bool ascendingImplied)
 		{
 			return old is Clause.SortSpecification sort
-				? Queries.Sort(sort)
+				? Queries.Sort(sort, ascendingImplied)
 				: throw BuildGap.Open(old, "inventory Clause.SortSpecification (a key's column)");
 		}
 
 		/// <summary>An index's key: a column and the direction written, the one shape T-SQL's index keys take.</summary>
-		static Ast.IndexElement Keyed(Clause old)
+		static Ast.IndexElement Keyed(Clause old, bool ascendingImplied)
 		{
-			var sorted = Sorted(old);
+			var sorted = Sorted(old, ascendingImplied);
 
-			return new Ast.IndexElement(sorted.Key, Direction: sorted.Direction, Nulls: sorted.NullOrdering);
+			return new Ast.IndexElement(sorted.Key, Direction: sorted.Direction, Nulls: sorted.NullOrdering) { DirectionOmitted = sorted.DirectionOmitted };
 		}
 
 		/// <summary>A foreign key's own columns, which T-SQL reads with a direction and which the standard names alone.</summary>
@@ -964,9 +967,15 @@ static partial class Build
 				return words.IndexOf("ON DELETE", StringComparison.Ordinal) < words.IndexOf("ON UPDATE", StringComparison.Ordinal);
 			}, false));
 
-			return new Ast.ReferencesSpecification(Values.Name(old, table), Values.Parts(old, columns), null, null, Action(old, onUpdate), Action(old, onDelete), deleteFirst)
+			var update = Action(old, onUpdate);
+			var delete = Action(old, onDelete);
+
+			// NO ACTION is the default of each rule, the page says.
+			return new Ast.ReferencesSpecification(Values.Name(old, table), Values.Parts(old, columns), null, null, update ?? Ast.ReferentialAction.NoAction, delete ?? Ast.ReferentialAction.NoAction, deleteFirst)
 			{
 				NotForReplication = replication,
+				OnUpdateOmitted   = update is null,
+				OnDeleteOmitted   = delete is null,
 			};
 		}
 
@@ -1025,7 +1034,7 @@ static partial class Build
 		/// An index written at the table or on a column, or made by CREATE INDEX: its columnstore ORDER, and its ON and
 		/// FILESTREAM_ON in the order written, and whether its options were written without brackets.
 		/// </summary>
-		static Ast.IndexDefinition Index(Clause.ConstraintDefinition old)
+		static Ast.IndexDefinition Index(Clause.ConstraintDefinition old, bool created)
 		{
 			if (old.Hash && old.Columnstore)
 				throw BuildGap.Open(old, "inventory Clause.ConstraintDefinition (an index both COLUMNSTORE and HASH)");
@@ -1038,7 +1047,7 @@ static partial class Build
 				Unique             = old.Kind == "UNIQUE INDEX",
 				Clustering         = Clustering(old, old.Clustering),
 				Storage            = old.Columnstore ? Ast.IndexStorage.Columnstore : old.Hash ? Ast.IndexStorage.Hash : null,
-				Columns            = Each(old.Columns, Keyed),
+				Columns            = Each(old.Columns, one => Keyed(one, created)),
 				Order              = Values.Parts(old, old.Order),
 				Include            = Values.Parts(old, old.Include),
 				Where              = old.Filter is null ? null : Values.Of(old.Filter),
@@ -1601,7 +1610,7 @@ static partial class Build
 					if (old.Using is not null)
 						throw BuildGap.Open(old, "inventory Statement.CreateIndex (USING on a relational index)");
 
-					return new Ast.Statement.CreateIndex(table, Index(index));
+					return new Ast.Statement.CreateIndex(table, Index(index, true));
 
 				case "PRIMARY XML" or "XML":
 					var xml = new Ast.Statement.CreateXmlIndex(table, IndexName(index), Column(index))

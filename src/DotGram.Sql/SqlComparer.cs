@@ -32,8 +32,9 @@ public static class SqlComparer
 	/// how an identifier is quoted: <c>a</c>, <c>[a]</c> and <c>"a"</c> are three names, as the tree reads them;
 	/// </description></item>
 	/// <item><description>
-	/// a default written or left out: <c>ORDER BY a</c> and <c>ORDER BY a ASC</c> are unequal, as the tree keeps
-	/// whether the word was there;
+	/// a default written or left out where the dialect's reference names none: T-SQL's <c>INDEX i (a)</c> and
+	/// <c>INDEX i (a ASC)</c> in a <c>CREATE TABLE</c> are unequal. Where it names one, the parser sets the default and
+	/// marks it as left out with a spelling, so <c>ORDER BY a</c> and <c>ORDER BY a ASC</c> are equal under this comparer;
 	/// </description></item>
 	/// <item><description>
 	/// a constant's kind: <c>'a'</c> and <c>N'a'</c> are two constants, under this comparer as under equality.

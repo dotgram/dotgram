@@ -372,10 +372,10 @@ public abstract partial record Statement : ISqlNode
 	}
 
 	// BNF: <drop schema statement>. T-SQL's drops name a list, say IF EXISTS, and may leave the behavior out (docs/internal/design/sql-tsql-tree.md).
-	public sealed record DropSchema : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
+	public sealed partial record DropSchema : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 
 	// BNF: <drop table statement>
-	public sealed record DropTable : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
+	public sealed partial record DropTable : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 
 	// BNF: <view definition>
 	public sealed partial record CreateView : Statement
@@ -385,6 +385,14 @@ public abstract partial record Statement : ISqlNode
 		public ViewSpecification? Specification { get; init; }
 		public required Query Query { get; init; }
 		public CheckOption? CheckOption { get; init; }
+
+		/// <summary>
+		/// <c>WITH CHECK OPTION</c> written with neither CASCADED nor LOCAL, which the standard calls CASCADED implicitly:
+		/// <see cref="CheckOption"/> is <see cref="Ast.CheckOption.Cascaded"/>. T-SQL, which has neither word, reads the clause as
+		/// <see cref="Ast.CheckOption.Unqualified"/> without this flag.
+		/// </summary>
+		[Spelling] public bool CheckOptionOmitted { get => _checkOptionOmitted.Value; init => _checkOptionOmitted = new(value); }
+		SqlSpelling<bool> _checkOptionOmitted;
 	}
 
 	// BNF: <drop view statement>
@@ -395,7 +403,7 @@ public abstract partial record Statement : ISqlNode
 	public sealed record AlterDomain : Statement { public required QualifiedName Name { get; init; } public required AlterDomainAction Action { get; init; } }
 	// PostgreSQL: DROP DOMAIN. Several names, IF EXISTS, and the behavior left out, as DropType reads them; the standard's
 	// is one name with its behavior.
-	public sealed record DropDomain : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
+	public sealed partial record DropDomain : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 
 	// BNF: character set/collation/translation/assertion statements
 	public sealed record CreateCharacterSet : Statement { public required CharacterSetName Name { get; init; } [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword; public required CharacterSetName Source { get; init; } public CollationName? Collation { get; init; } }
@@ -403,7 +411,7 @@ public abstract partial record Statement : ISqlNode
 	public sealed record CreateCollation : Statement { public required CollationName Name { get; init; } public required CharacterSetName CharacterSet { get; init; } public required CollationName Source { get; init; } public PadCharacteristic? Padding { get; init; } }
 	// PostgreSQL: DROP COLLATION. Several names, IF EXISTS, and the behavior left out, as DropDomain reads them; the standard's
 	// is one name with its behavior.
-	public sealed record DropCollation : Statement { public SqlList<CollationName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
+	public sealed partial record DropCollation : Statement { public SqlList<CollationName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 	public sealed record CreateTranslation : Statement { public required QualifiedName Name { get; init; } public required CharacterSetName SourceCharacterSet { get; init; } public required CharacterSetName TargetCharacterSet { get; init; } public required TranslationSource Source { get; init; } }
 	public sealed record DropTranslation : Statement { public required QualifiedName Name { get; init; } }
 	public sealed record CreateAssertion : Statement { public required QualifiedName Name { get; init; } public required Expression Condition { get; init; } public ConstraintCharacteristics? Characteristics { get; init; } }
@@ -426,7 +434,7 @@ public abstract partial record Statement : ISqlNode
 	// BNF: user-defined type/cast/ordering/transform statements
 	public sealed record CreateType : Statement { public required UserDefinedTypeDefinition Definition { get; init; } }
 	public sealed record AlterType : Statement { public required QualifiedName Name { get; init; } public required AlterTypeAction Action { get; init; } }
-	public sealed record DropType : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
+	public sealed partial record DropType : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 	public sealed record CreateCast : Statement { public required DataType SourceType { get; init; } public required DataType TargetType { get; init; } public required RoutineDesignator Function { get; init; } public bool AsAssignment { get; init; } }
 	// PostgreSQL: DROP CAST. IF EXISTS, and the behavior left out; the standard's says its behavior.
 	public sealed record DropCast : Statement { public required DataType SourceType { get; init; } public required DataType TargetType { get; init; } public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
@@ -442,12 +450,12 @@ public abstract partial record Statement : ISqlNode
 	// T-SQL: DROP PROCEDURE (Transact-SQL). The page publishes `DROP { PROC | PROCEDURE }`, two words for
 	// one statement, so which was written is kept beside it or `DROP PROC p` writes back as
 	// `DROP PROCEDURE p`.
-	public sealed record DropRoutine : Statement { public SqlList<RoutineDesignator> Routines { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } [Spelling] public bool Proc { get => _proc.Value; init => _proc = new(value); } SqlSpelling<bool> _proc; }
+	public sealed partial record DropRoutine : Statement { public SqlList<RoutineDesignator> Routines { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } [Spelling] public bool Proc { get => _proc.Value; init => _proc = new(value); } SqlSpelling<bool> _proc; }
 
 	// BNF: sequence generator definition/alter/drop
 	public sealed record CreateSequence : Statement { public required QualifiedName Name { get; init; } public SqlList<SequenceOption> Options { get; init; } = []; }
 	public sealed record AlterSequence : Statement { public required QualifiedName Name { get; init; } public SqlList<SequenceOption> Options { get; init; } = []; }
-	public sealed record DropSequence : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
+	public sealed partial record DropSequence : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 
 	// BNF: GRANT/REVOKE/ROLE
 	public sealed record Grant : Statement { public required GrantBody Body { get; init; } }
@@ -468,7 +476,19 @@ public abstract partial record Statement : ISqlNode
 	public sealed record AllocateCursor : Statement { public required CursorReference Cursor { get; init; } [Spelling] public bool CursorKeyword { get => _cursorKeyword.Value; init => _cursorKeyword = new(value); } SqlSpelling<bool> _cursorKeyword; public CursorProperties? Properties { get; init; } public required CursorAllocationSource SourceValue { get; init; } }
 
 	// BNF: <temporary table declaration>.
-	public sealed record DeclareLocalTemporaryTable : Statement { public required QualifiedName Name { get; init; } public SqlList<TableElement> Elements { get; init; } = []; public TableCommitAction? OnCommit { get; init; } }
+	public sealed partial record DeclareLocalTemporaryTable : Statement
+	{
+		public required QualifiedName Name { get; init; }
+		public SqlList<TableElement> Elements { get; init; } = [];
+		public TableCommitAction? OnCommit { get; init; }
+
+		/// <summary>
+		/// Written with no ON COMMIT: <see cref="OnCommit"/> is <see cref="TableCommitAction.Delete"/>, which the standard calls
+		/// implicit.
+		/// </summary>
+		[Spelling] public bool OnCommitOmitted { get => _onCommitOmitted.Value; init => _onCommitOmitted = new(value); }
+		SqlSpelling<bool> _onCommitOmitted;
+	}
 
 	// BNF: <get diagnostics statement>.
 	public sealed record GetDiagnostics : Statement { public required DiagnosticsInformation Information { get; init; } }
@@ -638,9 +658,18 @@ public abstract partial record Query : ISqlNode
 		public TopClause? Top { get; init; }
 
 		/// <summary>
-		/// <c>DISTINCT</c> or <c>ALL</c> after <c>SELECT</c>; null where neither was written.
+		/// <c>DISTINCT</c> or <c>ALL</c> after <c>SELECT</c>; ALL where neither was written (<see cref="QuantifierOmitted"/>),
+		/// null in a query of <see cref="Values"/> or <see cref="Table"/>, which has none.
 		/// </summary>
 		public SetQuantifier? Quantifier { get; init; }
+
+		/// <summary>
+		/// A select list written with neither ALL nor DISTINCT: <see cref="Quantifier"/> is <see cref="SetQuantifier.All"/>,
+		/// which the reference of every dialect names the default (the standard's by saying what a query is where DISTINCT is
+		/// not specified).
+		/// </summary>
+		[Spelling] public bool QuantifierOmitted { get => _quantifierOmitted.Value; init => _quantifierOmitted = new(value); }
+		SqlSpelling<bool> _quantifierOmitted;
 
 		/// <summary>
 		/// The select list: expressions with optional aliases, and wildcards (<c>*</c>, <c>t.*</c>); a
@@ -960,6 +989,13 @@ public sealed record Limit : ISqlNode
 	/// <summary>PostgreSQL: LIMIT and OFFSET. The OFFSET written after the LIMIT or FETCH, <c>LIMIT 10 OFFSET 5</c>; the standard writes OFFSET first.</summary>
 	[Spelling] public bool OffsetAfter { get => _offsetAfter.Value; init => _offsetAfter = new(value); }
 	SqlSpelling<bool> _offsetAfter;
+
+	/// <summary>
+	/// PostgreSQL: SELECT. <c>FETCH FIRST ROW ONLY</c>, the count left out, which the page says defaults to 1: <see cref="Count"/>
+	/// is the number 1, which was not written and has no span.
+	/// </summary>
+	[Spelling] public bool CountOmitted { get => _countOmitted.Value; init => _countOmitted = new(value); }
+	SqlSpelling<bool> _countOmitted;
 }
 public enum RowWord { Row, Rows }
 public enum FetchPosition { First, Next }
@@ -992,6 +1028,14 @@ public sealed record SortItem(Expression Key, SortDirection? Direction = null, N
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
+
+	/// <summary>
+	/// Written with neither ASC nor DESC, where the reference of the dialect that read it names ascending the default for
+	/// that place: <see cref="Direction"/> is <see cref="SortDirection.Asc"/>. False where a word was written, and where
+	/// none was and that reference names no direction there, which leaves <see cref="Direction"/> null.
+	/// </summary>
+	[Spelling] public bool DirectionOmitted { get => _directionOmitted.Value; init => _directionOmitted = new(value); }
+	SqlSpelling<bool> _directionOmitted;
 }
 public enum SortDirection { Asc, Desc }
 public enum NullOrdering { First, Last }
@@ -1339,6 +1383,14 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	{
 		[Spelling] public bool FromKeyword { get => _fromKeyword.Value; init => _fromKeyword = new(value); }
 		SqlSpelling<bool> _fromKeyword = new(FromKeyword);
+
+		/// <summary>
+		/// Written with none of LEADING, TRAILING and BOTH: <see cref="Specification"/> is <see cref="TrimSpecification.Both"/>,
+		/// which the dialect's reference names the default. PostgreSQL's page names it for the form with FROM only; written
+		/// without FROM, the specification stays null.
+		/// </summary>
+		[Spelling] public bool SpecificationOmitted { get => _specificationOmitted.Value; init => _specificationOmitted = new(value); }
+		SqlSpelling<bool> _specificationOmitted;
 	}
 	public sealed record Overlay(Expression Value, Expression Placing, Expression From, Expression? For, CharacterLengthUnits? Using) : Expression;
 	public sealed record Position(Expression Value, Expression Within, CharacterLengthUnits? Using) : Expression;
@@ -1443,14 +1495,36 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 		/// <summary>Which of the words was written: <c>WITH UNIQUE KEYS</c> or <c>WITH UNIQUE</c>; the default writes <c>KEYS</c>.</summary>
 		[Spelling] public JsonKeyUniquenessSpelling UniquenessSpelling { get => _uniquenessSpelling.Value; init => _uniquenessSpelling = new(value); }
 		SqlSpelling<JsonKeyUniquenessSpelling> _uniquenessSpelling;
+
+		/// <summary>
+		/// T-SQL: JSON_OBJECT. Written with no NULL ON NULL or ABSENT ON NULL: <see cref="Nulls"/> is
+		/// <see cref="JsonNullHandling.NullOnNull"/>, which the page names the default.
+		/// </summary>
+		[Spelling] public bool NullsOmitted { get => _nullsOmitted.Value; init => _nullsOmitted = new(value); }
+		SqlSpelling<bool> _nullsOmitted;
 	}
-	public sealed record JsonArray(SqlList<JsonElement> Elements, JsonNullHandling? Nulls, JsonOutput? Output) : Expression;
+	public sealed record JsonArray(SqlList<JsonElement> Elements, JsonNullHandling? Nulls, JsonOutput? Output) : Expression
+	{
+		/// <summary>
+		/// T-SQL: JSON_ARRAY. Written with no NULL ON NULL or ABSENT ON NULL: <see cref="Nulls"/> is
+		/// <see cref="JsonNullHandling.AbsentOnNull"/>, which the page names the default.
+		/// </summary>
+		[Spelling] public bool NullsOmitted { get => _nullsOmitted.Value; init => _nullsOmitted = new(value); }
+		SqlSpelling<bool> _nullsOmitted;
+	}
 	public sealed record JsonArrayQuery(Query Query, JsonInputClause? Format, JsonOutput? Output, JsonNullHandling? Nulls = null) : Expression;
 	public sealed record JsonObjectAggregate(JsonMember Pair, JsonNullHandling? Nulls, JsonKeyUniqueness? Uniqueness, JsonOutput? Output) : Expression
 	{
 		/// <summary>Which of the words was written: <c>WITH UNIQUE KEYS</c> or <c>WITH UNIQUE</c>; the default writes <c>KEYS</c>.</summary>
 		[Spelling] public JsonKeyUniquenessSpelling UniquenessSpelling { get => _uniquenessSpelling.Value; init => _uniquenessSpelling = new(value); }
 		SqlSpelling<JsonKeyUniquenessSpelling> _uniquenessSpelling;
+
+		/// <summary>
+		/// T-SQL: JSON_OBJECTAGG. Written with no NULL ON NULL or ABSENT ON NULL: <see cref="Nulls"/> is
+		/// <see cref="JsonNullHandling.NullOnNull"/>, which the page names the default.
+		/// </summary>
+		[Spelling] public bool NullsOmitted { get => _nullsOmitted.Value; init => _nullsOmitted = new(value); }
+		SqlSpelling<bool> _nullsOmitted;
 
 		// BNF: <aggregate function>'s <filter clause>, a <window function>'s window, a navigation's `RUNNING` or `FINAL`.
 		public FilterClause? Filter { get; init; }
@@ -1459,6 +1533,13 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	}
 	public sealed record JsonArrayAggregate(JsonElement Item, OrderByClause? OrderBy, JsonNullHandling? Nulls, JsonOutput? Output) : Expression
 	{
+		/// <summary>
+		/// T-SQL: JSON_ARRAYAGG. Written with no NULL ON NULL or ABSENT ON NULL: <see cref="Nulls"/> is
+		/// <see cref="JsonNullHandling.AbsentOnNull"/>, which the page names the default.
+		/// </summary>
+		[Spelling] public bool NullsOmitted { get => _nullsOmitted.Value; init => _nullsOmitted = new(value); }
+		SqlSpelling<bool> _nullsOmitted;
+
 		// BNF: <aggregate function>'s <filter clause>, a <window function>'s window, a navigation's `RUNNING` or `FINAL`.
 		public FilterClause? Filter { get; init; }
 		public WindowReference? Over { get; init; }
@@ -1727,6 +1808,13 @@ public sealed record WindowFrame(WindowFrameUnit Unit, WindowFrameExtent Extent,
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
+
+	/// <summary>
+	/// PostgreSQL: Window Function Calls. Written with no EXCLUDE: <see cref="Exclusion"/> is
+	/// <see cref="WindowFrameExclusion.NoOthers"/>, which the page calls the default.
+	/// </summary>
+	[Spelling] public bool ExclusionOmitted { get => _exclusionOmitted.Value; init => _exclusionOmitted = new(value); }
+	SqlSpelling<bool> _exclusionOmitted;
 }
 public enum WindowFrameUnit { Rows, Range, Groups }
 public abstract record WindowFrameExtent : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; void ISqlSpan.Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected WindowFrameExtent() { } public sealed record Single(WindowFrameBound Bound) : WindowFrameExtent; public sealed record Between(WindowFrameBound From, WindowFrameBound To) : WindowFrameExtent; }
@@ -2028,6 +2116,20 @@ public sealed partial record ReferencesSpecification(QualifiedName Table, SqlLis
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
+
+	/// <summary>
+	/// Written with no ON UPDATE: <see cref="OnUpdate"/> is <see cref="ReferentialAction.NoAction"/>, which the reference
+	/// of every dialect that reads REFERENCES names the default.
+	/// </summary>
+	[Spelling] public bool OnUpdateOmitted { get => _onUpdateOmitted.Value; init => _onUpdateOmitted = new(value); }
+	SqlSpelling<bool> _onUpdateOmitted;
+
+	/// <summary>
+	/// Written with no ON DELETE: <see cref="OnDelete"/> is <see cref="ReferentialAction.NoAction"/>, which the reference
+	/// of every dialect that reads REFERENCES names the default.
+	/// </summary>
+	[Spelling] public bool OnDeleteOmitted { get => _onDeleteOmitted.Value; init => _onDeleteOmitted = new(value); }
+	SqlSpelling<bool> _onDeleteOmitted;
 }
 public enum MatchType { Full, Partial, Simple }
 public enum ReferentialAction { Cascade, SetNull, SetDefault, Restrict, NoAction }
@@ -2037,6 +2139,13 @@ public sealed record ConstraintCharacteristics(ConstraintTiming? Timing, bool? D
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
+
+	/// <summary>
+	/// PostgreSQL: CREATE TABLE. Characteristics written with neither ENFORCED nor NOT ENFORCED: <see cref="Enforced"/> is
+	/// true, which the page names the default.
+	/// </summary>
+	[Spelling] public bool EnforcedOmitted { get => _enforcedOmitted.Value; init => _enforcedOmitted = new(value); }
+	SqlSpelling<bool> _enforcedOmitted;
 }
 public enum ConstraintTiming { InitiallyDeferred, InitiallyImmediate, Deferred, Immediate }
 

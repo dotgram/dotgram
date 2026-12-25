@@ -79,7 +79,16 @@ public abstract partial record Statement
 	/// the standard's or T-SQL's names: an index, an extension, a cast, a rule, a server and the rest. Every object is of the
 	/// statement's <see cref="Kind"/>; <see cref="Concurrently"/> is an index's alone.
 	/// </summary>
-	public sealed record DropObject(ObjectKind Kind, SqlList<ObjectReference> Objects, bool IfExists = false, DropBehavior? Behavior = null, bool Concurrently = false) : Statement;
+	public sealed record DropObject(ObjectKind Kind, SqlList<ObjectReference> Objects, bool IfExists = false, DropBehavior? Behavior = null, bool Concurrently = false) : Statement
+	{
+		/// <summary>
+		/// PostgreSQL: DROP. Written with neither CASCADE nor RESTRICT, for a kind whose page names RESTRICT the default:
+		/// <see cref="Behavior"/> is <see cref="DropBehavior.Restrict"/>. False where a word was written, and for a kind whose
+		/// page names no default, whose <see cref="Behavior"/> is then null.
+		/// </summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
 
 	/// <summary>PostgreSQL: COMMENT. <c>COMMENT ON object IS 'text'</c>; <c>IS NULL</c>, which takes the comment away, is a null text.</summary>
 	public sealed record Comment(ObjectReference Object, LiteralValue.String? Text) : Statement;
@@ -88,6 +97,10 @@ public abstract partial record Statement
 	{
 		/// <summary>PostgreSQL: DROP MATERIALIZED VIEW. The views are materialized ones.</summary>
 		public bool Materialized { get; init; }
+
+		/// <summary>PostgreSQL: DROP VIEW. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
 	}
 
 	public sealed partial record DropTrigger
@@ -95,8 +108,12 @@ public abstract partial record Statement
 		/// <summary>PostgreSQL: DROP TRIGGER. <c>ON t</c>: the table the trigger is on.</summary>
 		public QualifiedName? Table { get; init; }
 
-		/// <summary>PostgreSQL: DROP TRIGGER. <c>CASCADE</c> or <c>RESTRICT</c>.</summary>
+		/// <summary>PostgreSQL: DROP TRIGGER. <c>CASCADE</c> or <c>RESTRICT</c>; RESTRICT where neither was written (<see cref="BehaviorOmitted"/>).</summary>
 		public DropBehavior? Behavior { get; init; }
+
+		/// <summary>PostgreSQL: DROP TRIGGER. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
 	}
 
 	public sealed partial record DropRole
@@ -104,6 +121,55 @@ public abstract partial record Statement
 		/// <summary>PostgreSQL: DROP ROLE. Written <c>DROP USER</c> or <c>DROP GROUP</c>, older words for the same statement; null is ROLE.</summary>
 		[Spelling] public RoleWord? Word { get => _word.Value; init => _word = new(value); }
 		SqlSpelling<RoleWord?> _word;
+	}
+
+	public sealed partial record DropTable
+	{
+		/// <summary>PostgreSQL: DROP TABLE. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
+
+	public sealed partial record DropSequence
+	{
+		/// <summary>PostgreSQL: DROP SEQUENCE. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
+
+	public sealed partial record DropSchema
+	{
+		/// <summary>PostgreSQL: DROP SCHEMA. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
+
+	public sealed partial record DropCollation
+	{
+		/// <summary>PostgreSQL: DROP COLLATION. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
+
+	public sealed partial record DropDomain
+	{
+		/// <summary>PostgreSQL: DROP DOMAIN. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
+
+	public sealed partial record DropType
+	{
+		/// <summary>PostgreSQL: DROP TYPE. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+	}
+
+	public sealed partial record DropRoutine
+	{
+		/// <summary>PostgreSQL: DROP FUNCTION, DROP PROCEDURE, DROP ROUTINE and DROP AGGREGATE. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
 	}
 }
 

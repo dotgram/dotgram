@@ -946,20 +946,20 @@ static partial class Build
 					if (said.Count > 0)
 						throw Rest();
 
-					return new Ast.Expression.JsonObject(Each([.. arguments], Member), nulls, null, Output());
+					return new Ast.Expression.JsonObject(Each([.. arguments], Member), nulls ?? Ast.JsonNullHandling.NullOnNull, null, Output()) { NullsOmitted = nulls is null };
 
 				case "JSON_ARRAY":
 					if (said.Count > 0)
 						throw Rest();
 
-					return new Ast.Expression.JsonArray(Each([.. arguments], one => new Ast.JsonElement(Of(one))), nulls, Output());
+					return new Ast.Expression.JsonArray(Each([.. arguments], one => new Ast.JsonElement(Of(one))), nulls ?? Ast.JsonNullHandling.AbsentOnNull, Output()) { NullsOmitted = nulls is null };
 
 				case "JSON_OBJECTAGG":
 					if (said.Count > 0)
 						throw Rest();
 
 					return arguments is [var pair]
-						? new Ast.Expression.JsonObjectAggregate(Member(pair), nulls, null, Output())
+						? new Ast.Expression.JsonObjectAggregate(Member(pair), nulls ?? Ast.JsonNullHandling.NullOnNull, null, Output()) { NullsOmitted = nulls is null }
 						: throw BuildGap.Open(old, $"inventory Expression.RoutineInvocation (JSON_OBJECTAGG of {(arguments.Count == 0 ? "no pair" : "several pairs")}, where the record holds one)");
 
 				case "JSON_ARRAYAGG":
@@ -968,10 +968,10 @@ static partial class Build
 
 					// What is left is the aggregate's order, read again as an order.
 					var order = said.Count == 0 ? null
-						: said is ["ORDER", "BY", ..] ? Ordering(old, rest)
+						: said is ["ORDER", "BY", ..] ? Ordering(old, rest, false)
 						: throw Rest();
 
-					return new Ast.Expression.JsonArrayAggregate(new Ast.JsonElement(Of(item)), order, nulls, Output());
+					return new Ast.Expression.JsonArrayAggregate(new Ast.JsonElement(Of(item)), order, nulls ?? Ast.JsonNullHandling.AbsentOnNull, Output()) { NullsOmitted = nulls is null };
 
 				// JSON_VALUE (x, path [RETURNING type]); a type is its alone, and JSON is not one.
 				case "JSON_VALUE" when arguments.Count == 2 && said.Count == 0 && nulls is null:
@@ -1308,11 +1308,15 @@ static partial class Build
 				_          => throw BuildGap.Open(old, $"inventory Expression.RoutineInvocation (TRIM's word `{old.Word}`)"),
 			};
 
+			// BOTH is the default, the page says.
+			var specified = specification ?? Ast.TrimSpecification.Both;
+			var omitted   = specification is null;
+
 			return old.Arguments switch
 			{
-				[var characters, var value] => new Ast.Expression.Trim(specification, Of(characters), true, Of(value)),
-				[var value]                 => new Ast.Expression.Trim(specification, null,
-					specification is not null && Recovered(old.From, false), Of(value)),
+				[var characters, var value] => new Ast.Expression.Trim(specified, Of(characters), true, Of(value)) { SpecificationOmitted = omitted },
+				[var value]                 => new Ast.Expression.Trim(specified, null,
+					specification is not null && Recovered(old.From, false), Of(value)) { SpecificationOmitted = omitted },
 				_                           => throw BuildGap.Open(old, "inventory Expression.RoutineInvocation (TRIM with no string)"),
 			};
 		}
@@ -1457,7 +1461,7 @@ static partial class Build
 						break;
 
 					case ["WITHIN", "GROUP", "(", "ORDER", "BY", .., ")"]:
-						within = new Ast.WithinGroupClause(Ordering(WindowFunction, text[(SqlTokens.Find(text, "(") + 1)..SqlTokens.FindLast(text, ")")]));
+						within = new Ast.WithinGroupClause(Ordering(WindowFunction, text[(SqlTokens.Find(text, "(") + 1)..SqlTokens.FindLast(text, ")")], true));
 						break;
 
 					default:
@@ -1484,12 +1488,12 @@ static partial class Build
 
 		/// <summary>
 		/// An <c>ORDER BY …</c> the old tree keeps as text, read by the old grammar as a query's own order, and
-		/// carried as that order is.
+		/// carried as that order is: ASC where no direction was written and <paramref name="ascendingImplied"/>.
 		/// </summary>
-		static Ast.OrderByClause Ordering(object owner, string text)
+		static Ast.OrderByClause Ordering(object owner, string text, bool ascendingImplied)
 		{
 			if (Queries.Selected("SELECT 1 " + text) is { By: Clause.OrderBy { Offset: null, Fetch: null } by })
-				return Queries.Order(by);
+				return Queries.Order(by, ascendingImplied);
 
 			throw BuildGap.Open(owner, $"inventory Expression.WindowFunction (an order `{text}` that does not read)");
 		}
@@ -1520,7 +1524,7 @@ static partial class Build
 				if (by.Offset is not null || by.Fetch is not null)
 					throw BuildGap.Open(window, "inventory Clause.OrderBy (OFFSET in a window)");
 
-				order = Queries.Order(by);
+				order = Queries.Order(by, true);
 			}
 
 			return new Ast.WindowSpecification(

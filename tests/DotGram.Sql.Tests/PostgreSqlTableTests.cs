@@ -140,7 +140,7 @@ public sealed class PostgreSqlTableTests
 			"of type bare"                => table is { Contents: TableContents.Typed { Items.Count: 0 } },
 			"clauses"                     => table is { AccessMethod.Text: "heap", Options: [{ Name.Text: "fillfactor", Value: LiteralValue.Numeric }, { Value: LiteralValue.Boolean }, { Value: null }], Tablespace.Text: "ts" },
 			"without oids"                => table is { WithoutOids: true, Options.Count: 0 },
-			"as"                          => table is { Contents: TableContents.AsQuery { Columns.Count: 0, Data: null, Query: Query.Select, BracketsOmitted: true } },
+			"as"                          => table is { Contents: TableContents.AsQuery { Columns.Count: 0, Data: WithDataMode.WithData, DataOmitted: true, Query: Query.Select, BracketsOmitted: true } },
 			"as with all"                 => table is { Scope: TableScope.Temporary, AccessMethod: not null, Options.Count: 1, OnCommit: TableCommitAction.Delete, Tablespace: not null, Contents: TableContents.AsQuery { Columns.Count: 2, Data: WithDataMode.WithNoData, Query: Query.Select, BracketsOmitted: false } },
 			"as with a common table expression" => table is { IfNotExists: true, Contents: TableContents.AsQuery { Data: WithDataMode.WithData, Query.With: not null } },
 			"like"                        => table.Contents is TableContents.Elements { Items: [TableElement.Like { Options: [LikeOption.IncludingAll, LikeOption.ExcludingIndexes] }, TableElement.Column] },
@@ -523,8 +523,8 @@ public sealed class PostgreSqlTableTests
 	[InlineData("CREATE TABLE t OF typ")]
 	public void A_table_the_standard_reads_is_one_tree(string text)
 	{
-		var standard   = SqlStandardParser.ParseStatement(text);
-		var postgreSql = PostgreSqlParser.ParseStatement(text);
+		var standard   = Spellings.WithoutImpliedDefaults(SqlStandardParser.ParseStatement(text));
+		var postgreSql = Spellings.WithoutImpliedDefaults(PostgreSqlParser.ParseStatement(text));
 
 		Assert.True(standard.Equals(postgreSql), $"{text}:\n  the standard: {SqlWriter.Write(standard)}\n  PostgreSQL:   {PostgreSqlWriter.Write(postgreSql)}\n  {standard}\n  {postgreSql}");
 	}
@@ -559,7 +559,7 @@ public sealed class PostgreSqlTableTests
 	[InlineData("CREATE TABLE t (a, b) AS (SELECT c, d FROM u)")]
 	public void A_table_T_SQL_reads_is_one_tree(string text)
 	{
-		Assert.Equal(TransactSqlParser.ParseStatement(text), PostgreSqlParser.ParseStatement(text));
+		Assert.Equal(Spellings.WithoutImpliedDefaults(TransactSqlParser.ParseStatement(text)), Spellings.WithoutImpliedDefaults(PostgreSqlParser.ParseStatement(text)));
 	}
 
 	[Theory]

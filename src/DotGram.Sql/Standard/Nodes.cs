@@ -642,7 +642,13 @@ static class Nodes
 
 	public static Expression Trimmed(TrimParts parts)
 	{
-		return new Expression.Trim(parts.Specification, parts.Character, parts.From, parts.Source);
+		return Trim(parts.Specification, parts.Character, parts.From, parts.Source);
+	}
+
+	/// <summary>A trim; BOTH where no specification was written, which the standard calls implicit.</summary>
+	public static Expression Trim(TrimSpecification? specification, Expression? character, bool from, Expression source)
+	{
+		return new Expression.Trim(specification ?? TrimSpecification.Both, character, from, source) { SpecificationOmitted = specification is null };
 	}
 
 	public static Expression CurrentTime(string word, string? precision)
@@ -978,6 +984,28 @@ static class Nodes
 		};
 	}
 
+	/// <summary>
+	/// A query's order, each key written with no direction ASC with <see cref="SortItem.DirectionOmitted"/>: the standard's
+	/// rule for the sort direction where DESC is not written. The orders of a window, an aggregate and WITHIN GROUP are not
+	/// under that rule and keep a null direction.
+	/// </summary>
+	public static OrderByClause? Ascending(OrderByClause? order)
+	{
+		if (order is null)
+			return null;
+
+		var items = new SortItem[order.Items.Count];
+
+		for (var at = 0; at < items.Length; at++)
+		{
+			var item = order.Items[at];
+
+			items[at] = item.Direction is null ? item with { Direction = SortDirection.Asc, DirectionOmitted = true } : item;
+		}
+
+		return order with { Items = SqlList.Own(items) };
+	}
+
 	public static SortItem Sorted(Expression key, string? direction, string? nulls)
 	{
 		return new(key,
@@ -1168,13 +1196,27 @@ static class Nodes
 	}
 
 	/// <summary>`WITH [CASCADED | LOCAL] CHECK OPTION`, where it was written.</summary>
+	/// <summary>WITH CHECK OPTION's level; CASCADED where none was written, which the standard calls implicit.</summary>
 	public static CheckOption? CheckOptionOf(string? check, string? level)
 	{
-		return check is null ? null : level is null ? CheckOption.Unqualified : (level[0] | 0x20) == 'c' ? CheckOption.Cascaded : CheckOption.Local;
+		return check is null ? null : level is null || (level[0] | 0x20) == 'c' ? CheckOption.Cascaded : CheckOption.Local;
 	}
 
 	/// <summary>A referential triggered action's rules, and whether the delete rule was written first.</summary>
 	public sealed record ReferentialRules(ReferentialAction? OnUpdate, ReferentialAction? OnDelete, bool DeleteFirst);
+
+	/// <summary>A REFERENCES clause; NO ACTION for a rule not written, which the standard calls implicit.</summary>
+	public static ReferencesSpecification References(QualifiedName table, SqlList<Identifier>? columns, Identifier? period, string? match, ReferentialRules? rules)
+	{
+		var update = rules?.OnUpdate;
+		var delete = rules?.OnDelete;
+
+		return new ReferencesSpecification(table, columns ?? [], period, Matching(match), update ?? ReferentialAction.NoAction, delete ?? ReferentialAction.NoAction, rules?.DeleteFirst ?? false)
+		{
+			OnUpdateOmitted = update is null,
+			OnDeleteOmitted = delete is null,
+		};
+	}
 
 	/// <summary>`NO PAD` or `PAD SPACE`.</summary>
 	public static PadCharacteristic? PaddingOf(string? words)
@@ -1237,9 +1279,11 @@ static class Nodes
 	/// <summary>`SELECT`, its quantifier, its list, and its table expression.</summary>
 	public static Query.Select Specified(string? quantifier, SqlList<SelectColumn> columns, TableExpression table)
 	{
+		// Without DISTINCT no duplicate is eliminated: ALL, which the standard leaves implicit.
 		return new()
 		{
-			Quantifier = Quantifier(quantifier),
+			Quantifier = Quantifier(quantifier) ?? SetQuantifier.All,
+			QuantifierOmitted = quantifier is null,
 			Columns = columns,
 			From = table.From,
 			Where = table.Where,
@@ -1316,7 +1360,7 @@ static class Nodes
 		if (with is null && order is null && offset is null && fetch is null)
 			return body;
 
-		return body with { With = with, OrderBy = order, Limit = Limited(offset, fetch) };
+		return body with { With = with, OrderBy = Ascending(order), Limit = Limited(offset, fetch) };
 	}
 
 	/// <summary>`OFFSET` and `FETCH`, each read as a limit of its own, as one.</summary>

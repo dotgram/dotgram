@@ -50,7 +50,7 @@ public static partial class SqlWriter
 				throw Misplaced(element, nameof(element.OperatorClassOptions), "without an operator class, whose options they are");
 			}
 
-			if (element.Direction is { } direction)
+			if (!Implied(element, element.DirectionOmitted, element.Direction, SortDirection.Asc, nameof(element.Direction)) && element.Direction is { } direction)
 				Word(SortWord(direction));
 
 			if (element.Nulls is { } nulls)
@@ -172,7 +172,7 @@ public static partial class SqlWriter
 					Word("AS");
 					PutTableQuery(query);
 
-					if (query.Data is { } data)
+					if (WrittenData(query) is { } data)
 						Word(data switch { WithDataMode.WithData => "WITH DATA", WithDataMode.WithNoData => "WITH NO DATA", _ => throw NoText(data) });
 
 					return;
@@ -232,8 +232,8 @@ public static partial class SqlWriter
 				Open();
 				Each(by.Keys, key =>
 				{
-					if (key.Direction is not null || key.Nulls is not null || key.OperatorClassOptions.Count > 0)
-						throw Misplaced(key, "Direction, Nulls or OperatorClassOptions", "on a partition key, which takes a collation and an operator class alone");
+					if (key.Direction is not null || key.DirectionOmitted || key.Nulls is not null || key.OperatorClassOptions.Count > 0)
+						throw Misplaced(key, "Direction, DirectionOmitted, Nulls or OperatorClassOptions", "on a partition key, which takes a collation and an operator class alone");
 
 					PutIndexElement(key);
 				});
@@ -585,7 +585,7 @@ public static partial class SqlWriter
 				if ((characteristics.Deferrable is not null || characteristics.Timing is not null) && constraint is not (Constraint.Unique or Constraint.ForeignKey))
 					throw Misplaced(constraint, nameof(constraint.Characteristics), "deferrable or timed on a column's constraint other than a key or a foreign key");
 
-				if (characteristics.Enforced is not null && constraint is not (Constraint.ForeignKey or Constraint.Check))
+				if (WrittenEnforced(characteristics) is not null && constraint is not (Constraint.ForeignKey or Constraint.Check))
 					throw Misplaced(constraint, nameof(constraint.Characteristics), "enforced or not on a column's constraint other than a foreign key or a CHECK");
 
 				PutPostgreSqlCharacteristics(constraint, characteristics);
@@ -784,7 +784,7 @@ public static partial class SqlWriter
 				if (!deferrable && (characteristics.Deferrable == true || characteristics.Timing == ConstraintTiming.InitiallyDeferred))
 					throw Misplaced(constraint, nameof(constraint.Characteristics), "deferrable on a constraint the server holds to be checked at once");
 
-				if (!enforced && characteristics.Enforced is not null)
+				if (!enforced && WrittenEnforced(characteristics) is not null)
 					throw Misplaced(constraint, nameof(constraint.Characteristics), "enforced or not on a constraint that takes neither");
 
 				PutPostgreSqlCharacteristics(constraint, characteristics);
@@ -849,17 +849,19 @@ public static partial class SqlWriter
 				Close();
 			}
 
-			if (references.Match is { } match)
+			if (WrittenMatch(references) is { } match)
 				Word(match switch { Ast.MatchType.Full => "MATCH FULL", Ast.MatchType.Partial => "MATCH PARTIAL", Ast.MatchType.Simple => "MATCH SIMPLE", _ => throw NoText(match) });
+
+			var onUpdate = WrittenUpdateRule(references);
 
 			if (references.DeleteRuleFirst)
 			{
 				PutDeleteRule(references);
-				PutRule("ON UPDATE", references.OnUpdate);
+				PutRule("ON UPDATE", onUpdate);
 			}
 			else
 			{
-				PutRule("ON UPDATE", references.OnUpdate);
+				PutRule("ON UPDATE", onUpdate);
 				PutDeleteRule(references);
 			}
 		}
@@ -867,7 +869,7 @@ public static partial class SqlWriter
 		/// <summary>ON DELETE and its action, with the columns SET NULL or SET DEFAULT names.</summary>
 		void PutDeleteRule(ReferencesSpecification references)
 		{
-			PutRule("ON DELETE", references.OnDelete);
+			PutRule("ON DELETE", WrittenDeleteRule(references));
 
 			if (references.OnDeleteColumns.Count > 0)
 			{

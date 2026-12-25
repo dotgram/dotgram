@@ -3,6 +3,8 @@
 *REMOVED*DotGram.Sql.Ast.ConflictResolution.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ConflictTarget.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ExclusionElement.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.FetchOrientation.WordOmitted.get -> bool
+*REMOVED*DotGram.Sql.Ast.FetchOrientation.WordOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.IndexElement.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ObjectReference.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.PartitionBound.Locate(int at, int length) -> void

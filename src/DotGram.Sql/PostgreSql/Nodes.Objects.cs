@@ -13,18 +13,32 @@ static partial class Nodes
 	/// </summary>
 	public static Statement Dropped(ObjectKind kind, bool ifExists, QualifiedName first, QualifiedName[]? rest, DropBehavior? behavior)
 	{
-		var names = Names(first, rest);
+		var names   = Names(first, rest);
+		var omitted = behavior is null;
+		var named   = behavior ?? DropBehavior.Restrict;
 
 		return kind switch
 		{
-			ObjectKind.Table            => new Statement.DropTable { Names = names, IfExists = ifExists, Behavior = behavior },
-			ObjectKind.Sequence         => new Statement.DropSequence { Names = names, IfExists = ifExists, Behavior = behavior },
-			ObjectKind.View             => new Statement.DropView { Names = names, IfExists = ifExists, Behavior = behavior },
-			ObjectKind.MaterializedView => new Statement.DropView { Names = names, IfExists = ifExists, Behavior = behavior, Materialized = true },
-			ObjectKind.Schema           => new Statement.DropSchema { Names = names, IfExists = ifExists, Behavior = behavior },
-			ObjectKind.Collation        => new Statement.DropCollation { Names = Collations(names), IfExists = ifExists, Behavior = behavior },
-			_                           => new Statement.DropObject(kind, Referenced(kind, names), ifExists, behavior),
+			ObjectKind.Table            => new Statement.DropTable { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted },
+			ObjectKind.Sequence         => new Statement.DropSequence { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted },
+			ObjectKind.View             => new Statement.DropView { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted },
+			ObjectKind.MaterializedView => new Statement.DropView { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted, Materialized = true },
+			ObjectKind.Schema           => new Statement.DropSchema { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted },
+			ObjectKind.Collation        => new Statement.DropCollation { Names = Collations(names), IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted },
+			_                           => DroppedObject(kind, Referenced(kind, names), ifExists, behavior),
 		};
+	}
+
+	/// <summary>
+	/// A DropObject of the kind, with RESTRICT and BehaviorOmitted where neither CASCADE nor RESTRICT was written and the
+	/// kind's page names RESTRICT the default. The pages of DROP CONVERSION, STATISTICS, PUBLICATION, POLICY and SUBSCRIPTION
+	/// say only that the words have no effect, so there the behavior stays null.
+	/// </summary>
+	public static Statement.DropObject DroppedObject(ObjectKind kind, SqlList<ObjectReference> objects, bool ifExists, DropBehavior? behavior, bool concurrently = false)
+	{
+		var omitted = behavior is null && kind is not (ObjectKind.Conversion or ObjectKind.Statistics or ObjectKind.Publication or ObjectKind.Policy or ObjectKind.Subscription);
+
+		return new Statement.DropObject(kind, objects, ifExists, omitted ? DropBehavior.Restrict : behavior, concurrently) { BehaviorOmitted = omitted };
 	}
 
 	/// <summary>Each name as a collation's.</summary>
@@ -57,7 +71,7 @@ static partial class Nodes
 	/// <summary><c>DROP INDEX CONCURRENTLY</c>.</summary>
 	public static Statement DroppedConcurrently(bool ifExists, QualifiedName first, QualifiedName[]? rest, DropBehavior? behavior)
 	{
-		return new Statement.DropObject(ObjectKind.Index, Referenced(ObjectKind.Index, Names(first, rest)), ifExists, behavior, true);
+		return DroppedObject(ObjectKind.Index, Referenced(ObjectKind.Index, Names(first, rest)), ifExists, behavior, true);
 	}
 
 	/// <summary>Each name as an object of the kind.</summary>
@@ -76,17 +90,19 @@ static partial class Nodes
 	{
 		var kind = OnTableKindOf(word);
 
-		return new Statement.DropObject(kind, [new ObjectReference.OnTable(kind, name, table)], ifExists, behavior);
+		return DroppedObject(kind, [new ObjectReference.OnTable(kind, name, table)], ifExists, behavior);
 	}
 
 	/// <summary>DROP TYPE or DROP DOMAIN, the standard's records.</summary>
 	public static Statement DroppedTypes(string word, bool ifExists, QualifiedName first, QualifiedName[]? rest, DropBehavior? behavior)
 	{
-		var names = Names(first, rest);
+		var names   = Names(first, rest);
+		var omitted = behavior is null;
+		var named   = behavior ?? DropBehavior.Restrict;
 
 		return (word[0] | 0x20) == 't'
-			? new Statement.DropType { Names = names, IfExists = ifExists, Behavior = behavior }
-			: new Statement.DropDomain { Names = names, IfExists = ifExists, Behavior = behavior };
+			? new Statement.DropType { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted }
+			: new Statement.DropDomain { Names = names, IfExists = ifExists, Behavior = named, BehaviorOmitted = omitted };
 	}
 
 	/// <summary>DROP FUNCTION, PROCEDURE, ROUTINE or AGGREGATE: the standard's DropRoutine, each designator of the kind.</summary>
@@ -98,13 +114,13 @@ static partial class Nodes
 		for (var at = 0; at < routines.Length; at++)
 			routines[at] = routines[at] with { Kind = kind };
 
-		return new Statement.DropRoutine { Routines = SqlList.Own(routines), IfExists = ifExists, Behavior = behavior };
+		return new Statement.DropRoutine { Routines = SqlList.Own(routines), IfExists = ifExists, Behavior = behavior ?? DropBehavior.Restrict, BehaviorOmitted = behavior is null };
 	}
 
 	/// <summary>DROP OPERATOR, each operator with its operands' types.</summary>
 	public static Statement DroppedOperators(bool ifExists, ObjectReference first, ObjectReference[]? rest, DropBehavior? behavior)
 	{
-		return new Statement.DropObject(ObjectKind.Operator, SqlList.Own(Syntax.Listed(first, rest)), ifExists, behavior);
+		return DroppedObject(ObjectKind.Operator, SqlList.Own(Syntax.Listed(first, rest)), ifExists, behavior);
 	}
 
 	/// <summary>DROP OPERATOR CLASS or FAMILY.</summary>
@@ -112,7 +128,7 @@ static partial class Nodes
 	{
 		var kind = ClassKindOf(word);
 
-		return new Statement.DropObject(kind, [new ObjectReference.OperatorClass(kind, name, method)], ifExists, behavior);
+		return DroppedObject(kind, [new ObjectReference.OperatorClass(kind, name, method)], ifExists, behavior);
 	}
 
 	/// <summary>DROP ROLE, USER or GROUP: the standard's DropRole, with the word written.</summary>
@@ -144,7 +160,8 @@ static partial class Nodes
 			_          => ParameterMode.InOut,
 		};
 
-		return new ParameterDefinition(parameterMode, name, type, false, null) { InOutTwoWords = parameterMode == ParameterMode.InOut && words != "INOUT" };
+		// A mode left out is IN, the pages of every statement that names a routine by its arguments say.
+		return new ParameterDefinition(parameterMode ?? ParameterMode.In, name, type, false, null) { InOutTwoWords = parameterMode == ParameterMode.InOut && words != "INOUT", ModeOmitted = parameterMode is null };
 	}
 
 	public static RoutineKind RoutineKindOf(string word)

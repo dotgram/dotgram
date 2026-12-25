@@ -225,7 +225,18 @@ public static partial class SqlWriter
 		void PutLimit(Limit limit)
 		{
 			var limited = limit.LimitKeyword || limit.LimitAll;
-			var fetched = limit.Count is not null || limit.FetchRowWord is not null || limited;
+			var count   = limit.Count;
+
+			// FETCH FIRST ROW ONLY, its count left out: the parser set the number 1, which the page says a FETCH with none returns.
+			if (limit.CountOmitted)
+			{
+				if (limited || count is not LiteralValue.Numeric { Text: "1", Kind: NumericLiteralKind.DecimalInteger })
+					throw Misplaced(limit, "CountOmitted", "beside a Count other than the number 1, or with LIMIT, which writes its count");
+
+				count = null;
+			}
+
+			var fetched = count is not null || limit.FetchRowWord is not null || limited;
 
 			if (!fetched && limit.Offset is null)
 				throw Empty(limit, "Offset", "Count", "FetchRowWord");
@@ -243,11 +254,11 @@ public static partial class SqlWriter
 			if (limited && (limit.Percent || limit.WithTies || limit.FetchRowWord is not null || limit.Position != FetchPosition.First))
 				throw Misplaced(limit, "Percent, WithTies, FetchRowWord or Position", "with LIMIT, which FETCH alone writes");
 
-			if (limit.LimitAll && limit.Count is not null)
+			if (limit.LimitAll && count is not null)
 				throw Both(limit, "LimitAll", "Count");
 
 			// LIMIT writes its count or ALL, and has neither to write here.
-			if (limit.LimitKeyword && !limit.LimitAll && limit.Count is null)
+			if (limit.LimitKeyword && !limit.LimitAll && count is null)
 				throw Empty(limit, "Count", "LimitAll");
 
 			if (limit.OffsetAfter && !postgreSql)
@@ -268,15 +279,15 @@ public static partial class SqlWriter
 					if (limit.LimitAll)
 						Word("ALL");
 					else
-						PutExpression(limit.Count!);
+						PutExpression(count!);
 				}
 				else
 				{
 					Word(limit.Position switch { FetchPosition.First => "FETCH FIRST", FetchPosition.Next => "FETCH NEXT", _ => throw NoText(limit.Position) });
 
 					// PostgreSQL's FETCH count is a primary or a signed number (select_fetch_first_value), never a larger expression.
-					if (limit.Count is { } count)
-						PutFetchValue(count);
+					if (count is { } value)
+						PutFetchValue(value);
 
 					if (limit.Percent)
 						Word("PERCENT");
@@ -365,7 +376,7 @@ public static partial class SqlWriter
 		{
 			if (query.Values.Count > 0)
 			{
-				if (query.Top is not null || query.Quantifier is not null || query.Columns.Count > 0 || query.Table
+				if (query.Top is not null || query.Quantifier is not null || query.QuantifierOmitted || query.Columns.Count > 0 || query.Table
 					|| query.Into is not null || query.IntoTable is not null || query.From is not null || query.Where is not null
 					|| query.GroupBy is not null || query.Having is not null || query.Window is not null)
 					throw Both(query, "Values", "a select list or its clauses");
@@ -397,7 +408,9 @@ public static partial class SqlWriter
 				throw Empty(query, "Columns", "Values");
 
 			Word("SELECT");
-			PutQuantifier(query.Quantifier);
+
+			if (!Implied(query, query.QuantifierOmitted, query.Quantifier, SetQuantifier.All, nameof(query.Quantifier)))
+				PutQuantifier(query.Quantifier);
 
 			// PostgreSQL's DISTINCT ON: the values after DISTINCT, in brackets.
 			if (query.DistinctOn.Count > 0)
@@ -801,7 +814,7 @@ public static partial class SqlWriter
 			{
 				PutExpression(item.Key);
 
-				if (item.Direction is { } direction)
+				if (!Implied(item, item.DirectionOmitted, item.Direction, SortDirection.Asc, nameof(item.Direction)) && item.Direction is { } direction)
 					Word(SortWord(direction));
 
 				if (item.NullOrdering is { } nulls)
@@ -847,7 +860,7 @@ public static partial class SqlWriter
 				else
 					PutBound(((WindowFrameExtent.Single)frame.Extent).Bound);
 
-				if (frame.Exclusion is { } exclusion)
+				if (!Implied(frame, frame.ExclusionOmitted, frame.Exclusion, WindowFrameExclusion.NoOthers, nameof(frame.Exclusion)) && frame.Exclusion is { } exclusion)
 					Word(exclusion switch
 					{
 						WindowFrameExclusion.CurrentRow => "EXCLUDE CURRENT ROW",
@@ -2113,14 +2126,18 @@ public static partial class SqlWriter
 					break;
 
 				case Statement.TruncateTable truncate:
-					if (truncate.Identity is not null && truncate.Partitions.Count > 0)
+					// What the parser set to the page's defaults, written with no word, is written so again.
+					var identity = Implied(truncate, truncate.IdentityOmitted, truncate.Identity, IdentityRestart.Continue, nameof(truncate.Identity)) ? null : truncate.Identity;
+					var behavior = Implied(truncate, truncate.BehaviorOmitted, truncate.Behavior, DropBehavior.Restrict, nameof(truncate.Behavior)) ? null : truncate.Behavior;
+
+					if (identity is not null && truncate.Partitions.Count > 0)
 						throw Both(truncate, "Identity", "Partitions");
 
 					// PostgreSQL's TRUNCATE: several tables, the word TABLE left out, CASCADE or RESTRICT.
-					if (!postgreSql && (truncate.Others.Count > 0 || truncate.Behavior is not null || truncate.TableOmitted))
+					if (!postgreSql && (truncate.Others.Count > 0 || behavior is not null || truncate.TableOmitted))
 						throw Misplaced(truncate, "Others, Behavior or TableOmitted", "which only PostgreSQL reads on TRUNCATE");
 
-					if (truncate.Partitions.Count > 0 && (truncate.Others.Count > 0 || truncate.Behavior is not null))
+					if (truncate.Partitions.Count > 0 && (truncate.Others.Count > 0 || behavior is not null))
 						throw Both(truncate, "Partitions", "Others or Behavior");
 
 					Word(truncate.TableOmitted ? "TRUNCATE" : "TRUNCATE TABLE");
@@ -2132,11 +2149,11 @@ public static partial class SqlWriter
 						PutSource(other);
 					}
 
-					if (truncate.Identity is { } identity)
-						Word(identity switch { IdentityRestart.Continue => "CONTINUE IDENTITY", IdentityRestart.Restart => "RESTART IDENTITY", _ => throw NoText(identity) });
+					if (identity is { } restart)
+						Word(restart switch { IdentityRestart.Continue => "CONTINUE IDENTITY", IdentityRestart.Restart => "RESTART IDENTITY", _ => throw NoText(restart) });
 
-					if (truncate.Behavior is { } behavior)
-						Word(behavior switch { DropBehavior.Cascade => "CASCADE", DropBehavior.Restrict => "RESTRICT", _ => throw NoText(behavior) });
+					if (behavior is { } written)
+						Word(written switch { DropBehavior.Cascade => "CASCADE", DropBehavior.Restrict => "RESTRICT", _ => throw NoText(written) });
 
 					PutPartitions(truncate.Partitions);
 

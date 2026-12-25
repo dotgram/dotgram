@@ -47,16 +47,22 @@
 *REMOVED*DotGram.Sql.Ast.ConnectionObject.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ConnectionTarget.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.Constraint.Locate(int at, int length) -> void
+DotGram.Sql.Ast.ConstraintCharacteristics.EnforcedOmitted.get -> bool
+DotGram.Sql.Ast.ConstraintCharacteristics.EnforcedOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.ConstraintCharacteristics.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ConstraintTarget.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ContractMessage.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.CorrespondingClause.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.CryptographicProviderChange.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.CursorAllocationSource.Locate(int at, int length) -> void
+DotGram.Sql.Ast.CursorProperties.HoldabilityOmitted.get -> bool
+DotGram.Sql.Ast.CursorProperties.HoldabilityOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.CursorProperties.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.CursorReference.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.CursorSource.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.CycleClause.Locate(int at, int length) -> void
+DotGram.Sql.Ast.DataType.DateTime.TimeZoneOmitted.get -> bool
+DotGram.Sql.Ast.DataType.DateTime.TimeZoneOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.DataType.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.DatabaseEncryptionKeyChange.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.DatabaseFile.Locate(int at, int length) -> void
@@ -84,10 +90,22 @@
 *REMOVED*DotGram.Sql.Ast.ExecuteArgument.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ExecuteOption.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ExecutionContext.Locate(int at, int length) -> void
+DotGram.Sql.Ast.Expression.JsonArray.NullsOmitted.get -> bool
+DotGram.Sql.Ast.Expression.JsonArray.NullsOmitted.init -> void
+DotGram.Sql.Ast.Expression.JsonArrayAggregate.NullsOmitted.get -> bool
+DotGram.Sql.Ast.Expression.JsonArrayAggregate.NullsOmitted.init -> void
+DotGram.Sql.Ast.Expression.JsonObject.NullsOmitted.get -> bool
+DotGram.Sql.Ast.Expression.JsonObject.NullsOmitted.init -> void
+DotGram.Sql.Ast.Expression.JsonObjectAggregate.NullsOmitted.get -> bool
+DotGram.Sql.Ast.Expression.JsonObjectAggregate.NullsOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.Expression.Locate(int at, int length) -> void
+DotGram.Sql.Ast.Expression.Trim.SpecificationOmitted.get -> bool
+DotGram.Sql.Ast.Expression.Trim.SpecificationOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.ExternalFile.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ExternalLanguageChange.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ExternalLibraryChange.Locate(int at, int length) -> void
+DotGram.Sql.Ast.FetchOrientation.KindOmitted.get -> bool
+DotGram.Sql.Ast.FetchOrientation.KindOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.FetchOrientation.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.FieldDefinition.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.FileGroup.Locate(int at, int length) -> void
@@ -114,6 +132,8 @@
 *REMOVED*DotGram.Sql.Ast.InSource.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.IndexAlteration.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.IndexDefinition.Locate(int at, int length) -> void
+DotGram.Sql.Ast.IndexElement.DirectionOmitted.get -> bool
+DotGram.Sql.Ast.IndexElement.DirectionOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.InsertSource.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.IntervalQualifier.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.IntoClause.Locate(int at, int length) -> void
@@ -138,6 +158,8 @@
 *REMOVED*DotGram.Sql.Ast.JsonValueBehavior.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.KeyEncryptor.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.KeyPlace.Locate(int at, int length) -> void
+DotGram.Sql.Ast.Limit.CountOmitted.get -> bool
+DotGram.Sql.Ast.Limit.CountOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.Limit.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ListaggOverflow.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ListenerAddress.Locate(int at, int length) -> void
@@ -162,6 +184,8 @@
 *REMOVED*DotGram.Sql.Ast.OrderingCategory.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.OrderingDefinition.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ParameterDefinition.Locate(int at, int length) -> void
+DotGram.Sql.Ast.ParameterDefinition.ModeOmitted.get -> bool
+DotGram.Sql.Ast.ParameterDefinition.ModeOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.PartitionFunctionAction.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.PartitionRange.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.PathAction.Locate(int at, int length) -> void
@@ -180,10 +204,18 @@
 *REMOVED*DotGram.Sql.Ast.PromotedPath.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.QualifiedName.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.Query.Locate(int at, int length) -> void
+DotGram.Sql.Ast.Query.Select.QuantifierOmitted.get -> bool
+DotGram.Sql.Ast.Query.Select.QuantifierOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.QueryHint.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.QueueChange.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.QueueOption.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ReferencesSpecification.Locate(int at, int length) -> void
+DotGram.Sql.Ast.ReferencesSpecification.MatchOmitted.get -> bool
+DotGram.Sql.Ast.ReferencesSpecification.MatchOmitted.init -> void
+DotGram.Sql.Ast.ReferencesSpecification.OnDeleteOmitted.get -> bool
+DotGram.Sql.Ast.ReferencesSpecification.OnDeleteOmitted.init -> void
+DotGram.Sql.Ast.ReferencesSpecification.OnUpdateOmitted.get -> bool
+DotGram.Sql.Ast.ReferencesSpecification.OnUpdateOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.ResourceGovernorAction.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ResultSet.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.ReturnsDefinition.Locate(int at, int length) -> void
@@ -220,11 +252,55 @@
 *REMOVED*DotGram.Sql.Ast.SignatureProof.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SignedBy.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SoapItem.Locate(int at, int length) -> void
+DotGram.Sql.Ast.SortItem.DirectionOmitted.get -> bool
+DotGram.Sql.Ast.SortItem.DirectionOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.SortItem.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SqlClientModule.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SqlCondition.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SqlWriter
+DotGram.Sql.Ast.Statement.Commit.ChainOmitted.get -> bool
+DotGram.Sql.Ast.Statement.Commit.ChainOmitted.init -> void
+DotGram.Sql.Ast.Statement.CreateCertificate.ActiveForBeginDialogOmitted.get -> bool
+DotGram.Sql.Ast.Statement.CreateCertificate.ActiveForBeginDialogOmitted.init -> void
+DotGram.Sql.Ast.Statement.CreateView.CheckOptionOmitted.get -> bool
+DotGram.Sql.Ast.Statement.CreateView.CheckOptionOmitted.init -> void
+DotGram.Sql.Ast.Statement.DeclareLocalTemporaryTable.OnCommitOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DeclareLocalTemporaryTable.OnCommitOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropCollation.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropCollation.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropDomain.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropDomain.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropObject.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropObject.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropRoutine.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropRoutine.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropSchema.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropSchema.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropSequence.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropSequence.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropTable.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropTable.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropTrigger.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropTrigger.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropType.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropType.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.DropView.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.DropView.BehaviorOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.Statement.Locate(int at, int length) -> void
+DotGram.Sql.Ast.Statement.Rollback.ChainOmitted.get -> bool
+DotGram.Sql.Ast.Statement.Rollback.ChainOmitted.init -> void
+DotGram.Sql.Ast.Statement.SetParameter.ScopeOmitted.get -> bool
+DotGram.Sql.Ast.Statement.SetParameter.ScopeOmitted.init -> void
+DotGram.Sql.Ast.Statement.SetRole.ScopeOmitted.get -> bool
+DotGram.Sql.Ast.Statement.SetRole.ScopeOmitted.init -> void
+DotGram.Sql.Ast.Statement.SetSessionAuthorization.ScopeOmitted.get -> bool
+DotGram.Sql.Ast.Statement.SetSessionAuthorization.ScopeOmitted.init -> void
+DotGram.Sql.Ast.Statement.SetTimeZone.ScopeOmitted.get -> bool
+DotGram.Sql.Ast.Statement.SetTimeZone.ScopeOmitted.init -> void
+DotGram.Sql.Ast.Statement.TruncateTable.BehaviorOmitted.get -> bool
+DotGram.Sql.Ast.Statement.TruncateTable.BehaviorOmitted.init -> void
+DotGram.Sql.Ast.Statement.TruncateTable.IdentityOmitted.get -> bool
+DotGram.Sql.Ast.Statement.TruncateTable.IdentityOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.StatementCategories
 *REMOVED*DotGram.Sql.Ast.StatementInformationItem.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.StatementReference.Locate(int at, int length) -> void
@@ -232,6 +308,8 @@
 *REMOVED*DotGram.Sql.Ast.StopListSource.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SymmetricKeyChange.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.SystemTimeSpecification.Locate(int at, int length) -> void
+DotGram.Sql.Ast.TableContents.AsQuery.DataOmitted.get -> bool
+DotGram.Sql.Ast.TableContents.AsQuery.DataOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.TableContents.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.TableElement.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.TableHint.Locate(int at, int length) -> void
@@ -266,6 +344,8 @@
 *REMOVED*DotGram.Sql.Ast.ViewSpecification.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.WindowClause.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.WindowDefinition.Locate(int at, int length) -> void
+DotGram.Sql.Ast.WindowFrame.ExclusionOmitted.get -> bool
+DotGram.Sql.Ast.WindowFrame.ExclusionOmitted.init -> void
 *REMOVED*DotGram.Sql.Ast.WindowFrame.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.WindowFrameBound.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.WindowFrameExtent.Locate(int at, int length) -> void

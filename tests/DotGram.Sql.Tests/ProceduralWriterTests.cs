@@ -322,12 +322,12 @@ public sealed class ProceduralWriterTests
 			var source = "CREATE PROCEDURE p WITH NATIVE_COMPILATION, SCHEMABINDING AS " + text;
 			var made   = (Statement.CreateRoutine)TransactSqlParser.Located.ParseStatement(source);
 
-			Assert.Equal(tree, ((RoutineBody.Statements)made.Definition.Body).List[0]);
+			Assert.Equal(tree, Spellings.WithoutImpliedDefaults(((RoutineBody.Statements)made.Definition.Body).List[0]));
 
 			return;
 		}
 
-		Assert.Equal(tree, TransactSqlParser.Located.ParseStatement(text));
+		Assert.Equal(tree, Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text)));
 	}
 
 	/// <summary>

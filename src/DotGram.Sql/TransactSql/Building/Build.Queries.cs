@@ -30,7 +30,7 @@ static partial class Build
 			made = old switch
 			{
 				Clause.CommonTableExpression common                => Common(common),
-				Clause.SortSpecification sort                      => Sort(sort),
+				Clause.SortSpecification sort                      => Sort(sort, false),
 				Clause when Owned(Owns, old)                       => throw BuildGap.Open(old, $"inventory {NameOf(old)} (stands only inside a query)"),
 				_                                                  => null,
 			};
@@ -57,15 +57,16 @@ static partial class Build
 
 			Building((quantifier, top, columns, into, from, where, group, having, windows), static parts => (Ast.Query)new Ast.Query.Select
 			{
-				Top        = Top(parts.top),
-				IntoTable  = parts.into is null ? null : IntoTable(parts.into),
-				Quantifier = Quantifier(SpecificationName, parts.quantifier),
-				Columns    = Columns(parts.columns),
-				From       = parts.from.Count > 0 ? new Ast.FromClause(Each(parts.from, Source)) : null,
-				Where      = parts.where is null ? null : Values.Of(parts.where),
-				GroupBy    = parts.group is null ? null : Group(parts.group),
-				Having     = parts.having is null ? null : Values.Of(parts.having),
-				Window     = parts.windows is { Count: > 0 } list ? new Ast.WindowClause(Each(list, Window)) : null,
+				Top               = Top(parts.top),
+				IntoTable         = parts.into is null ? null : IntoTable(parts.into),
+				Quantifier        = Quantifier(SpecificationName, parts.quantifier) ?? Ast.SetQuantifier.All,
+				QuantifierOmitted = parts.quantifier is null,
+				Columns           = Columns(parts.columns),
+				From              = parts.from.Count > 0 ? new Ast.FromClause(Each(parts.from, Source)) : null,
+				Where             = parts.where is null ? null : Values.Of(parts.where),
+				GroupBy           = parts.group is null ? null : Group(parts.group),
+				Having            = parts.having is null ? null : Values.Of(parts.having),
+				Window            = parts.windows is { Count: > 0 } list ? new Ast.WindowClause(Each(list, Window)) : null,
 			}, out var made, out var gap);
 
 			return new Query.Built(made, gap, SpecificationName.Record, facts) { Columns = columns, Where = where };
@@ -962,14 +963,22 @@ static partial class Build
 
 		// ── ORDER BY, OFFSET, FETCH ───────────────────────────────────────────────
 
-		public static Ast.OrderByClause Order(Clause.OrderBy old)
+		/// <summary>
+		/// An order as the old tree keeps it. Where <paramref name="ascendingImplied"/>, the page of the place names ASC the
+		/// default, and a key written with no direction is ASC with <see cref="Ast.SortItem.DirectionOmitted"/>.
+		/// </summary>
+		public static Ast.OrderByClause Order(Clause.OrderBy old, bool ascendingImplied)
 		{
-			return new Ast.OrderByClause(Each(old.By, static one => one is Clause.SortSpecification sort
-				? Sort(sort)
+			return new Ast.OrderByClause(Each(old.By, one => one is Clause.SortSpecification sort
+				? Sort(sort, ascendingImplied)
 				: throw BuildGap.Open(one, "inventory Clause.SortSpecification")));
 		}
 
-		internal static Ast.SortItem Sort(Clause.SortSpecification old)
+		/// <summary>
+		/// A key and its direction. Where <paramref name="ascendingImplied"/>, a key written with no direction is ASC with
+		/// <see cref="Ast.SortItem.DirectionOmitted"/>; elsewhere its direction stays null.
+		/// </summary>
+		internal static Ast.SortItem Sort(Clause.SortSpecification old, bool ascendingImplied)
 		{
 			Ast.SortDirection? direction = old.Order switch
 			{
@@ -978,7 +987,9 @@ static partial class Build
 				_                   => null,
 			};
 
-			return new Ast.SortItem(Values.Of(old.Value), direction);
+			return direction is null && ascendingImplied
+				? new Ast.SortItem(Values.Of(old.Value), Ast.SortDirection.Asc) { DirectionOmitted = true }
+				: new Ast.SortItem(Values.Of(old.Value), direction);
 		}
 
 		/// <summary>
@@ -1017,7 +1028,7 @@ static partial class Build
 			else if (by.Fetch is not null)
 				throw BuildGap.Open(old, "inventory Clause.OrderBy (FETCH without OFFSET)");
 
-			return query with { OrderBy = by.By.Count > 0 ? Order(by) : null, Limit = limit };
+			return query with { OrderBy = by.By.Count > 0 ? Order(by, true) : null, Limit = limit };
 		}
 
 		// ── GROUP BY ──────────────────────────────────────────────────────────────

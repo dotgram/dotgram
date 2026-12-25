@@ -162,7 +162,7 @@ public sealed class SecurityWriterTests
 		var tree = Tree(which);
 		var text = TransactSqlWriter.Write(tree);
 
-		Assert.Equal(tree, TransactSqlParser.Located.ParseStatement(text));
+		Assert.Equal(tree, Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text)));
 	}
 
 	/// <summary>
@@ -393,7 +393,7 @@ public sealed class SecurityWriterTests
 		var tree = PrincipalTree(which);
 		var text = TransactSqlWriter.Write(tree);
 
-		Assert.Equal(tree, TransactSqlParser.Located.ParseStatement(text));
+		Assert.Equal(tree, Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text)));
 	}
 
 	/// <summary>
@@ -790,7 +790,7 @@ public sealed class SecurityWriterTests
 		var tree = KeyTree(which);
 		var text = TransactSqlWriter.Write(tree);
 
-		Assert.Equal(tree, TransactSqlParser.Located.ParseStatement(text));
+		Assert.Equal(tree, Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text)));
 	}
 
 	/// <summary>

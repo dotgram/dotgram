@@ -154,7 +154,7 @@ static partial class Build
 				if (value is not null || Queries.Selected("SELECT 1 ORDER BY " + inside) is not { By: Clause.OrderBy by })
 					throw BuildGap.Open(old, "inventory Clause.Option (an ORDER that is not a sort list)");
 
-				return new Ast.Option(new Ast.Identifier("ORDER"), null, []) { Order = new Ast.RowOrder(Queries.Order(by).Items, false) };
+				return new Ast.Option(new Ast.Identifier("ORDER"), null, []) { Order = new Ast.RowOrder(Queries.Order(by, false).Items, false) };
 			}
 
 			return name.Contains('.') || name.Any(char.IsWhiteSpace)

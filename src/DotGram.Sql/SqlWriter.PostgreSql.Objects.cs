@@ -101,8 +101,8 @@ public static partial class SqlWriter
 				or ObjectKind.Policy or ObjectKind.Rule or ObjectKind.Tablespace or ObjectKind.Subscription)
 				throw Misplaced(drop, nameof(drop.Objects), "of more than one, which DROP of this kind does not read");
 
-			if (drop.Kind == ObjectKind.Tablespace && drop.Behavior is not null)
-				throw Misplaced(drop, nameof(drop.Behavior), "on DROP TABLESPACE, which reads none");
+			if (drop.Kind == ObjectKind.Tablespace && (drop.Behavior is not null || drop.BehaviorOmitted))
+				throw Misplaced(drop, "Behavior or BehaviorOmitted", "on DROP TABLESPACE, which reads none");
 
 			Word("DROP");
 			Word(KindWords(drop.Kind));
@@ -112,7 +112,7 @@ public static partial class SqlWriter
 
 			PutIfExists(drop.IfExists);
 			Each(drop.Objects, one => PutReferenced(drop, drop.Kind, one));
-			PutBehavior(drop.Behavior);
+			PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
 		}
 
 		/// <summary>One object as DROP names it after its kind's words: the shape the kind is named in, and nothing else.</summary>

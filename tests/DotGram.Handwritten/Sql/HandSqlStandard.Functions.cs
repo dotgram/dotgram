@@ -923,7 +923,7 @@ partial class HandSqlStandard
 
 		if ((roles & SqlTowers.String) != 0 && cursor.Take(SqlTokenKind.RightParen))
 		{
-			value = new Expression.Trim(specification, character, from, source);
+			value = new Expression.Trim(specification ?? TrimSpecification.Both, character, from, source) { SpecificationOmitted = specification is null };
 
 			return true;
 		}

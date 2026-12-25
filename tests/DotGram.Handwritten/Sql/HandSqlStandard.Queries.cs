@@ -102,7 +102,25 @@ partial class HandSqlStandard
 		if (with is null && order is null && offset is null && fetch is null)
 			return body;
 
-		return body with { With = with, OrderBy = order, Limit = Limited(offset, fetch) };
+		return body with { With = with, OrderBy = Ascending(order), Limit = Limited(offset, fetch) };
+	}
+
+	/// <summary>A query's order, each key written with no direction ascending, as the standard's rule for a missing DESC says.</summary>
+	static OrderByClause? Ascending(OrderByClause? order)
+	{
+		if (order is null)
+			return null;
+
+		var items = new SortItem[order.Items.Count];
+
+		for (var at = 0; at < items.Length; at++)
+		{
+			var item = order.Items[at];
+
+			items[at] = item.Direction is null ? item with { Direction = SortDirection.Asc, DirectionOmitted = true } : item;
+		}
+
+		return order with { Items = Sql.SqlList.From(items) };
 	}
 
 	/// <summary>`OFFSET` and `FETCH`, each read as a limit of its own, as one.</summary>
@@ -587,12 +605,13 @@ partial class HandSqlStandard
 
 		query = new Query.Select
 		{
-			Quantifier = quantifier,
-			Columns    = items,
-			From       = table.From,
-			Where      = table.Where,
-			GroupBy    = table.GroupBy,
-			Having     = table.Having,
+			Quantifier        = quantifier ?? Ast.SetQuantifier.All,
+			QuantifierOmitted = quantifier is null,
+			Columns           = items,
+			From              = table.From,
+			Where             = table.Where,
+			GroupBy           = table.GroupBy,
+			Having            = table.Having,
 			Window     = table.Window,
 		};
 

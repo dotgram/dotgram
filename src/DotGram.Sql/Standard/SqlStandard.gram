@@ -1848,7 +1848,7 @@ ConstraintEnforcement : @bool = n: "NOT"i? & "ENFORCED"i => @(n is null)
 
 ReferencesSpecification : @ReferencesSpecification = "REFERENCES"i & n: TableName & ('(' & columns: ColumnNameList & (',' & "PERIOD"i & p: Identifier)? & ')')?
 	  & ("MATCH"i & m: ("FULL"i | "PARTIAL"i | "SIMPLE"i))? & a: ReferentialTriggeredAction?
-	  => @(new ReferencesSpecification(n, columns ?? [], p, Nodes.Matching(m), a?.OnUpdate, a?.OnDelete, a?.DeleteFirst ?? false))
+	  => @(Nodes.References(n, columns, p, m, a))
 
 // <referential triggered action>: an update rule, a delete rule, or both in either order.
 ReferentialTriggeredAction : @Nodes.ReferentialRules
@@ -1907,7 +1907,7 @@ DropTableStatement : @Statement.DropTable = "DROP"i & "TABLE"i & n: TableName & 
 
 ViewDefinition : @Statement.CreateView = "CREATE"i & r: "RECURSIVE"i? & "VIEW"i & n: TableName & s: ViewSpecification & "AS"i & q: QueryExpression
 	  & ("WITH"i & o: ("CASCADED"i | "LOCAL"i)? & c: "CHECK"i & "OPTION"i)?
-	  => @(new Statement.CreateView { Recursive = r is not null, Name = n, Specification = s, Query = q, CheckOption = Nodes.CheckOptionOf(c, o) })
+	  => @(new Statement.CreateView { Recursive = r is not null, Name = n, Specification = s, Query = q, CheckOption = Nodes.CheckOptionOf(c, o), CheckOptionOmitted = c is not null && o is null })
 
 // <view specification>: a view of a structured type, with its self-referencing column and its columns'
 // scopes, or a regular view with its columns named or not.
@@ -2364,7 +2364,7 @@ UpdatabilityClause : @LockingClause = "FOR"i & "READ"i & "ONLY"i => @(new Lockin
                                     | "FOR"i & "UPDATE"i & ("OF"i & columns: ColumnNameList)? => @(new LockingClause(LockingMode.Update, Nodes.Qualified(columns)))
 
 TemporaryTableDeclaration : @Statement.DeclareLocalTemporaryTable = "DECLARE"i & "LOCAL"i & "TEMPORARY"i & "TABLE"i & n: TableName & e: TableElementList & ("ON"i & "COMMIT"i & o: ("PRESERVE"i | "DELETE"i) & "ROWS"i)?
-	  => @(new Statement.DeclareLocalTemporaryTable { Name = n, Elements = e, OnCommit = Nodes.CommitOf(o) })
+	  => @(new Statement.DeclareLocalTemporaryTable { Name = n, Elements = e, OnCommit = Nodes.CommitOf(o) ?? TableCommitAction.Delete, OnCommitOmitted = o is null })
 
 // ── §14.7 Select statement: single row, §14 cursors and locators ────────────
 

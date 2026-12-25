@@ -371,7 +371,7 @@ public sealed class SetOperationTests
 		var shared = (sorted with { With = null }).Combine(collision) with { With = with };
 
 		Assert.Equal("WITH q AS (TABLE a) (TABLE q ORDER BY x) UNION ALL TABLE q", SqlWriter.Write(shared));
-		Assert.Equal(shared, Both.ParseQueryExpression(SqlWriter.Write(shared)));
+		Assert.Equal(shared, Spellings.WithoutImpliedDefaults(Both.ParseQueryExpression(SqlWriter.Write(shared))));
 	}
 
 	[Fact]

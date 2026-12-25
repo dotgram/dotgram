@@ -30,6 +30,13 @@ public abstract partial record Statement
 		/// <summary>PostgreSQL: END. Written <c>END</c> rather than <c>COMMIT</c>.</summary>
 		[Spelling] public bool End { get => _end.Value; init => _end = new(value); }
 		SqlSpelling<bool> _end;
+
+		/// <summary>
+		/// PostgreSQL: COMMIT, END. Written with neither AND CHAIN nor AND NO CHAIN: <see cref="Chain"/> is
+		/// <see cref="ChainMode.NoChain"/>, the page saying that no new transaction is started unless AND CHAIN is written.
+		/// </summary>
+		[Spelling] public bool ChainOmitted { get => _chainOmitted.Value; init => _chainOmitted = new(value); }
+		SqlSpelling<bool> _chainOmitted;
 	}
 
 	public sealed partial record Rollback
@@ -37,6 +44,13 @@ public abstract partial record Statement
 		/// <summary>PostgreSQL: ABORT. Written <c>ABORT</c> rather than <c>ROLLBACK</c>.</summary>
 		[Spelling] public bool Abort { get => _abort.Value; init => _abort = new(value); }
 		SqlSpelling<bool> _abort;
+
+		/// <summary>
+		/// PostgreSQL: ROLLBACK, ABORT. Written with neither AND CHAIN nor AND NO CHAIN, and not to a savepoint: <see cref="Chain"/>
+		/// is <see cref="ChainMode.NoChain"/>, the page saying that no new transaction is started unless AND CHAIN is written.
+		/// </summary>
+		[Spelling] public bool ChainOmitted { get => _chainOmitted.Value; init => _chainOmitted = new(value); }
+		SqlSpelling<bool> _chainOmitted;
 
 		/// <summary>PostgreSQL: ROLLBACK TO SAVEPOINT. Written <c>ROLLBACK TO s</c>, without the word SAVEPOINT.</summary>
 		[Spelling] public bool SavepointKeywordOmitted { get => _savepointKeywordOmitted.Value; init => _savepointKeywordOmitted = new(value); }
@@ -74,20 +88,32 @@ public abstract partial record Statement
 
 	public sealed partial record SetTimeZone
 	{
-		/// <summary>PostgreSQL: SET. <c>SET LOCAL TIME ZONE …</c>: the scope word; null where none was written.</summary>
+		/// <summary>PostgreSQL: SET. <c>SET LOCAL TIME ZONE …</c>: the scope word; SESSION where none was written (<see cref="ScopeOmitted"/>).</summary>
 		public SetScope? Scope { get; init; }
+
+		/// <summary>PostgreSQL: SET. Written with neither SESSION nor LOCAL: <see cref="Scope"/> is SESSION, which the page names the default.</summary>
+		[Spelling] public bool ScopeOmitted { get => _scopeOmitted.Value; init => _scopeOmitted = new(value); }
+		SqlSpelling<bool> _scopeOmitted;
 	}
 
 	public sealed partial record SetRole
 	{
-		/// <summary>PostgreSQL: SET ROLE. <c>SET LOCAL ROLE …</c>: the scope word; null where none was written.</summary>
+		/// <summary>PostgreSQL: SET ROLE. <c>SET LOCAL ROLE …</c>: the scope word; SESSION where none was written (<see cref="ScopeOmitted"/>).</summary>
 		public SetScope? Scope { get; init; }
+
+		/// <summary>PostgreSQL: SET ROLE. Written with neither SESSION nor LOCAL: <see cref="Scope"/> is SESSION, which the page names the default.</summary>
+		[Spelling] public bool ScopeOmitted { get => _scopeOmitted.Value; init => _scopeOmitted = new(value); }
+		SqlSpelling<bool> _scopeOmitted;
 	}
 
 	public sealed partial record SetSessionAuthorization
 	{
-		/// <summary>PostgreSQL: SET SESSION AUTHORIZATION. <c>SET LOCAL SESSION AUTHORIZATION …</c>: the scope word; null where none was written.</summary>
+		/// <summary>PostgreSQL: SET SESSION AUTHORIZATION. <c>SET LOCAL SESSION AUTHORIZATION …</c>: the scope word; SESSION where none was written (<see cref="ScopeOmitted"/>).</summary>
 		public SetScope? Scope { get; init; }
+
+		/// <summary>PostgreSQL: SET SESSION AUTHORIZATION. Written with neither SESSION nor LOCAL: <see cref="Scope"/> is SESSION, which the page names the default.</summary>
+		[Spelling] public bool ScopeOmitted { get => _scopeOmitted.Value; init => _scopeOmitted = new(value); }
+		SqlSpelling<bool> _scopeOmitted;
 	}
 
 	public sealed partial record SetSchema
@@ -117,8 +143,12 @@ public abstract partial record Statement
 	/// </summary>
 	public sealed record SetParameter(QualifiedName Name, SqlList<Expression> Values) : Statement
 	{
-		/// <summary>The scope word; null where none was written.</summary>
+		/// <summary>The scope word; SESSION where none was written (<see cref="ScopeOmitted"/>), and null in SET XML OPTION, which the page does not describe.</summary>
 		public SetScope? Scope { get; init; }
+
+		/// <summary>Written with neither SESSION nor LOCAL: <see cref="Scope"/> is SESSION, which the page names the default.</summary>
+		[Spelling] public bool ScopeOmitted { get => _scopeOmitted.Value; init => _scopeOmitted = new(value); }
+		SqlSpelling<bool> _scopeOmitted;
 
 		/// <summary>Written <c>name = value</c> rather than <c>name TO value</c>.</summary>
 		[Spelling] public bool EqualsSign { get => _equalsSign.Value; init => _equalsSign = new(value); }
@@ -316,6 +346,13 @@ public sealed partial record CursorProperties
 {
 	/// <summary>PostgreSQL: DECLARE. <c>BINARY</c>: the rows in binary form.</summary>
 	public bool Binary { get; init; }
+
+	/// <summary>
+	/// PostgreSQL: DECLARE. Written with neither WITH HOLD nor WITHOUT HOLD: <see cref="Holdability"/> is
+	/// <see cref="CursorHoldability.WithoutHold"/>, which the page names the default.
+	/// </summary>
+	[Spelling] public bool HoldabilityOmitted { get => _holdabilityOmitted.Value; init => _holdabilityOmitted = new(value); }
+	SqlSpelling<bool> _holdabilityOmitted;
 }
 
 public sealed partial record FetchOrientation
@@ -323,9 +360,12 @@ public sealed partial record FetchOrientation
 	/// <summary>PostgreSQL: FETCH. <c>FORWARD ALL</c>, <c>BACKWARD ALL</c>: every row that way; false where a count or nothing was written.</summary>
 	public bool All { get; init; }
 
-	/// <summary>PostgreSQL: FETCH. Written <c>FETCH 5 c</c> or <c>FETCH ALL c</c>, the word FORWARD left out.</summary>
-	[Spelling] public bool WordOmitted { get => _wordOmitted.Value; init => _wordOmitted = new(value); }
-	SqlSpelling<bool> _wordOmitted;
+	/// <summary>
+	/// PostgreSQL: FETCH, MOVE. Written <c>FETCH 5 c</c> or <c>FETCH ALL c</c>, the word FORWARD left out, which the page
+	/// says is the same as writing it: <see cref="FetchOrientation.Kind"/> is <see cref="FetchOrientationKind.Forward"/>.
+	/// </summary>
+	[Spelling] public bool KindOmitted { get => _kindOmitted.Value; init => _kindOmitted = new(value); }
+	SqlSpelling<bool> _kindOmitted;
 
 	/// <summary>
 	/// PostgreSQL: FETCH. Which word was written for <see cref="FetchOrientationKind.Next"/> or <see cref="FetchOrientationKind.Prior"/>:

@@ -393,7 +393,7 @@ public sealed class TransactSqlRecordTests
 			"Lone not null" => Columns(made) is [{ Options: [Ast.ColumnOption.Constraint { Value: Ast.Constraint.NotNull }], Generation: null, Constraints.Count: 0, Collation: null }],
 			"Default collated" => Columns(made) is [{ Options: [Ast.ColumnOption.Default { Value: Ast.Expression.Collate { Value: Ast.LiteralValue } }], Generation: null, Collation: null, Type: Ast.DataType.Character { Collation: null } }],
 			"Type collated" => Columns(made) is [{ Options: [Ast.ColumnOption.Collation], Collation: null, Type: Ast.DataType.Character { Collation: null } }],
-			"Plain key" => Elements(made) is [_, Ast.TableElement.TableConstraint { Value: Ast.Constraint.Unique { Kind: Ast.UniqueKind.PrimaryKey, Columns.Count: 0, Keys: [{ Direction: null, Key: Ast.Expression.Reference }], Clustering: null } }],
+			"Plain key" => Elements(made) is [_, Ast.TableElement.TableConstraint { Value: Ast.Constraint.Unique { Kind: Ast.UniqueKind.PrimaryKey, Columns.Count: 0, Keys: [{ Direction: Ast.SortDirection.Asc, DirectionOmitted: true, Key: Ast.Expression.Reference }], Clustering: null } }],
 			"Option a bracketed name with a blank" => made is Ast.Statement.CreateTable
 			{
 				Options: [{ Options: [{ Name.Text: "HISTORY_TABLE", Value: Ast.Expression.Reference { Name.Parts: [{ Style: Ast.IdentifierStyle.Bracketed }, { Style: Ast.IdentifierStyle.Bracketed }] } }] }],
@@ -531,7 +531,7 @@ public sealed class TransactSqlRecordTests
 	[InlineData("SELECT JSON_ARRAYAGG(a ORDER BY b) FROM t")]
 	public void A_json_function_is_the_standards_node(string text)
 	{
-		Assert.Equal(SqlStandardParser.ParseStatement(text), TransactSqlParser.Located.ParseStatement(text));
+		Assert.Equal(Spellings.WithoutImpliedDefaults(SqlStandardParser.ParseStatement(text)), Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text)));
 	}
 
 	/// <summary>
@@ -674,7 +674,7 @@ public sealed class TransactSqlRecordTests
 					Nulls: Ast.JsonNullHandling.AbsentOnNull, Output.Type: Ast.DataType.Json,
 				},
 			"Expression.JsonObject { }" =>
-				value is Ast.Expression.JsonObject { Members.Count: 0, Nulls: null, Output: null },
+				value is Ast.Expression.JsonObject { Members.Count: 0, Nulls: Ast.JsonNullHandling.NullOnNull, NullsOmitted: true, Output: null },
 			"Expression.JsonArray" =>
 				value is Ast.Expression.JsonArray { Elements.Count: 2, Nulls: Ast.JsonNullHandling.NullOnNull, Output: null },
 			"Expression.JsonObjectAggregate { Over }" =>

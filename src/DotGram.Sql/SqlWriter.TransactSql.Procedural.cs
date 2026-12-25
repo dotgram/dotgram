@@ -246,7 +246,7 @@ public static partial class SqlWriter
 					if (cursor.Properties.Binary)
 						OnlyPostgreSql(cursor.Properties);
 
-					if (cursor.Properties is { Sensitivity: not null } or { Holdability: not null } or { Returnability: not null }
+					if (cursor.Properties is { Sensitivity: not null } or { Returnability: not null } || WrittenHoldability(cursor.Properties) is not null
 						|| cursor.Properties is { Scrollability: CursorScrollability.NoScroll, ForwardOnly: false })
 						throw Misplaced(cursor, "Properties", "with a word of the standard's, which only T-SQL's words follow (CursorOption)");
 
@@ -791,7 +791,7 @@ public static partial class SqlWriter
 		{
 			var properties = declare.Properties;
 
-			if (properties is { Holdability: not null } or { Returnability: not null } or { Sensitivity: CursorSensitivity.Sensitive or CursorSensitivity.Asensitive }
+			if (properties is { Returnability: not null } or { Sensitivity: CursorSensitivity.Sensitive or CursorSensitivity.Asensitive } || WrittenHoldability(properties) is not null
 				|| properties is { Scrollability: CursorScrollability.NoScroll, ForwardOnly: false })
 				return false;
 

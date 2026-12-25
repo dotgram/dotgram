@@ -1468,7 +1468,7 @@ ConstraintAttributeElem : @string
 
 // gram.y ExclusionConstraintElem: a key and its operator, bare or in OPERATOR(…).
 ExclusionConstraintElem : @ExclusionElement
-	= e: IndexElem & "WITH"i & (keyword: "OPERATOR"i & '(' & named: AnyOperator & ')' | op: AnyOperator) => @(new ExclusionElement(e, (named ?? op)!.Value, keyword is not null))
+	= e: IndexElem & "WITH"i & (keyword: "OPERATOR"i & '(' & named: AnyOperator & ')' | op: AnyOperator) => @(new ExclusionElement(Nodes.Ascending(e), (named ?? op)!.Value, keyword is not null))
 
 // ── DROP and COMMENT: gram.y DropStmt, RemoveFuncStmt, RemoveAggrStmt, RemoveOperStmt, DropCastStmt, ─────
 //    DropOpClassStmt, DropOpFamilyStmt, DropTransformStmt, DropRoleStmt, DropdbStmt, DropTableSpaceStmt,
@@ -1499,7 +1499,7 @@ DropNamed : @Statement
 
 DropOnTable : @Statement
 	= "TRIGGER"i & ifExists: IfExists? & name: ColId & "ON"i & table: AnyName & behavior: DropBehaviorWord?
-		=> @(new Statement.DropTrigger { Names = [new QualifiedName(name)], IfExists = ifExists is not null, Table = table, Behavior = behavior })
+		=> @(new Statement.DropTrigger { Names = [new QualifiedName(name)], IfExists = ifExists is not null, Table = table, Behavior = behavior ?? DropBehavior.Restrict, BehaviorOmitted = behavior is null })
 	| word: ("POLICY"i | "RULE"i) & ifExists: IfExists? & name: ColId & "ON"i & table: AnyName & behavior: DropBehaviorWord? => @(Nodes.DroppedOnTable(word, ifExists is not null, name, table, behavior))
 
 DropTyped : @Statement
@@ -1519,7 +1519,7 @@ DropOperators : @Statement
 DropCastOrTransform : @Statement
 	= "CAST"i & ifExists: IfExists? & '(' & from: Typename & "AS"i & to: Typename & ')' & behavior: DropBehaviorWord?
 		=> @(new Statement.DropCast { SourceType = from, TargetType = to, IfExists = ifExists is not null, Behavior = behavior })
-	| "TRANSFORM"i & ifExists: IfExists? & transform: TransformReference & behavior: DropBehaviorWord? => @(new Statement.DropObject(ObjectKind.Transform, [transform], ifExists is not null, behavior))
+	| "TRANSFORM"i & ifExists: IfExists? & transform: TransformReference & behavior: DropBehaviorWord? => @(Nodes.DroppedObject(ObjectKind.Transform, [transform], ifExists is not null, behavior))
 
 DropRoles : @Statement
 	= word: ("ROLE"i | "USER"i | "GROUP"i) & ifExists: IfExists? & role1: NonReservedWord & (',' & roleN: NonReservedWord)* => @(Nodes.DroppedRoles(word, ifExists is not null, role1, roleN))
@@ -1528,7 +1528,7 @@ DropDatabaseOrOther : @Statement
 	= "DATABASE"i & ifExists: IfExists? & database: ColId => @(new Statement.DropDatabase([database]) { IfExists = ifExists is not null })
 	| "TABLESPACE"i & ifExists: IfExists? & space: ColId => @(new Statement.DropObject(ObjectKind.Tablespace, [new ObjectReference.Named(ObjectKind.Tablespace, new QualifiedName(space))], ifExists is not null))
 	| "SUBSCRIPTION"i & ifExists: IfExists? & subscription: ColId & behavior: DropBehaviorWord?
-		=> @(new Statement.DropObject(ObjectKind.Subscription, [new ObjectReference.Named(ObjectKind.Subscription, new QualifiedName(subscription))], ifExists is not null, behavior))
+		=> @(Nodes.DroppedObject(ObjectKind.Subscription, [new ObjectReference.Named(ObjectKind.Subscription, new QualifiedName(subscription))], ifExists is not null, behavior))
 
 IfExists : @string = w: ("IF"i & "EXISTS"i) => @(w)
 

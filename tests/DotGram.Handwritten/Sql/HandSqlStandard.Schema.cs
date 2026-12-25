@@ -1212,7 +1212,11 @@ partial class HandSqlStandard
 			}
 		}
 
-		references = new Ast.ReferencesSpecification(table, columns ?? [], period, match, onUpdate, onDelete, deleteFirst);
+		references = new Ast.ReferencesSpecification(table, columns ?? [], period, match, onUpdate ?? ReferentialAction.NoAction, onDelete ?? ReferentialAction.NoAction, deleteFirst)
+		{
+			OnUpdateOmitted = onUpdate is null,
+			OnDeleteOmitted = onDelete is null,
+		};
 
 		return true;
 	}
@@ -1290,7 +1294,8 @@ partial class HandSqlStandard
 			return false;
 		}
 
-		CheckOption? check = null;
+		CheckOption? check   = null;
+		var          implied = false;
 
 		var marked = cursor;
 
@@ -1300,18 +1305,22 @@ partial class HandSqlStandard
 			var local    = !cascaded && cursor.Take(SqlWord.Local);
 
 			if (cursor.Take(SqlWord.Check) && cursor.TakeWord("OPTION"))
-				check = cascaded ? CheckOption.Cascaded : local ? CheckOption.Local : CheckOption.Unqualified;
+			{
+				check   = local ? CheckOption.Local : CheckOption.Cascaded;
+				implied = !cascaded && !local;
+			}
 			else
 				cursor = marked;
 		}
 
 		statement = new Statement.CreateView
 		{
-			Recursive     = recursive,
-			Name          = name,
-			Specification = specification,
-			Query         = query,
-			CheckOption   = check,
+			Recursive          = recursive,
+			Name               = name,
+			Specification      = specification,
+			Query              = query,
+			CheckOption        = check,
+			CheckOptionOmitted = implied,
 		};
 
 		return true;

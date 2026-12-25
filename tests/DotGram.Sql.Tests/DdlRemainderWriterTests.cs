@@ -228,7 +228,7 @@ public sealed class DdlRemainderWriterTests
 		var tree = Tree(which);
 		var text = TransactSqlWriter.Write(tree);
 
-		Assert.Equal(tree, TransactSqlParser.Located.ParseStatement(text));
+		Assert.Equal(tree, Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text)));
 	}
 
 	/// <summary>The standard's DROP PERIOD demands a behavior, which T-SQL's leaves out.</summary>
