@@ -308,66 +308,210 @@ public abstract class FixField : IFixLocation
 	/// <summary>
 	/// A field whose value is a single character: FIX <c>char</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Character(int tag, (bool Valid, char Value) value)
-		: Typed<char>(tag, value);
+	public sealed class Character : Typed<char>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Character(int tag, char value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Character(int tag, (bool Valid, char Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a boolean, <c>Y</c> or <c>N</c>: FIX <c>Boolean</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Boolean(int tag, (bool Valid, bool Value) value)
-		: Typed<bool>(tag, value);
+	public sealed class Boolean : Typed<bool>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Boolean(int tag, bool value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Boolean(int tag, (bool Valid, bool Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is an integer: FIX <c>int</c>, <c>Length</c>, <c>SeqNum</c>, <c>NumInGroup</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Integer(int tag, (bool Valid, long Value) value)
-		: Typed<long>(tag, value);
+	public sealed class Integer : Typed<long>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Integer(int tag, long value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Integer(int tag, (bool Valid, long Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a decimal number: FIX <c>float</c>, <c>Qty</c>, <c>Price</c>, <c>PriceOffset</c>, <c>Amt</c>, <c>Percentage</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Decimal(int tag, (bool Valid, decimal Value) value)
-		: Typed<decimal>(tag, value);
+	public sealed class Decimal : Typed<decimal>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Decimal(int tag, decimal value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Decimal(int tag, (bool Valid, decimal Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is an instant: FIX <c>UTCTimestamp</c>, at offset zero, and <c>TZTimestamp</c>, at the offset it was written with.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Timestamp(int tag, (bool Valid, DateTimeOffset Value) value)
-		: Typed<DateTimeOffset>(tag, value);
+	public sealed class Timestamp : Typed<DateTimeOffset>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Timestamp(int tag, DateTimeOffset value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Timestamp(int tag, (bool Valid, DateTimeOffset Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a UTC time of day: FIX <c>UTCTimeOnly</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Time(int tag, (bool Valid, TimeOnly Value) value)
-		: Typed<TimeOnly>(tag, value);
+	public sealed class Time : Typed<TimeOnly>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Time(int tag, TimeOnly value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Time(int tag, (bool Valid, TimeOnly Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a time of day and its offset from UTC: FIX <c>TZTimeOnly</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class ZonedTime(int tag, (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) value)
-		: Typed<(TimeOnly Time, TimeSpan Offset)>(tag, value);
+	public sealed class ZonedTime : Typed<(TimeOnly Time, TimeSpan Offset)>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public ZonedTime(int tag, (TimeOnly Time, TimeSpan Offset) value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal ZonedTime(int tag, (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a date: FIX <c>UTCDateOnly</c>, <c>LocalMktDate</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Date(int tag, (bool Valid, DateOnly Value) value)
-		: Typed<DateOnly>(tag, value);
+	public sealed class Date : Typed<DateOnly>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Date(int tag, DateOnly value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Date(int tag, (bool Valid, DateOnly Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a month and year: FIX <c>MonthYear</c>.
@@ -375,18 +519,54 @@ public abstract class FixField : IFixLocation
 	/// <remarks>
 	/// The value is the text itself, <c>YYYYMM</c>, <c>YYYYMMDD</c> or <c>YYYYMMwN</c>.
 	/// </remarks>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class MonthYear(int tag, (bool Valid, string Value) value)
-		: Typed<string>(tag, value);
+	public sealed class MonthYear : Typed<string>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public MonthYear(int tag, string value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal MonthYear(int tag, (bool Valid, string Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a list of values separated by spaces: FIX <c>MultipleValueString</c>.
 	/// </summary>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Multiple(int tag, (bool Valid, string[] Value) value)
-		: Typed<string[]>(tag, value);
+	public sealed class Multiple : Typed<string[]>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Multiple(int tag, string[] value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Multiple(int tag, (bool Valid, string[] Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is octets: FIX <c>data</c>.
@@ -395,8 +575,26 @@ public abstract class FixField : IFixLocation
 	/// The data of a length/data pair is read by the length before it, so embedded separators are
 	/// part of the value.
 	/// </remarks>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">Whether the text read as the field's type, and the value it read as; with false the field is not valid and its Value throws.</param>
-	public sealed class Data(int tag, (bool Valid, ReadOnlyMemory<byte> Value) value)
-		: Typed<ReadOnlyMemory<byte>>(tag, value);
+	public sealed class Data : Typed<ReadOnlyMemory<byte>>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The value.</param>
+		public Data(int tag, ReadOnlyMemory<byte> value) : base(tag, value)
+		{
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read: whether the text read as the field's type,
+		/// and the value it read as; with false the field is not valid and its Value throws.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Data(int tag, (bool Valid, ReadOnlyMemory<byte> Value) value) : base(tag, value)
+		{
+		}
+	}
 }

@@ -10,15 +10,17 @@ namespace DotGram.Finance.Fix;
 /// it. Each takes the value as the wire had it,
 /// as characters or as octets, and answers whether it is valid with the value, as a pair or as an out
 /// parameter; none throws. The rules are the protocol's, not .NET's: <see cref="ToDecimal(ReadOnlySpan{char})"/>
-/// reads no exponent and no culture. Each is an extension of the span it reads, <c>value.ToInteger()</c>,
-/// and may be called as <c>FixConvert.ToInteger(value)</c> as well.
+/// reads no exponent and no culture. They are what an extension reads the value of a tag the package does
+/// not know by, <c>FixConvert.ToDecimal(raw, out var price)</c>, so that it reads it as the package does;
+/// plain static methods, not extensions, so that a file which imports the namespace sees none of them on
+/// every span.
 /// </remarks>
-static class FixConvert
+public static class FixConvert
 {
 	/// <summary>Reads a tag: decimal digits that fit an <see cref="int"/>.</summary>
 	/// <param name="value">The digits as the wire had them.</param>
 	/// <returns>The tag, or -1 where the text is empty, holds anything but digits, or does not fit.</returns>
-	public static int ToTag(this ReadOnlySpan<char> value)
+	public static int ToTag(ReadOnlySpan<char> value)
 	{
 		var result = 0;
 
@@ -40,7 +42,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToTag(ReadOnlySpan{char})"/>
 	/// <param name="value">The digits as the wire had them, one octet a character.</param>
-	public static int ToTag(this ReadOnlySpan<byte> value)
+	public static int ToTag(ReadOnlySpan<byte> value)
 	{
 		var result = 0;
 
@@ -63,7 +65,7 @@ static class FixConvert
 	/// <summary>Reads a whole number: an optional <c>-</c> and decimal digits, which fit a <see cref="long"/>. No <c>+</c>, no spaces; leading zeros are read.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, long Value) ToInteger(this ReadOnlySpan<char> raw)
+	public static (bool Valid, long Value) ToInteger(ReadOnlySpan<char> raw)
 	{
 		var valid = ToInteger(raw, out var value);
 		return (valid, value);
@@ -71,7 +73,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, long Value) ToInteger(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, long Value) ToInteger(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToInteger(raw, out var value);
 		return (valid, value);
@@ -80,7 +82,7 @@ static class FixConvert
 	/// <summary>Reads a decimal number: an optional <c>-</c>, decimal digits and at most one <c>.</c>, no exponent. The value is exact: a number <see cref="decimal"/> could only hold rounded is not valid, and its scale, trailing zeros included, is kept.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, decimal Value) ToDecimal(this ReadOnlySpan<char> raw)
+	public static (bool Valid, decimal Value) ToDecimal(ReadOnlySpan<char> raw)
 	{
 		var valid = ToDecimal(raw, out var value);
 		return (valid, value);
@@ -88,7 +90,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, decimal Value) ToDecimal(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, decimal Value) ToDecimal(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToDecimal(raw, out var value);
 		return (valid, value);
@@ -97,7 +99,7 @@ static class FixConvert
 	/// <summary>Reads <c>Y</c> as true and <c>N</c> as false.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, bool Value) ToBoolean(this ReadOnlySpan<char> raw)
+	public static (bool Valid, bool Value) ToBoolean(ReadOnlySpan<char> raw)
 	{
 		var valid = ToBoolean(raw, out var value);
 		return (valid, value);
@@ -105,7 +107,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, bool Value) ToBoolean(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, bool Value) ToBoolean(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToBoolean(raw, out var value);
 		return (valid, value);
@@ -114,7 +116,7 @@ static class FixConvert
 	/// <summary>Reads exactly one character.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, char Value) ToCharacter(this ReadOnlySpan<char> raw)
+	public static (bool Valid, char Value) ToCharacter(ReadOnlySpan<char> raw)
 	{
 		var valid = ToCharacter(raw, out var value);
 		return (valid, value);
@@ -122,7 +124,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, char Value) ToCharacter(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, char Value) ToCharacter(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToCharacter(raw, out var value);
 		return (valid, value);
@@ -131,7 +133,7 @@ static class FixConvert
 	/// <summary>Reads octets, copied: from characters each has to be U+0000 through U+00FF, one to an octet.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, ReadOnlyMemory<byte> Value) ToData(this ReadOnlySpan<char> raw)
+	public static (bool Valid, ReadOnlyMemory<byte> Value) ToData(ReadOnlySpan<char> raw)
 	{
 		var valid = ToData(raw, out var value);
 		return (valid, value);
@@ -139,7 +141,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToData(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, ReadOnlyMemory<byte> Value) ToData(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, ReadOnlyMemory<byte> Value) ToData(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToData(raw, out var value);
 		return (valid, value);
@@ -148,7 +150,7 @@ static class FixConvert
 	/// <summary>Reads <c>YYYYMMDD-HH:MM:SS</c> with an optional fraction of any number of digits, at offset zero. The leap second 23:59:60 is read as the second after it, the year 0000 is not valid, and a fraction is kept to the tick.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, DateTimeOffset Value) ToTimestamp(this ReadOnlySpan<char> raw)
+	public static (bool Valid, DateTimeOffset Value) ToTimestamp(ReadOnlySpan<char> raw)
 	{
 		var valid = ToTimestamp(raw, out var value);
 		return (valid, value);
@@ -156,7 +158,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, DateTimeOffset Value) ToTimestamp(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, DateTimeOffset Value) ToTimestamp(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToTimestamp(raw, out var value);
 		return (valid, value);
@@ -165,7 +167,7 @@ static class FixConvert
 	/// <summary>Reads <c>HH:MM:SS</c> with an optional fraction of any number of digits. The leap second 23:59:60 is read as the second after it, which is midnight.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, TimeOnly Value) ToTime(this ReadOnlySpan<char> raw)
+	public static (bool Valid, TimeOnly Value) ToTime(ReadOnlySpan<char> raw)
 	{
 		var valid = ToTime(raw, out var value);
 		return (valid, value);
@@ -173,7 +175,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToTime(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, TimeOnly Value) ToTime(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, TimeOnly Value) ToTime(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToTime(raw, out var value);
 		return (valid, value);
@@ -182,7 +184,7 @@ static class FixConvert
 	/// <summary>Reads <c>YYYYMMDD-HH:MM</c>, with seconds and a fraction of any number of digits optional, followed by its offset from UTC: <c>Z</c>, or a sign and <c>hh</c> or <c>hh:mm</c>, up to fourteen hours either way. The value keeps the offset; a value without one is not valid, since it does not say which instant it is.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, DateTimeOffset Value) ToZonedTimestamp(this ReadOnlySpan<char> raw)
+	public static (bool Valid, DateTimeOffset Value) ToZonedTimestamp(ReadOnlySpan<char> raw)
 	{
 		var valid = ToZonedTimestamp(raw, out var value);
 		return (valid, value);
@@ -190,7 +192,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, DateTimeOffset Value) ToZonedTimestamp(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, DateTimeOffset Value) ToZonedTimestamp(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToZonedTimestamp(raw, out var value);
 		return (valid, value);
@@ -199,7 +201,7 @@ static class FixConvert
 	/// <summary>Reads <c>HH:MM</c>, with seconds and a fraction of any number of digits optional, followed by its offset from UTC as <see cref="ToZonedTimestamp(ReadOnlySpan{char})"/> reads it. The value is the time of day as written and the offset beside it; a value without an offset is not valid.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) ToZonedTime(this ReadOnlySpan<char> raw)
+	public static (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) ToZonedTime(ReadOnlySpan<char> raw)
 	{
 		var valid = ToZonedTime(raw, out var value);
 		return (valid, value);
@@ -207,7 +209,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) ToZonedTime(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) ToZonedTime(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToZonedTime(raw, out var value);
 		return (valid, value);
@@ -216,7 +218,7 @@ static class FixConvert
 	/// <summary>Reads <c>YYYYMMDD</c>, a day of the calendar; the year 0000 is not valid.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, DateOnly Value) ToDate(this ReadOnlySpan<char> raw)
+	public static (bool Valid, DateOnly Value) ToDate(ReadOnlySpan<char> raw)
 	{
 		var valid = ToDate(raw, out var value);
 		return (valid, value);
@@ -224,7 +226,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToDate(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, DateOnly Value) ToDate(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, DateOnly Value) ToDate(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToDate(raw, out var value);
 		return (valid, value);
@@ -233,7 +235,7 @@ static class FixConvert
 	/// <summary>Reads <c>YYYYMM</c>, <c>YYYYMMDD</c> or <c>YYYYMMwN</c> with a week from 1 to 5; the value is the text itself, kept even where it is not valid.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, string Value) ToMonthYear(this ReadOnlySpan<char> raw)
+	public static (bool Valid, string Value) ToMonthYear(ReadOnlySpan<char> raw)
 	{
 		var valid = ToMonthYear(raw, out var value);
 		return (valid, value);
@@ -241,7 +243,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, string Value) ToMonthYear(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, string Value) ToMonthYear(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToMonthYear(raw, out var value);
 		return (valid, value);
@@ -250,7 +252,7 @@ static class FixConvert
 	/// <summary>Reads values separated by single spaces, each exactly one character; the value is the text split at the spaces, kept even where it is not valid.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, string[] Value) ToMultiple(this ReadOnlySpan<char> raw)
+	public static (bool Valid, string[] Value) ToMultiple(ReadOnlySpan<char> raw)
 	{
 		var valid = ToMultiple(raw, out var value);
 		return (valid, value);
@@ -258,7 +260,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, string[] Value) ToMultiple(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, string[] Value) ToMultiple(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToMultiple(raw, out var value);
 		return (valid, value);
@@ -267,7 +269,7 @@ static class FixConvert
 	/// <summary>Reads values separated by single spaces, each a word of one character or more, as FIX 5.0's <c>MultipleStringValue</c> is written; the value is the text split at the spaces, kept even where it is not valid.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>Whether it is valid, and the value; where it is not valid, the value is not to be used.</returns>
-	public static (bool Valid, string[] Value) ToMultipleString(this ReadOnlySpan<char> raw)
+	public static (bool Valid, string[] Value) ToMultipleString(ReadOnlySpan<char> raw)
 	{
 		var valid = ToMultipleString(raw, out var value);
 		return (valid, value);
@@ -275,7 +277,7 @@ static class FixConvert
 
 	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
-	public static (bool Valid, string[] Value) ToMultipleString(this ReadOnlySpan<byte> raw)
+	public static (bool Valid, string[] Value) ToMultipleString(ReadOnlySpan<byte> raw)
 	{
 		var valid = ToMultipleString(raw, out var value);
 		return (valid, value);
@@ -285,7 +287,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToInteger(this ReadOnlySpan<char> raw, out long value)
+	public static bool ToInteger(ReadOnlySpan<char> raw, out long value)
 	{
 		value = default;
 
@@ -341,7 +343,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char}, out long)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToInteger(this ReadOnlySpan<byte> raw, out long value)
+	public static bool ToInteger(ReadOnlySpan<byte> raw, out long value)
 	{
 		value = default;
 
@@ -395,7 +397,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToDecimal(this ReadOnlySpan<char> raw, out decimal value)
+	public static bool ToDecimal(ReadOnlySpan<char> raw, out decimal value)
 	{
 		value = default;
 
@@ -454,7 +456,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char}, out decimal)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToDecimal(this ReadOnlySpan<byte> raw, out decimal value)
+	public static bool ToDecimal(ReadOnlySpan<byte> raw, out decimal value)
 	{
 		value = default;
 
@@ -543,7 +545,7 @@ static class FixConvert
 	/// <summary>Reads text: the value as it stands, always valid.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>The text.</returns>
-	public static string ToText(this ReadOnlySpan<char> raw)
+	public static string ToText(ReadOnlySpan<char> raw)
 	{
 		return raw.ToString();
 	}
@@ -553,7 +555,7 @@ static class FixConvert
 	/// <summary>Reads text: each octet is the character of the same code, which is Latin-1.</summary>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <returns>The text.</returns>
-	public static string ToText(this ReadOnlySpan<byte> raw)
+	public static string ToText(ReadOnlySpan<byte> raw)
 	{
 #if NETSTANDARD2_0
 		Span<char> chars = raw.Length <= 256 ? stackalloc char[raw.Length] : new char[raw.Length];
@@ -571,7 +573,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToData(this ReadOnlySpan<char> raw, out ReadOnlyMemory<byte> value)
+	public static bool ToData(ReadOnlySpan<char> raw, out ReadOnlyMemory<byte> value)
 	{
 #if NETSTANDARD2_0
 		var bytes = new byte[raw.Length];
@@ -608,7 +610,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToData(ReadOnlySpan{char}, out ReadOnlyMemory{byte})"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToData(this ReadOnlySpan<byte> raw, out ReadOnlyMemory<byte> value)
+	public static bool ToData(ReadOnlySpan<byte> raw, out ReadOnlyMemory<byte> value)
 	{
 		value = raw.ToArray();
 		return true;
@@ -623,7 +625,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToBoolean(this ReadOnlySpan<char> raw, out bool value)
+	public static bool ToBoolean(ReadOnlySpan<char> raw, out bool value)
 	{
 		value = raw.Length == 1 && raw[0] == 'Y';
 		return raw.Length == 1 && (raw[0] == 'Y' || raw[0] == 'N');
@@ -633,7 +635,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToCharacter(this ReadOnlySpan<char> raw, out char value)
+	public static bool ToCharacter(ReadOnlySpan<char> raw, out char value)
 	{
 		value = raw.Length == 1 ? (char)raw[0] : default;
 		return raw.Length == 1;
@@ -643,7 +645,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToMultiple(this ReadOnlySpan<char> raw, out string[] value)
+	public static bool ToMultiple(ReadOnlySpan<char> raw, out string[] value)
 	{
 		var text = ToText(raw);
 
@@ -660,7 +662,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToMultipleString(this ReadOnlySpan<char> raw, out string[] value)
+	public static bool ToMultipleString(ReadOnlySpan<char> raw, out string[] value)
 	{
 		value = ToText(raw).Split(' ');
 
@@ -686,7 +688,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToDate(this ReadOnlySpan<char> raw, out DateOnly value)
+	public static bool ToDate(ReadOnlySpan<char> raw, out DateOnly value)
 	{
 		value = default;
 
@@ -702,7 +704,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToTime(this ReadOnlySpan<char> raw, out TimeOnly value)
+	public static bool ToTime(ReadOnlySpan<char> raw, out TimeOnly value)
 	{
 		value = default;
 
@@ -718,7 +720,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToTimestamp(this ReadOnlySpan<char> raw, out DateTimeOffset value)
+	public static bool ToTimestamp(ReadOnlySpan<char> raw, out DateTimeOffset value)
 	{
 		value = default;
 
@@ -734,7 +736,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToZonedTimestamp(this ReadOnlySpan<char> raw, out DateTimeOffset value)
+	public static bool ToZonedTimestamp(ReadOnlySpan<char> raw, out DateTimeOffset value)
 	{
 		value = default;
 
@@ -758,7 +760,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToZonedTime(this ReadOnlySpan<char> raw, out (TimeOnly Time, TimeSpan Offset) value)
+	public static bool ToZonedTime(ReadOnlySpan<char> raw, out (TimeOnly Time, TimeSpan Offset) value)
 	{
 		value = default;
 
@@ -858,7 +860,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToMonthYear(this ReadOnlySpan<char> raw, out string value)
+	public static bool ToMonthYear(ReadOnlySpan<char> raw, out string value)
 	{
 		value = ToText(raw);
 
@@ -955,7 +957,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char}, out bool)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToBoolean(this ReadOnlySpan<byte> raw, out bool value)
+	public static bool ToBoolean(ReadOnlySpan<byte> raw, out bool value)
 	{
 		value = raw.Length == 1 && raw[0] == 'Y';
 		return raw.Length == 1 && (raw[0] == 'Y' || raw[0] == 'N');
@@ -964,7 +966,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char}, out char)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToCharacter(this ReadOnlySpan<byte> raw, out char value)
+	public static bool ToCharacter(ReadOnlySpan<byte> raw, out char value)
 	{
 		value = raw.Length == 1 ? (char)raw[0] : default;
 		return raw.Length == 1;
@@ -973,7 +975,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char}, out string[])"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToMultiple(this ReadOnlySpan<byte> raw, out string[] value)
+	public static bool ToMultiple(ReadOnlySpan<byte> raw, out string[] value)
 	{
 		var text = ToText(raw);
 
@@ -989,7 +991,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char}, out string[])"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToMultipleString(this ReadOnlySpan<byte> raw, out string[] value)
+	public static bool ToMultipleString(ReadOnlySpan<byte> raw, out string[] value)
 	{
 		value = ToText(raw).Split(' ');
 
@@ -1003,7 +1005,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToDate(ReadOnlySpan{char}, out DateOnly)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToDate(this ReadOnlySpan<byte> raw, out DateOnly value)
+	public static bool ToDate(ReadOnlySpan<byte> raw, out DateOnly value)
 	{
 		value = default;
 
@@ -1018,7 +1020,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToTime(ReadOnlySpan{char}, out TimeOnly)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToTime(this ReadOnlySpan<byte> raw, out TimeOnly value)
+	public static bool ToTime(ReadOnlySpan<byte> raw, out TimeOnly value)
 	{
 		value = default;
 
@@ -1033,7 +1035,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char}, out DateTimeOffset)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToTimestamp(this ReadOnlySpan<byte> raw, out DateTimeOffset value)
+	public static bool ToTimestamp(ReadOnlySpan<byte> raw, out DateTimeOffset value)
 	{
 		value = default;
 
@@ -1049,7 +1051,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToZonedTimestamp(this ReadOnlySpan<byte> raw, out DateTimeOffset value)
+	public static bool ToZonedTimestamp(ReadOnlySpan<byte> raw, out DateTimeOffset value)
 	{
 		value = default;
 
@@ -1073,7 +1075,7 @@ static class FixConvert
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
-	public static bool ToZonedTime(this ReadOnlySpan<byte> raw, out (TimeOnly Time, TimeSpan Offset) value)
+	public static bool ToZonedTime(ReadOnlySpan<byte> raw, out (TimeOnly Time, TimeSpan Offset) value)
 	{
 		value = default;
 
@@ -1172,7 +1174,7 @@ static class FixConvert
 	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char}, out string)"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
-	public static bool ToMonthYear(this ReadOnlySpan<byte> raw, out string value)
+	public static bool ToMonthYear(ReadOnlySpan<byte> raw, out string value)
 	{
 		value = ToText(raw);
 
