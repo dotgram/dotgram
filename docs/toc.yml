@@ -21,6 +21,8 @@
       href: cli.md
     - name: SQL tree (AST)
       href: ast.md
+    - name: SQL implied defaults
+      href: sql-implied-defaults.md
     - name: SQL conformance
       href: sql-conformance.md
     - name: Carriers

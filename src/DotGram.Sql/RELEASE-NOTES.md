@@ -18,6 +18,8 @@ BREAKING CHANGES, and what to write instead
 - ISqlSpan.Locate(at, length) is implemented explicitly on every node of the tree, no longer as a public method of each record: node.Locate(at, length), which moved where a node that others may share says it was written, does not compile, and the method is no longer offered on a node. ISqlSpan keeps it, so a grammar of your own that builds the tree's nodes with LocationType = typeof(ISqlSpan) is told where each was read as before; code that calls it itself writes ((ISqlSpan)node).Locate(at, length).
 - SqlSpan's constructor of three numbers, SqlSpan(at, length, gapStart), and the init of SqlSpan.GapStart are internal: where the gap in front of a node begins is the reading's to say. GapStart is read as before, a span copied with with keeps it, and new SqlSpan(at, length) still makes a span whose gap is empty.
 - SqlScript.Batches, Directives and Diagnostics are List<T>, the lists the reading filled, where they were IReadOnlyList<T> over a read-only wrapper of them: a foreach over one allocates nothing and reads by List<T>'s own enumerator. Code that reads them compiles as it was; code compiled against 0.4.0 is rebuilt.
+- Where a dialect's own reference names the default of a clause and the text leaves the word out, the property holds the default where it was null, and a flag named for it with Omitted after it says the word was not there: ORDER BY a gives a SortItem with Direction Asc and DirectionOmitted, PostgreSQL's DROP TABLE t a Behavior of Restrict and BehaviorOmitted, SELECT a a Quantifier of All and QuantifierOmitted. Code that took null for the default (Direction is null, Behavior is null) reads the flag instead, or the value. Each place, the edition of the text it comes from, and the places whose reference names no default and keep a null, are in docs/sql-implied-defaults.md. A tree built by hand with null is written as before; a writer refuses a flag beside a value other than the default.
+- FetchOrientation.WordOmitted is FetchOrientation.KindOmitted, as the other flags of a default left out are named for the property they stand beside.
 
 NEW
 
@@ -25,6 +27,7 @@ NEW
 - Seven entries on every dialect, as ParseX, TryParseX(text), TryParseX(text, at), TryParseX(text, at, length) and bool TryParseX(text, out value): Script, Sql, Statement, SearchCondition, Expression, Value and DataType, each building the one tree. New against the parser classes of 0.4.0: T-SQL's Value and DataType, and its SearchCondition and Expression at each level; SQL-92's Sql (direct SELECTs), Statement, Value and DataType; PostgreSQL's SearchCondition (the expression), Value and DataType; and Script on SQL:2023, SQL-92 and PostgreSQL, which reads one batch of what Sql reads. The README has what each dialect reads at each entry.
 - SqlMatch<T>.Error is built when it is read and never before: a caller that asks only IsSuccess pays for no message.
 - SqlMatch<T>.ToString() says the outcome, where, and then the value or why there is none, as Match<T>.ToString() does in a generated parser: "Success at 0: ...", "NoMatch at 7: Expected ...". The position is written without regard to the culture, and a value that formats itself as the invariant culture formats it.
+- About forty flags of a default left out, each a spelling: SqlComparer.Semantic takes ORDER BY a and ORDER BY a ASC, DROP TABLE t and DROP TABLE t RESTRICT, as one tree, and equality keeps them apart, so a writer gives each text back as it came.
 
 CHANGED
 
@@ -33,7 +36,7 @@ CHANGED
 
 KNOWN ISSUES
 
-- Still as in 0.4.0: two trees that differ only in a default written or left out (WITH CHECK OPTION and WITH CASCADED CHECK OPTION, WITH WRAPPER and WITH UNCONDITIONAL WRAPPER, no uniqueness clause and WITHOUT UNIQUE KEYS), or only in how an identifier is quoted, are different under both comparisons, equality and SqlComparer.Semantic. The 0.4.0 notes say 0.5.0 is planned to compare them as one; this release does not.
+- Still as in 0.4.0: two trees that differ only in a default the dialect's reference does not name, written or left out (WITH WRAPPER and WITH UNCONDITIONAL WRAPPER, no uniqueness clause and WITHOUT UNIQUE KEYS, T-SQL's INDEX i (a) and INDEX i (a ASC) inside CREATE TABLE), or only in how an identifier is quoted, are different under both comparisons, equality and SqlComparer.Semantic. A default the reference names, the SQL:2023 reading of WITH CHECK OPTION for WITH CASCADED CHECK OPTION among them, is one tree under SqlComparer.Semantic now.
 
 LEFT OUT OF THE 0.4.0 NOTES
 

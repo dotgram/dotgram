@@ -67,7 +67,9 @@ What each entry reads, in each dialect, is the table in the README, and in the X
   by every caller; one made with `SqlParserOptions` is a new object on each call.
 - **A node is a record.** Two written alike are equal: a tree equals its own reparse, located
   or not. Equality compares how a construct was spelled too (`!=` and `<>` are unequal);
-  `SqlComparer.Semantic`, an `IEqualityComparer<ISqlNode>`, leaves the spelling out. Every list a node holds is a `SqlList<T>`, read only and compared element by
+  `SqlComparer.Semantic`, an `IEqualityComparer<ISqlNode>`, leaves the spelling out. A default
+  the dialect's reference names and the text leaves out (`ORDER BY a`) is set, with a flag such as
+  `DirectionOmitted` beside it, which is a spelling. Every list a node holds is a `SqlList<T>`, read only and compared element by
   element; make one with `[a, b]`, `[.. items]` or `SqlList.From(items)` — an array does not
   convert. A list a record may leave out is a `SqlList<T>?`. Equality and the hash throw
   `InsufficientExecutionStackException` on a tree deeper than the stack. `SqlWriter.Write`

@@ -83,9 +83,13 @@ written in its `Spelling`, a `LiteralSpelling`, which is such a flag: `'a'`, Pos
 one tree under `SqlComparer.Semantic`. T-SQL's `0x0A` and the standard's `X'0A'` are each their
 dialect's own form, which holds no spelling, and are one tree under either comparison. What a
 constant is stays in both: `'a'` against `N'a'`, `'1'` against `int '1'` and against `'1'::int`.
-Not every written form is such a flag: identifier quoting (`[a]`, `"a"`, `a`) and a default
-written against left out (`ORDER BY a` and `ORDER BY a ASC`, `WITH WRAPPER` and `WITH
-UNCONDITIONAL WRAPPER`) make different trees under `SqlComparer.Semantic` too.
+A default the dialect's own reference names is such a flag too: where `ASC`, `ALL` or PostgreSQL's
+`RESTRICT` is left out, the parser sets the default and marks it left out, so `ORDER BY a` and
+`ORDER BY a ASC` are one tree under `SqlComparer.Semantic`. The places, and the edition of the text
+each comes from, are in [SQL implied defaults](sql-implied-defaults.md). Not every written form is
+such a flag: identifier quoting (`[a]`, `"a"`, `a`) and a default its reference does not name
+(`WITH WRAPPER` and `WITH UNCONDITIONAL WRAPPER`) make different trees under `SqlComparer.Semantic`
+too.
 
 **What the tree has no place for yet is said, not dropped.** A construct a dialect reads and the
 tree cannot hold yet comes back as an `Extension` — of a statement, an expression, a table source,
