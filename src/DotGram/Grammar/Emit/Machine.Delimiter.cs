@@ -796,10 +796,11 @@ sealed partial class Machine
 
 				EmitSearch(writer, "until", "p", stops, until.Longest > 1 ? "untilEnd - p" : null);
 
-				if (exit is not null || turns is not null || gave is not null)
+				if (exit is not null || turns is not null || gave is not null || Fuels)
 					writer.Line("var untilFrom = p;");
 
 				writer.Line($"p = until < 0 ? {end} : until;");
+				Run(writer, "p - untilFrom");
 
 				if (turns is not null)
 					writer.Line($"{turns} += p - untilFrom;");
@@ -870,7 +871,7 @@ sealed partial class Machine
 					within = "p < untilEnd";
 				}
 
-				if (turns is not null)
+				if (turns is not null || Fuels)
 					writer.Line("var untilFrom = p;");
 
 				writer.Line("p++;");
@@ -900,6 +901,8 @@ sealed partial class Machine
 
 				if (stops is not null)
 					writer.Line("#endif");
+
+				Run(writer, "p - untilFrom");
 
 				if (turns is not null)
 					writer.Line($"{turns} += p - untilFrom;");

@@ -653,9 +653,9 @@ sealed partial class Machine
 
 					// And a step of the pass, where the author asked for MaxSteps (Machine.Steps.cs), at
 					// the same place for the same reason.
-					if (CountsSteps)
+					if (CountsSteps && (_settings.Fuel != FuelPoints.Cut || Deepens(rule)))
 					{
-						TakeStep(file);
+						TakeEntry(file, rule);
 						file.Line();
 					}
 
@@ -1093,7 +1093,7 @@ sealed partial class Machine
 
 				if (defers)
 				{
-					using (file.Block("if (ways.Cursor > s && ways.Retry(s))"))
+					using (file.Block($"if (ways.Cursor > s && {Retrying("s")})"))
 						Retried(file, "");
 
 					file.Line();
@@ -1101,7 +1101,7 @@ sealed partial class Machine
 				}
 				else
 				{
-					file.Line("if (ways.Cursor > s && ways.Retry(s))");
+					file.Line($"if (ways.Cursor > s && {Retrying("s")})");
 					file.Then("continue;");
 				}
 
@@ -5551,6 +5551,7 @@ sealed partial class Machine
 
 			using (code.Block("while (true)"))
 			{
+				machine.Turn(code);
 				TakeUpCeiling(code, repeat);
 
 				if (max is { } limit)
@@ -5767,6 +5768,8 @@ sealed partial class Machine
 			using (code.Block(""))
 				machine.EmitDelimiterScan(code, padding, stop);
 
+			machine.Run(code, $"p - {mark}");
+
 			if (min > 0)
 				code.Line($"p = p - {mark} > {min} ? p - {min} : {mark};");
 
@@ -5975,6 +5978,9 @@ sealed partial class Machine
 
 			counted |= remembered is not null;
 
+			// The mark is where the run's length is counted from, against the work budget (Machine.Fuel.cs).
+			counted |= machine.Fuels;
+
 			// A replay of a run that gives back reads where it ended off the tape rather than
 			// scanning to its end again (Ways_DotGram.Places): the moment it passes its floor, the
 			// way at the cursor is this run's, since whether there is a way at all is the same
@@ -5985,10 +5991,16 @@ sealed partial class Machine
 			var floor   = min is null ? mark : $"({mark} + {min})";
 			var replays = !settled && max is null;
 
+			// A replay goes to where the run ended without reading it again, and its length is counted from there.
+			var ran = replays && machine.Fuels ? $"{mark}f" : mark;
+
 			_character = true;
 
 			if (counted)
 				code.Line($"var {mark} = p;");
+
+			if (!string.Equals(ran, mark, StringComparison.Ordinal))
+				code.Line($"var {ran} = p;");
 
 			var from = $"runFrom{remembered}";
 			var to   = $"runTo{remembered}";
@@ -6043,11 +6055,16 @@ sealed partial class Machine
 
 					using (code.Block($"if (p == {past} && ways.Cursor < ways.Count)"))
 					{
+						if (!string.Equals(ran, mark, StringComparison.Ordinal))
+							code.Line($"{ran} += ways.Places[ways.Cursor * 2] - p;");
+
 						code.Line("p = ways.Places[ways.Cursor * 2];");
 						code.Line("break;");
 					}
 				}
 			}
+
+			machine.Run(code, $"p - {ran}");
 
 			if (unknown is not null)
 			{
@@ -6174,6 +6191,8 @@ sealed partial class Machine
 
 			using (code.Block("while (true)"))
 			{
+				machine.Turn(code);
+
 				// What came before the turn is built and nothing reads behind it: the buffer may let
 				// it go (Machine.ReleasesTurns).
 				if (machine.ReleasesTurns(owner))
@@ -6326,6 +6345,7 @@ sealed partial class Machine
 
 			using (code.Block("while (true)"))
 			{
+				machine.Turn(code);
 				code.Line($"if ({machine.RawPast("p")})");
 
 				using (code.Block(""))
@@ -6555,7 +6575,7 @@ sealed partial class Machine
 
 				if (restore.Count > 0)
 					code.Line();
-				code.Line($"if (ways.Cursor > {began} && ways.Retry({began}))");
+				code.Line($"if (ways.Cursor > {began} && {machine.Retrying(began)})");
 				code.Then("continue;");
 				code.Line();
 				code.Line("break;");
@@ -6710,6 +6730,7 @@ sealed partial class Machine
 
 			using (code.Block("while (true)"))
 			{
+				machine.Turn(code);
 				TakeUpCeiling(code, repeat);
 
 				if (max is { } limit)
@@ -6858,8 +6879,19 @@ sealed partial class Machine
 									{
 										code.Line($"w{way} = ways.Places[w{way} * 2 + 1];");
 										code.Line();
-										code.Line($"while (w{way} >= ways.Count)");
-										code.Then($"w{way} = ways.Places[w{way} * 2 + 1];");
+										if (machine.Fuels)
+										{
+											using (code.Block($"while (w{way} >= ways.Count)"))
+											{
+												machine.Spend(code, "chain");
+												code.Line($"w{way} = ways.Places[w{way} * 2 + 1];");
+											}
+										}
+										else
+										{
+											code.Line($"while (w{way} >= ways.Count)");
+											code.Then($"w{way} = ways.Places[w{way} * 2 + 1];");
+										}
 										code.Line();
 										code.Line($"p = ways.Places[w{way} * 2];");
 									}
@@ -7376,11 +7408,11 @@ sealed partial class Machine
 		}
 
 		/// <summary>The way flipped and the part asked again — where the loop defers, moving where it stands first (<see cref="Machine.Retried"/>).</summary>
-		static void Retried(Writer code, int segment, bool defers)
+		void Retried(Writer code, int segment, bool defers)
 		{
 			if (defers)
 			{
-				using (code.Block($"if (ways.Cursor > s{segment} && ways.Retry(s{segment}))"))
+				using (code.Block($"if (ways.Cursor > s{segment} && {machine.Retrying($"s{segment}")})"))
 					Machine.Retried(code, segment.ToString());
 
 				code.Line();
@@ -7390,7 +7422,7 @@ sealed partial class Machine
 				return;
 			}
 
-			code.Line($"if (ways.Cursor > s{segment} && ways.Retry(s{segment}))");
+			code.Line($"if (ways.Cursor > s{segment} && {machine.Retrying($"s{segment}")})");
 			code.Then("continue;");
 			code.Line();
 		}
@@ -7819,7 +7851,7 @@ sealed partial class Machine
 						code.Line(undo);
 
 					code.Line();
-					code.Line($"if (ways.Cursor > s{mark} && ways.Retry(s{mark}))");
+					code.Line($"if (ways.Cursor > s{mark} && {machine.Retrying($"s{mark}")})");
 					code.Then("continue;");
 					code.Line();
 					code.Line("break;");

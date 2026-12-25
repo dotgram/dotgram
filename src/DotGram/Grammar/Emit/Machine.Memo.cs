@@ -992,7 +992,7 @@ sealed partial class Machine
 				// A remembered answer is a rule entered, for the steps as for the count (Machine.Steps.cs).
 				if (CountsSteps)
 				{
-					TakeStep(file);
+					TakeStep(file, kind: "remembered");
 					file.Line();
 				}
 
@@ -1029,7 +1029,7 @@ sealed partial class Machine
 				// A remembered answer is a rule entered, for the steps as for the count (Machine.Steps.cs).
 				if (CountsSteps)
 				{
-					TakeStep(file);
+					TakeStep(file, kind: "remembered");
 					file.Line();
 				}
 
@@ -1067,7 +1067,7 @@ sealed partial class Machine
 
 			if (CountsSteps)
 			{
-				TakeStep(file);
+				TakeStep(file, kind: "remembered");
 				file.Line();
 			}
 
@@ -1415,7 +1415,7 @@ sealed partial class Machine
 
 				if (CountsSteps)
 				{
-					TakeStep(file);
+					TakeStep(file, kind: "remembered");
 					file.Line();
 				}
 

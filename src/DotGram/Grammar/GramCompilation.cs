@@ -240,6 +240,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.Checks"/>
 	public bool Checks { get => Author.Checks; set => Author.Checks = value; }
 
+	/// <inheritdoc cref="AuthorOptions.Fuel"/>
+	internal FuelPoints Fuel { get => Author.Fuel; set => Author.Fuel = value; }
+
 	/// <inheritdoc cref="AuthorOptions.Steps"/>
 	public bool Steps { get => Author.Steps; set => Author.Steps = value; }
 
@@ -540,6 +543,19 @@ sealed class GrammarOptions
 /// can do (<see cref="TargetCapabilities"/>) and from the numbers the generator is tuned by
 /// (<see cref="TargetTuning"/>). The grammar's own stages ask none of it (<see cref="GramCompilerOptions"/>).
 /// </remarks>
+/// <summary>Where a reader by methods counts the entry of a rule against the work budget (Machine.Fuel.cs).</summary>
+enum FuelPoints
+{
+	/// <summary>Nothing is counted: the parser is the one it always was.</summary>
+	None,
+
+	/// <summary>Every rule counts its entry.</summary>
+	All,
+
+	/// <summary>Only the rules that cut every cycle of the calls count their entry: the ones whose stack is probed.</summary>
+	Cut,
+}
+
 sealed class AuthorOptions
 {
 	/// <summary>
@@ -594,6 +610,16 @@ sealed class AuthorOptions
 	/// the parser compiled without the option.
 	/// </remarks>
 	public bool Checks { get; set; }
+
+	/// <summary>
+	/// Whether the parsers count their work against a budget set from the length of the text (Machine.Fuel.cs),
+	/// and at which rules a reader by methods counts an entry. A measurement's alone; not a supported setting.
+	/// </summary>
+	/// <remarks>
+	/// The generator sets it where the compilation defines <c>DOTGRAM_FUEL_ALL</c> or <c>DOTGRAM_FUEL_CUT</c>,
+	/// and nowhere else.
+	/// </remarks>
+	internal FuelPoints Fuel { get; set; }
 
 	/// <summary>
 	/// Whether the engine's step trace is written into the parser: a line on standard error per step

@@ -138,6 +138,7 @@ sealed partial class Machine
 			$"ref {CSharpEmitter.FailureType} failure{InputParameter}{TokensParameter}{ContextParameter}{ReadingParameter})"))
 		{
 			file.Line("var p = pos;");
+			BeginSteps(file);
 			TraceFlatEntered(file, rule);
 
 			if (UsesChar)
@@ -615,6 +616,7 @@ sealed partial class Machine
 			$"{InputParameter}{TokensParameter}{ContextParameter}{ReadingParameter})"))
 		{
 			file.Line("var p = pos;");
+			BeginSteps(file);
 			TraceFlatEntered(file, rule);
 
 			if (UsesChar)

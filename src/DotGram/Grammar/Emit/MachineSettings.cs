@@ -160,6 +160,9 @@ sealed record MachineSettings
 	/// </summary>
 	public bool CountsSteps { get; init; }
 
+	/// <summary>Where the machine counts its work against the budget (<see cref="GramCompilerOptions.Fuel"/>).</summary>
+	public FuelPoints Fuel { get; init; }
+
 	/// <summary>Whether a build asked for the carriers report.</summary>
 	public bool Reporting { get; init; }
 

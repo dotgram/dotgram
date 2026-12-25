@@ -301,6 +301,10 @@ sealed class GramGenerator : IIncrementalGenerator
 				Utf8          =  input.Left is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp11 },
 				Checks        =  input.Left.PreprocessorSymbolNames.Contains(ChecksSymbol),
 				Steps         =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
+				Fuel          =  input.Left.PreprocessorSymbolNames.Contains(FuelCutSymbol) ? FuelPoints.Cut :
+				                 input.Left.PreprocessorSymbolNames.Contains(FuelAllSymbol) ? FuelPoints.All :
+				                 FuelPoints.None,
+				Engine        =  input.Left.PreprocessorSymbolNames.Contains(EngineSymbol),
 				MaybeNullWhen =  seen.MaybeNullWhen,
 				StringSyntax  =  seen.StringSyntax,
 				UnitBudget    =  MemoUnitBudget,
@@ -660,6 +664,20 @@ sealed class GramGenerator : IIncrementalGenerator
 	const string StepsAlwaysSymbol = "DOTGRAM_STEPS_ALWAYS";
 
 	/// <summary>
+	/// The symbols under which a measurement compiles every parser counting its work against a budget
+	/// (GramCompilerOptions.Fuel): every rule counting its entry, or only the rules that cut every cycle of
+	/// the calls. Either counts the steps of every grammar as <see cref="StepsAlwaysSymbol"/> does. Not a
+	/// supported setting.
+	/// </summary>
+	const string FuelAllSymbol = "DOTGRAM_FUEL_ALL";
+
+	/// <inheritdoc cref="FuelAllSymbol"/>
+	const string FuelCutSymbol = "DOTGRAM_FUEL_CUT";
+
+	/// <summary>The symbol under which an experiment compiles every publication as the table-driven engine, none by methods (GramCompilerOptions.Direct off).</summary>
+	const string EngineSymbol = "DOTGRAM_ENGINE";
+
+	/// <summary>
 	/// What the consuming project's parse options say about how every grammar of it is compiled:
 	/// the preprocessor symbols a test or a build defines, and the language version.
 	/// </summary>
@@ -695,6 +713,12 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether the engine writes its step trace (<c>DOTGRAM_STEPS</c>).</summary>
 		public bool Steps { get; init; }
+
+		/// <summary>Where the parsers count their work against a budget (<c>DOTGRAM_FUEL_ALL</c>, <c>DOTGRAM_FUEL_CUT</c>).</summary>
+		public FuelPoints Fuel { get; init; }
+
+		/// <summary>Whether every publication is compiled as the table-driven engine (<c>DOTGRAM_ENGINE</c>).</summary>
+		public bool Engine { get; init; }
 
 		/// <summary>Whether the compilation sees <c>MaybeNullWhenAttribute</c> (GramCompilerOptions.MaybeNullWhen).</summary>
 		public bool MaybeNullWhen { get; init; }
@@ -1830,6 +1854,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			MaybeNullWhen      = counting.MaybeNullWhen,
 			StringSyntax       = counting.StringSyntax,
 			Checks             = counting.Checks,
+			Fuel               = counting.Fuel,
 			Steps              = counting.Steps,
 
 			// Experimental and off unless the build asks (DotGramPositionalFollow).
@@ -1843,6 +1868,10 @@ sealed class GramGenerator : IIncrementalGenerator
 		// grammar with the options this compiles it with; and a trace build of the whole project on top.
 		host.Options.ApplyTo(options);
 		options.Trace |= counting.Traces;
+
+		// An experiment's build reads nothing by methods (DOTGRAM_ENGINE).
+		if (counting.Engine)
+			options.Direct = false;
 
 		var probe = Probing.Value;
 
@@ -2450,8 +2479,13 @@ sealed class GramGenerator : IIncrementalGenerator
 			// A measurement build that defines DOTGRAM_STEPS_ALWAYS counts the steps of every grammar, as if
 			// each had written MaxSteps = int.MaxValue: what the count costs where nobody asked for it. A
 			// grammar that writes its own MaxSteps keeps it.
-			if (options.MaxSteps is null && declaration.SyntaxTree.Options.PreprocessorSymbolNames.Contains(StepsAlwaysSymbol))
+			var symbols = declaration.SyntaxTree.Options.PreprocessorSymbolNames;
+
+			if (options.MaxSteps is null &&
+				(symbols.Contains(StepsAlwaysSymbol) || symbols.Contains(FuelAllSymbol) || symbols.Contains(FuelCutSymbol)))
+			{
 				options = options with { MaxSteps = int.MaxValue };
+			}
 
 			var languageId = type.GetAttributes()
 				.FirstOrDefault(static candidate =>

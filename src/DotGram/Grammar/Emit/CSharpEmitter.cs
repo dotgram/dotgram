@@ -375,6 +375,7 @@ static partial class CSharpEmitter
 			ExpectedSets          = expectedSets,
 			Tracing               = tracing,
 			CountsSteps           = options.MaxSteps is not null,
+			Fuel                  = options.Fuel,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
@@ -628,6 +629,7 @@ static partial class CSharpEmitter
 					KeepsDoors   = tracing is null,
 					// The tokens it measures are a pass's steps as much as the syntax's are (Machine.Steps.cs).
 					CountsSteps  = options.MaxSteps is not null,
+					Fuel         = options.Fuel,
 				})
 			: null;
 
@@ -1359,7 +1361,13 @@ static partial class CSharpEmitter
 				// The count of the steps a pass has left, and the limits it is held to, where the author asked
 				// for MaxSteps (Machine.Steps.cs).
 				(options.MaxSteps is not null ? FailureFields.Steps | FailureFields.Limits : 0) |
+				// The same count held to a budget of work, where a measurement asked for it (Machine.Fuel.cs).
+				(options.Fuel != FuelPoints.None ? FailureFields.Fuel : 0) |
 				(tracing is not null ? FailureFields.Trace : 0)));
+
+			if (options.Fuel != FuelPoints.None)
+				file.Write(FuelSupport(options.CountRules));
+
 			file.Line();
 
 			// The thread's list for a reading's ties, where some machine writes ties at all.
@@ -1549,6 +1557,12 @@ static partial class CSharpEmitter
 			var builds   = tape.Exists(static compiled => compiled.Machine.BuildsDuringRecognition);
 			var rewinds  = tape.Exists(static compiled => !compiled.Machine.BuildsDuringRecognition);
 			var regioned = Region(Region(Region(Region(DirectSupport, "rewind", rewinds), "rewindbuilt", builds), "snap", tape.Count > 0), "counted", options.CountRules);
+
+			// The retry counts the ways it looks at against the work budget, on the failure it is handed (Machine.Fuel.cs).
+			regioned = Region(regioned, "fuel", options.Fuel != FuelPoints.None);
+
+			if (options.Fuel != FuelPoints.None)
+				regioned = regioned.Replace("internal bool Retry(int segment)", $"internal bool Retry(int segment, ref {FailureType} failure)");
 
 			// A reading that is quiet writes down how far it got where the reading after it tries the
 			// turns behind shut doors from there (Machine.KeepsDoors); a trace build keeps every reading as it was.

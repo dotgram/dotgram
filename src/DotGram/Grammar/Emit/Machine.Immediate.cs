@@ -553,7 +553,8 @@ sealed partial class Machine
 		/// a window of the text read by a publication of the grammar — that passed the limit, and the parse
 		/// is given up with it rather than going on to read another way and pay for that reading again.
 		/// </summary>
-		string Unless => machine.CountsSteps ? " when (thrown is not global::System.TimeoutException)" : "";
+		string Unless => machine.Fuels ? " when (thrown is not FuelSpentException)" :
+			machine.CountsSteps ? " when (thrown is not global::System.TimeoutException)" : "";
 
 		/// <summary>
 		/// Whether the reader holds what a construction throws (<see cref="Holds"/>) and some call of

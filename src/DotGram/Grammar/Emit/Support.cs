@@ -160,6 +160,83 @@ static partial class CSharpEmitter
 			}
 		""";
 
+	/// <summary>
+	/// The work a pass over the input may still do, where a measurement asked for the budget
+	/// (Machine.Fuel.cs): the count <see cref="StepsField"/> keeps, in the same field so that everything
+	/// that hands the one on hands this on, counted down by more than one at a time and set from the
+	/// length of the text.
+	/// </summary>
+	const string FuelField = """
+
+			/// <summary>
+			/// The work this pass over the input may still do, one more than what is left of its budget;
+			/// nought until a reading begins the count, and never nought after it. Counted down at every
+			/// point a cycle of the reading passes, and the count that brings it to nought or below is the
+			/// one past the budget.
+			/// </summary>
+			public long StepsLeft;
+
+			/// <summary>The budget's part that does not depend on the text, or -1 where none was set.</summary>
+			static readonly long FuelBase = FuelOf("DOTGRAM_FUEL_A");
+
+			/// <summary>The budget's part a character of the text, or -1 where none was set.</summary>
+			static readonly long FuelEach = FuelOf("DOTGRAM_FUEL_B");
+
+			static long FuelOf(string name)
+			{
+				#pragma warning disable RS1035 // A measurement's setting, read once where the parser is loaded.
+				var written = global::System.Environment.GetEnvironmentVariable(name);
+				#pragma warning restore RS1035
+
+				return long.TryParse(written, global::System.Globalization.NumberStyles.None, global::System.Globalization.CultureInfo.InvariantCulture, out var value)
+					? value
+					: -1;
+			}
+
+			/// <summary>
+			/// Begins the count where nothing has yet: the constant part and the part a character times the
+			/// length of the text the reading was given; no limit where neither was set.
+			/// </summary>
+			public void BeginFuel(int length)
+			{
+				if (StepsLeft != 0)
+					return;
+
+				StepsLeft = FuelBase < 0 && FuelEach < 0
+					? long.MaxValue / 2
+					: 1 + global::System.Math.Max(FuelBase, 0) + global::System.Math.Max(FuelEach, 0) * length;
+			}
+
+			/// <summary>The count past the budget: the parse is given up.</summary>
+			/// <exception cref="FuelSpentException">Always.</exception>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			public void OutOfFuel()
+			{
+				throw new FuelSpentException();
+			}
+		""";
+
+	/// <summary>What is written beside the failure where the budget is counted: what a parse past it throws.</summary>
+	const string FuelTypes = """
+
+		/// <summary>Thrown by a parse that did more work than its budget allows (a measurement's build).</summary>
+		internal sealed class FuelSpentException : global::System.Exception
+		{
+			internal FuelSpentException() : base("The parse spent its work budget: the input takes more work to read than the budget allows.")
+			{
+			}
+		}
+		""";
+
+	/// <summary>The same, and the work every reading counted, summed, where the build counts.</summary>
+	const string FuelCount = """
+
+		#if DOTGRAM_COUNTS
+		/// <summary>The work every reading of this parser counted against a budget, summed over every call.</summary>
+		internal static long Fuel_DotGram = 0;
+		#endif
+		""";
+
 	const string DoorsField = """
 
 			/// <summary>
@@ -1575,6 +1652,14 @@ static partial class CSharpEmitter
 		Limits          = 1 << 16,
 		Looked          = 1 << 17,
 		Steps           = 1 << 18,
+		Fuel            = 1 << 19,
+	}
+
+	/// <summary>What is written beside the failure where its count is held to a budget of work (Machine.Fuel.cs).</summary>
+	/// <param name="counted">Whether the build counts, and so sums the work every reading counted.</param>
+	internal static string FuelSupport(bool counted)
+	{
+		return Lines.Normalize(FuelTypes) + (counted ? Lines.Normalize(FuelCount) : "");
 	}
 
 	/// <summary>
@@ -1641,6 +1726,7 @@ static partial class CSharpEmitter
 				(fields & FailureFields.Limits) != 0 ? Lines.Normalize(LimitsField) + Lines.Ending : "")
 			.Replace(
 				"\t{{steps}}" + Lines.Ending,
+				(fields & FailureFields.Fuel) != 0 ? Lines.Normalize(FuelField) + Lines.Ending :
 				(fields & FailureFields.Steps) != 0 ? Lines.Normalize(StepsField) + Lines.Ending : "")
 			.Replace(
 				"\t{{trace}}" + Lines.Ending,
@@ -4339,12 +4425,21 @@ static partial class CSharpEmitter
 			{
 				var way = Cursor - 1;
 
+				// <fuel>
+				// The ways this retry looks at, counted against the work budget where it answers (Machine.Fuel.cs).
+				var looked = 0;
+
+				// </fuel>
 				while (way >= segment)
 				{
 					#if DOTGRAM_COUNTS
 					RetrySteps++;
 					#endif
 
+					// <fuel>
+					looked++;
+
+					// </fuel>
 					var last = Items[way * 2 + 1];
 
 					// A stretch a retry found spent ends here, and is stepped over whole. Asked before the
@@ -4373,12 +4468,29 @@ static partial class CSharpEmitter
 						Count  = way + 1;
 						Cursor = segment;
 
+						// <fuel>
+						// And the replay this answers with.
+						#if DOTGRAM_COUNTS
+						Fuel_DotGram += looked + 1; // retry
+						#endif
+						if ((failure.StepsLeft -= looked + 1) <= 0)
+							failure.OutOfFuel();
+
+						// </fuel>
 						return true;
 					}
 
 					way--;
 				}
 
+				// <fuel>
+				#if DOTGRAM_COUNTS
+				Fuel_DotGram += looked; // retry
+				#endif
+				if ((failure.StepsLeft -= looked) <= 0)
+					failure.OutOfFuel();
+
+				// </fuel>
 				// Every way past this one up to the cursor is spent. One way alone needs no pointer.
 				if (way + 2 < Cursor)
 					Items[Cursor * 2 - 1] = -way - 2;

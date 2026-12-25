@@ -32,10 +32,18 @@ sealed partial class Machine
 	/// <summary>Writes one step: the count goes down, and the step that brings it to nought throws.</summary>
 	/// <param name="writer">Where the step is being written.</param>
 	/// <param name="failure">The failure as the code there names it.</param>
-	void TakeStep(Writer writer, string failure = "failure")
+	/// <param name="kind">Which kind of point it is, where the count is held to a budget of work (Machine.Fuel.cs).</param>
+	void TakeStep(Writer writer, string failure = "failure", string kind = "step")
 	{
 		if (!CountsSteps)
 			return;
+
+		if (Fuels)
+		{
+			Spend(writer, kind, "1", failure);
+
+			return;
+		}
 
 		writer.Line($"if (--{failure}.StepsLeft == 0)");
 		writer.Then($"{failure}.PassedMaxSteps();");
@@ -51,6 +59,13 @@ sealed partial class Machine
 	{
 		if (!CountsSteps)
 			return;
+
+		if (Fuels)
+		{
+			writer.Line($"{failure}.BeginFuel({FuelLength});");
+
+			return;
+		}
 
 		writer.Line($"{failure}.BeginSteps({failure}.Limits ??= Limits);");
 	}

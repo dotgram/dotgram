@@ -3007,6 +3007,9 @@ sealed partial class Machine
 				// Fallen into rather than jumped to: the entry above is the line before it.
 				file.Line("Dispatch:");
 
+				// Every return and every resumption comes through here, and is counted against the work budget (Machine.Fuel.cs).
+				Spend(file, "dispatch");
+
 				using (file.Block(indexedDispatch
 					? $"switch ((uint)state < (uint){Tag.Named("RecognizeDispatch")}.Length ? {Tag.Named("RecognizeDispatch")}[state] : -1)"
 					: "switch (state)"))
@@ -3667,6 +3670,9 @@ sealed partial class Machine
 		// again, over every body, with a regex, once per part.
 		var named = NamedForRender(dispatched);
 
+		// The states a jump goes back to, each of which counts its entry against the work budget (Machine.Fuel.cs).
+		var backward = Fuels ? JumpedBackTo(order) : null;
+
 		for (var written = 0; written < order.Count; written++)
 		{
 			var i    = order[written];
@@ -3692,7 +3698,12 @@ sealed partial class Machine
 				file.Line($"S{Number(i + First)}:");
 
 			using (file.Block(""))
+			{
+				if (backward is not null && backward.Contains(Number(i + First)))
+					Spend(file, "back");
+
 				file.Write(body);
+			}
 		}
 	}
 
