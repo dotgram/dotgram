@@ -7306,10 +7306,23 @@ sealed partial class Machine
 								}
 							}
 
+							// Where to go on comes back as the answer, below zero where it is past the
+							// repetition: handed `ref p`, the place would live in memory for the whole method.
 							using (code.Block(builds ? $"else if (ways.Items[{own} * 2] != 0)" : $"if (ways.Items[{own} * 2] != 0)"))
 							{
-								code.Line($"if (ways.Step({own}, ref p))");
-								code.Then("break;");
+								var stepped = $"q{own}";
+
+								code.Line($"var {stepped} = ways.Step({own}, p);");
+								code.Line();
+
+								using (code.Block($"if ({stepped} < 0)"))
+								{
+									code.Line($"p = ~{stepped};");
+									code.Line("break;");
+								}
+
+								code.Line();
+								code.Line($"p = {stepped};");
 							}
 
 							code.Line("else");

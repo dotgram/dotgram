@@ -377,8 +377,15 @@ namespace DotGram.Snapshots
 
 							if (ways.Items[h0 * 2] != 0)
 							{
-								if (ways.Step(h0, ref p))
+								var qh0 = ways.Step(h0, p);
+
+								if (qh0 < 0)
+								{
+									p = ~qh0;
 									break;
+								}
+
+								p = qh0;
 							}
 							else
 								ways.Forget(h0);
@@ -769,8 +776,15 @@ namespace DotGram.Snapshots
 
 							if (ways.Items[h0 * 2] != 0)
 							{
-								if (ways.Step(h0, ref p))
+								var qh0 = ways.Step(h0, p);
+
+								if (qh0 < 0)
+								{
+									p = ~qh0;
 									break;
+								}
+
+								p = qh0;
 							}
 							else
 								ways.Forget(h0);
@@ -2189,14 +2203,13 @@ namespace DotGram.Snapshots
 				Items[way * 2 + 1] = 0;
 			}
 
-			internal bool Step(int way, ref int place)
+			internal int Step(int way, int place)
 			{
 				if (Places[way * 2 + 1] < Count)
 				{
-					place  = Places[way * 2];
 					Cursor = Places[way * 2 + 1];
 
-					return true;
+					return ~Places[way * 2];
 				}
 
 				var turn = Turns[way * 3 + 2];
@@ -2213,7 +2226,7 @@ namespace DotGram.Snapshots
 
 				Turns[way * 3 + 2] = turn;
 
-				return false;
+				return place;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

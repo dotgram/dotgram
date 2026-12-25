@@ -4659,24 +4659,36 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Steps a replay over the turns written down for the repetition that opened
 			/// <paramref name="way"/> for itself: to where the repetition ended, where the way that changed
-			/// is past it, which is answered true; or else to the last turn that began at or before that
-			/// way, which is then read again from where it began.
+			/// is past it; or else to the last turn that began at or before that way, which is then read
+			/// again from where it began.
 			/// </summary>
+			/// <returns>
+			/// Where the reading goes on: the place the last turn stepped to began at, which is
+			/// <paramref name="place"/> where none was, or the complement of where the repetition ended,
+			/// below zero, where the reading leaves it.
+			/// </returns>
 			/// <remarks>
+			/// <para>
 			/// The tape ends at the way a retry moved. A turn whose first way is still on it began before
 			/// anything changed, so everything read before that turn stands as it was written down. The
 			/// walk back passes only turns the retry cut, and they leave the chain here: the turn stepped
 			/// to is written down again as it is read, after the one before it, so no turn is walked over
 			/// twice.
+			/// </para>
+			/// <para>
+			/// The place comes back as the answer and not through a reference: a local whose address is
+			/// taken is kept in memory for the whole method, and the reader's place is the local every
+			/// line of it reads. Handed by reference, it was a sixth of what stepping over turns added to the
+			/// first reading of a strict address list of comments, a reading that never takes the step.
+			/// </para>
 			/// </remarks>
-			internal bool Step(int way, ref int place)
+			internal int Step(int way, int place)
 			{
 				if (Places[way * 2 + 1] < Count)
 				{
-					place  = Places[way * 2];
 					Cursor = Places[way * 2 + 1];
 
-					return true;
+					return ~Places[way * 2];
 				}
 
 				var turn = Turns[way * 3 + 2];
@@ -4693,7 +4705,7 @@ static partial class CSharpEmitter
 
 				Turns[way * 3 + 2] = turn;
 
-				return false;
+				return place;
 			}
 			// </turnsteps>
 			// </places>
