@@ -571,8 +571,7 @@ public sealed class AbsentValueTests
 		var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
 			"DotGram.Tests.AbsentValue",
 			[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source, parse, "Probe.cs", cancellationToken: TestContext.Current.CancellationToken)],
-			[.. AppDomain.CurrentDomain.GetAssemblies()
-				.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+			[.. LoadedAssemblies.Referable()
 				.Select(static assembly => (Microsoft.CodeAnalysis.MetadataReference)Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(assembly.Location))],
 			new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(
 				Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary,

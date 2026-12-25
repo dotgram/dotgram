@@ -124,13 +124,8 @@ static class RefusalParityMatrix
 			.Append(CSharpSyntaxTree.ParseText(Usings, parse, "Usings.cs", cancellationToken: TestContext.Current.CancellationToken))
 			.ToList();
 
-		// What the package's build adds from the repository's one source (Directory.Build.targets) where the package walks deep.
-		if (File.ReadAllText(Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.csproj").Single()).Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal))
-		{
-			var shared = Path.Combine(SourceRoot.Directory, "src", "Shared", "WalkStack.cs");
-
+		foreach (var shared in SourceRoot.AddedByBuild(directory))
 			trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared, cancellationToken: TestContext.Current.CancellationToken));
-		}
 
 		var files   = Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.gram", SearchOption.AllDirectories)
 			.Order(StringComparer.Ordinal)
@@ -247,10 +242,7 @@ static class RefusalParityMatrix
 
 		var framework = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
 		var paths     = Directory.EnumerateFiles(framework, "*.dll")
-			.Concat(AppDomain.CurrentDomain
-				.GetAssemblies()
-				.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-				.Select(static assembly => assembly.Location))
+			.Concat(LoadedAssemblies.Referable().Select(static assembly => assembly.Location))
 			.Where(path => Path.GetFileNameWithoutExtension(path) is var name && name != package && name != "DotGram.Examples" && IsManaged(path))
 			.Distinct(StringComparer.Ordinal);
 

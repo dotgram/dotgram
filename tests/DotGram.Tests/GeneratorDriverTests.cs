@@ -4578,9 +4578,7 @@ public sealed class GeneratorDriverTests
 	static ImmutableArray<MetadataReference> GetMetadataReferences()
 	{
 		return [
-		.. AppDomain.CurrentDomain
-			.GetAssemblies()
-			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+		.. LoadedAssemblies.Referable()
 			.Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
 	];
 	}

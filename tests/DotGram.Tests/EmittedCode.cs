@@ -378,12 +378,9 @@ static class EmittedCode
 		return [.. positions];
 	}
 
-	/// <summary>Every assembly this process has loaded, which is what a test compilation may name.</summary>
+	/// <summary>Every assembly this process has loaded, which is what a test compilation may name (<see cref="LoadedAssemblies"/>).</summary>
 	internal static ImmutableArray<MetadataReference> References { get; } =
 	[
-		.. AppDomain.CurrentDomain
-			.GetAssemblies()
-			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-			.Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
+		.. LoadedAssemblies.Referable().Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
 	];
 }

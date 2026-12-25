@@ -159,10 +159,8 @@ public sealed class SettledShippedFormsTests
 	{
 		return
 		[
-			.. AppDomain.CurrentDomain
-				.GetAssemblies()
-				.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location) &&
-					assembly.GetName().Name is not ("DotGram.Examples" or "DotGram.Web"))
+			.. LoadedAssemblies.Referable()
+				.Where(static assembly => assembly.GetName().Name is not ("DotGram.Examples" or "DotGram.Web"))
 				.Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
 		];
 	}
