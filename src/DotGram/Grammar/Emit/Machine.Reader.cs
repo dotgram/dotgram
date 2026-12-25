@@ -429,9 +429,17 @@ sealed partial class Machine
 
 	/// <summary>
 	/// Whether a reader of this machine steps over the turns of a repetition that keeps no way per
-	/// turn, so that the support keeps what writes those turns down (<c>Ways_DotGram.Turns</c>).
+	/// turn, so that the support keeps what stamps such a repetition and writes its turns down
+	/// (<c>Ways_DotGram.Stamps</c>).
 	/// </summary>
 	internal bool StepsTurns;
+
+	/// <summary>
+	/// How many repetitions the readers of this machine stamp, counted as they are written: the
+	/// number the next one is given, by which it finds its notes among those of other repetitions
+	/// stamped at the same place on the tape (<c>Ways_DotGram.Stamped</c>).
+	/// </summary>
+	internal int Stamped;
 
 	/// <summary>
 	/// Whether a replay that builds nothing may step over a finished turn of <paramref name="owner"/>
@@ -2735,8 +2743,8 @@ sealed partial class Machine
 		/// <summary>
 		/// Whether the method itself has opened a way, said where each one is written
 		/// (<see cref="Opening"/>, and the turns an <c>until</c> keeps to give back from): what
-		/// <see cref="ObservedLive"/> is of the method before its parts are counted in. The way a
-		/// repetition opens spent for itself is not one (<c>Ways_DotGram.OpenSpent</c>).
+		/// <see cref="ObservedLive"/> is of the method before its parts are counted in. A
+		/// repetition's stamp is not one (<c>Ways_DotGram.Stamp</c>).
 		/// </summary>
 		bool _opened;
 
@@ -6977,12 +6985,12 @@ sealed partial class Machine
 
 			// A repetition nothing can ask a turn back from keeps no way per turn, and its turns come
 			// back with ways open all the same: whatever retries around it gives each of them back, and
-			// every give-back called every turn before the way that changed. Such a repetition opens
-			// one way for itself where it first offers a turn, spent as it is opened, and a replay
-			// writes its turns down beside the first way each one opened (Ways_DotGram.Turns): one
+			// every give-back called every turn before the way that changed. Such a repetition stamps
+			// the place on the tape where it first offers a turn (Ways_DotGram.Stamps), and a replay
+			// that finds the stamp writes its turns down beside the first way each one opened: one
 			// that finds them written down goes on from the last turn that began before the way that
 			// changed, or from where the repetition ended where that way is past it. The first reading
-			// pays for that one way and for nothing else, so it is opened only where a turn that held
+			// pays for that stamp and for nothing else, so it is written only where a turn that held
 			// may leave a way a retry can still move, and something after the loop may fail and have
 			// it moved: a turn whose ways are all spent where it ends is never read again from inside,
 			// and neither is one at the end of what keeps its first reading. Not where a turn may stand
@@ -7007,17 +7015,87 @@ sealed partial class Machine
 			if (ceils)
 				machine.KeepsCeilings = true;
 
-			// Below zero until the repetition's own way is met: -1 before that, -2 where this reading
-			// opened it, which has nothing to write down.
+			// The repetition's stamp, where it first offers a turn: written by the first reading,
+			// which writes nothing else, and found by a replay, which writes the turns down from here
+			// on and, where an earlier one did and said so beside the stamp, steps over them — to where
+			// the repetition ended, which leaves the loop, or to the last turn that began before the way
+			// that changed. A reading that builds steps over nothing and writes nothing down, as where
+			// every turn has a way: it takes back what the stamp said, and goes on as the reading that
+			// stamped it does. The repetition is named by a number of its own in the machine, as two of
+			// them may come to one place on the tape.
+			//
+			// Where there is no fewest, the first turn is offered where the loop begins, and the
+			// stamp is written or found there, once the door has let the first turn in: the loop is
+			// written twice, once for each reading, and each asks the door at the end of a turn for
+			// the next. The first reading's asks nothing about the stamp, and only the replay's writes
+			// turns down and where the repetition ended. Asked in one loop, on every turn, that was two
+			// thirds of what the stamp cost the strict address lists of comments, a text that is never
+			// refused; and asked before the door, it cost the parameters of structured fields, which
+			// are mostly none. The `own` local is below zero where nothing is to be written down: -1
+			// until a repetition with a fewest offers its first turn, -2 where this reading stamped
+			// it; and then its notes (Ways_DotGram.Notes).
+			var repetition = own is not null ? machine.Stamped++ : 0;
+			var peeled     = own is not null && min is null;
+			var outer      = code;
+
+			// Where in the loop as it is first written its parts are: the door, the line that leaves
+			// where it is shut, the turn, and the lines that write the turn down.
+			var turning    = (From: 0, Door: 0, Shut: 0, Shutting: 0, To: 0);
+			var noting     = (From: 0, To: 0);
+
+			void FindStamp(string leave)
+			{
+				code.Line($"{own} = ways.Stamped({repetition}, p);");
+				code.Line();
+
+				if (builds)
+				{
+					using (code.Block("if (unbuilt == 0)"))
+					{
+						code.Line($"ways.Unclose({own});");
+						code.Line($"{own} = -2;");
+					}
+				}
+
+				// Notes that say where the repetition ended come back as their complement. Where to go
+				// on comes back as the answer, below zero where it is past the repetition: handed `ref p`,
+				// the place would live in memory for the whole method.
+				using (code.Block(builds ? $"else if ({own} < 0)" : $"if ({own} < 0)"))
+				{
+					var stepped = $"q{own}";
+
+					code.Line($"{own} = ~{own};");
+					code.Line($"var {stepped} = ways.Step({own}, p);");
+					code.Line();
+
+					using (code.Block($"if ({stepped} < 0)"))
+					{
+						code.Line($"p = ~{stepped};");
+						code.Line(leave);
+					}
+
+					code.Line();
+					code.Line($"p = {stepped};");
+				}
+			}
+
 			if (own is not null)
 			{
-				machine.KeepsPlaces = true;
-				machine.StepsTurns  = true;
-				code.Line($"var {own} = -1;");
+				machine.StepsTurns = true;
+				code.Line($"var {own} = {(peeled ? -2 : -1)};");
+			}
+
+			// Written once, here, and copied into both branches below: a turn written twice would
+			// ask its door and count its locals twice.
+			if (peeled)
+			{
+				code.Line();
+				code = new Writer(0);
 			}
 
 			using (code.Block("while (true)"))
 			{
+				turning.From = code.Length;
 				TakeUpCeiling(code, repeat);
 
 				if (max is { } limit)
@@ -7119,11 +7197,15 @@ sealed partial class Machine
 						if (repeat is not null)
 							NoteTails(code, repeat, body, furthest: !quietly);
 
+						turning.Shut = code.Length;
 						code.Line("break;");
+						turning.Shutting = code.Length;
 					}
 
 					code.Line();
 				}
+
+				turning.Door = code.Length;
 
 				// A loop nothing can ask a turn back from has no way to record — but for one whose
 				// turn may stand still: given up, it leaves by its way, which takes the ways the turn
@@ -7279,59 +7361,19 @@ sealed partial class Machine
 
 					code.Line();
 				}
-				else if (own is not null)
+				else if (own is not null && !peeled)
 				{
-					// The repetition's own way, where it first offers a turn: opened by the first
-					// reading, which writes nothing else, and read again by a replay, which writes the
-					// turns down from here on and, where an earlier one did and said so in the way,
-					// steps over them — to where the repetition ended, which leaves the loop, or to the
-					// last turn that began before the way that changed. That turn was read from here
-					// before, so the door that let it in is not asked again. A reading that builds steps
-					// over nothing and writes nothing down, as where every turn has a way: it takes back
-					// what the way said, and goes on as the reading that opened the way does.
-					using (code.Block(stops is null ? $"if ({own} == -1)" : $"if ({own} == -1 && {stops})"))
+					// Past the fewest turns, where the stamp is written or found as the first turn after
+					// them is offered. That turn was read from here before, so the door that let it in is
+					// not asked again.
+					using (code.Block($"if ({own} == -1 && {stops})"))
 					{
 						using (code.Block("if (ways.Cursor < ways.Count)"))
-						{
-							code.Line($"{own} = ways.Cursor;");
-							code.Line($"ways.Cursor = {own} + 1;");
-							code.Line();
-
-							if (builds)
-							{
-								using (code.Block("if (unbuilt == 0)"))
-								{
-									code.Line($"ways.Unclose({own});");
-									code.Line($"{own} = -2;");
-								}
-							}
-
-							// Where to go on comes back as the answer, below zero where it is past the
-							// repetition: handed `ref p`, the place would live in memory for the whole method.
-							using (code.Block(builds ? $"else if (ways.Items[{own} * 2] != 0)" : $"if (ways.Items[{own} * 2] != 0)"))
-							{
-								var stepped = $"q{own}";
-
-								code.Line($"var {stepped} = ways.Step({own}, p);");
-								code.Line();
-
-								using (code.Block($"if ({stepped} < 0)"))
-								{
-									code.Line($"p = ~{stepped};");
-									code.Line("break;");
-								}
-
-								code.Line();
-								code.Line($"p = {stepped};");
-							}
-
-							code.Line("else");
-							code.Then($"ways.Forget({own});");
-						}
+							FindStamp("break;");
 
 						using (code.Block("else"))
 						{
-							code.Line("ways.OpenSpent();");
+							code.Line("ways.Stamp();");
 							code.Line($"{own} = -2;");
 						}
 					}
@@ -7504,9 +7546,11 @@ sealed partial class Machine
 				// loop, whose ways stand as any turn's do.
 				if (own is not null)
 				{
+					noting.From = code.Length;
 					code.Line($"if ({own} >= 0 && ways.Cursor > s{segment})");
 					code.Then($"ways.Note({own}, s{segment}, p);");
 					code.Line();
+					noting.To = code.Length;
 				}
 
 				if (nullable)
@@ -7520,6 +7564,8 @@ sealed partial class Machine
 
 				if (turn is not null)
 					code.Line($"{turn}++;");
+
+				turning.To = code.Length;
 			}
 
 			// Where the turns stopped, for the replay that steps over them: the last way they took,
@@ -7531,8 +7577,65 @@ sealed partial class Machine
 				code.Then($"ways.Places[{head} * 2 + 1] = ways.Cursor - 1;");
 			}
 
-			// And where a repetition that keeps no way per turn ended, where its own way was read again.
-			if (own is not null)
+			// And where a repetition that keeps no way per turn ended, where a replay found its stamp.
+			if (peeled)
+			{
+				// The lines as the loop holds them, one tab in: written whole, each in a loop or a block
+				// of its own, they stand where they stood. The door is asked once before the loop, where
+				// a shut one leaves the repetition, and then after every turn; in a block of its own
+				// there, as it declares what it reads.
+				var loop    = code.ToString();
+				var door    = loop.Substring(turning.From, turning.Door - turning.From).TrimEnd() + Lines.Ending;
+				var asks    = door.Trim().Length > 0;
+				var turns   = loop.Substring(turning.Door, turning.To - turning.Door);
+				var shuts   = turning.Shutting > turning.Shut;
+				var passing = $"s{own}";
+
+				code = outer;
+
+				if (asks)
+				{
+					var asked = shuts
+						? loop.Substring(turning.From, turning.Shut - turning.From) +
+						  loop.Substring(turning.Shut, turning.Shutting - turning.Shut).Replace("break;", $"goto {passing};") +
+						  loop.Substring(turning.Shutting, turning.Door - turning.Shutting).TrimEnd() + Lines.Ending
+						: door;
+
+					code.Write("{" + Lines.Ending + asked + "}" + Lines.Ending);
+					code.Line();
+				}
+
+				using (code.Block("if (ways.Cursor == ways.Count)"))
+				{
+					code.Line("ways.Stamp();");
+					code.Line();
+					Rotated(turns.Remove(noting.From - turning.Door, noting.To - noting.From));
+				}
+
+				using (code.Block("else"))
+				{
+					FindStamp($"goto e{own};");
+					code.Line();
+					Rotated(turns);
+					code.Line();
+					code.Line($"e{own}:");
+					code.Line($"if ({own} >= 0)");
+					code.Then($"ways.Close({own}, p);");
+				}
+
+				if (shuts)
+				{
+					code.Line();
+					code.Line($"{passing}: ;");
+				}
+
+				// A turn, and then the door for the next.
+				void Rotated(string turned)
+				{
+					code.Write("while (true)" + Lines.Ending + "{" + Lines.Ending + turned + (asks ? Lines.Ending + door : "") + "}" + Lines.Ending);
+				}
+			}
+			else if (own is not null)
 			{
 				code.Line();
 				code.Line($"if ({own} >= 0)");
