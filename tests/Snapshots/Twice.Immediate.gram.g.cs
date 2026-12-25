@@ -2541,7 +2541,9 @@ namespace DotGram.Snapshots
 					spare.Built     = 0;
 					spare.AllBuilt  = 0;
 					spare.AllBuiltAt = 0;
-					spare.Noted      = 0;
+					spare.Noted       = 1;
+					spare.Free        = 0;
+					spare.Uncollected = 0;
 
 					return spare;
 				}
@@ -2686,7 +2688,23 @@ namespace DotGram.Snapshots
 
 				internal int[] Notes = new int[64];
 
-				internal int Noted;
+				internal int Noted = 1;
+
+				int Free;
+
+				int Uncollected;
+
+				const int Unfound = 0;
+
+				#if DOTGRAM_COUNTS
+
+				internal static int NotesMost = 0;
+
+				internal static long CountUnfound = 0;
+
+				internal static long CountReclaimed = 0;
+
+				#endif
 
 				internal int[] Turns = new int[32];
 
@@ -2722,12 +2740,22 @@ namespace DotGram.Snapshots
 						if (found[3] >= 0)
 							return ~notes;
 
+						// Written down again from the first turn, by this replay.
+						found[3] = -1;
 						found[5] = -1;
 
 						return notes;
 					}
 
-					var made   = Noted++;
+					var made = Free;
+
+					if (made > 0)
+						Free = Notes[made * 8 + 2];
+					else if (Noted * 8 < Notes.Length)
+						made = Noted++;
+					else if ((made = MoreNotes()) == Unfound)
+						return Unfound;
+
 					var record = new global::System.Span<int>(Notes, made * 8, 8);
 
 					record[0]  = repetition;
@@ -2738,17 +2766,95 @@ namespace DotGram.Snapshots
 					record[7]  = at;
 					Stamps[at] = made;
 
-					// Room for the next is made here, where nothing is left to keep in a register.
-					if (Noted * 8 == Notes.Length)
-						MoreNotes();
-
 					return made;
 				}
 
 				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-				void MoreNotes()
+				int MoreNotes()
 				{
-					global::System.Array.Resize(ref Notes, Notes.Length * 2);
+					if (Uncollected > 0)
+					{
+						Uncollected--;
+						#if DOTGRAM_COUNTS
+						CountUnfound++;
+						#endif
+
+						return Unfound;
+					}
+
+					var room  = Notes.Length / 8;
+					var most  = global::System.Math.Max(64, Stamps.Length / 4);
+					#if DOTGRAM_COUNTS
+					if (NotesMost > 0)
+						most = NotesMost;
+					#endif
+					var freed = Reclaim();
+
+					if ((freed < room / 2 || room < Count / 2) && room < most)
+					{
+						global::System.Array.Resize(ref Notes, Notes.Length * 2);
+
+						return Noted++;
+					}
+
+					// Too few freed for what a reclaim costs: the next quarter are handed the first without one.
+					if (freed < room / 4)
+						Uncollected = room / 4;
+
+					var made = Free;
+
+					if (made > 0)
+					{
+						Free = Notes[made * 8 + 2];
+
+						return made;
+					}
+
+					#if DOTGRAM_COUNTS
+					CountUnfound++;
+					#endif
+
+					return Unfound;
+				}
+
+				int Reclaim()
+				{
+					#if DOTGRAM_COUNTS
+					CountReclaimed++;
+					#endif
+
+					// Marked by the complement of their repetition's number, which is never below zero.
+					for (var at = 0; at < Count; at++)
+					{
+						for (var notes = Stamps[at]; notes > Unfound && notes < Noted && Notes[notes * 8 + 7] == at && Notes[notes * 8] >= 0;)
+						{
+							Notes[notes * 8] = ~Notes[notes * 8];
+							notes            = Notes[notes * 8 + 2];
+						}
+					}
+
+					var freed = 0;
+
+					Free = 0;
+
+					// From the last down, so that the first freed is taken first.
+					for (var notes = Noted - 1; notes > Unfound; notes--)
+					{
+						var record = new global::System.Span<int>(Notes, notes * 8, 8);
+
+						if (record[0] < 0)
+							record[0] = ~record[0];
+						else if (record[3] != -1)
+						{
+							record[2] = Free;
+							record[3] = -2;
+							record[7] = -1;
+							Free      = notes;
+							freed++;
+						}
+					}
+
+					return freed;
 				}
 
 				internal void Note(int notes, int turn, int place)
@@ -2779,7 +2885,7 @@ namespace DotGram.Snapshots
 					if (notes < 0)
 						notes = ~notes;
 
-					Notes[notes * 8 + 3] = -1;
+					Notes[notes * 8 + 3] = -2;
 				}
 
 				internal int Step(int notes, int place)
@@ -2809,6 +2915,8 @@ namespace DotGram.Snapshots
 						turn   = Turns[turn * 2 + 1];
 					}
 
+					// Written down again from the turn stepped to, by this replay: what it stepped from is cut.
+					Notes[notes * 8 + 3] = -1;
 					Notes[notes * 8 + 5] = turn;
 
 					return place;

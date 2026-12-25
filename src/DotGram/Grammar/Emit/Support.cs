@@ -4120,7 +4120,9 @@ static partial class CSharpEmitter
 				spare.AllBuilt  = 0;
 				spare.AllBuiltAt = 0;
 				// <turnsteps>
-				spare.Noted      = 0;
+				spare.Noted       = 1;
+				spare.Free        = 0;
+				spare.Uncollected = 0;
 				// </turnsteps>
 				// <expectations>
 				spare.Expectations?.Clear();
@@ -4605,18 +4607,75 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// What replays wrote down for the repetitions they found stamped, eight integers a repetition:
 			/// its number, where in the text it first offered a turn, the notes written before it at the
-			/// same place (-1 where there are none), where on the tape it ended (-1 until a replay wrote that
-			/// down), where in the text it ended, the first way of the last turn written down (-1 where there
-			/// is none), where the turn whose first way is the stamped place began, and the stamped place.
+			/// same place (-1 where there are none), where on the tape it ended (below zero until a replay
+			/// wrote that down, and -1 while one is writing the turns down), where in the text it ended,
+			/// the first way of the last turn written down (-1 where there is none), where the turn whose
+			/// first way is the stamped place began, and the stamped place.
 			/// </summary>
 			/// <remarks>
-			/// Written one after another for a parse and begun again with it, no more than the repetitions
-			/// the parse read again. There is always room for one more (<see cref="Stamped"/>).
+			/// <para>
+			/// Taken one after another for a parse and begun again with it. A stamp empties its place, so
+			/// the notes a replay began there before are found by nobody once the place is read again from
+			/// the first reading; and the reading of a parse whose refusal is superlinear reads the same
+			/// repetitions again and again from the first. Kept, those notes grew with the work of the parse
+			/// and not with its tape: an exponential grammar of 191 characters wrote 4 million of them.
+			/// So where the notes are full, the ones that can no longer be read are taken back
+			/// (<see cref="Reclaim"/>), and the notes grow only where that leaves too few.
+			/// </para>
+			/// <para>
+			/// They never hold more than the larger of 128 repetitions and half the places
+			/// <see cref="Stamps"/> has room for (<see cref="MoreNotes"/>): past 1,024 integers, two for every
+			/// integer of <see cref="Items"/>, bounded by the tape as its other side arrays are, whatever the
+			/// parse reads again. A replay that finds them full even so is handed the first, which is never
+			/// found (<see cref="Unfound"/>): it reads every turn again, as the reader that does not step
+			/// over turns reads them, and answers the same. Nothing here grows past its bound or throws.
+			/// </para>
 			/// </remarks>
 			internal int[] Notes = new int[64];
 
-			/// <summary>How much of <see cref="Notes"/> this parse has written, in repetitions.</summary>
-			internal int Noted;
+			/// <summary>
+			/// How much of <see cref="Notes"/> this parse has taken, in repetitions, the first, which is
+			/// never found, included.
+			/// </summary>
+			internal int Noted = 1;
+
+			/// <summary>
+			/// The notes nobody can read any more, which are taken again before <see cref="Noted"/> moves on,
+			/// linked by their third integer; zero where there are none.
+			/// </summary>
+			int Free;
+
+			/// <summary>
+			/// How many more replays that find the notes full are handed the first without a reclaim:
+			/// one that freed too little is not repeated at once, so that the reclaims stay as few as
+			/// the repetitions begun.
+			/// </summary>
+			int Uncollected;
+
+			/// <summary>
+			/// The notes handed to a replay where there is no room for its own: the first, never on any
+			/// place's list. What is written into them is read by nobody.
+			/// </summary>
+			const int Unfound = 0;
+
+			#if DOTGRAM_COUNTS
+
+			/// <summary>
+			/// Where above zero, the most repetitions <see cref="Notes"/> may hold, in place of the bound,
+			/// for a test that has the notes fill. <b>Compiled only under <c>DOTGRAM_COUNTS</c>.</b>
+			/// </summary>
+			internal static int NotesMost = 0;
+
+			/// <summary>
+			/// Replays handed <see cref="Unfound"/>, summed over every parse. <b>Compiled only under
+			/// <c>DOTGRAM_COUNTS</c>.</b>
+			/// </summary>
+			internal static long CountUnfound = 0;
+
+			/// <summary>Times the notes were reclaimed, summed over every parse. <b>Compiled only under <c>DOTGRAM_COUNTS</c>.</b></summary>
+			internal static long CountReclaimed = 0;
+
+			#endif
 
 			/// <summary>
 			/// The turns a replay wrote down, two integers beside the first way a turn opened: where the turn
@@ -4664,7 +4723,9 @@ static partial class CSharpEmitter
 			/// <returns>
 			/// The notes, or their complement where they say where the repetition ended, so that the replay
 			/// can step over its turns (<see cref="Step"/>). Notes that do not say it have their turns
-			/// forgotten: a replay that calls every one of them writes them down from the first again.
+			/// forgotten: a replay that calls every one of them writes them down from the first again. Where
+			/// there is no room for new notes, <see cref="Unfound"/>, which a replay writes into and nobody
+			/// finds.
 			/// </returns>
 			internal int Stamped(int repetition, int place)
 			{
@@ -4686,12 +4747,22 @@ static partial class CSharpEmitter
 					if (found[3] >= 0)
 						return ~notes;
 
+					// Written down again from the first turn, by this replay.
+					found[3] = -1;
 					found[5] = -1;
 
 					return notes;
 				}
 
-				var made   = Noted++;
+				var made = Free;
+
+				if (made > 0)
+					Free = Notes[made * 8 + 2];
+				else if (Noted * 8 < Notes.Length)
+					made = Noted++;
+				else if ((made = MoreNotes()) == Unfound)
+					return Unfound;
+
 				var record = new global::System.Span<int>(Notes, made * 8, 8);
 
 				record[0]  = repetition;
@@ -4702,18 +4773,138 @@ static partial class CSharpEmitter
 				record[7]  = at;
 				Stamps[at] = made;
 
-				// Room for the next is made here, where nothing is left to keep in a register.
-				if (Noted * 8 == Notes.Length)
-					MoreNotes();
-
 				return made;
 			}
 
-			/// <summary>Room for more notes, out of line: a replay that begins them makes it rarely.</summary>
+			/// <summary>
+			/// Notes for a replay that finds none free and no room after the last taken: those a reclaim
+			/// frees (<see cref="Reclaim"/>), or room twice as large, or <see cref="Unfound"/>. Out of line: a
+			/// replay comes here once for every so many repetitions it begins.
+			/// </summary>
+			/// <remarks>
+			/// <para>
+			/// The notes grow where a reclaim freed fewer than half of them, or where they are fewer
+			/// than half the ways on the tape, whose stamps a reclaim reads; and only while they are
+			/// fewer than 64 or than a quarter of the places <see cref="Stamps"/> has room for. Doubled, they
+			/// are then fewer than 128 or than half those places: that is their bound, as large as the tape
+			/// they are written beside and no larger.
+			/// </para>
+			/// <para>
+			/// A reclaim reads every place on the tape and every note, and it is made only where the
+			/// notes are full: as they are at least a quarter of the places, or a reclaim frees half of
+			/// them, or the next quarter of them are handed <see cref="Unfound"/> without one, its cost is
+			/// spread over as many repetitions begun as it reads notes.
+			/// </para>
+			/// </remarks>
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-			void MoreNotes()
+			int MoreNotes()
 			{
-				global::System.Array.Resize(ref Notes, Notes.Length * 2);
+				if (Uncollected > 0)
+				{
+					Uncollected--;
+					#if DOTGRAM_COUNTS
+					CountUnfound++;
+					#endif
+
+					return Unfound;
+				}
+
+				var room  = Notes.Length / 8;
+				var most  = global::System.Math.Max(64, Stamps.Length / 4);
+				#if DOTGRAM_COUNTS
+				if (NotesMost > 0)
+					most = NotesMost;
+				#endif
+				var freed = Reclaim();
+
+				if ((freed < room / 2 || room < Count / 2) && room < most)
+				{
+					global::System.Array.Resize(ref Notes, Notes.Length * 2);
+
+					return Noted++;
+				}
+
+				// Too few freed for what a reclaim costs: the next quarter are handed the first without one.
+				if (freed < room / 4)
+					Uncollected = room / 4;
+
+				var made = Free;
+
+				if (made > 0)
+				{
+					Free = Notes[made * 8 + 2];
+
+					return made;
+				}
+
+				#if DOTGRAM_COUNTS
+				CountUnfound++;
+				#endif
+
+				return Unfound;
+			}
+
+			/// <summary>
+			/// Frees the notes nobody can read any more, and says how many it freed: what a replay may still
+			/// find, on the list of a place on the tape, and what a replay is still writing down, are kept.
+			/// </summary>
+			/// <remarks>
+			/// <para>
+			/// A replay finds notes only at a place on the tape (<see cref="Stamped"/>), by its list; so notes
+			/// on no list of a place below <see cref="Count"/> are never found again. Those at a place the tape
+			/// was cut back to or below are of a reading that is gone: the place is read again from the first
+			/// reading, whose stamp empties it, before a replay asks there. Notes a stamp took off their list
+			/// are of a reading gone the same way. A list is read only from a place whose last notes say that
+			/// they were begun there: a place the tape was cut back past may still name notes another parse
+			/// left, or notes since freed.
+			/// </para>
+			/// <para>
+			/// A repetition still reading holds its notes in a local, where no reclaim sees them: it may
+			/// stand at a place cut back past while it reads. So notes being written down — from where
+			/// <see cref="Stamped"/> or <see cref="Step"/> hands them out until <see cref="Close"/> or
+			/// <see cref="Unclose"/> — say so, -1 where the tape's end is written, and are kept wherever
+			/// they are. Notes freed say -2 there, and -1 where their place is, which no place's list then
+			/// leads to.
+			/// </para>
+			/// </remarks>
+			int Reclaim()
+			{
+				#if DOTGRAM_COUNTS
+				CountReclaimed++;
+				#endif
+
+				// Marked by the complement of their repetition's number, which is never below zero.
+				for (var at = 0; at < Count; at++)
+				{
+					for (var notes = Stamps[at]; notes > Unfound && notes < Noted && Notes[notes * 8 + 7] == at && Notes[notes * 8] >= 0;)
+					{
+						Notes[notes * 8] = ~Notes[notes * 8];
+						notes            = Notes[notes * 8 + 2];
+					}
+				}
+
+				var freed = 0;
+
+				Free = 0;
+
+				// From the last down, so that the first freed is taken first.
+				for (var notes = Noted - 1; notes > Unfound; notes--)
+				{
+					var record = new global::System.Span<int>(Notes, notes * 8, 8);
+
+					if (record[0] < 0)
+						record[0] = ~record[0];
+					else if (record[3] != -1)
+					{
+						record[2] = Free;
+						record[3] = -2;
+						record[7] = -1;
+						Free      = notes;
+						freed++;
+					}
+				}
+
+				return freed;
 			}
 
 			/// <summary>
@@ -4756,7 +4947,7 @@ static partial class CSharpEmitter
 				if (notes < 0)
 					notes = ~notes;
 
-				Notes[notes * 8 + 3] = -1;
+				Notes[notes * 8 + 3] = -2;
 			}
 
 			/// <summary>
@@ -4811,6 +5002,8 @@ static partial class CSharpEmitter
 					turn   = Turns[turn * 2 + 1];
 				}
 
+				// Written down again from the turn stepped to, by this replay: what it stepped from is cut.
+				Notes[notes * 8 + 3] = -1;
 				Notes[notes * 8 + 5] = turn;
 
 				return place;
