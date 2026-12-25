@@ -122,7 +122,8 @@ public sealed class StampedNotesTests
 				Assert.Equal(Answer(plain, input), Answer(parser, input));
 
 				var (noted, notes, stamps) = Notes(parser);
-				var bound                  = Math.Max(1024, 4 * stamps);
+
+				var bound = Math.Max(1024, 4 * stamps);
 
 				TestContext.Current.SendDiagnosticMessage($"{carrier}, building {building}, n {n}: {noted} notes taken, room for {notes / 8}, {stamps} places");
 
