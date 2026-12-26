@@ -118,7 +118,7 @@ public sealed class MaxDepthTests
 		Assert.Equal(depth, Get(host, "MaxDepth"));
 		Assert.Equal(depth, Run(host, Nested(depth)));
 		Assert.Equal("deep", Run(host, Nested(depth + 1)));
-		Assert.StartsWith("The input nests deeper than MaxDepth allows (" + depth + " levels)", (string)Call(host, "Message", Nested(depth + 1))!, StringComparison.Ordinal);
+		Assert.StartsWith("The input nests deeper than MaxDepth allows (" + depth + (depth == 1 ? " level)" : " levels)"), (string)Call(host, "Message", Nested(depth + 1))!, StringComparison.Ordinal);
 
 		// Raised, the same text reads; lowered, a shallower one is refused.
 		Call(host, "SetDepth", depth + 1);
