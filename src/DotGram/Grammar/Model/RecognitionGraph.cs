@@ -94,15 +94,76 @@ abstract record Node
 		IReadOnlyList<string>    Categories,
 		IReadOnlyList<Symbol>    References) : Node
 	{
+		/// <summary>
+		/// The set as a refusal and a diagnostic say it: its ranges, then its categories by name,
+		/// then its references.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A category is said by its name and never by the characters it holds, and what it holds
+		/// already is not said beside it: a range all of whose characters are of the set's
+		/// categories, and a category inside another of them. <c>[\p{L} | 'a'..'z' | '_']</c> and
+		/// <c>'a' | [\p{L} | '_']</c>, which merge into one set, are <c>['_' | \p{L}]</c>;
+		/// <c>[\p{L} | \p{Lu}]</c> is <c>[\p{L}]</c>. The set is the same either way, negated or
+		/// not, so what is left out says nothing it did not.
+		/// </para>
+		/// <para>
+		/// Only what a category is known to hold is left out: a reference is a rule or a predicate
+		/// of the host, and neither absorbs nor is absorbed. What a category holds is the
+		/// generator's own table (<see cref="UnicodeCategories"/>), so the text is the same on
+		/// every runtime.
+		/// </para>
+		/// </remarks>
 		public override string ToString()
 		{
-			var parts = new List<string>();
+			var parts      = new List<string>();
+			var categories = SaidCategories();
+			var mask       = 0;
 
-			foreach (var range in Ranges)         parts.Add(range.ToString());
-			foreach (var category in Categories)  parts.Add($@"\p{{{category}}}");
+			foreach (var category in categories)
+				mask |= UnicodeCategories.Mask(category);
+
+			foreach (var range in Ranges)
+				if (mask == 0 || !UnicodeCategories.Holds(mask, range.From, range.To))
+					parts.Add(range.ToString());
+
+			foreach (var category in categories)  parts.Add($@"\p{{{category}}}");
 			foreach (var reference in References) parts.Add(reference.Name);
 
 			return $"[{(IsNegated ? "^ " : "")}{string.Join(" | ", parts)}]";
+		}
+
+		/// <summary>
+		/// The categories a set is said with, in the order written: each but those that another of
+		/// them holds whole, and of two that hold the same, the first.
+		/// </summary>
+		IReadOnlyList<string> SaidCategories()
+		{
+			if (Categories.Count < 2)
+				return Categories;
+
+			var said = new List<string>(Categories.Count);
+
+			for (var i = 0; i < Categories.Count; i++)
+			{
+				var mine = UnicodeCategories.Mask(Categories[i]);
+				var held = false;
+
+				for (var j = 0; j < Categories.Count && !held; j++)
+				{
+					if (j == i)
+						continue;
+
+					var theirs = UnicodeCategories.Mask(Categories[j]);
+
+					held = mine != 0 && (mine & ~theirs) == 0 && (mine != theirs || j < i);
+				}
+
+				if (!held)
+					said.Add(Categories[i]);
+			}
+
+			return said;
 		}
 	}
 

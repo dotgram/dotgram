@@ -4626,7 +4626,10 @@ but for the few cases listed after them:
   characters a choice of them is told apart by. A case-insensitive one keeps its `i`:
   `"select"i`.
 - **A class, as written**, where the grammar wrote one: `['+' | '-']`, `['_' | \p{L}]`. Two
-  alternatives that are classes are two items, not one class.
+  alternatives that are classes are two items, not one class. A category is said by its name and
+  never by its characters, and what the class's categories hold already is not said beside them:
+  `[\p{L} | 'a'..'z' | '_']` is `['_' | \p{L}]`, and `[\p{L} | \p{Lu}]` is `[\p{L}]`. A range only
+  part of which they hold stays as written.
 
 Any other rule a refusal could name is said by what can begin it, by the same three: a call of
 `Statement` is the words a statement begins with, `eol` the three line endings, and a line of a
