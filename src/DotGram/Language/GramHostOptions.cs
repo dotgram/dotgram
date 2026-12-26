@@ -74,6 +74,12 @@ sealed record GramHostOptions
 	public int MaxExtraStacks { get; init; } = int.MaxValue;
 
 	/// <summary>
+	/// How deep a reading may nest, where the attribute (or the first reading's) wrote it; null where neither
+	/// did, which compiles no count.
+	/// </summary>
+	public int? MaxDepth { get; init; }
+
+	/// <summary>
 	/// Which nested class this compilation goes into, where the host has more than one grammar.
 	/// Null is the host class itself, which one of them may be.
 	/// </summary>
@@ -125,6 +131,7 @@ sealed record GramHostOptions
 			LocationType           = (Named(attribute, nameof(LocationType)) as INamedTypeSymbol)?.ToDisplayString() ?? first?.LocationType,
 			Carrier                = Named(attribute, nameof(Carrier)) as int? ?? first?.Carrier ?? 0,
 			MaxExtraStacks         = Named(attribute, nameof(MaxExtraStacks)) as int? ?? first?.MaxExtraStacks ?? int.MaxValue,
+			MaxDepth               = Named(attribute, nameof(MaxDepth)) as int? ?? first?.MaxDepth,
 			Name                   = attribute.AttributeClass?.Name == "GramParserVariantAttribute"
 				? attribute.ConstructorArguments.FirstOrDefault().Value as string
 				: Named(attribute, nameof(Name)) as string,
@@ -167,6 +174,7 @@ sealed record GramHostOptions
 		options.Portable              = ExportGrammar;
 		options.Carrier               = (CarrierKind)Carrier;
 		options.Stacks                = MaxExtraStacks;
+		options.Depth                 = MaxDepth;
 		options.Suffix                = Name;
 		options.ConstructionsMayThrow = ConstructionsMayThrow;
 		options.SpanCaptures          = UseSpanCaptures;

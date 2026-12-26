@@ -6,6 +6,8 @@ Changed: the public types are named Query… where they were Ql…, the abbrevia
 
 Fixed: a host that raises QueryOptions' bounds on nesting (MaxSyntaxDepth, MaxTreeDepth, MaxNodes, MaxTextLength) far past their defaults no longer has a deep query end the process with a stack overflow: the checks, the binding and the translation of a query go on on a stack of their own where the one they run on runs low, as the parser does. With the defaults a query never got near it.
 
+Fixed: a text nested far past QueryOptions.MaxSyntaxDepth, on a host that raised MaxTextLength, is refused while it is read, as soon as it nests past four times the bound, instead of being read whole and refused after: a million parentheses took 12.6 billion instructions to refuse and take 0.5 billion. A text within the bound, or just past it, reads and is refused exactly as before, with the position of the deepest node; one refused while it is read has no position.
+
 Added: the head of a query may be written `from o in orders` as well as `from orders o` and `from orders as o`, and `orderby`, `ascending` and `descending` are read as `order by`, `asc` and `desc`. An alias written without `as` can no longer be `in`, `join`, `left`, `on` or `orderby`.
 
 Added: `*` is an item of a `select` list (`select 1 as one, *, total`): the columns of the row as it stands, with the `let`s; a column written by name takes the place of the field of that name. A query returns the row as the last clause leaves it, as `select *` gives it: the `let`s made after the last `select` (or any, with none) are returned, and no longer reported as unused. `select * select id` no longer reports every field the `*` spread as unused.

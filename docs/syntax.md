@@ -3286,10 +3286,53 @@ construction whose value one of them reads answer from their arguments, captures
 or from `context` named as such. One that reads state some other way breaks it, and the memo
 then answers with the failure it remembered.
 
+#### `MaxDepth`, how deep the input may nest
+
+`MaxExtraStacks` bounds the stacks a deep reading takes, which bounds its depth only coarsely: a
+stack holds some thousands of levels, how many depending on the runtime and the grammar. A grammar
+that faces input it did not write can say how deep in levels:
+
+```csharp
+[Gram("…", MaxDepth = 256)]
+public partial class MyParser { }
+```
+
+A level is a call that goes back into a rule the reading is still inside: a bracket of JSON, a
+parenthesis of an expression however many rules of a precedence ladder it passes on its way back
+in, a prefix operator, the right operand of a binary one, an element of a right-recursive chain.
+A repetition is no level, nor is left recursion, which is read as a loop: a sum of a thousand
+terms is not deep, and neither is `int[][]…[]`. The first call of a rule, the one a publication
+makes, is none either, so `MaxDepth = 1` reads one bracket and refuses the second.
+
+The call that would be one level more than that fails with `InsufficientExecutionStackException`,
+the exception `MaxExtraStacks` throws, before it is made, in words that name the limit. The count
+goes with the reading onto every stack it is carried to, so the two limits hold together. One is the
+least; `int.MaxValue` counts and sets no limit, which is what a library writes so that its callers
+can set one.
+
+**Only a grammar that writes `MaxDepth` counts.** Writing it, at any value, is what asks for the
+count; left out, nothing of it is generated, and the parser is what it was. Asked for, a reading pays
+a comparison and two updates of a field for each level it enters.
+
+The count is the reader's. A reading by the engine — `Direct = false`, and the buffered `TextReader`
+and `Stream` forms of a recursive grammar ([`GRAM5014`](diagnostics.md#gram5014)) — keeps its levels
+in memory rather than on the stack, and does not count them; where `MaxDepth` is written and such a
+publication nests, the build says so ([`GRAM5026`](diagnostics.md#gram5026)). A positional publication
+read from an action of the grammar, as a hole of a string is read again, counts its own levels from the
+limits it is given: an action that reads one passes what is left, or the nest goes on unbounded there.
+
+**The limit bounds how deep the reading nests, not how deep a tree it builds.** Left recursion is a
+loop, so `x + x + … + x` of a hundred thousand terms is read under any limit, and its value is a tree
+a hundred thousand deep where its constructions build one: `Expression.ToString()`, a visitor or a
+printer that recurses over it can overflow the stack long after the parse, and so can the runtime's own
+compiler (`LambdaExpression.Compile`, `ExpressionParser.Compile`) over a long run of `&&` or `||`. Where code of yours walks
+what a grammar built, bound the text's length before the parse, and check the stack in your own walk
+(`RuntimeHelpers.TryEnsureSufficientExecutionStack()`), as [untrusted-input.md](untrusted-input.md) says.
+
 #### Limits at run time
 
-`MaxExtraStacks` and `MaxBufferedInputLength` are written when the parser is generated; the
-program that uses it may change them while it runs. The host declares a static property and the
+`MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are written when the parser is generated;
+the program that uses it may change them while it runs. The host declares a static property and the
 immutable value it holds, one for all of its readings — and the class of a `[GramParserVariant]`
 that says other defaults of either, its own beside it:
 
@@ -3303,13 +3346,16 @@ public sealed class ParserLimits
 	public int MaxExtraStacks { get; }               // int.MaxValue is no limit; 0 is none
 	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException; buffered readings only
 	public ParserLimits WithMaxExtraStacks(int value);           // negative: ArgumentOutOfRangeException
+	public int MaxDepth { get; }                     // int.MaxValue is no limit; where [Gram] wrote MaxDepth only
+	public ParserLimits WithMaxDepth(int value);                 // zero or less: ArgumentOutOfRangeException
 }
 ```
 
 `MaxBufferedInputLength` and `WithMaxBufferedInputLength` are declared only where a reading that
 shares the limits holds its input in a buffer — a `TextReader`, a `Stream` or a reader over
 segments. A class that reads only whole strings and arrays has nothing for that limit to bound, and
-its `ParserLimits` has `MaxExtraStacks` alone.
+its `ParserLimits` has `MaxExtraStacks` alone. `MaxDepth` and `WithMaxDepth` are declared only
+where the `[Gram]` wrote `MaxDepth`, which is what asks for the count.
 
 ```csharp
 MyParser.Limits = MyParser.Limits.WithMaxExtraStacks(4);
@@ -3323,7 +3369,7 @@ new ones. Nothing is locked, and a parse pays one read of a static field for it.
 
 Which value applies, first to last: a call's own `maxBufferedInputLength`, where a buffered overload is
 given one; then `Limits`; then the attribute's value, which is what `ParserLimits.Default` holds.
-`MaxExtraStacks` has no argument of a call.
+`MaxExtraStacks` and `MaxDepth` have no argument of a call.
 
 The setting is the process's, one for each grammar class: two parts of a program that want
 different limits for the same grammar share them, and a test that changes them runs apart from
@@ -3331,7 +3377,7 @@ the tests that read them. Every reading of the class reads the host's `Limits` �
 reading whose locations are asked for per call (`UsePerCallLocations`), which is the same
 reading, and a `[GramParserVariant]` compiled into a class of its own, from which the host's
 are in reach by their simple names — so one setting bounds the grammar however it is read. A
-variant whose `MaxExtraStacks` or `MaxBufferedInputLength` differs from the `[Gram]`'s cannot
+variant whose `MaxExtraStacks`, `MaxBufferedInputLength` or `MaxDepth` differs from the `[Gram]`'s cannot
 take its default from one value with the others, and its class declares `Limits` of its own. A
 class whose readings publish nothing declares none. `Limits` and `ParserLimits` are names the
 class keeps: a publication or a rule's type called either, a class a reading is compiled into
@@ -3542,6 +3588,7 @@ of it fails a build.
 | `Name` | none — the host class itself | `[Gram]` only: the nested class the first reading goes into (§6.6). A `[GramParserVariant]` names its class as its one, required argument: `[GramParserVariant("Immediate", …)]`. |
 | `TargetMethodPartSize` | `0`, the measured default | how large the parts of a divided recognizer are aimed to be (§6.4). |
 | `MaxExtraStacks` | `int.MaxValue`, no limit | how many stacks one parse may take beyond the one it began on, where the class's `Limits` is not set (§6.5). |
+| `MaxDepth` | not written: nothing counted | how many levels one parse may nest, where the class's `Limits` is not set; writing it, at any value, is what asks for the count, and `int.MaxValue` counts without a limit (§6.5). |
 | `ExportGrammar` | not set: exported when the class and every class around it are public | whether the grammar's text travels on the class, for an include across a project reference (§6.7). Written as `true`, it also marks a grammar that publishes nothing as one for other assemblies to include (`GRAM4059`). |
 | `Lexical` | `false` | read the input as tokens, the grammar cut into a lexer and a syntactic half (§4, §7.1). A grammar that cannot be cut is `GRAM5004`. The lexer's `Scan(text, pos, out kind)` is internal: the kind it answers with is the grammar's own numbering, which changes with the grammar. A host that wants token boundaries writes a method of its own under another name that calls it. |
 | `Carrier` | `GramCarrier.Auto` | how a reader carries what it read until the constructions run; below. |

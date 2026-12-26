@@ -1211,6 +1211,37 @@ sealed partial class Machine
 		UnitWorked(file);
 	}
 
+	/// <summary>
+	/// Whether this reader counts how deep the reading stands, for <c>ParserLimits.MaxDepth</c>: where the
+	/// author asked for it, and only in a reader with a rule that can reach itself.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// One level is one call that goes back into a rule the reading is still inside — a call along a back
+	/// edge (<see cref="_backEdges"/>), still open. Every cycle of the calls has one, so a nest of any shape
+	/// is counted, each time round a cycle at least once and, in the cycles grammars are written with, once: a
+	/// bracket of JSON, a parenthesis of an expression however many rules of a precedence ladder it passes on
+	/// its way back in, a prefix operator, an element of a right-recursive chain. A repetition is no level, and
+	/// neither is left recursion, which the reader reads as a loop; the call that begins a reading is none
+	/// either.
+	/// </para>
+	/// <para>
+	/// The count is what is left, set from the parse's limits once and carried onto every stack the reading is
+	/// handed to — the hand-off is made inside the call, after its level was taken — so that a limit set while
+	/// the parse runs changes nothing in it. A call with nothing left throws before it is made; one that
+	/// answers gives its level back. Nothing gives it back where an exception leaves the call: nothing inside a
+	/// reading catches what leaves a rule and reads on, so the reader goes with it (<see cref="Entering"/>
+	/// rests on the same).
+	/// </para>
+	/// </remarks>
+	internal bool CountsDepth => _settings.Depth && Probes;
+
+	/// <summary>Whether a call of <paramref name="called"/> from <paramref name="owner"/> is a level (<see cref="CountsDepth"/>).</summary>
+	bool CountsLevel(RuleSymbol owner, RuleSymbol called)
+	{
+		return CountsDepth && _backEdges.Contains((owner, called));
+	}
+
 	/// <summary>Which of the rules that probe the stack this one is, for the switch that resumes it.</summary>
 	int DeepOf(RuleSymbol rule)
 	{
@@ -1516,6 +1547,23 @@ sealed partial class Machine
 			file.Line("#endif");
 		}
 
+		if (CountsDepth)
+		{
+			file.Line();
+			file.Line("/// <summary>Refuses the call that would take the reading deeper than the parse's limits allow (<c>ParserLimits.MaxDepth</c>).</summary>");
+			file.Line(
+				"[global::System.Runtime.CompilerServices.MethodImpl(" +
+				"global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
+
+			using (file.Block("void TooDeep_DotGram()"))
+			{
+				file.Line(
+					"throw new global::System.InsufficientExecutionStackException(\"The input nests deeper than MaxDepth allows (\" + " +
+					"this.failure.Limits!.MaxDepth.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " +
+					"(this.failure.Limits!.MaxDepth == 1 ? \" level).\" : \" levels).\"));");
+			}
+		}
+
 		file.Line();
 		file.Line("#if NET5_0_OR_GREATER");
 		file.Line("/// <summary>Where on the stack its caller stands: the address of a local, as an unsigned number.</summary>");
@@ -1628,6 +1676,10 @@ sealed partial class Machine
 			file.Line("deep.probes = this.probes;");
 			file.Line("#endif");
 			file.Line("deep.stacksLeft = this.stacksLeft - 1;");
+
+			// The levels left travel with the reading; the call being handed over took its own before it was made.
+			if (CountsDepth)
+				file.Line("deep.depthLeft  = this.depthLeft;");
 
 			file.Line("deep.pos    = pos;");
 			file.Line("deep.which  = which;");
@@ -2004,6 +2056,9 @@ sealed partial class Machine
 			file.Line("#endif");
 			file.Line("internal int stacksLeft;");
 
+			if (CountsDepth)
+				file.Line("internal int depthLeft;");
+
 			file.Line("internal int pos;");
 			file.Line("internal int which;");
 			file.Line("internal int power;");
@@ -2042,6 +2097,9 @@ sealed partial class Machine
 						file.Line("#endif");
 
 						file.Line("reader.stacksLeft = this.stacksLeft;");
+
+						if (CountsDepth)
+							file.Line("reader.depthLeft  = this.depthLeft;");
 
 						file.Line();
 
@@ -2172,6 +2230,12 @@ sealed partial class Machine
 
 				header.Line("/// <summary>How many more stacks this reading may take past the one it is on.</summary>");
 				header.Line("internal int stacksLeft;");
+
+				if (CountsDepth)
+				{
+					header.Line("/// <summary>How many more levels this reading may nest (<c>ParserLimits.MaxDepth</c>).</summary>");
+					header.Line("internal int depthLeft;");
+				}
 			}
 
 			// Where the reader keeps no tape, a constant stands in for it on the paths that ask
@@ -2259,6 +2323,9 @@ sealed partial class Machine
 				// or from the reading it was carried from (Deep).
 				if (Probes)
 					header.Line("this.stacksLeft = 0;");
+
+				if (CountsDepth)
+					header.Line("this.depthLeft  = 0;");
 
 				foreach (var (_, name) in state)
 					header.Line($"this.{name} = {name};");
@@ -2389,6 +2456,9 @@ sealed partial class Machine
 				{
 					file.Line("reader.failure.Limits ??= Limits;");
 					file.Line("reader.stacksLeft = reader.failure.Limits.MaxExtraStacks;");
+
+					if (CountsDepth)
+						file.Line("reader.depthLeft  = reader.failure.Limits.MaxDepth;");
 				}
 
 				if (!ends && OpenEnds)
@@ -4331,6 +4401,13 @@ sealed partial class Machine
 			// reading, a float before an integer, cost accepted input its text twice.
 			var skips = scan is not null && machine.Quiets;
 
+			// A call back into a rule the reading is still inside is one level more, taken before the call and
+			// given back once it answers (Machine.CountsDepth).
+			var level = machine.CountsLevel(owner, called);
+
+			if (level)
+				code.Line("if (this.depthLeft-- == 0) TooDeep_DotGram();");
+
 			if (given)
 			{
 				code.Line(
@@ -4356,6 +4433,9 @@ sealed partial class Machine
 						$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
 						$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
 			}
+
+			if (level)
+				code.Line("this.depthLeft++;");
 
 			lexeme?.After();
 

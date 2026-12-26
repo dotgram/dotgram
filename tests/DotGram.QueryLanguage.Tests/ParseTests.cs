@@ -390,6 +390,60 @@ public sealed class ParseTests
 		Assert.Equal(QueryErrorCode.Limit, Refused("from t where - - - - -a > 1", options).Code);
 	}
 
+	/// <summary>
+	/// The nesting is bounded while the text is read as well as after: a text nested far past the bound is refused
+	/// as it was, without being read whole — a million parentheses on a host that lifted the bound on the length.
+	/// </summary>
+	[Fact]
+	public void NestingFarPastTheBoundIsRefusedWithoutReadingTheWholeText()
+	{
+		var options = QueryOptions.Default with { MaxTextLength = int.MaxValue };
+		var watch   = System.Diagnostics.Stopwatch.StartNew();
+		var error   = Refused("from t where " + new string('(', 1_000_000) + "a", options);
+
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
+		Assert.Equal("The query nests deeper than 64.", error.Message);
+		Assert.Null(error.Position);
+		Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
+	}
+
+	/// <summary>
+	/// And never a text within it, nor one just past it, which the bound after the reading refuses where the nesting
+	/// goes past it: each construct that nests takes fewer levels of the reading than the bound allows it.
+	/// </summary>
+	[Theory]
+	[InlineData("(", "a", ")")]
+	[InlineData("!", "a", "")]
+	[InlineData("- ", "a", "")]
+	[InlineData("f(", "a", ")")]
+	[InlineData("a.f(", "a", ")")]
+	[InlineData("a between (", "a", ") and 1")]
+	[InlineData("a like (", "'x'", ")")]
+	public void NestingWithinTheBoundIsNeverStoppedWhileItIsRead(string open, string inner, string close)
+	{
+		const int Bound = 20;
+
+		var options = QueryOptions.Default with { MaxSyntaxDepth = Bound, MaxTreeDepth = int.MaxValue, MaxNodes = int.MaxValue };
+
+		for (var levels = 1; levels <= Bound + 2; levels++)
+		{
+			var text = "from t where " + string.Concat(Enumerable.Repeat(open, levels)) + inner + string.Concat(Enumerable.Repeat(close, levels));
+
+			try
+			{
+				Read(text, options);
+			}
+			catch (QueryException refused) when (refused.Error.Code == QueryErrorCode.Limit)
+			{
+				Assert.True(refused.Error.Position is not null, $"{levels} levels: {refused.Error.Message}");
+			}
+		}
+
+		var far = "from t where " + string.Concat(Enumerable.Repeat(open, 5 * Bound + 10)) + inner + string.Concat(Enumerable.Repeat(close, 5 * Bound + 10));
+
+		Assert.Null(Refused(far, options).Position);
+	}
+
 	[Fact]
 	public void TheDepthOfAnExpressionIsBoundedWithoutItsParentheses()
 	{

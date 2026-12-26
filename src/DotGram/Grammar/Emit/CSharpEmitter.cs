@@ -376,6 +376,7 @@ static partial class CSharpEmitter
 			Tracing               = tracing,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
+			Depth                 = options.Depth is not null,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
 			RemembersRunEnds      = options.RememberRunEnds,
 			SettlesNullableLast   = options.SettleNullableLast,
@@ -736,6 +737,19 @@ static partial class CSharpEmitter
 		// What the target cannot read is said, and not printed: no parser comes out for it.
 		if (plan.Refused)
 			return null;
+
+		// MaxDepth asks the readers to count their levels, and the engine counts none: where it reads a
+		// publication of a grammar that nests, the input nests as deep as it likes whatever the limit says,
+		// and the member a caller sets would be trusted in vain without a word.
+		if (options.Depth is not null && diagnostics is not null)
+			foreach (var compiled in printed)
+				if (compiled.Plan.Strategy == ReadingStrategy.Jump && compiled.Machine.Probes)
+					foreach (var publication in compiled.Publications)
+						diagnostics.Add(new GramDiagnostic(GramCompiler.DepthUncounted,
+							$"MaxDepth is written, and '{publication.MethodName}' is read by the engine, which does not count " +
+							"levels: it reads input nested as deep as it goes, bounded only by MaxExtraStacks. Read it by methods " +
+							"(let the generator choose, or avoid what puts it on the engine), or bound its input otherwise.",
+							publication.At.Position, publication.At.Length, GramSeverity.Warning));
 
 		// The printer: everything after this writes the file, from the plan.
 		var machines = printed;
@@ -1421,7 +1435,7 @@ static partial class CSharpEmitter
 
 		if (limitsNeeded && !limitsShared)
 		{
-			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered));
+			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered, options.Depth));
 			file.Line();
 		}
 
@@ -6435,8 +6449,9 @@ file.Line("return spare;");
 	/// <param name="inputDeclared">And of the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).</param>
 	/// <param name="maxRetained">The default of the limits the readings that share them read (<see cref="SharedNeeds.Limits"/>).</param>
 	/// <param name="stacks">The same, of the extra stacks.</param>
+	/// <param name="depth">The same, of the depth, where the readings count it; null where they do not.</param>
 	internal static string SharedTypes(
-		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks)
+		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks, int? depth)
 	{
 		var file  = new Writer(0);
 		var scope = new Stack<IDisposable>();
@@ -6472,7 +6487,7 @@ file.Line("return spare;");
 
 		if ((needs & SharedNeeds.Limits) != 0)
 		{
-			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0));
+			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0, depth));
 			file.Line();
 		}
 

@@ -720,22 +720,34 @@ static partial class CSharpEmitter
 	/// (<paramref name="buffered"/>): a reading of a whole string or array has nothing for it to limit,
 	/// and a member that does nothing is one a caller sets and trusts in vain.
 	/// </para>
+	/// <para>
+	/// <c>MaxDepth</c> only where the author asked for the count (<paramref name="depth"/>): a reader
+	/// compiled without it has nothing to hold the member to, and the class of a grammar that did not ask
+	/// is written as it always was.
+	/// </para>
 	/// </remarks>
-	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered)
+	/// <param name="depth">The default of <c>MaxDepth</c> where the readings count it; null where they do not.</param>
+	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered, int? depth)
 	{
 		var text = buffered
 			? LimitsTemplate.Replace("{{b}}", "").Replace("{{/b}}", "").Replace("{{pad}}", "        ")
 			: System.Text.RegularExpressions.Regex.Replace(LimitsTemplate, @"\{\{b\}\}.*?\{\{/b\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline).Replace("{{pad}}", "");
 
+		text = depth is not null
+			? text.Replace("{{d}}", "").Replace("{{/d}}", "").Replace("{{depthPad}}", buffered ? "              " : "      ")
+			: System.Text.RegularExpressions.Regex.Replace(text, @"\{\{d\}\}.*?\{\{/d\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+
 		return text
 			.Replace("{{maxRetained}}", maxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture))
-			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture))
+			.Replace("{{depth}}", (depth ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
 	/// What <see cref="LimitsSupport"/> fills in: what stands between <c>{{b}}</c> and <c>{{/b}}</c> is
 	/// written only for a buffered reading, and <c>{{pad}}</c> aligns what follows it with the member
-	/// only that one has.
+	/// only that one has; what stands between <c>{{d}}</c> and <c>{{/d}}</c> only where the depth is
+	/// counted, <c>{{depthPad}}</c> aligning it.
 	/// </summary>
 	const string LimitsTemplate = """
 		/// <summary>
@@ -769,12 +781,13 @@ static partial class CSharpEmitter
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}});
+			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}}{{d}}, {{depth}}{{/d}});
 
-			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks)
+			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks{{d}}, int maxDepth{{/d}})
 			{
 				{{b}}MaxBufferedInputLength = maxBufferedInputLength;
-				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;
+				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;{{d}}
+				MaxDepth{{depthPad}} = maxDepth;{{/d}}
 			}
 
 			{{b}}/// <summary>
@@ -789,7 +802,14 @@ static partial class CSharpEmitter
 			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
-			public int MaxExtraStacks { get; }{{b}}
+			public int MaxExtraStacks { get; }{{d}}
+
+			/// <summary>
+			/// How deep one parse may nest: how many calls back into a rule it is still reading may be open at
+			/// once — a bracket, a parenthesis, a prefix operator is one. The call that would be one more throws
+			/// <c>InsufficientExecutionStackException</c> before it is made. <c>int.MaxValue</c> is no limit.
+			/// </summary>
+			public int MaxDepth { get; }{{/d}}{{b}}
 
 			/// <summary>These limits with <see cref="MaxBufferedInputLength"/> changed.</summary>
 			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
@@ -798,7 +818,7 @@ static partial class CSharpEmitter
 				if (value <= 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits(value, MaxExtraStacks);
+				return new ParserLimits(value, MaxExtraStacks{{d}}, MaxDepth{{/d}});
 			}{{/b}}
 
 			/// <summary>These limits with <see cref="MaxExtraStacks"/> changed.</summary>
@@ -808,8 +828,18 @@ static partial class CSharpEmitter
 				if (value < 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value);
-			}
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value{{d}}, MaxDepth{{/d}});
+			}{{d}}
+
+			/// <summary>These limits with <see cref="MaxDepth"/> changed.</summary>
+			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
+			public ParserLimits WithMaxDepth(int value)
+			{
+				if (value <= 0)
+					throw new global::System.ArgumentOutOfRangeException(nameof(value));
+
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}MaxExtraStacks, value);
+			}{{/d}}
 		}
 		""";
 
