@@ -19,8 +19,8 @@ namespace DotGram.Sql.Tests;
 /// <remarks>
 /// Each implied row is two texts that mean the same: the word left out and the word written. The two trees hold the same
 /// value, are unequal under record equality, which compares the flag, and equal under <see cref="SqlComparer.Semantic"/>,
-/// which leaves it out. Each is written back to its own text by its dialect's writer, and the flag beside any other value
-/// is refused, since leaving the word out there would print a statement that means the default.
+/// which leaves it out. Each is written back to its own text by its dialect's writer; beside any other value the flag is
+/// passed over and the value written, so a parsed tree whose value is changed, and nothing else, prints the new value.
 /// </remarks>
 [Trait("Stack", "small")]
 public sealed class ImpliedDefaultTests
@@ -68,6 +68,10 @@ public sealed class ImpliedDefaultTests
 		["PostgreSQL ON UPDATE"]               = new("PostgreSQL", "CREATE TABLE t (a int REFERENCES u)", "CREATE TABLE t (a int REFERENCES u ON UPDATE NO ACTION)", typeof(ReferencesSpecification), "OnUpdate", ReferentialAction.NoAction, ReferentialAction.Cascade),
 		["PostgreSQL MATCH"]                   = new("PostgreSQL", "CREATE TABLE t (a int REFERENCES u)", "CREATE TABLE t (a int REFERENCES u MATCH SIMPLE)", typeof(ReferencesSpecification), "Match", Ast.MatchType.Simple, Ast.MatchType.Full),
 		["PostgreSQL ENFORCED"]                = new("PostgreSQL", "CREATE TABLE t (a int REFERENCES u DEFERRABLE)", "CREATE TABLE t (a int REFERENCES u DEFERRABLE ENFORCED)", typeof(ConstraintCharacteristics), "Enforced", true, false),
+		["PostgreSQL ENFORCED bare"]           = new("PostgreSQL", "CREATE TABLE t (a int REFERENCES u)", "CREATE TABLE t (a int REFERENCES u ENFORCED)", typeof(ConstraintCharacteristics), "Enforced", true, false),
+		["PostgreSQL ENFORCED CHECK"]          = new("PostgreSQL", "CREATE TABLE t (a int CHECK (a > 0))", "CREATE TABLE t (a int CHECK (a > 0) ENFORCED)", typeof(ConstraintCharacteristics), "Enforced", true, false),
+		["PostgreSQL ENFORCED table key"]      = new("PostgreSQL", "CREATE TABLE t (a int, FOREIGN KEY (a) REFERENCES u)", "CREATE TABLE t (a int, FOREIGN KEY (a) REFERENCES u ENFORCED)", typeof(ConstraintCharacteristics), "Enforced", true, false),
+		["PostgreSQL ENFORCED table CHECK"]    = new("PostgreSQL", "CREATE TABLE t (a int, CONSTRAINT c CHECK (a > 0))", "CREATE TABLE t (a int, CONSTRAINT c CHECK (a > 0) ENFORCED)", typeof(ConstraintCharacteristics), "Enforced", true, false),
 		["PostgreSQL COMMIT"]                  = new("PostgreSQL", "COMMIT", "COMMIT AND NO CHAIN", typeof(Statement.Commit), "Chain", ChainMode.NoChain, ChainMode.Chain),
 		["PostgreSQL END"]                     = new("PostgreSQL", "END", "END AND NO CHAIN", typeof(Statement.Commit), "Chain", ChainMode.NoChain, ChainMode.Chain),
 		["PostgreSQL ROLLBACK"]                = new("PostgreSQL", "ROLLBACK", "ROLLBACK AND NO CHAIN", typeof(Statement.Rollback), "Chain", ChainMode.NoChain, ChainMode.Chain),
@@ -190,17 +194,34 @@ public sealed class ImpliedDefaultTests
 
 	[Theory]
 	[MemberData(nameof(ImpliedNames))]
-	public void The_flag_beside_another_value_is_refused(string name)
+	public void The_flag_beside_another_value_writes_that_value(string name)
 	{
-		var row     = ImpliedRows[name];
-		var omitted = Parse(row.Dialect, row.Omitted);
-		var other   = Spellings.With(omitted, Property(row.Node, row.Property), row.Other, out var found);
+		var row      = ImpliedRows[name];
+		var property = Property(row.Node, row.Property);
+		var omitted  = Spellings.With(Parse(row.Dialect, row.Omitted), property, row.Other, out var found);
+		var written  = Spellings.With(Parse(row.Dialect, row.Written), property, row.Other, out _);
 
 		Assert.True(found, name + ": the property is held nowhere in the tree");
 
-		var refused = Assert.Throws<ArgumentException>(() => Write(row.Dialect, other));
+		var text = Write(row.Dialect, omitted);
+		var back = Find(Parse(row.Dialect, text), row.Node);
 
-		Assert.Contains(row.Property + "Omitted", refused.Message, StringComparison.Ordinal);
+		Assert.Equal(Write(row.Dialect, written), text);
+		Assert.Equal(row.Other, property.GetValue(back));
+		Assert.False((bool)Property(row.Node, row.Property + "Omitted").GetValue(back)!, name + ": the value written reads back as left out");
+	}
+
+	/// <summary>The test helper that clears the implied defaults keeps every clause: the tree it gives is written as the text was.</summary>
+	[Theory]
+	[InlineData("SQL:2023", "CREATE VIEW v AS SELECT a FROM t WITH CHECK OPTION")]
+	[InlineData("PostgreSQL", "CREATE TABLE t (a int REFERENCES u)")]
+	[InlineData("PostgreSQL", "CREATE TABLE t (a int CHECK (a > 0))")]
+	public void A_tree_without_its_implied_defaults_still_writes_its_text(string dialect, string text)
+	{
+		var parsed  = Parse(dialect, text);
+		var cleared = Spellings.WithoutImpliedDefaults(parsed);
+
+		Assert.Equal(Write(dialect, parsed), Write(dialect, cleared));
 	}
 
 	[Theory]

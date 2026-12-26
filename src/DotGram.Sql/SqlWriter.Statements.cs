@@ -105,19 +105,19 @@ public static partial class SqlWriter
 						throw Misplaced(drop, "Names", "of more than one, which DropSingleKind does not read");
 
 					Each(drop.Names, name => PutOnePartName(name, "DROP SCHEMA (DropSingleKind)"));
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.DropTable drop:
 					Word("DROP TABLE");
 					PutIfExists(drop.IfExists);
 					Each(drop.Names, PutName);
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.CreateView view:
 					// WITH CHECK OPTION with no level, which the standard's parser holds as CASCADED: written with no level again.
-					var viewCheck = Implied(view, view.CheckOptionOmitted, view.CheckOption, CheckOption.Cascaded, nameof(view.CheckOption)) ? CheckOption.Unqualified : view.CheckOption;
+					var viewCheck = Implied(view.CheckOptionOmitted, view.CheckOption, CheckOption.Cascaded) ? CheckOption.Unqualified : view.CheckOption;
 
 					// T-SQL: CREATE VIEW (Transact-SQL). ALTER and CREATE OR ALTER, and the attributes, beside a view the standard's grammar reads.
 					// Null is the plain CREATE; Create would be the same text, read back as null.
@@ -209,7 +209,7 @@ public static partial class SqlWriter
 					Word(drop.Materialized ? "DROP MATERIALIZED VIEW" : "DROP VIEW");
 					PutIfExists(drop.IfExists);
 					Each(drop.Names, PutName);
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.CreateDomain domain:
@@ -261,13 +261,13 @@ public static partial class SqlWriter
 						throw Empty(drop, "Names");
 
 					// PostgreSQL: DROP DOMAIN. The standard drops one domain, and says how.
-					if (!postgreSql && (drop.Names.Count > 1 || drop.IfExists || drop.Behavior is null || drop.BehaviorOmitted))
+					if (!postgreSql && (drop.Names.Count > 1 || drop.IfExists || drop.Behavior is null || Implied(drop.BehaviorOmitted, drop.Behavior, DropBehavior.Restrict)))
 						throw Misplaced(drop, "Names, IfExists, Behavior or BehaviorOmitted", "several names, IF EXISTS or no behavior written, which only PostgreSQL reads on DROP DOMAIN");
 
 					Word("DROP DOMAIN");
 					PutIfExists(drop.IfExists);
 					Each(drop.Names, PutName);
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.CreateCharacterSet set:
@@ -305,13 +305,13 @@ public static partial class SqlWriter
 						throw Empty(drop, "Names");
 
 					// PostgreSQL: DROP COLLATION. The standard drops one collation, and says how.
-					if (!postgreSql && (drop.Names.Count > 1 || drop.IfExists || drop.Behavior is null || drop.BehaviorOmitted))
+					if (!postgreSql && (drop.Names.Count > 1 || drop.IfExists || drop.Behavior is null || Implied(drop.BehaviorOmitted, drop.Behavior, DropBehavior.Restrict)))
 						throw Misplaced(drop, "Names, IfExists, Behavior or BehaviorOmitted", "several names, IF EXISTS or no behavior written, which only PostgreSQL reads on DROP COLLATION");
 
 					Word("DROP COLLATION");
 					PutIfExists(drop.IfExists);
 					Each(drop.Names, PutCollation);
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.CreateTranslation translation:
@@ -378,7 +378,7 @@ public static partial class SqlWriter
 					Word("DROP SEQUENCE");
 					PutIfExists(drop.IfExists);
 					Each(drop.Names, PutName);
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.Grant { Body: GrantBody.Privileges privileges } grantPrivileges:
@@ -494,7 +494,7 @@ public static partial class SqlWriter
 
 				case Statement.DropTrigger drop:
 					// PostgreSQL: DROP TRIGGER. One trigger, ON its table, and a behavior.
-					if ((drop.Table is not null || drop.Behavior is not null && !drop.BehaviorOmitted) && !postgreSql)
+					if ((drop.Table is not null || drop.Behavior is not null && !Implied(drop.BehaviorOmitted, drop.Behavior, DropBehavior.Restrict)) && !postgreSql)
 						throw Misplaced(drop, "Table or Behavior", "which only PostgreSQL reads on DROP TRIGGER");
 
 					if (postgreSql && (drop.Table is null || drop.On is not null || drop.Names.Count != 1 || drop.Names[0].Count != 1))
@@ -508,7 +508,7 @@ public static partial class SqlWriter
 					{
 						Word("ON");
 						PutName(triggered);
-						PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+						PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					}
 
 					if (drop.On is { } on)
@@ -574,7 +574,7 @@ public static partial class SqlWriter
 						throw Misplaced(drop, "Names", "of more than one, which DropLedName does not read");
 
 					Each(drop.Names, name => PutLedName(name, "DROP TYPE (DropLedName)"));
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				case Statement.CreateCast cast:
@@ -731,7 +731,7 @@ public static partial class SqlWriter
 
 					PutIfExists(drop.IfExists);
 					Each(drop.Routines, PutDesignatorName);
-					PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+					PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 					break;
 
 				default:
@@ -770,9 +770,9 @@ public static partial class SqlWriter
 		}
 
 		// A DROP's behavior, left out where the parser set RESTRICT for a statement written with neither word.
-		void PutBehavior(object node, DropBehavior? behavior, bool omitted)
+		void PutBehavior(DropBehavior? behavior, bool omitted)
 		{
-			if (!Implied(node, omitted, behavior, DropBehavior.Restrict, "Behavior"))
+			if (!Implied(omitted, behavior, DropBehavior.Restrict))
 				PutBehavior(behavior);
 		}
 
@@ -857,7 +857,7 @@ public static partial class SqlWriter
 						Close();
 					}
 
-					if (query.DataOmitted)
+					if (Implied(query.DataOmitted, query.Data, WithDataMode.WithData))
 						throw Misplaced(query, "DataOmitted", "on the standard's table made of a query, which says WITH DATA or WITH NO DATA");
 
 					Word("AS");
@@ -1202,19 +1202,19 @@ public static partial class SqlWriter
 		/// <summary>A REFERENCES clause's match type as written: null where the parser set MATCH SIMPLE for a clause with no MATCH.</summary>
 		static Ast.MatchType? WrittenMatch(ReferencesSpecification references)
 		{
-			return Implied(references, references.MatchOmitted, references.Match, Ast.MatchType.Simple, nameof(references.Match)) ? null : references.Match;
+			return Implied(references.MatchOmitted, references.Match, Ast.MatchType.Simple) ? null : references.Match;
 		}
 
 		/// <summary>The update rule as written: null where the parser set NO ACTION for a clause with no ON UPDATE.</summary>
 		static ReferentialAction? WrittenUpdateRule(ReferencesSpecification references)
 		{
-			return Implied(references, references.OnUpdateOmitted, references.OnUpdate, ReferentialAction.NoAction, nameof(references.OnUpdate)) ? null : references.OnUpdate;
+			return Implied(references.OnUpdateOmitted, references.OnUpdate, ReferentialAction.NoAction) ? null : references.OnUpdate;
 		}
 
 		/// <summary>The delete rule as written: null where the parser set NO ACTION for a clause with no ON DELETE.</summary>
 		static ReferentialAction? WrittenDeleteRule(ReferencesSpecification references)
 		{
-			return Implied(references, references.OnDeleteOmitted, references.OnDelete, ReferentialAction.NoAction, nameof(references.OnDelete)) ? null : references.OnDelete;
+			return Implied(references.OnDeleteOmitted, references.OnDelete, ReferentialAction.NoAction) ? null : references.OnDelete;
 		}
 
 		void PutRule(string rule, ReferentialAction? action)
@@ -1257,7 +1257,7 @@ public static partial class SqlWriter
 		/// <summary>Enforced or not as written: null where the parser set ENFORCED for a constraint written with neither word.</summary>
 		static bool? WrittenEnforced(ConstraintCharacteristics characteristics)
 		{
-			return Implied(characteristics, characteristics.EnforcedOmitted, characteristics.Enforced, true, nameof(characteristics.Enforced)) ? null : characteristics.Enforced;
+			return Implied(characteristics.EnforcedOmitted, characteristics.Enforced, true) ? null : characteristics.Enforced;
 		}
 
 		void PutDeferrable(bool? deferrable)
@@ -2146,13 +2146,13 @@ public static partial class SqlWriter
 		/// <summary>A table query's WITH [NO] DATA as written: null where the parser set WITH DATA for a query written with neither.</summary>
 		static WithDataMode? WrittenData(TableContents.AsQuery query)
 		{
-			return Implied(query, query.DataOmitted, query.Data, WithDataMode.WithData, nameof(query.Data)) ? null : query.Data;
+			return Implied(query.DataOmitted, query.Data, WithDataMode.WithData) ? null : query.Data;
 		}
 
 		/// <summary>A parameter's mode as written: null where the parser set IN for a parameter written with no mode.</summary>
 		static ParameterMode? WrittenMode(ParameterDefinition parameter)
 		{
-			return Implied(parameter, parameter.ModeOmitted, parameter.Mode, ParameterMode.In, nameof(parameter.Mode)) ? null : parameter.Mode;
+			return Implied(parameter.ModeOmitted, parameter.Mode, ParameterMode.In) ? null : parameter.Mode;
 		}
 
 		// ── §11 User-defined types, casts, orderings and transforms ────────────────
@@ -2342,7 +2342,7 @@ public static partial class SqlWriter
 					Word("DECLARE LOCAL TEMPORARY TABLE");
 					PutName(temporary.Name);
 					PutElements(temporary.Elements);
-					PutCommit(Implied(temporary, temporary.OnCommitOmitted, temporary.OnCommit, TableCommitAction.Delete, nameof(temporary.OnCommit)) ? null : temporary.OnCommit);
+					PutCommit(Implied(temporary.OnCommitOmitted, temporary.OnCommit, TableCommitAction.Delete) ? null : temporary.OnCommit);
 					break;
 
 				case Statement.FreeLocator free:
@@ -2467,7 +2467,7 @@ public static partial class SqlWriter
 						Word("WORK");
 
 					PutTransactionName(commit.Name);
-					PutChain(WrittenChain(commit, commit.Chain, commit.ChainOmitted));
+					PutChain(WrittenChain(commit.Chain, commit.ChainOmitted));
 
 					if (commit.DelayedDurability is { } durable)
 					{
@@ -2507,7 +2507,7 @@ public static partial class SqlWriter
 						Word("WORK");
 
 					PutTransactionName(rollback.Name);
-					PutChain(WrittenChain(rollback, rollback.Chain, rollback.ChainOmitted));
+					PutChain(WrittenChain(rollback.Chain, rollback.ChainOmitted));
 
 					if (rollback.ToSavepoint is { } to)
 					{
@@ -2764,13 +2764,13 @@ public static partial class SqlWriter
 		/// <summary>A cursor's holdability as written: null where the parser set WITHOUT HOLD for a cursor declared with neither word.</summary>
 		static CursorHoldability? WrittenHoldability(CursorProperties properties)
 		{
-			return Implied(properties, properties.HoldabilityOmitted, properties.Holdability, CursorHoldability.WithoutHold, nameof(properties.Holdability)) ? null : properties.Holdability;
+			return Implied(properties.HoldabilityOmitted, properties.Holdability, CursorHoldability.WithoutHold) ? null : properties.Holdability;
 		}
 
 		/// <summary>A transaction's chain as written: null where the parser set NO CHAIN for a statement written with neither AND CHAIN nor AND NO CHAIN.</summary>
-		static ChainMode? WrittenChain(object node, ChainMode? chain, bool omitted)
+		static ChainMode? WrittenChain(ChainMode? chain, bool omitted)
 		{
-			return Implied(node, omitted, chain, ChainMode.NoChain, "Chain") ? null : chain;
+			return Implied(omitted, chain, ChainMode.NoChain) ? null : chain;
 		}
 
 		void PutChain(ChainMode? chain)
@@ -2902,16 +2902,19 @@ public static partial class SqlWriter
 			{
 				var directed = direction.Kind is FetchOrientationKind.Forward or FetchOrientationKind.Backward;
 
+				// FORWARD left out before a count or ALL; beside another kind the kind is written, as the other implied defaults are.
+				var kindOmitted = Implied(direction.KindOmitted, direction.Kind, FetchOrientationKind.Forward);
+
 				if (directed)
 					OnlyPostgreSql(direction);
 
-				if ((direction.All || direction.KindOmitted) && !directed)
-					throw Misplaced(direction, direction.All ? nameof(direction.All) : nameof(direction.KindOmitted), "on other than FORWARD or BACKWARD");
+				if (direction.All && !directed)
+					throw Misplaced(direction, nameof(direction.All), "on other than FORWARD or BACKWARD");
 
 				if (direction.All && direction.Offset is not null)
 					throw Both(direction, nameof(direction.All), nameof(direction.Offset));
 
-				if (direction.KindOmitted && (direction.Kind != FetchOrientationKind.Forward || (!direction.All && direction.Offset is null)))
+				if (kindOmitted && !direction.All && direction.Offset is null)
 					throw Misplaced(direction, nameof(direction.KindOmitted), "where no count or ALL stands for the word FORWARD");
 
 				if (direction.Kind is FetchOrientationKind.Absolute or FetchOrientationKind.Relative && direction.Offset is null)
@@ -2938,7 +2941,7 @@ public static partial class SqlWriter
 
 				if (direction.KindSpelling == FetchOrientationSpelling.Direction)
 					Word(direction.Kind == FetchOrientationKind.Next ? "FORWARD" : "BACKWARD");
-				else if (!direction.KindOmitted)
+				else if (!kindOmitted)
 					Word(direction.Kind switch
 					{
 						FetchOrientationKind.Next     => "NEXT",
@@ -2983,7 +2986,7 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutSet(ISqlNode statement, SetScope? scope, bool omitted)
 		{
-			PutSet(statement, Implied(statement, omitted, scope, SetScope.Session, "Scope") ? null : scope);
+			PutSet(statement, Implied(omitted, scope, SetScope.Session) ? null : scope);
 		}
 
 		/// <summary>SET and its scope word, which only PostgreSQL reads: <c>SET LOCAL</c>, <c>SET SESSION</c>, or SET alone.</summary>

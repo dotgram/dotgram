@@ -50,7 +50,7 @@ public static partial class SqlWriter
 				throw Misplaced(element, nameof(element.OperatorClassOptions), "without an operator class, whose options they are");
 			}
 
-			if (!Implied(element, element.DirectionOmitted, element.Direction, SortDirection.Asc, nameof(element.Direction)) && element.Direction is { } direction)
+			if (!Implied(element.DirectionOmitted, element.Direction, SortDirection.Asc) && element.Direction is { } direction)
 				Word(SortWord(direction));
 
 			if (element.Nulls is { } nulls)

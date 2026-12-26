@@ -9,10 +9,12 @@ spelling, as `AsKeyword` is, so `ORDER BY a` and `ORDER BY a ASC` are unequal tr
 
 Where the reference names no default the property stays null, as it always was: the two forms are
 two trees under either comparison, since nothing here says they mean the same. A tree built by hand
-with the property null is written as before; one built with the flag must hold the default beside
-it, and a writer refuses a flag beside any other value, since leaving the word out would print a
-statement that means the default. A writer that cannot leave the word out — the standard's
-`DROP DOMAIN` and `DROP COLLATION` demand one — refuses the flag as it refuses a null.
+with the property null is written as before. The flag leaves the word out only beside the default:
+beside any other value the writer passes over it and writes the value, so a parsed tree whose value
+is changed and nothing else (`item with { Direction = SortDirection.Desc }` on a parsed `ORDER BY
+a`) prints `ORDER BY a DESC`, never a statement that means the default. A writer that cannot leave
+the word out — the standard's `DROP DOMAIN` and `DROP COLLATION` demand one — refuses the flag
+beside the default as it refuses a null.
 
 A default is set only from an open text, and each row says which:
 
@@ -54,7 +56,7 @@ A default is set only from an open text, and each row says which:
 | `ReferencesSpecification.OnDelete` | NO ACTION | `OnDeleteOmitted` | `REFERENCES u` | `REFERENCES u ON DELETE NO ACTION` | `sql-createtable`, REFERENCES, NO ACTION |
 | `ReferencesSpecification.OnUpdate` | NO ACTION | `OnUpdateOmitted` | `REFERENCES u` | `REFERENCES u ON UPDATE NO ACTION` | `sql-createtable`, REFERENCES, NO ACTION |
 | `ReferencesSpecification.Match` | MATCH SIMPLE | `MatchOmitted` | `REFERENCES u` | `REFERENCES u MATCH SIMPLE` | `sql-createtable`, REFERENCES |
-| `ConstraintCharacteristics.Enforced` | ENFORCED, on a foreign key or a CHECK | `EnforcedOmitted` | `REFERENCES u DEFERRABLE` | `REFERENCES u DEFERRABLE ENFORCED` | `sql-createtable`, ENFORCED |
+| `ConstraintCharacteristics.Enforced` | ENFORCED, on a foreign key or a CHECK | `EnforcedOmitted` | `REFERENCES u`, `CHECK (a > 0)`, `REFERENCES u DEFERRABLE`: such a constraint has its characteristics whether or not any is written | `REFERENCES u ENFORCED` | `sql-createtable`, ENFORCED |
 | `Commit.Chain` | NO CHAIN | `ChainOmitted` | `COMMIT`, `END` | `COMMIT AND NO CHAIN` | `sql-commit`, `sql-end`, AND CHAIN: no new transaction unless it is written |
 | `Rollback.Chain` | NO CHAIN | `ChainOmitted` | `ROLLBACK`, `ABORT`, not to a savepoint | `ROLLBACK AND NO CHAIN` | `sql-rollback`, `sql-abort`, AND CHAIN, the same |
 | `CursorProperties.Holdability` | WITHOUT HOLD | `HoldabilityOmitted` | `DECLARE c CURSOR FOR …` | `DECLARE c CURSOR WITHOUT HOLD FOR …` | `sql-declare`, WITH HOLD / WITHOUT HOLD |
@@ -98,7 +100,7 @@ each sets the rows of the constructs it reads.
 | `ReferencesSpecification.OnDelete` | NO ACTION | `OnDeleteOmitted` | `REFERENCES u` | `REFERENCES u ON DELETE NO ACTION` | SQL-92 11.8 SR 9) | SQL:2023 |
 | `Expression.Trim.Specification` | BOTH | `SpecificationOmitted` | `TRIM(FROM a)`, `TRIM(a)` | `TRIM(BOTH FROM a)` | SQL-92 6.7 SR 6)b) and d) | SQL:2023, SQL-92 |
 | `DeclareLocalTemporaryTable.OnCommit` | ON COMMIT DELETE ROWS | `OnCommitOmitted` | `DECLARE LOCAL TEMPORARY TABLE t (a INT)` | `… ON COMMIT DELETE ROWS` | SQL-92 13.11 SR 5) | SQL:2023 |
-| `CreateView.CheckOption` | CASCADED | `CheckOptionOmitted` | `WITH CHECK OPTION` | `WITH CASCADED CHECK OPTION` | SQL-92 11.19 SR 13) | SQL:2023 |
+| `CreateView.CheckOption` | CASCADED | `CheckOptionOmitted` | `WITH CHECK OPTION`, read before as `Unqualified` | `WITH CASCADED CHECK OPTION` | SQL-92 11.19 SR 13) | SQL:2023 |
 
 ## Where the reference names none
 

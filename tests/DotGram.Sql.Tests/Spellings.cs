@@ -92,6 +92,9 @@ static class Spellings
 	/// The tree as a reading that sets no implied default would give it: wherever a flag of <see cref="ImpliedFlags"/> is
 	/// set, the value beside it is null and the flag is not set. A tree built by hand leaves such a value null, and the
 	/// text written from it reads back as the default left out; this is the reading the tree was built to be.
+	/// Two places read otherwise without the default: <c>WITH CHECK OPTION</c> with no level is
+	/// <see cref="CheckOption.Unqualified"/>, not null, and the characteristics PostgreSQL gives a foreign key or a
+	/// CHECK written with none only to hold its ENFORCED are null again once that is cleared.
 	/// </summary>
 	public static T WithoutImpliedDefaults<T>(T tree)
 	{
@@ -122,8 +125,11 @@ static class Spellings
 					continue;
 
 				omitted.SetValue(copy, false);
-				type.GetProperty(omitted.Name[..^"Omitted".Length])!.SetValue(copy, null);
+				type.GetProperty(omitted.Name[..^"Omitted".Length])!.SetValue(copy, copy is Statement.CreateView ? CheckOption.Unqualified : null);
 			}
+
+			if (node is ConstraintCharacteristics { EnforcedOmitted: true, Timing: null, Deferrable: null })
+				return null!;
 
 			return copy;
 		}

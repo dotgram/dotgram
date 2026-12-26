@@ -1195,8 +1195,7 @@ static class Nodes
 				: [new AlterTableAction.AddColumn(first, firstKeyword is not null), new AlterTableAction.AddColumn(second, secondKeyword is not null)]);
 	}
 
-	/// <summary>`WITH [CASCADED | LOCAL] CHECK OPTION`, where it was written.</summary>
-	/// <summary>WITH CHECK OPTION's level; CASCADED where none was written, which the standard calls implicit.</summary>
+	/// <summary>`WITH [CASCADED | LOCAL] CHECK OPTION`, where it was written: the level; CASCADED where none was written, which the standard calls implicit.</summary>
 	public static CheckOption? CheckOptionOf(string? check, string? level)
 	{
 		return check is null ? null : level is null || (level[0] | 0x20) == 'c' ? CheckOption.Cascaded : CheckOption.Local;

@@ -333,7 +333,7 @@ public sealed class PostgreSqlWriterTests
 	[InlineData("Discard.Temporary on PLANS")]
 	[InlineData("FetchCursor.Into")]
 	[InlineData("FetchOrientation.All on NEXT")]
-	[InlineData("FetchOrientation.KindOmitted on BACKWARD")]
+	[InlineData("FetchOrientation.KindOmitted with no count")]
 	[InlineData("FetchCursor FROM and IN")]
 	[InlineData("DeclareCursor.Extended")]
 	[InlineData("DeclareCursor with READ ONLY")]
@@ -419,7 +419,7 @@ public sealed class PostgreSqlWriterTests
 			"Discard.Temporary on PLANS" => new Statement.Discard(DiscardTarget.Plans) { Temporary = true },
 			"FetchCursor.Into"           => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Into = new DynamicArguments.Values([A]) },
 			"FetchOrientation.All on NEXT" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Next) { All = true } },
-			"FetchOrientation.KindOmitted on BACKWARD" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Backward) { All = true, KindOmitted = true } },
+			"FetchOrientation.KindOmitted with no count" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Forward) { KindOmitted = true } },
 			"FetchCursor FROM and IN"    => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), FromKeyword = true, InKeyword = true },
 			"DeclareCursor.Extended"     => new Statement.DeclareCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Properties = new CursorProperties(null, CursorScrollability.Scroll, null, null), SourceValue = new CursorSource.Query(new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([T]) } }, null), Extended = true },
 			"DeclareCursor with READ ONLY" => new Statement.DeclareCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Properties = new CursorProperties(null, null, null, null), SourceValue = new CursorSource.Query(new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([T]) } }, new UpdatabilityClause(true, [])) },

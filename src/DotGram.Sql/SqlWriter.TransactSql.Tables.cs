@@ -1417,7 +1417,7 @@ public static partial class SqlWriter
 				{
 					PutExpression(key.Key);
 
-					if (!Implied(key, key.DirectionOmitted, key.Direction, SortDirection.Asc, nameof(key.Direction)) && key.Direction is { } direction)
+					if (!Implied(key.DirectionOmitted, key.Direction, SortDirection.Asc) && key.Direction is { } direction)
 						Word(SortWord(direction));
 				});
 				Close();

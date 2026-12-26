@@ -228,12 +228,14 @@ public static partial class SqlWriter
 			var count   = limit.Count;
 
 			// FETCH FIRST ROW ONLY, its count left out: the parser set the number 1, which the page says a FETCH with none returns.
+			// Beside another count the count is written, as the other implied defaults are.
 			if (limit.CountOmitted)
 			{
-				if (limited || count is not LiteralValue.Numeric { Text: "1", Kind: NumericLiteralKind.DecimalInteger })
-					throw Misplaced(limit, "CountOmitted", "beside a Count other than the number 1, or with LIMIT, which writes its count");
+				if (limited)
+					throw Misplaced(limit, "CountOmitted", "with LIMIT, which writes its count");
 
-				count = null;
+				if (count is LiteralValue.Numeric { Text: "1", Kind: NumericLiteralKind.DecimalInteger })
+					count = null;
 			}
 
 			var fetched = count is not null || limit.FetchRowWord is not null || limited;
@@ -409,7 +411,7 @@ public static partial class SqlWriter
 
 			Word("SELECT");
 
-			if (!Implied(query, query.QuantifierOmitted, query.Quantifier, SetQuantifier.All, nameof(query.Quantifier)))
+			if (!Implied(query.QuantifierOmitted, query.Quantifier, SetQuantifier.All))
 				PutQuantifier(query.Quantifier);
 
 			// PostgreSQL's DISTINCT ON: the values after DISTINCT, in brackets.
@@ -814,7 +816,7 @@ public static partial class SqlWriter
 			{
 				PutExpression(item.Key);
 
-				if (!Implied(item, item.DirectionOmitted, item.Direction, SortDirection.Asc, nameof(item.Direction)) && item.Direction is { } direction)
+				if (!Implied(item.DirectionOmitted, item.Direction, SortDirection.Asc) && item.Direction is { } direction)
 					Word(SortWord(direction));
 
 				if (item.NullOrdering is { } nulls)
@@ -860,7 +862,7 @@ public static partial class SqlWriter
 				else
 					PutBound(((WindowFrameExtent.Single)frame.Extent).Bound);
 
-				if (!Implied(frame, frame.ExclusionOmitted, frame.Exclusion, WindowFrameExclusion.NoOthers, nameof(frame.Exclusion)) && frame.Exclusion is { } exclusion)
+				if (!Implied(frame.ExclusionOmitted, frame.Exclusion, WindowFrameExclusion.NoOthers) && frame.Exclusion is { } exclusion)
 					Word(exclusion switch
 					{
 						WindowFrameExclusion.CurrentRow => "EXCLUDE CURRENT ROW",
@@ -2127,8 +2129,8 @@ public static partial class SqlWriter
 
 				case Statement.TruncateTable truncate:
 					// What the parser set to the page's defaults, written with no word, is written so again.
-					var identity = Implied(truncate, truncate.IdentityOmitted, truncate.Identity, IdentityRestart.Continue, nameof(truncate.Identity)) ? null : truncate.Identity;
-					var behavior = Implied(truncate, truncate.BehaviorOmitted, truncate.Behavior, DropBehavior.Restrict, nameof(truncate.Behavior)) ? null : truncate.Behavior;
+					var identity = Implied(truncate.IdentityOmitted, truncate.Identity, IdentityRestart.Continue) ? null : truncate.Identity;
+					var behavior = Implied(truncate.BehaviorOmitted, truncate.Behavior, DropBehavior.Restrict) ? null : truncate.Behavior;
 
 					if (identity is not null && truncate.Partitions.Count > 0)
 						throw Both(truncate, "Identity", "Partitions");

@@ -1259,7 +1259,7 @@ public static partial class SqlWriter
 					break;
 			}
 
-			if (!Implied(create, create.ActiveForBeginDialogOmitted, create.ActiveForBeginDialog, true, nameof(create.ActiveForBeginDialog)) && create.ActiveForBeginDialog is { } active)
+			if (!Implied(create.ActiveForBeginDialogOmitted, create.ActiveForBeginDialog, true) && create.ActiveForBeginDialog is { } active)
 			{
 				Word("ACTIVE FOR BEGIN_DIALOG");
 				Word("=");

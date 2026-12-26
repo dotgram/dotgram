@@ -485,13 +485,13 @@ static partial class Nodes
 		return string.Join(" ", word.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 	}
 
-	/// <summary>A table constraint with its attributes: the characteristics, NOT VALID and NO INHERIT.</summary>
+	/// <summary>
+	/// A table constraint with its attributes: the characteristics, NOT VALID and NO INHERIT. A foreign key or a CHECK
+	/// written with none still gets the characteristics that hold its implied ENFORCED.
+	/// </summary>
 	public static Constraint Attributed(Constraint constraint, string[]? words)
 	{
-		if (words is null)
-			return constraint;
-
-		var attributes = System.Array.ConvertAll(words, Attribute);
+		var attributes = words is null ? [] : System.Array.ConvertAll(words, Attribute);
 		var valid      = System.Array.IndexOf(attributes, "NOT VALID") < 0;
 		var inherit    = System.Array.IndexOf(attributes, "NO INHERIT") < 0;
 
@@ -504,8 +504,9 @@ static partial class Nodes
 	}
 
 	/// <summary>
-	/// The characteristics the attributes say, or null where they say none: the timing, deferrable or not, enforced or not,
-	/// and whether DEFERRABLE stood before the timing, as the standard's record keeps it.
+	/// The characteristics the attributes say: the timing, deferrable or not, enforced or not, and whether DEFERRABLE stood
+	/// before the timing, as the standard's record keeps it. A foreign key or a CHECK always has them, since ENFORCED is
+	/// its default whether or not anything else is written; any other constraint has null where the attributes say none.
 	/// </summary>
 	static ConstraintCharacteristics? Characteristics(IReadOnlyList<string> attributes, Constraint constraint)
 	{
@@ -536,11 +537,12 @@ static partial class Nodes
 			}
 		}
 
-		if (timing is null && deferrable is null && enforced is null)
-			return null;
-
-		// ENFORCED is the default of a constraint that takes it, a foreign key or a CHECK, the page says.
+		// ENFORCED is the default of a constraint that takes it, a foreign key or a CHECK, the page says; it says so of every
+		// such constraint, not only of one that has other characteristics written.
 		var omitted = enforced is null && constraint is Constraint.ForeignKey or Constraint.Check;
+
+		if (timing is null && deferrable is null && enforced is null && !omitted)
+			return null;
 
 		return new ConstraintCharacteristics(timing, deferrable, omitted ? true : enforced, deferrable is not null && first) { EnforcedOmitted = omitted };
 	}
@@ -662,9 +664,10 @@ static partial class Nodes
 		var constraints = new List<Constraint>();
 		var attributes  = new List<string>();
 
+		// Every constraint is flushed once, with its attributes or none: a foreign key or a CHECK takes its implied ENFORCED either way.
 		void Flush()
 		{
-			if (attributes.Count > 0)
+			if (constraints.Count > 0)
 			{
 				constraints[^1] = constraints[^1] with { Characteristics = Characteristics(attributes, constraints[^1]) };
 				attributes.Clear();

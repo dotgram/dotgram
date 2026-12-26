@@ -112,7 +112,7 @@ public static partial class SqlWriter
 
 			PutIfExists(drop.IfExists);
 			Each(drop.Objects, one => PutReferenced(drop, drop.Kind, one));
-			PutBehavior(drop, drop.Behavior, drop.BehaviorOmitted);
+			PutBehavior(drop.Behavior, drop.BehaviorOmitted);
 		}
 
 		/// <summary>One object as DROP names it after its kind's words: the shape the kind is named in, and nothing else.</summary>

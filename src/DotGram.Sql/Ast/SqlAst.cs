@@ -2141,8 +2141,8 @@ public sealed record ConstraintCharacteristics(ConstraintTiming? Timing, bool? D
 	}
 
 	/// <summary>
-	/// PostgreSQL: CREATE TABLE. Characteristics written with neither ENFORCED nor NOT ENFORCED: <see cref="Enforced"/> is
-	/// true, which the page names the default.
+	/// PostgreSQL: CREATE TABLE. A foreign key or a CHECK written with neither ENFORCED nor NOT ENFORCED: <see cref="Enforced"/>
+	/// is true, which the page names the default, and such a constraint has these characteristics even where no other is written.
 	/// </summary>
 	[Spelling] public bool EnforcedOmitted { get => _enforcedOmitted.Value; init => _enforcedOmitted = new(value); }
 	SqlSpelling<bool> _enforcedOmitted;
