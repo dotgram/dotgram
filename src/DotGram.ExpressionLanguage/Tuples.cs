@@ -2,6 +2,8 @@
 using System.Linq.Expressions;
 using System.Reflection;
 
+using DotGram.Grammar;
+
 namespace DotGram.ExpressionLanguage;
 
 // A tuple literal, which is a `ValueTuple<…>` and nothing else.
@@ -95,7 +97,7 @@ public static partial class ExpressionParser
 	internal static Expression Unnamed(string named)
 	{
 		throw new InvalidOperationException(
-			$"A tuple element cannot be named here, so '{named}:' has nowhere to go. " +
+			$"A tuple element cannot be named here, so '{RefusalText.Quoted(named)}:' has nowhere to go. " +
 			"In C# an element name is metadata beside the type and is erased from the value; " +
 			"a compiled expression tree carries the type alone, so the name could be read by " +
 			"nothing that runs. Write the elements in order and read them back as Item1, Item2 " +

@@ -104,10 +104,11 @@ public sealed class SettledShippedFormsTests
 		var parse = CSharpParseOptions.Default
 			.WithLanguageVersion(LanguageVersion.Latest)
 			.WithPreprocessorSymbols(settle ? Array.Empty<string>() : ["DOTGRAM_NO_SETTLE"]);
-		// A grammar of the Web package calls the others' rules, so the package is compiled whole; an
-		// example stands alone.
+		// A grammar of the Web package calls the others' rules, so the package is compiled whole, with what its build
+		// adds from the repository's one source (Directory.Build.targets); an example stands alone.
 		var sources = file.StartsWith("src/", StringComparison.Ordinal)
-			? Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, Path.GetDirectoryName(file)!), "*.cs").Order(StringComparer.Ordinal).ToArray()
+			? Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, Path.GetDirectoryName(file)!), "*.cs").Order(StringComparer.Ordinal)
+				.Append(Path.Combine(SourceRoot.Directory, "src", "DotGram", "Grammar", "RefusalText.cs")).ToArray()
 			: [Path.Combine(SourceRoot.Directory, file)];
 		var trees   = sources
 			.Select(source => CSharpSyntaxTree.ParseText(File.ReadAllText(source), parse, Path.GetFileName(source), cancellationToken: TestContext.Current.CancellationToken))

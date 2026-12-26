@@ -1022,14 +1022,7 @@ static partial class CSharpEmitter
 					if (expected.Length == 0)
 						return "Expected many alternatives, among others.";
 
-					var among = cut ? ", among others." : ".";
-
-					if (expected.Length == 1)
-						return "Expected " + expected[0] + among;
-
-					return "Expected " +
-						string.Join(", ", expected, 0, expected.Length - 1) +
-						" or " + expected[expected.Length - 1] + among;
+					return "Expected " + Listed_DotGram(expected, expected.Length) + (cut ? ", among others." : ".");
 				}
 			}
 
@@ -1219,6 +1212,27 @@ static partial class CSharpEmitter
 			return unique;
 		}
 
+		/// <summary>
+		/// The first <paramref name="count"/> items of <paramref name="items"/> as a person reads them,
+		/// <c>'.', Name or Digit</c>; past {{listed}} of them, the first {{listed}} and how many more there were.
+		/// </summary>
+		/// <remarks>
+		/// Every refusal's list is said here, so that its text is bounded whatever the input: where every
+		/// keyword of a language could have stood, a list of them all is pages long and says less than its
+		/// beginning and its count do. What was wanted stays whole where it is kept as data.
+		/// </remarks>
+		static string Listed_DotGram(string[] items, int count)
+		{
+			if (count == 1)
+				return items[0];
+
+			if (count <= {{listed}})
+				return string.Join(", ", items, 0, count - 1) + " or " + items[count - 1];
+
+			return string.Join(", ", items, 0, {{listed}}) + ", \u2026 and " +
+				(count - {{listed}}).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " more";
+		}
+
 		[global::System.ThreadStatic]
 		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
 
@@ -1279,11 +1293,12 @@ static partial class CSharpEmitter
 				if (expected[i].Length > 1 && expected[i][0] == '\u0002' && expected[i][1] == '\u0000')
 					return new[] { expected[i].Substring(1) };
 
+			// Named as a list of things wanted is (Listed_DotGram): the first {{listed}}, and how many more there were.
 			var said = new global::System.Text.StringBuilder("\u0000");
 			var seen = new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
 
 			for (var i = 0; i < expected.Length; i++)
-				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]))
+				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]) && seen.Count <= {{listed}})
 				{
 					if (said.Length > 1)
 						said.Append(" or ");
@@ -1291,9 +1306,12 @@ static partial class CSharpEmitter
 					said.Append(expected[i], 1, expected[i].Length - 1);
 				}
 
+			if (seen.Count > {{listed}})
+				said.Append(", \u2026 and ").Append((seen.Count - {{listed}}).ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
+
 			return new[] { said.Append(" said no.").ToString() };
 		}
-		""");
+		""").Replace("{{listed}}", RefusalText.ListedExpectations.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
 	/// <summary>
 	/// What every recognizer carries so that a failure can be described.
@@ -3495,9 +3513,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			if (kept == 0)
 				return "many alternatives, among others";
 
-			var wanted = kept == 1
-				? unique[0]
-				: string.Join(", ", unique, 0, kept - 1) + " or " + unique[kept - 1];
+			var wanted = Listed_DotGram(unique, kept);
 
 			return cut ? wanted + ", among others" : wanted;
 		}

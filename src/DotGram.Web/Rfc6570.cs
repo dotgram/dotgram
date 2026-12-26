@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 
 using DotGram;
+using DotGram.Grammar;
 
 namespace DotGram.Web;
 
@@ -172,7 +173,7 @@ public sealed record UriTemplate(UriTemplate.Part[] Parts)
 
 			if (variable.Prefix is not null)
 				throw new ArgumentException(
-					$"'{variable.Name}' is a composite value, and RFC 6570 §2.4.1 gives a prefix of one no meaning.",
+					$"'{RefusalText.Quoted(variable.Name)}' is a composite value, and RFC 6570 §2.4.1 gives a prefix of one no meaning.",
 					nameof(variables));
 
 			if (!variable.Explode)

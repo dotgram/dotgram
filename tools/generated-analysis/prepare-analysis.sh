@@ -99,10 +99,14 @@ if [ ${#EXTRA_REFS[@]} -gt 0 ]; then
 fi
 
 # A package that sets DotGramWalksDeep gets the repository's one WalkStack source from its build targets
-# (Directory.Build.targets); this project has no such targets, so it adds the file the same way.
+# (Directory.Build.targets), and one that sets DotGramQuotesInput the one bound on a refusal's text; this
+# project has no such targets, so it adds the files the same way.
 SHARED_XML=$(mktemp)
 if grep -q '<DotGramWalksDeep>true</DotGramWalksDeep>' "$SRC_ROOT"/*.csproj; then
-	printf '<ItemGroup><Compile Include="%s/src/Shared/WalkStack.cs" /></ItemGroup>\n' "$ROOT" > "$SHARED_XML"
+	printf '<ItemGroup><Compile Include="%s/src/Shared/WalkStack.cs" /></ItemGroup>\n' "$ROOT" >> "$SHARED_XML"
+fi
+if grep -q '<DotGramQuotesInput>true</DotGramQuotesInput>' "$SRC_ROOT"/*.csproj; then
+	printf '<ItemGroup><Compile Include="%s/src/DotGram/Grammar/RefusalText.cs" /></ItemGroup>\n' "$ROOT" >> "$SHARED_XML"
 fi
 
 sed \

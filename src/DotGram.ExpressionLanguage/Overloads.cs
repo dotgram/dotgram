@@ -4,6 +4,8 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 
+using DotGram.Grammar;
+
 namespace DotGram.ExpressionLanguage;
 
 // Which overload C# would choose, and the arguments as it takes them.
@@ -33,7 +35,7 @@ public static partial class ExpressionParser
 
 		var chosen = Chose(
 			Methods(target.Type, name, instance: true, arguments, scope), arguments,
-			$"'{target.Type.Name}' has no method '{name}'");
+			$"'{target.Type.Name}' has no method '{RefusalText.Quoted(name)}'");
 
 		return Expression.Call(target, (MethodInfo)chosen.Member, chosen.Arguments);
 	}
@@ -46,7 +48,7 @@ public static partial class ExpressionParser
 
 		var chosen = Chose(
 			Methods(type, name, instance: false, arguments, scope), arguments,
-			$"'{type.Name}' has no method '{name}'");
+			$"'{type.Name}' has no method '{RefusalText.Quoted(name)}'");
 
 		return Expression.Call((MethodInfo)chosen.Member, chosen.Arguments);
 	}
@@ -708,7 +710,7 @@ public static partial class ExpressionParser
 	/// <summary>The types of some arguments, for a message.</summary>
 	static string Listing(Expression[] arguments)
 	{
-		return string.Join(", ", arguments.Select(Shown));
+		return RefusalText.Quoted(string.Join(", ", arguments.Select(Shown)));
 	}
 
 	/// <summary>An expression's type for a message, and the literal <c>null</c> as C# names it.</summary>

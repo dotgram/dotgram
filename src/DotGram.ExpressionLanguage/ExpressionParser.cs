@@ -8,6 +8,8 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 
+using DotGram.Grammar;
+
 namespace DotGram.ExpressionLanguage;
 
 // A small language that compiles to a .NET expression tree — parameters, a block with
@@ -2753,7 +2755,7 @@ public static partial class ExpressionParser
 	{
 		var setting = settings[at];
 		var member  = InstanceMember(type, setting.Name, scope) ?? throw new FormatException(
-			$"'{type.Name}' has no property or field named '{setting.Name}'.");
+			$"'{type.Name}' has no property or field named '{RefusalText.Quoted(setting.Name)}'.");
 
 		for (var before = 0; before < at; before++)
 			if (settings[before].Index is null && settings[before].Name == setting.Name)
@@ -5417,7 +5419,7 @@ public static partial class ExpressionParser
 				if (_aliases[one].Type == type && string.Equals(_aliases[one].Space, space, StringComparison.Ordinal))
 					return true;
 
-				Refuse(at.Start, $"The alias '{name}' was given another meaning already.");
+				Refuse(at.Start, $"The alias '{RefusalText.Quoted(name)}' was given another meaning already.");
 
 				return false;
 			}
@@ -5425,7 +5427,7 @@ public static partial class ExpressionParser
 			// What it names, once the name itself is answered for.
 			if (space is not null && !Loaded.Has(Reach, space) && !Loaded.HasInside(Reach, space))
 			{
-				Refuse(at.Start, $"The type or namespace name '{space}' could not be found.");
+				Refuse(at.Start, $"The type or namespace name '{RefusalText.Quoted(space)}' could not be found.");
 
 				return false;
 			}
@@ -5500,7 +5502,7 @@ public static partial class ExpressionParser
 
 			if (!Loaded.Has(Reach, @namespace) && !Loaded.HasInside(Reach, @namespace))
 			{
-				Refuse(at.Start, $"The type or namespace name '{@namespace}' could not be found.");
+				Refuse(at.Start, $"The type or namespace name '{RefusalText.Quoted(@namespace)}' could not be found.");
 
 				return false;
 			}
@@ -5757,7 +5759,7 @@ public static partial class ExpressionParser
 		{
 			return Meanings(name, out var first, out var second) switch
 			{
-				0 => throw new FormatException($"The type or namespace name '{shown}' could not be found."),
+				0 => throw new FormatException($"The type or namespace name '{RefusalText.Quoted(shown)}' could not be found."),
 				1 => first!,
 				_ when string.Equals(first!.FullName, second!.FullName, StringComparison.Ordinal) =>
 					throw new InvalidOperationException(
@@ -5975,7 +5977,7 @@ public static partial class ExpressionParser
 
 		static string NothingNamed(string name)
 		{
-			return $"nothing named '{name}' is declared here.";
+			return $"nothing named '{RefusalText.Quoted(name)}' is declared here.";
 		}
 
 		/// <summary>The variable a name means where it is used, or none.</summary>

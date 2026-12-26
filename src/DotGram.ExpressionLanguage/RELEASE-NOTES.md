@@ -2,6 +2,7 @@
 
 BREAKING CHANGES, and what to write instead
 
+- A refusal quotes at most 80 characters of the input, the last an ellipsis where it is cut, and names at most 100 things that would have fit (the generator's notes): a name nothing declares, a member a type does not have or a list of argument types is cut at 80 characters. A message that named or quoted more changes text.
 - ResolutionScope.ImportsDefault is ResolutionScope.UsesDefaultImports, the pair of WithoutDefaultImports(): scope.ImportsDefault is scope.UsesDefaultImports.
 - ExpressionParser.ParserLimits has MaxExtraStacks alone: MaxBufferedInputLength and WithMaxBufferedInputLength are gone. ExpressionParser reads whole strings, which it holds in no buffer, and the limit bounded nothing. Drop the call: ExpressionParser.Limits = ExpressionParser.Limits.WithMaxExtraStacks(n) is as it was.
 

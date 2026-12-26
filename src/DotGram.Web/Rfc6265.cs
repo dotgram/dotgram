@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 
 using DotGram;
+using DotGram.Grammar;
 
 namespace DotGram.Web;
 
@@ -425,7 +426,7 @@ static partial class Rfc6265
 	/// <exception cref="FormatException">The text is no cookie-date.</exception>
 	public static DateTimeOffset ParseCookieDate(string text)
 	{
-		return TryParseCookieDate(text, out var date) ? date : throw new FormatException($"'{text}' is no cookie-date (RFC 6265 §5.1.1).");
+		return TryParseCookieDate(text, out var date) ? date : throw new FormatException($"'{RefusalText.Quoted(text)}' is no cookie-date (RFC 6265 §5.1.1).");
 	}
 
 	/// <summary>A cookie-date as §5.1.1 reads one, in UTC, or false where the steps fail.</summary>

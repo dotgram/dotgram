@@ -435,13 +435,21 @@ internal static class DslEmbeddedSiteAnalysis
 		return target.Substring(target.IndexOf('.') + 1);
 	}
 
+	/// <summary>
+	/// What the editor says of embedded text the language refused: what would have fit, the first
+	/// <see cref="RefusalText.ListedExpectations"/> of it and how many more there were, as a generated
+	/// parser's refusal says it.
+	/// </summary>
 	static string FailureMessage(string language, IReadOnlyList<string> expected)
 	{
+		const int Listed = RefusalText.ListedExpectations;
+
 		return expected.Count switch
 		{
-			0 => $"Text does not match DotGram language '{language}'.",
-			1 => $"Expected {expected[0]} in DotGram language '{language}'.",
-			_ => $"Expected one of {string.Join(", ", expected)} in DotGram language '{language}'.",
+			0        => $"Text does not match DotGram language '{language}'.",
+			1        => $"Expected {expected[0]} in DotGram language '{language}'.",
+			> Listed => $"Expected one of {string.Join(", ", expected.Take(Listed))}, \u2026 and {expected.Count - Listed} more in DotGram language '{language}'.",
+			_        => $"Expected one of {string.Join(", ", expected)} in DotGram language '{language}'.",
 		};
 	}
 
