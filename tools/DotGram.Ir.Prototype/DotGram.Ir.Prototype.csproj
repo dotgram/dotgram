@@ -41,6 +41,9 @@
 	<ItemGroup>
 		<!-- The hand-written hosts and drivers in the two other languages, read by the tests as files. -->
 		<None Include="Hosts\**\*" CopyToOutputDirectory="PreserveNewest" />
+
+		<!-- The product's target runtimes, which TargetRuntimeTests holds under the printed parsers. -->
+		<None Include="..\..\src\DotGram\Targets\**\*" LinkBase="Targets" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 </Project>

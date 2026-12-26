@@ -1,0 +1,91 @@
+# What a refusal says over the sets recorded where it stopped, read by the JavaScript and the C
+# runtime's tests alike: both say it as the C# parser's Match<T>.Error does.
+#
+# A case is a run of lines, ended by a blank line:
+#   set<TAB>item<TAB>item...   a set said there, its items in order
+#   cut                        the mark of a list cut at its cap, said there
+#   rule<TAB>Name              the rule a refusal that names nothing does not match (NoMatch)
+#   starved                    the input ran out there (Starved)
+#   words<TAB>sentence         what the refusal says
+# An item beginning with \0 is a rule's own words; with \2, a guard that said no; with \2\0, a guard
+# with its own words.
+
+set	'a'
+rule	Json
+words	Expected 'a'.
+
+set	'a'	'b'
+set	'c'
+rule	Json
+words	Expected 'a', 'b' or 'c'.
+
+set	'a'	'b'
+set	'a'
+set	'b'	'c'
+rule	Json
+words	Expected 'a', 'b' or 'c'.
+
+rule	JsonText
+words	Input does not match 'JsonText'.
+
+starved
+words	Expected more input.
+
+set	'a'
+starved
+words	Expected 'a'.
+
+set	'a'	\0a number
+rule	Json
+words	a number
+
+set	'a'
+set	\0first
+set	\0second
+rule	Json
+words	first
+
+set	'a'	'b'
+cut
+rule	Json
+words	Expected 'a' or 'b', among others.
+
+cut
+rule	Json
+words	Expected many alternatives, among others.
+
+set	\2Even
+set	'a'
+rule	Json
+words	Expected 'a'.
+
+set	\2Even
+set	\2Odd
+set	\2Even
+rule	Json
+words	Even or Odd said no.
+
+set	\2Even
+set	\2\0must be even
+rule	Json
+words	must be even
+
+set	\2Even
+cut
+rule	Json
+words	Even said no.
+
+set	\2Even
+set	'a'
+cut
+rule	Json
+words	Expected 'a', among others.
+
+set	'é'
+set	'€'	'😀'
+rule	Json
+words	Expected 'é', '€' or '😀'.
+
+set	string	number	'{'	'['	'true'	'false'	'null'
+rule	JsonText
+words	Expected string, number, '{', '[', 'true', 'false' or 'null'.
