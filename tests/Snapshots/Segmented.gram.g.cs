@@ -2576,10 +2576,17 @@ namespace DotGram.Snapshots
 				var at    = Cursor;
 				var first = Stamps[at];
 
-				// A record is one span of eight, whose length is asked once.
-				for (var notes = first; notes >= 0;)
+				// A record is one span of eight, whose length is asked once. The walk ends where the list does,
+				// and at notes that are not of this place. None are: a replay asks only at a place the reading it
+				// repeats stamped, whose list holds only notes begun there since. Were a list ever to lead to
+				// notes freed or begun elsewhere, the repetition is read again from its first turn, rather than
+				// stepped by another place's notes or walked round the free list into those nobody finds.
+				for (var notes = first; notes > Unfound;)
 				{
 					var found = new global::System.Span<int>(Notes, notes * 8, 8);
+
+					if (found[7] != at)
+						break;
 
 					if (found[0] != repetition || found[1] != place)
 					{
