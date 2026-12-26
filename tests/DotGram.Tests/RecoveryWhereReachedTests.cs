@@ -84,7 +84,7 @@ public sealed class RecoveryWhereReachedTests
 
 	/// <summary>
 	/// Every context reads as its model says from reading <c>Rows</c> where it stands, with rows
-	/// wanted at least once and not at all: over every input of up to five characters of <c>a;.qb</c>. What <c>Rows</c> reads at a place is its
+	/// wanted at least once and not at all: over every input of up to five characters of <c>a;.qb</c>, four at push depth. What <c>Rows</c> reads at a place is its
 	/// reading from that position, compiled for the positional forms (§6.3), which give a rule's
 	/// first reading; those forms of every context are held to it too, and the whole forms of both
 	/// compilations.
@@ -98,7 +98,10 @@ public sealed class RecoveryWhereReachedTests
 		var ended      = Compiled(grammar, direct, positional: false);
 		var failures   = new List<string>();
 
-		foreach (var input in Inputs("a;.qb", 5))
+		// Five characters, or four at push depth (TestDepth): five times fewer inputs.
+		var longest = TestDepth.Count($"{nameof(RecoveryWhereReachedTests)}.{nameof(A_recovering_rule_reads_as_itself_wherever_it_is_reached)}/{repeated}/{direct}", 5, push: 4, "characters at most");
+
+		foreach (var input in Inputs("a;.qb", longest))
 		{
 			// Over characters a rule gives a reading back where what follows it fails, so what
 			// Rows reads at a place is every place it can end, the nearest first: where reading it

@@ -58,6 +58,10 @@ LEFT OUT OF THE 0.4.0 NOTES
 - FIXED. The first batch of a T-SQL script window in which a variable was substituted begins at the window, as a verbatim batch does, where its text began with the line breaks the window's leading text was cut as.
 - FASTER. SQL:2023 statements with string literals parse 45 to 51 % faster (a directional measurement on a shared machine, not a benchmark), and the generated SQL:2023 and PostgreSQL parsers are smaller, since the parser behind a token keeps a value table only for the types it builds.
 
+0.4.1
+
+No change: the package is built with DotGram 0.4.1, which generates its parsers as 0.4.0 did.
+
 0.4.0
 
 Since 0.3.0. A fourth parser, PostgreSqlParser, reads PostgreSQL 18 into the same tree, and PostgreSqlWriter prints it back.
@@ -135,6 +139,7 @@ FASTER
 FIXED
 
 - Ten thousand nested T-SQL CASE … ELSE CASE … ended the process with a stack overflow; they are read. The writers carry a deep walk onto a thread of their own, and the T-SQL checks of a chain of UNION, brackets and PIVOT loop rather than recurse.
+- A few thousand signs in a PostgreSQL column default (DEFAULT - - - … 1) ended the process with a stack overflow when the statement was written, and so did a T-SQL event session's predicate of brackets or NOT nested as deep. Every recursive walk of the package now goes on on a stack of its own where the one it is on runs low — the T-SQL builders' readers of nested options, predicates, GROUPING SETS and pivots, the standard COLLATE chains, a statement's name for its record among them — and a test of the package's sources fails on a cycle of calls that does not check first.
 - SqlStandardParser refuses a length, precision, scale or cardinality beyond 2147483647 and a large object length beyond 9223372036854775807, where it read CHAR (4294967297) as 1 and threw OverflowException on a number beyond long.
 - SqlStandardParser no longer reads a string literal through a simple comment: 'a' --c 'b' is the literal 'a' and a comment.
 - TransactSqlParser refuses EXTRACT(f FROM x), POSITION(a IN b), SUBSTRING(x FROM a FOR b), CONVERT(x USING cs), TRANSLATE(x USING cs), CURRENT_TIME, CURRENT_TIME(n) and CURRENT_TIMESTAMP(n), which it read from SQL-92's rules and SQL Server 2025 refuses at every compatibility level. CURRENT_DATE and plain CURRENT_TIMESTAMP stay, and so do the ODBC escapes { fn EXTRACT (HOUR FROM d) } and { fn CURRENT_TIME }.

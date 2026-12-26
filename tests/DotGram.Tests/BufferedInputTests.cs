@@ -198,7 +198,8 @@ public sealed partial class BufferedInputTests
 	[Theory]
 	[InlineData("MaxBufferedInputLength = 0")]
 	[InlineData("InitialBufferSize = -1")]
-	public void A_buffer_option_of_nothing_is_refused_where_it_is_written(string option)
+	[InlineData("MaxExtraStacks = -1")]
+	public void A_buffer_or_limit_option_out_of_range_is_refused_where_it_is_written(string option)
 	{
 		var run = GeneratorDriverTests.RunGenerator(
 			"[DotGram.Gram(\"Row = 'a'\\nparse Row\", BufferedText = true, " + option + ")]\npublic partial class Defaults;");

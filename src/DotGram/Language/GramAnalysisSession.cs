@@ -245,7 +245,8 @@ static class GramAnalysisSession
 		string own,
 		StandaloneGrammarContext? context,
 		bool suppressContextDiagnostics,
-		GramAnalysisClock? clock)
+		GramAnalysisClock? clock,
+		CancellationToken cancellationToken = default)
 	{
 		var tail    = context?.AnalysisTail ?? "";
 		var options = context is { } known
@@ -261,7 +262,7 @@ static class GramAnalysisSession
 				Build   = known.Build,
 			}
 			: null;
-		var whole   = GramLanguageService.Analyze(own + tail, options, clock);
+		var whole   = GramLanguageService.Analyze(own + tail, options, clock, cancellationToken);
 
 		clock?.StartPostProcessing();
 
@@ -335,7 +336,7 @@ sealed class GramAnalysisSession<TVersion> where TVersion : class
 	static readonly IReadOnlyList<GramSymbolOccurrence> NoSymbols = GramAnalysisSession.NoSymbols;
 
 	readonly IGramAnalysisHost<TVersion> _host;
-	readonly Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, StandaloneAnalysis> _analyze;
+	readonly Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, CancellationToken, StandaloneAnalysis> _analyze;
 	readonly object        _gate         = new();
 	readonly SemaphoreSlim _analysisGate = new(1, 1);
 
@@ -364,10 +365,10 @@ sealed class GramAnalysisSession<TVersion> where TVersion : class
 	}
 
 	/// <param name="host">The editor.</param>
-	/// <param name="analyze">What analyses a text; <see cref="GramAnalysisSession.Analyze(string, StandaloneGrammarContext?, bool, GramAnalysisClock?)"/> where null. A test's hook.</param>
+	/// <param name="analyze">What analyses a text; <see cref="GramAnalysisSession.Analyze(string, StandaloneGrammarContext?, bool, GramAnalysisClock?, CancellationToken)"/> where null. A test's hook.</param>
 	internal GramAnalysisSession(
 		IGramAnalysisHost<TVersion> host,
-		Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, StandaloneAnalysis>? analyze)
+		Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, CancellationToken, StandaloneAnalysis>? analyze)
 	{
 		_host    = host;
 		_analyze = analyze ?? GramAnalysisSession.Analyze;
@@ -678,9 +679,27 @@ sealed class GramAnalysisSession<TVersion> where TVersion : class
 						_host.Scheduler.Now - _followedSince < GramAnalysisSession.SettleMilliseconds;
 				}
 
-				var text     = _host.Text(snapshot);
-				var clock    = GramAnalysisClock.Start();
-				var analysis = _analyze(text, context, suppressContextDiagnostics, clock);
+				var text  = _host.Text(snapshot);
+				var clock = GramAnalysisClock.Start();
+
+				StandaloneAnalysis analysis;
+
+				try
+				{
+					analysis = _analyze(text, context, suppressContextDiagnostics, clock, cancellationToken);
+				}
+				catch (OperationCanceledException exception) when (GramFailures.Canceled(exception, cancellationToken))
+				{
+					// Cut short by the edit that replaced it: not shown, and still counted as work done.
+					clock.Stop();
+					GramAnalysisSession.Raise(
+						Analyzed,
+						clock.Timing(text.Length + (context?.AnalysisTail.Length ?? 0), published: false),
+						_host.Report,
+						"Grammar analysis timing notification");
+
+					throw;
+				}
 
 				clock.Stop();
 

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 
 using DotGram.Grammar.Model;
 using DotGram.Grammar.Plan;
@@ -131,9 +132,15 @@ sealed record GramDiagnostic(string Id, string Message, int Position, int Length
 	/// <summary>The severity the identifier is reported with (<see cref="DiagnosticCatalog"/>).</summary>
 	public GramSeverity Severity { get; init; } = DiagnosticCatalog.SeverityOf(Id, Severity);
 
+	/// <summary>
+	/// Whether a <c>#pragma warning</c> of the grammar covers it (<see cref="GramSuppressions"/>): still
+	/// reported, as suppressed, and shown by nothing.
+	/// </summary>
+	public bool Suppressed { get; init; }
+
 	public override string ToString()
 	{
-		return $"{Id} at {Position}..{Position + Length}: {Message}";
+		return $"{Id} at {Position}..{Position + Length}: {Message}{(Suppressed ? " (suppressed)" : "")}";
 	}
 }
 
@@ -212,6 +219,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="TargetTuning.Direct"/>
 	public bool Direct { get => Target.Direct; set => Target.Direct = value; }
 
+	/// <inheritdoc cref="TargetTuning.Flat"/>
+	public bool Flat { get => Target.Flat; set => Target.Flat = value; }
+
 	/// <inheritdoc cref="AuthorOptions.Portable"/>
 	public bool Portable { get => Author.Portable; set => Author.Portable = value; }
 
@@ -257,6 +267,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.WriteCeilings"/>
 	public bool WriteCeilings { get => Grammar.WriteCeilings; set => Grammar.WriteCeilings = value; }
 
+	/// <inheritdoc cref="GrammarOptions.NarrowSeamStops"/>
+	public bool NarrowSeamStops { get => Grammar.NarrowSeamStops; set => Grammar.NarrowSeamStops = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -271,6 +284,9 @@ sealed partial class GramCompilerOptions
 
 	/// <inheritdoc cref="AuthorOptions.MemoiseWhileLooking"/>
 	public bool MemoiseWhileLooking { get => Author.MemoiseWhileLooking; set => Author.MemoiseWhileLooking = value; }
+
+	/// <inheritdoc cref="AuthorOptions.RememberCallEnds"/>
+	public bool RememberCallEnds { get => Author.RememberCallEnds; set => Author.RememberCallEnds = value; }
 
 	/// <inheritdoc cref="GrammarOptions.AnalyseSharedRecursion"/>
 	public bool AnalyseSharedRecursion { get => Grammar.AnalyseSharedRecursion; set => Grammar.AnalyseSharedRecursion = value; }
@@ -323,6 +339,17 @@ sealed partial class GramCompilerOptions
 	/// nothing of the model past the compile.
 	/// </summary>
 	internal Action<Binding.GrammarModel>? Bound { get; set; }
+
+	/// <summary>
+	/// Ends the compile with <see cref="OperationCanceledException"/> once it is cancelled: asked between
+	/// the stages and in the loops of them that can be long (<see cref="Ambient.Cancellation"/>). None by
+	/// default.
+	/// </summary>
+	/// <remarks>
+	/// Best effort: a cancel that comes after the last place the token is asked is not seen, and the
+	/// compile ends with its full result.
+	/// </remarks>
+	public CancellationToken CancellationToken { get; set; }
 
 	/// <summary>
 	/// Handed what the shared-recursion analysis found and what it cost, for a test that holds the
@@ -428,6 +455,14 @@ sealed class GrammarOptions
 	/// to the premise it rests on, which a parser without ceilings breaks.
 	/// </summary>
 	public bool WriteCeilings { get; set; } = true;
+
+	/// <summary>
+	/// Whether a seam built of runs in braces — <c>trivia = Std.Spacing?</c> — is known to stop short of what it read
+	/// only where such a run begins (<c>Determinism.Contained</c>), and not anywhere. On by default and not offered in
+	/// the attribute; off is for a test that holds the parser with it to the parser without it, which answers every
+	/// input alike.
+	/// </summary>
+	public bool NarrowSeamStops { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,
@@ -684,6 +719,26 @@ sealed class AuthorOptions
 	public bool MemoiseWhileLooking { get; set; }
 
 	/// <summary>
+	/// Whether the engine of a lexical machine remembers every ending a call of a recursive rule came to in one
+	/// reading, once the reading has gone back past the call, and hands them to the next call of the same rule at
+	/// the same place instead of reading it again (<c>Machine.CallEnds.cs</c>). On by default; off is for a test
+	/// that holds the engine with it to the engine without it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Two alternatives that each read a nested instance of a rule's own recursion at one place read it once per
+	/// alternative at every level of the nest: a hole of an interpolated string holding a string that never
+	/// closes, nested, doubled at every level and more. With the endings remembered, each level is read once.
+	/// Nothing is written down until a reading has taken back a good many calls, so a text read once pays for a
+	/// count alone, and an engine with no rule that reaches itself is written as it was.
+	/// </para>
+	/// <para>
+	/// The generator sets it off where the compilation defines <c>DOTGRAM_NO_CALL_ENDS</c>, and nowhere else.
+	/// </para>
+	/// </remarks>
+	public bool RememberCallEnds { get; set; } = true;
+
+	/// <summary>
 	/// Whether the consumer's C# is 11 or later, so that the code may hold UTF-8 string
 	/// literals. Off by default, which is the C# 8 floor every emitted file is held to.
 	/// </summary>
@@ -738,15 +793,15 @@ sealed class AuthorOptions
 	public int BufferSize { get; set; } = 4096;
 
 	/// <summary>
-	/// How many stacks one parse may take beyond the one it began on, or nought for as
-	/// many as there is memory for.
+	/// How many stacks one parse may take beyond the one it began on; nought is none,
+	/// and <c>int.MaxValue</c>, the default, is as many as there is memory for.
 	/// </summary>
 	/// <remarks>
 	/// A reading that runs its stack low carries on over a stack of its own; this is
 	/// where that stops and the parse fails with <c>InsufficientExecutionStackException</c>
 	/// instead, which is what it did before it could carry on at all.
 	/// </remarks>
-	public int Stacks { get; set; }
+	public int Stacks { get; set; } = int.MaxValue;
 }
 
 /// <summary>
@@ -804,4 +859,11 @@ sealed class TargetTuning
 	/// against it, asks for.
 	/// </summary>
 	public bool Direct { get; set; } = true;
+
+	/// <summary>
+	/// Whether a publication the flat machine can read is lowered into a flat method, as it is wherever it can be. On by
+	/// default and not offered in the attribute; off, such a publication is read by methods or by the engine, as
+	/// <see cref="Direct"/> says — what a test that holds the machines to one another over one grammar asks for.
+	/// </summary>
+	public bool Flat { get; set; } = true;
 }

@@ -43,6 +43,7 @@ namespace DotGram.Tests;
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class DeepChainMatrixTests
 {
 	const int Depth = 4000;
@@ -94,16 +95,33 @@ public sealed class DeepChainMatrixTests
 	/// <summary>How the top of the chain is published: as written, under a repetition, behind a negative look.</summary>
 	static readonly string[] Tops = ["plain", "repeated", "looked"];
 
-	/// <summary>Every case: a kind, the order the rules are declared in, a seam or none, characters or cut in two, a top.</summary>
+	/// <summary>
+	/// Every case: a kind, the order the rules are declared in, a seam or none, characters or cut in two, a top. At push
+	/// depth the cases that hold every pair of those five (<see cref="TestDepth"/>): every kind still in both orders, with
+	/// and without a seam, over characters and cut in two, under every top, on the same small stack.
+	/// </summary>
+	static readonly Lazy<HashSet<(string Kind, bool Descending, bool Trivia, bool Lexical, string Top)>> Cases = new(static () =>
+	{
+		(string Kind, bool Descending, bool Trivia, bool Lexical, string Top)[] all =
+		[
+			.. from kind in Kinds
+			   from down in new[] { false, true }
+			   from trivia in new[] { false, true }
+			   from lexical in kind.Lexical ? new[] { false, true } : new[] { false }
+			   from top in Tops
+			   select (kind.Name, down, trivia, lexical, top),
+		];
+
+		return [.. TestDepth.Cells(nameof(DeepChainMatrixTests), all, static one => [one.Kind, one.Descending, one.Trivia, one.Lexical, one.Top])];
+	});
+
+	/// <summary>The kinds and orders that have a case to read.</summary>
 	public static TheoryData<string, bool> Groups()
 	{
 		var data = new TheoryData<string, bool>();
 
-		foreach (var kind in Kinds)
-		{
-			data.Add(kind.Name, false);
-			data.Add(kind.Name, true);
-		}
+		foreach (var (kind, descending) in Cases.Value.Select(static one => (one.Kind, one.Descending)).Distinct().Order())
+			data.Add(kind, descending);
 
 		return data;
 	}
@@ -113,11 +131,9 @@ public sealed class DeepChainMatrixTests
 	[MemberData(nameof(Groups))]
 	public void Every_shape_of_a_chain_compiles_on_a_small_stack(string kind, bool descending)
 	{
-		var cases =
-			from trivia in new[] { false, true }
-			from lexical in new[] { false, true }
-			from top in Tops
-			select (Trivia: trivia, Lexical: lexical, Top: top);
+		var cases = Cases.Value
+			.Where(one => one.Kind == kind && one.Descending == descending)
+			.Select(static one => (one.Trivia, one.Lexical, one.Top));
 
 		var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
 

@@ -223,11 +223,15 @@ sealed partial class GrammarNormalizer
 	/// change only the parser printed); not by a question about the graph itself.
 	/// </param>
 	/// <param name="behind">What <see cref="RecognitionGraph.NarrowsBehind"/> says.</param>
+	/// <param name="seamStops">
+	/// What <see cref="RecognitionGraph.NarrowsSeamStops"/> says, in the graph made here and in every one normalization
+	/// asks its own questions of.
+	/// </param>
 	/// <param name="commitClimbs">Whether calls of climbing rules are read committed where that changes no answer (<see cref="CommitClimbCalls"/>).</param>
 	public static RecognitionGraph NormalizeIn(
 		GrammarModel model, ITargetLanguage language,
 		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false,
-		bool behind = true, bool commitClimbs = false)
+		bool behind = true, bool commitClimbs = false, bool seamStops = true)
 	{
 		if (model is null)
 			throw new ArgumentNullException(nameof(model));
@@ -243,6 +247,7 @@ sealed partial class GrammarNormalizer
 			_positionalSplit  = positionalSplit,
 			_behind           = behind,
 			_commitClimbs     = commitClimbs,
+			_seamStops        = seamStops,
 		};
 
 		normalizer.Collect(model.Root);
@@ -255,6 +260,10 @@ sealed partial class GrammarNormalizer
 		// Straight after lowering: whether every route to a reference bound its text is a
 		// question about the routes the author wrote, and every pass below may reshape them.
 		normalizer.CheckBoundTexts();
+
+		// And whether braces keep an alternative that leaves the ones after it never chosen: a question about the choices
+		// the author wrote, which the passes below fold, space and copy.
+		normalizer.CheckKeptAlternatives();
 
 		// And for the same reason, whether a `recover` sits where no recovery is planned for it: a
 		// pass that rebuilds a repetition may leave it without the recovery it had.
@@ -469,6 +478,8 @@ sealed partial class GrammarNormalizer
 			Climbing   = normalizer._climbing,
 			Powers     = normalizer._powers,
 			Ceilings   = normalizer._ceilings,
+			SealedClimbs = [.. normalizer._sealedClimbs.Where(normalizer._rules.Contains)],
+			SealedNodes  = normalizer._sealedNodes,
 			Externals  = normalizer._externals.ToDictionary(pair => pair.Value, pair => pair.Key.Written),
 			Context    = RecognitionGraph.Written(normalizer._context ?? model.Context),
 			State      = (normalizer._state ?? model.State)?.Name,
@@ -503,6 +514,8 @@ sealed partial class GrammarNormalizer
 			PositionalFollow = positionalFollow,
 			PositionalSplit  = positionalFollow && positionalSplit,
 			NarrowsBehind    = behind,
+
+			NarrowsSeamStops   = seamStops,
 		};
 	}
 

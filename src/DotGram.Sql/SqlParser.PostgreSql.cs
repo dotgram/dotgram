@@ -18,9 +18,7 @@ sealed class PostgreSqlDialectParser : SqlParserCore, IPostgreSqlParser
 		: base(options)
 	{
 		_locate = options.Locations;
-		_limits = options.Limits.MaxExtraStacks == 0
-			? PostgreSqlParser.ParserLimits.Default
-			: PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(options.Limits.MaxExtraStacks);
+		_limits = PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(options.Limits.MaxExtraStacks);
 	}
 
 	public override SqlDialect Dialect => SqlDialect.PostgreSql;

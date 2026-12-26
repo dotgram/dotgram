@@ -38,12 +38,15 @@ static partial class Build
 		/// </summary>
 		public static Ast.Expression Of(Ast.Expression value)
 		{
-			if (value is not Held held)
-				return value;
+			return value is Held held ? Resolved(held) : value;
+		}
 
+		/// <summary>What a held shape is as a value, told where it was written.</summary>
+		static Ast.Expression Resolved(Held held)
+		{
 			// A held shape may hold others, a call's arguments its own calls: deep, the rest goes on with a stack of its own.
-			if (!SqlStack.Enough())
-				return Deeper(value, static node => Of((Ast.Expression)node));
+			if (!WalkStack.Enough())
+				return Deeper(held, static node => Resolved((Held)node));
 
 			var made = held.Resolved();
 

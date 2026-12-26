@@ -225,6 +225,23 @@ public sealed class OutputTests
 		Assert.True(File.Exists(scratch.Path("p", "Generated", "Pair.g.cs")));
 	}
 
+	/// <summary>A manifest whose file name is null, a number or missing is not one this tool wrote, and is refused as such.</summary>
+	[Theory]
+	[InlineData("{ \"name\": null }")]
+	[InlineData("{ \"name\": 5 }")]
+	[InlineData("{ }")]
+	public void A_manifest_with_a_name_that_is_not_a_string_is_refused_with_a_message(string entry)
+	{
+		using var scratch = new Scratch();
+
+		scratch.Write("out/" + OutputFolder.ManifestName, "{ \"files\": [ " + entry + " ] }");
+
+		var refusal = Assert.Throws<ToolException>(() => OutputFolder.Listed(scratch.Path("out")));
+
+		Assert.Equal(ExitCode.Failure, refusal.ExitCode);
+		Assert.Contains("is not a manifest this tool wrote", refusal.Message, StringComparison.Ordinal);
+	}
+
 	/// <summary>A manifest the tool cannot read stops the run with what to do, not with an unhandled exception.</summary>
 	[Fact]
 	public void An_unreadable_manifest_is_refused_with_a_message()

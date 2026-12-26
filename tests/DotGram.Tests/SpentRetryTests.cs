@@ -150,6 +150,7 @@ public sealed class SpentRetryTests
 	/// The two are held to each other's verdict and place here, and to each other's message on the ladder above: this deep,
 	/// the engine's message says that more alternatives stood at the place than it lists.
 	/// </remarks>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void A_counted_rule_refuses_a_long_run_on_extra_stacks_in_linear_work()
 	{
@@ -205,7 +206,7 @@ public sealed class SpentRetryTests
 		finally
 		{
 			foreach (var parser in new[] { methods, engine })
-				parser.GetMethod("SetStacks")!.Invoke(null, [0]);
+				parser.GetMethod("SetStacks")!.Invoke(null, [int.MaxValue]);
 		}
 
 		Assert.StartsWith("no@0 NoMatch ", Worked(methods, input, stack: 1 << 20).Answer, StringComparison.Ordinal);

@@ -728,6 +728,8 @@ static class SharedRecursion
 
 			_effort = (long)(scale * Math.Max(EffortFloor, EffortPerPair * total));
 
+			var cancellation = Ambient.Current.Cancellation;
+
 			foreach (var (rule, component, candidates) in asked)
 			{
 				var origin = graph.Origin(rule);
@@ -741,6 +743,8 @@ static class SharedRecursion
 					for (var i = 0; i < candidate.Alternatives.Length; i++)
 						for (var j = i + 1; j < candidate.Alternatives.Length; j++)
 						{
+							cancellation.ThrowIfCancellationRequested();
+
 							pairs++;
 
 							if (_work > _effort)

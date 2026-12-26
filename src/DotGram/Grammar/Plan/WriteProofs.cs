@@ -88,6 +88,16 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 	/// unknown here (<see cref="FirstSets.First.IsKnown"/>), and the end of the input is never a
 	/// character an alternative began with.
 	/// </para>
+	/// <para>
+	/// A positional stop (<see cref="FirstSets.First.Stops"/>), which the view says where nothing after the
+	/// choice can fail, refuses nothing. The choice is tried in order, and an earlier alternative that began and
+	/// failed hands the place to the last one; where it failed with a way of its own still open, a reading of it
+	/// not yet asked for may have held, and before a stop the empty reading of the last one stood instead — inside
+	/// braces it was the one kept: <c>{ R }</c> with <c>R = 'a' &amp; R &amp; 'c' | 'c'?</c> refused <c>ac</c>. So
+	/// where an earlier alternative can fail with a way open (<see cref="FailsPastAWay"/>), the proof holds before
+	/// a stop only where the last alternative itself refuses to read nothing where an earlier one begins: what is
+	/// past it (<see cref="FirstSets.Past"/>) is then no stop, and <c>?!any</c>, the end, refuses every character.
+	/// </para>
 	/// </remarks>
 	public bool NullableLast(IReadOnlyList<Node> alternatives, FirstSets.First following)
 	{
@@ -104,7 +114,18 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 		if (lastFirst.Anything)
 			return false;
 
-		var after = FollowingUnasked.Value ? lastFirst : lastFirst.Or(following);
+		var behind = following;
+
+		if (following.Stops && !FollowingUnasked.Value &&
+			alternatives.Take(alternatives.Count - 1).Any(alternative => FailsPastAWay(alternative, [])))
+		{
+			behind = FirstSets.Past(last, following, _graph);
+
+			if (behind.Stops)
+				return false;
+		}
+
+		var after = FollowingUnasked.Value ? lastFirst : lastFirst.Or(behind);
 		var seen  = new List<FirstSets.First>(alternatives.Count - 1);
 
 		for (var i = 0; i < alternatives.Count - 1; i++)
@@ -357,6 +378,99 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 
 		return following.IsKnown &&
 			!following.Overlaps(new FirstSets.First(false, false, [new CharRange(carriedOn, carriedOn)]));
+	}
+
+	/// <summary>
+	/// Whether a reading of <paramref name="node"/> may fail after something in it held with a way still open: a
+	/// part that may leave one, followed by a part that may fail. A call is not such a part on its own: a rule's
+	/// reader asks its own ways again before it refuses, and braces leave none open.
+	/// </summary>
+	/// <remarks>Conservative: what is not known to leave no way, or not known never to fail, is taken to.</remarks>
+	internal bool FailsPastAWay(Node node, HashSet<RuleSymbol> seen)
+	{
+		// Follows nodes, so a nesting is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(() => FailsPastAWay(node, seen));
+
+		switch (node)
+		{
+			case Node.Sequence(var parts):
+			{
+				var open = false;
+
+				foreach (var part in parts)
+				{
+					if (FailsPastAWay(part, seen) || open && !FirstSets.Unfailing(part, _graph))
+						return true;
+
+					open |= LeavesAWay(part, seen);
+				}
+
+				return false;
+			}
+
+			case Node.Choice(var alternatives):
+				return alternatives.Any(alternative => FailsPastAWay(alternative, seen));
+
+			// A turn that held may leave a way, and a turn the fewest still ask for may fail after it.
+			case Node.Repeat(var body, var min, _):
+				return FailsPastAWay(body, seen) || min > 1 && LeavesAWay(body, seen);
+
+			case Node.Counted(var body, _, _):
+				return FailsPastAWay(body, seen) || LeavesAWay(body, seen);
+
+			case Node.Lookahead(_, var watched): return FailsPastAWay(watched, seen);
+			case Node.Atomic(var kept):          return FailsPastAWay(kept,    seen);
+			case Node.Capture(_, var captured):  return FailsPastAWay(captured, seen);
+			case Node.Construct(var built, _):   return FailsPastAWay(built,   seen);
+			case Node.Marked(var kept, _):       return FailsPastAWay(kept,    seen);
+			case Node.Bind(_, var bound, _):     return FailsPastAWay(bound,   seen);
+
+			default:
+				return false;
+		}
+	}
+
+	/// <summary>
+	/// Whether a reading of <paramref name="node"/> that held may leave a way open behind it: a choice, a
+	/// repetition of more than one length, a count, or a rule that holds one. Braces leave none.
+	/// </summary>
+	bool LeavesAWay(Node node, HashSet<RuleSymbol> seen)
+	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(() => LeavesAWay(node, seen));
+
+		switch (node)
+		{
+			case Node.Atomic:
+				return false;
+
+			// A rule met again on the way is taken to leave one.
+			case Node.Call(var rule, _):
+				return !_graph.Bodies.TryGetValue(rule, out var called) || !seen.Add(rule) || LeavesAWay(called, seen);
+
+			case Node.Choice(var alternatives):
+				return alternatives.Count > 1 || alternatives.Any(alternative => LeavesAWay(alternative, seen));
+
+			case Node.Repeat(var body, var min, var max):
+				return min != max || LeavesAWay(body, seen);
+
+			case Node.Counted:
+				return true;
+
+			case Node.Sequence(var parts):
+				return parts.Any(part => LeavesAWay(part, seen));
+
+			case Node.Lookahead(_, var watched): return LeavesAWay(watched, seen);
+			case Node.Capture(_, var captured):  return LeavesAWay(captured, seen);
+			case Node.Construct(var built, _):   return LeavesAWay(built,   seen);
+			case Node.Marked(var kept, _):       return LeavesAWay(kept,    seen);
+			case Node.Bind(_, var bound, _):     return LeavesAWay(bound,   seen);
+
+			default:
+				return false;
+		}
 	}
 
 	/// <summary>

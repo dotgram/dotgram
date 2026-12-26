@@ -229,6 +229,10 @@ static partial class Build
 
 			static TableReference Hung(TableReference source, TableReference tail)
 			{
+				// One level for every PIVOT or UNPIVOT applied to the one before.
+				if (!WalkStack.Enough())
+					return Deeper((source, tail), static state => Hung((((TableReference, TableReference))state).Item1, (((TableReference, TableReference))state).Item2));
+
 				return tail switch
 				{
 					TableReference.Joined joined => joined with { Left = source },
@@ -591,6 +595,10 @@ static partial class Build
 
 			static bool Stringy(Ast.Expression one)
 			{
+				// Pieces of pieces, as deep as the text nests them.
+				if (!WalkStack.Enough())
+					return Deeper(one, static read => Stringy((Ast.Expression)read));
+
 				return one switch
 				{
 					Ast.LiteralValue.String => true,

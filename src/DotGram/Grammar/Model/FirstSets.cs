@@ -2010,12 +2010,15 @@ static class FirstSets
 			waiting += Mix(index[rule]);
 		}
 
-		var kept      = Keep();
-		var steps     = 0L;
-		var nextKeep  = 1L;
+		var kept         = Keep();
+		var steps        = 0L;
+		var nextKeep     = 1L;
+		var cancellation = Ambient.Current.Cancellation;
 
 		while (pending.Count > 0)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var rule = pending.Dequeue();
 			queued.Remove(rule);
 			waiting -= Mix(index[rule]);
@@ -2391,7 +2394,7 @@ static class FirstSets
 	/// The characters the case-folded comparison accepts where <paramref name="first"/> is the
 	/// literal's first character.
 	/// </summary>
-	static First Folded(char first)
+	internal static First Folded(char first)
 	{
 		return First.Chars(CaseFold.Ranges(first));
 	}

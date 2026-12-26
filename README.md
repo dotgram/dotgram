@@ -37,7 +37,7 @@ the notation for people: the [language guide](https://dotgram.github.io/dotgram/
 ## Install
 
 ```xml
-<PackageReference Include="DotGram" Version="0.4.0" PrivateAssets="all" ExcludeAssets="runtime" />
+<PackageReference Include="DotGram" Version="0.4.1" PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 
 .NET SDK 9.0.300+; any target from `netstandard2.0` up ([Compatibility](#compatibility)). A grammar lives in the

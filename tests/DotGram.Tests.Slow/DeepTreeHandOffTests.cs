@@ -19,6 +19,7 @@ namespace DotGram.Tests;
 /// project these two rows took the run from twelve seconds to more than a minute.
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class DeepTreeHandOffTests
 {
 	/// <summary>The size of thread a host gets without asking.</summary>

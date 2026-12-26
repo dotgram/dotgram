@@ -523,6 +523,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -576,6 +577,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -627,6 +629,7 @@ namespace DotGram.Snapshots
 			public int Read_Comma(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ',')
 				{
 					RefusedSet_DotGram(ref failure, p, 2);
@@ -639,6 +642,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_List(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List(p);
 				if (q0 < 0) return -1;
@@ -708,6 +712,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -761,6 +766,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -812,6 +818,7 @@ namespace DotGram.Snapshots
 			public int Read_Comma_With1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ';')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -824,6 +831,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_List_With1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List_With1(p);
 				if (q0 < 0) return -1;
@@ -893,6 +901,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -946,6 +955,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -998,6 +1008,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 6);
@@ -1016,6 +1027,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_List_With2(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List_With2(p);
 				if (q0 < 0) return -1;
@@ -1064,7 +1076,7 @@ namespace DotGram.Snapshots
 
 
 
-		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 		/// <remarks>
 		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 		/// never set — is not a success.
@@ -1109,7 +1121,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
+			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -1204,24 +1216,7 @@ namespace DotGram.Snapshots
 					// change what every later failure says.
 					if (expected.Length > 1)
 					{
-						var unique = new string[expected.Length];
-						var kept   = 0;
-
-						for (var i = 0; i < expected.Length; i++)
-						{
-							var seen = false;
-
-							for (var j = 0; j < kept; j++)
-								if (string.Equals(
-										unique[j], expected[i], global::System.StringComparison.Ordinal))
-								{
-									seen = true;
-									break;
-								}
-
-							if (!seen)
-								unique[kept++] = expected[i];
-						}
+						var unique = Distinct_DotGram(expected, out var kept);
 
 						if (kept < expected.Length)
 						{
@@ -1247,7 +1242,7 @@ namespace DotGram.Snapshots
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
+			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -1341,6 +1336,76 @@ namespace DotGram.Snapshots
 				return Error;
 			}
 		}
+
+		static string[] Distinct_DotGram(string[] expected, out int kept)
+		{
+			var unique = new string[expected.Length];
+
+			kept = 0;
+
+			if (expected.Length <= 16)
+			{
+				for (var i = 0; i < expected.Length; i++)
+				{
+					if (expected[i] == "\u0001")
+						continue;
+
+					var seen = false;
+
+					for (var j = 0; j < kept; j++)
+					{
+						#if DOTGRAM_COUNTS
+						DistinctSteps_DotGram++;
+						#endif
+
+						if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
+						{
+							seen = true;
+							break;
+						}
+					}
+
+					if (!seen)
+						unique[kept++] = expected[i];
+				}
+
+				return unique;
+			}
+
+			var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
+
+			// Emptied at the start as well as at the end: a refusal interrupted between the two (an
+			// out-of-memory while the set grew) would leave strings that every later refusal here would leave out.
+			known.Clear();
+
+			for (var i = 0; i < expected.Length; i++)
+			{
+				#if DOTGRAM_COUNTS
+				DistinctSteps_DotGram++;
+				#endif
+
+				if (expected[i] != "\u0001" && known.Add(expected[i]))
+					unique[kept++] = expected[i];
+			}
+
+			// Emptied so that the set keeps none of the strings. The room it grew to is kept for the next refusal,
+			// bounded by the distinct items of the largest list this thread has refused with; past a few thousand it is let go.
+			known.Clear();
+
+			if (kept > 4096)
+				Known_DotGram = null;
+
+			return unique;
+		}
+
+		[global::System.ThreadStatic]
+		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
+
+		#if DOTGRAM_COUNTS
+
+		internal static long DistinctSteps_DotGram = 0;
+
+		#endif
 
 		static string[]? Unguarded_DotGram(string[]? expected)
 		{
@@ -1649,7 +1714,7 @@ namespace DotGram.Snapshots
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits(0);
+			public static ParserLimits Default { get; } = new ParserLimits(2147483647);
 
 			ParserLimits(int maxExtraStacks)
 			{
@@ -1658,7 +1723,8 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// How many stacks one parse may take beyond the one it began on, on deep nesting; past that
-			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is no limit.
+			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
+			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxExtraStacks { get; }
 
@@ -1690,10 +1756,6 @@ namespace DotGram.Snapshots
 			internal int Last = -1;
 
 			internal int Built;
-
-			internal int AllBuilt;
-
-			internal int AllBuiltAt;
 
 
 
@@ -1782,8 +1844,6 @@ namespace DotGram.Snapshots
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 
 				return spare;
 			}
@@ -2167,11 +2227,18 @@ namespace DotGram.Snapshots
 			internal void Push0(int item)
 			{
 				if (Count0 == Stack0.Length)
+				{
 					global::System.Array.Resize(ref Stack0, Count0 * 2);
+					Room += Count0;
+				}
 
 				Stack0[Count0++] = item;
 
-				if (Count0 > High0) High0 = Count0;
+				if (Count0 > High0)
+				{
+					High0 = Count0;
+					_used++;
+				}
 			}
 
 			internal int[] Take0(int from)
@@ -2192,11 +2259,23 @@ namespace DotGram.Snapshots
 
 				var taken = new int[count];
 
+				if (count <= 8)
+				{
+					for (var index = 0; index < count; index++)
+						taken[index] = Stack0[from + index];
+
+					return taken;
+				}
+
 				global::System.Array.Copy(Stack0, from, taken, 0, count);
 
 				return taken;
 			}
 
+
+			internal long Room = 8;
+
+			int _used;
 
 			[global::System.ThreadStatic]
 			static ImmediateValues_DotGram? _spare;
@@ -2260,20 +2339,24 @@ namespace DotGram.Snapshots
 
 			internal static void Return(ImmediateValues_DotGram values)
 			{
-				var used = 0L + values.High0;
+				var used = 0L + values._used;
 
-				if (values.High0 > 0)
+				if (used != 0)
 				{
-					global::System.Array.Clear(values.Stack0, 0, values.High0);
-					values.Count0 = values.High0 = 0;
-				}
+					if (values.High0 > 0)
+					{
+						global::System.Array.Clear(values.Stack0, 0, values.High0);
+						values.Count0 = values.High0 = 0;
+					}
 
+					values._used = 0;
+				}
 
 				// Past the bound the store is not thrown away - that was a cliff
 				// and not a bound - it is kept while the work keeps wanting it, and handed
 				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 				// first, above: what is kept is the room, never what was built in it.
-				if (0L + values.Stack0.Length > 1048576)
+				if (0L + values.Room > 1048576)
 				{
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -2282,7 +2365,7 @@ namespace DotGram.Snapshots
 					// room counts three hundred value tables and the use counted only records, so
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
-					if (!(0L + values.Stack0.Length > 4L * used))
+					if (!(0L + values.Room > 4L * used))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -2306,7 +2389,7 @@ namespace DotGram.Snapshots
 				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
 				// wants the room straight back still gets it, while one that does not has stopped
 				// holding it against everybody else.
-				if (!(0L + values.Stack0.Length > 4L * used))
+				if (!(0L + values.Room > 4L * used))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -2358,7 +2441,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKNPBABBBCBDBECCDBFBG";
+			var data = "BDFHJLOQCBCCCDCECFDDECGCH";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[8], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -2382,8 +2465,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -2396,8 +2479,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -2405,8 +2488,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

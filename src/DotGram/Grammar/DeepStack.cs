@@ -48,15 +48,57 @@ static class DeepStack
 	[ThreadStatic]
 	static int _asked;
 
+	/// <summary>One ask in this many reads the compile's token; a power of two.</summary>
+	const int PollEvery = 256;
+
+	/// <summary>How many times this thread has been asked, for the compile's token to be polled at a fraction of them.</summary>
+	[ThreadStatic]
+	static int _polls;
+
+	/// <summary>
+	/// Reads the compile's token at one call in <see cref="PollEvery"/>, and throws
+	/// <see cref="OperationCanceledException"/> when it is cancelled.
+	/// </summary>
+	/// <remarks>
+	/// For the walks that ask it at every step: <see cref="Low"/>, which every recursive walk asks, and
+	/// <see cref="Model.NodeWalk.Descendants(Model.Node)"/>, which the walks that do not recurse go through.
+	/// </remarks>
+	public static void Poll()
+	{
+		if ((++_polls & (PollEvery - 1)) == 0)
+		{
+			Ambient.Current.Cancellation.ThrowIfCancellationRequested();
+
+			Polled.Value?.Invoke();
+		}
+	}
+
+	/// <summary>
+	/// For the tests: called after every read of the token that found it not cancelled, so that a test
+	/// can cancel at a counted read rather than at a moment, and know the stage it cancels in by count.
+	/// </summary>
+	internal static readonly AsyncLocal<Action?> Polled = new();
+
 	/// <summary>Whether the stack this runs on is too low to go deeper on it.</summary>
 	/// <remarks>
+	/// <para>
 	/// What the runtime calls enough for an average call, 128 KiB in a 64-bit process, is the
 	/// margin: a few levels of the deepest walk, and whatever it calls at the bottom.
+	/// </para>
+	/// <para>
+	/// Every recursive walk asks this as it enters, so it is also where the compile's token is asked
+	/// (<see cref="Ambient.Cancellation"/>): a walk that no loop of its own checks the token in still
+	/// ends soon after the caller says so, by throwing <see cref="OperationCanceledException"/> from
+	/// here. The token is read at one ask in <see cref="PollEvery"/>, so that the price of an ask is a
+	/// counter's increment.
+	/// </para>
 	/// </remarks>
 	public static bool Low
 	{
 		get
 		{
+			Poll();
+
 			if (Always.Value)
 				return ++_asked % 2 == 0;
 

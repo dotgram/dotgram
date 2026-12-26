@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
@@ -245,27 +246,36 @@ static class GramLanguageService
 	/// </remarks>
 	public static GramDocument Analyze(string text, GramAnalysisOptions? options)
 	{
-		return Analyze(text, options, null);
+		return Analyze(text, options, null, CancellationToken.None);
 	}
 
-	/// <summary>As <see cref="Analyze(string, GramAnalysisOptions?)"/>, telling the clock where the compiler's part ends.</summary>
-	internal static GramDocument Analyze(string text, GramAnalysisOptions? options, GramAnalysisClock? clock)
+	/// <summary>
+	/// As <see cref="Analyze(string, GramAnalysisOptions?)"/>, telling the clock where the compiler's part ends,
+	/// and ended by the token while the grammar is compiled.
+	/// </summary>
+	internal static GramDocument Analyze(
+		string text, GramAnalysisOptions? options, GramAnalysisClock? clock, CancellationToken cancellationToken)
 	{
 		if (text is null)
 			throw new ArgumentNullException(nameof(text));
 
-		return DeepStack.Entry(() => AnalyzeHere(text, options, clock));
+		return DeepStack.Entry(() => AnalyzeHere(text, options, clock, cancellationToken));
 	}
 
 	/// <summary><see cref="Analyze(string, GramAnalysisOptions?)"/> on whichever thread it is called on.</summary>
-	static GramDocument AnalyzeHere(string text, GramAnalysisOptions? options, GramAnalysisClock? clock)
+	static GramDocument AnalyzeHere(
+		string text, GramAnalysisOptions? options, GramAnalysisClock? clock, CancellationToken cancellationToken)
 	{
 		// Compiled first, because where a name resolves is the binder's to say: a rule named
 		// in an included grammar, through a `using` or a qualified name, is found by the same
 		// lookup the generator makes, and not by the first rule anywhere that has its name.
 		GrammarModel? model = null;
 		var scanner     = options?.CSharpScanner ?? RoslynCSharpScanner.Instance;
-		var compilation = GramCompiler.Compile(text, CompilerOptions(options, bound => model = bound));
+		var compiling   = CompilerOptions(options, bound => model = bound);
+
+		compiling.CancellationToken = cancellationToken;
+
+		var compilation = GramCompiler.Compile(text, compiling);
 
 		clock?.StartPostProcessing();
 
@@ -331,6 +341,7 @@ static class GramLanguageService
 			}
 
 		ClassifyComments(text, tokens.Tokens, classifications);
+		ClassifyPragmas(text, tokens.Pragmas, classifications);
 
 		Overlay(classifications, GramCSharpClassifier.Classify(text, parsed.File));
 
@@ -401,13 +412,13 @@ static class GramLanguageService
 		return result;
 	}
 
-	/// <summary>What the build shows of a grammar file's diagnostics, under its project's options.</summary>
+	/// <summary>
+	/// What the build shows of a grammar file's diagnostics, under its project's options, or with none: never
+	/// what a <c>#pragma warning</c> of the grammar covers.
+	/// </summary>
 	static IReadOnlyList<GramDiagnostic> Built(
 		IReadOnlyList<GramDiagnostic> diagnostics, Microsoft.CodeAnalysis.CompilationOptions? options)
 	{
-		if (options is null)
-			return diagnostics;
-
 		var build  = new GramBuildSeverity(null, options);
 		var result = new List<GramDiagnostic>(diagnostics.Count);
 
@@ -1734,6 +1745,30 @@ static class GramLanguageService
 			}
 
 			classifications.Add(new GramClassifiedSpan(comment, position - comment, GramSyntaxKind.Comment));
+		}
+	}
+
+	/// <summary>
+	/// A <c>#pragma warning</c> line (docs/syntax.md §1.1): its words a keyword, and each identifier a name
+	/// whose Quick Info is what the identifier is reported for.
+	/// </summary>
+	static void ClassifyPragmas(string text, IReadOnlyList<GramPragma> pragmas, List<GramClassifiedSpan> classifications)
+	{
+		foreach (var pragma in pragmas)
+		{
+			var end = pragma.Ids.Count == 0 ? pragma.At.End : pragma.Ids[0].At.Position;
+
+			while (end > pragma.At.Position && text[end - 1] is ' ' or '\t')
+				end--;
+
+			classifications.Add(new GramClassifiedSpan(pragma.At.Position, end - pragma.At.Position, GramSyntaxKind.Keyword));
+
+			foreach (var name in pragma.Ids)
+				classifications.Add(new GramClassifiedSpan(
+					name.At.Position,
+					name.At.Length,
+					GramSyntaxKind.Identifier,
+					DiagnosticCatalog.Entries.TryGetValue(name.Id, out var entry) ? $"{name.Id}: {entry.Title}" : null));
 		}
 	}
 

@@ -682,6 +682,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				int r0;
@@ -792,6 +793,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -898,6 +900,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Term(int pos, Ways_DotGram.Snapshot lmark, int r1)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				int r2;
 				var q0 = Read_trivia(p);
@@ -960,6 +963,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					if ((uint)p >= (uint)text.Length)
@@ -980,6 +984,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				int a0;
 				int b0;
@@ -1038,6 +1043,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_More(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				int r0;
 				if ((uint)p >= (uint)text.Length || text[p] != '+')
@@ -1085,6 +1091,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Sum(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var q0 = Read_trivia(p);
@@ -1426,8 +1433,6 @@ namespace DotGram.Snapshots
 				reader.failure = failure;
 				reader.failure.Limits ??= Limits;
 				reader.stacksLeft = reader.failure.Limits.MaxExtraStacks;
-				if (reader.stacksLeft == 0)
-					reader.stacksLeft = int.MaxValue;
 
 				var end = reader.RecWholeRead_Sum(pos);
 
@@ -1440,7 +1445,7 @@ namespace DotGram.Snapshots
 					return end;
 				}
 
-				MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+				MaterializeDirectWhole_DotGram(ways, text, values, ways.Last, default);
 				value = values.V0[ways.Last].Value;
 
 				return end;
@@ -1464,8 +1469,6 @@ namespace DotGram.Snapshots
 				reader.failure = failure;
 				reader.failure.Limits ??= Limits;
 				reader.stacksLeft = reader.failure.Limits.MaxExtraStacks;
-				if (reader.stacksLeft == 0)
-					reader.stacksLeft = int.MaxValue;
 
 				var end = reader.RecRead_Sum(pos);
 
@@ -1478,7 +1481,7 @@ namespace DotGram.Snapshots
 					return end;
 				}
 
-				MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+				MaterializeDirectWhole_DotGram(ways, text, values, ways.Last, default);
 				value = values.V0[ways.Last].Value;
 
 				return end;
@@ -1495,11 +1498,216 @@ namespace DotGram.Snapshots
 			var from  = since.LogCount;
 			var first = since.Records;
 
-			if (roots < 0 && ways.AllBuilt > first && ways.AllBuilt <= root)
+			if (values.Indexed > ways.Built)
 			{
-				first = ways.AllBuilt;
-				from  = ways.AllBuiltAt;
+				values.Indexed   = ways.Built;
+				values.IndexedAt = values.Starts[ways.Built];
 			}
+
+			values.Room(ways.Records, live: false, from: first);
+
+			var log   = ways.Log;
+			var built = values.Built;
+
+			global::System.Array.Clear(built, ways.Built, ways.Records - ways.Built);
+
+			var starts  = values.Starts;
+			var pending = values.Pending;
+			var listed  = values.Indexed;
+
+			for (var at = values.IndexedAt; at < ways.LogCount; at += log[at])
+				starts[listed++] = at;
+			#if DOTGRAM_COUNTS
+			Ways_DotGram.CountListed += listed - values.Indexed;
+			#endif
+			values.Indexed   = listed;
+			values.IndexedAt = ways.LogCount;
+
+			var count = 0;
+
+			if (roots < 0)
+				MaterializeDirectReach_DotGram(built, pending, ref count, root);
+			else
+			{
+				for (var at = roots; at < ways.RefsCount; at += 3)
+					if ((rootSlots & (1L << ways.Refs[at])) != 0) MaterializeDirectReach_DotGram(built, pending, ref count, ways.Refs[at + 1]);
+			}
+
+			for (var next = 0; next < count; next++)
+			{
+				var at   = starts[pending[next]];
+				var read = at + 2;
+
+				switch (log[at + 1])
+				{
+					case 0:
+					{
+						if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+						read++;
+						for (var item = 0; item < log[read]; item++)
+						{
+							MaterializeDirectReach_DotGram(built, pending, ref count, log[read + 1 + item]);
+						}
+						read += 1 + log[read];
+						break;
+					}
+					case 1:
+					{
+						if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+						read++;
+						break;
+					}
+					case 2:
+					{
+						if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+						read++;
+						if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+						read++;
+						break;
+					}
+					case 3:
+					{
+						if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+						read++;
+						break;
+					}
+					case 4:
+					{
+						read += 2;
+						break;
+					}
+					case 5:
+					{
+						if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+						read++;
+						break;
+					}
+				}
+			}
+
+			#if DOTGRAM_COUNTS
+			Ways_DotGram.CountListed += count;
+			Ways_DotGram.CountWalks++;
+			#endif
+
+			if (count > 1)
+			{
+				var low  = pending[0];
+				var high = low;
+
+				for (var next = 1; next < count; next++)
+				{
+					var slot = pending[next];
+
+					if (slot < low)
+						low = slot;
+					else if (slot > high)
+						high = slot;
+				}
+
+				if (high - low < count * 16)
+				{
+					var live = values.Live;
+
+					global::System.Array.Clear(live, low, high - low + 1);
+
+					for (var next = 0; next < count; next++)
+						live[pending[next]] = true;
+
+					var placed = 0;
+
+					for (var slot = low; slot <= high; slot++)
+					{
+						if (live[slot])
+							pending[placed++] = slot;
+					}
+				}
+				else
+					global::System.Array.Sort(pending, 0, count);
+			}
+
+			var values0 = values.V0;
+
+			for (var next = 0; next < count; next++)
+			{
+				var slot = pending[next];
+				var at   = starts[slot];
+
+				var read  = at + 2;
+
+				switch (log[at + 1])
+				{
+					case 0:
+					{
+						var record0 = log[read++];
+						var captured0 = values0[record0].Value;
+
+						var count1 = log[read++];
+						var captured1 = (count1 == 0 ? global::System.Array.Empty<int>() : new int[count1]);
+
+						for (var item = 0; item < count1; item++)
+						{
+							var record1 = log[read++];
+							captured1[item] = values0[record1].Value;
+						}
+
+						values0[slot].Value = New_DotGram_Sum(captured0!, captured1!);
+						break;
+					}
+					case 1:
+					{
+						var record0 = log[read++];
+						int? captured0 = record0 < 0 ? default(int?) : values0[record0].Value;
+
+						values0[slot].Value = New_DotGram_Term((int)captured0!);
+						break;
+					}
+					case 2:
+					{
+						var record1 = log[read++];
+						int? captured1 = record1 < 0 ? default(int?) : values0[record1].Value;
+
+						var record2 = log[read++];
+						int? captured2 = record2 < 0 ? default(int?) : values0[record2].Value;
+
+						values0[slot].Value = New1_DotGram_Term((int)captured1!, (int)captured2!);
+						break;
+					}
+					case 3:
+					{
+						var record1 = log[read++];
+						int? captured1 = record1 < 0 ? default(int?) : values0[record1].Value;
+
+						values0[slot].Value = New2_DotGram_Term((int)captured1!);
+						break;
+					}
+					case 4:
+					{
+						var from0 = log[read++];
+						var to0   = log[read++];
+						var captured0 = from0 < 0 ? string.Empty : text.Slice(from0, to0 - from0).ToString();
+
+						values0[slot].Value = New_DotGram_Digits(captured0!);
+						break;
+					}
+					case 5:
+					{
+						var record0 = log[read++];
+						var captured0 = values0[record0].Value;
+
+						values0[slot].Value = New_DotGram_More(captured0!);
+						break;
+					}
+				}
+			}
+
+			ways.Built = ways.Records;
+		}
+
+		static void MaterializeDirectWhole_DotGram(Ways_DotGram ways, global::System.ReadOnlySpan<char> text, DirectValues_DotGram values, int root, Ways_DotGram.Snapshot since, int roots = -1, long rootSlots = 0)
+		{
+			var from  = since.LogCount;
+			var first = since.Records;
 
 			values.Room(ways.Records, from: first);
 
@@ -1661,6 +1869,15 @@ namespace DotGram.Snapshots
 			ways.Built = ways.Records;
 		}
 
+		static void MaterializeDirectReach_DotGram(bool[] built, int[] pending, ref int count, int slot)
+		{
+			if (built[slot])
+				return;
+
+			built[slot] = true;
+			pending[count++] = slot;
+		}
+
 		static bool RecognizeGuard0_DotGram(int first) =>
 #line 27 "Twice.gram"
                                                (first >= 0);
@@ -1691,7 +1908,7 @@ namespace DotGram.Snapshots
                                             (high >= low);
 #line default
 
-		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 		/// <remarks>
 		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 		/// never set — is not a success.
@@ -1736,7 +1953,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
+			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -1831,24 +2048,7 @@ namespace DotGram.Snapshots
 					// change what every later failure says.
 					if (expected.Length > 1)
 					{
-						var unique = new string[expected.Length];
-						var kept   = 0;
-
-						for (var i = 0; i < expected.Length; i++)
-						{
-							var seen = false;
-
-							for (var j = 0; j < kept; j++)
-								if (string.Equals(
-										unique[j], expected[i], global::System.StringComparison.Ordinal))
-								{
-									seen = true;
-									break;
-								}
-
-							if (!seen)
-								unique[kept++] = expected[i];
-						}
+						var unique = Distinct_DotGram(expected, out var kept);
 
 						if (kept < expected.Length)
 						{
@@ -1874,7 +2074,7 @@ namespace DotGram.Snapshots
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
+			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -1968,6 +2168,76 @@ namespace DotGram.Snapshots
 				return Error;
 			}
 		}
+
+		static string[] Distinct_DotGram(string[] expected, out int kept)
+		{
+			var unique = new string[expected.Length];
+
+			kept = 0;
+
+			if (expected.Length <= 16)
+			{
+				for (var i = 0; i < expected.Length; i++)
+				{
+					if (expected[i] == "\u0001")
+						continue;
+
+					var seen = false;
+
+					for (var j = 0; j < kept; j++)
+					{
+						#if DOTGRAM_COUNTS
+						DistinctSteps_DotGram++;
+						#endif
+
+						if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
+						{
+							seen = true;
+							break;
+						}
+					}
+
+					if (!seen)
+						unique[kept++] = expected[i];
+				}
+
+				return unique;
+			}
+
+			var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
+
+			// Emptied at the start as well as at the end: a refusal interrupted between the two (an
+			// out-of-memory while the set grew) would leave strings that every later refusal here would leave out.
+			known.Clear();
+
+			for (var i = 0; i < expected.Length; i++)
+			{
+				#if DOTGRAM_COUNTS
+				DistinctSteps_DotGram++;
+				#endif
+
+				if (expected[i] != "\u0001" && known.Add(expected[i]))
+					unique[kept++] = expected[i];
+			}
+
+			// Emptied so that the set keeps none of the strings. The room it grew to is kept for the next refusal,
+			// bounded by the distinct items of the largest list this thread has refused with; past a few thousand it is let go.
+			known.Clear();
+
+			if (kept > 4096)
+				Known_DotGram = null;
+
+			return unique;
+		}
+
+		[global::System.ThreadStatic]
+		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
+
+		#if DOTGRAM_COUNTS
+
+		internal static long DistinctSteps_DotGram = 0;
+
+		#endif
 
 		static string[]? Unguarded_DotGram(string[]? expected)
 		{
@@ -2279,7 +2549,7 @@ namespace DotGram.Snapshots
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits(0);
+			public static ParserLimits Default { get; } = new ParserLimits(2147483647);
 
 			ParserLimits(int maxExtraStacks)
 			{
@@ -2288,7 +2558,8 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// How many stacks one parse may take beyond the one it began on, on deep nesting; past that
-			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is no limit.
+			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
+			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxExtraStacks { get; }
 
@@ -2321,10 +2592,6 @@ namespace DotGram.Snapshots
 
 			internal int Built;
 
-			internal int AllBuilt;
-
-			internal int AllBuiltAt;
-
 			internal struct Snapshot
 			{
 				internal int LogCount;
@@ -2354,12 +2621,6 @@ namespace DotGram.Snapshots
 
 				if (Built > mark.Records)
 					Built = mark.Records;
-
-				if (AllBuilt > mark.Records)
-				{
-					AllBuilt   = mark.Records;
-					AllBuiltAt = mark.LogCount;
-				}
 			}
 
 
@@ -2449,8 +2710,6 @@ namespace DotGram.Snapshots
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 
 				return spare;
 			}
@@ -2831,6 +3090,9 @@ namespace DotGram.Snapshots
 			internal bool[] Live   = new bool[16];
 			internal int[]  Starts = new int[16];
 			internal bool[] Built  = new bool[16];
+			internal int[]  Pending = new int[16];
+			internal int Indexed;
+			internal int IndexedAt;
 			int _used;
 
 			[global::System.ThreadStatic]
@@ -2900,12 +3162,14 @@ namespace DotGram.Snapshots
 				global::System.Array.Clear(values.V0, 0, global::System.Math.Min(values._used, values.V0.Length));
 				global::System.Array.Clear(values.Built, 0, global::System.Math.Min(values._used, values.Built.Length));
 				values._used = 0;
+				values.Indexed   = 0;
+				values.IndexedAt = 0;
 
 				// Past the bound the store is not thrown away - that was a cliff
 				// and not a bound - it is kept while the work keeps wanting it, and handed
 				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 				// first, above: what is kept is the room, never what was built in it.
-				if (0L + values.V0.Length + values.Live.Length + values.Starts.Length + values.Built.Length > 1048576)
+				if (0L + values.V0.Length + values.Live.Length + values.Starts.Length + values.Built.Length + values.Pending.Length > 1048576)
 				{
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -2960,7 +3224,10 @@ namespace DotGram.Snapshots
 				if (Live.Length < count)
 				{
 					Live   = new bool[global::System.Math.Max(count, Live.Length * 2)];
-					Starts = new int[Live.Length];
+					var starts = new int[Live.Length];
+					global::System.Array.Copy(Starts, starts, Starts.Length);
+					Starts  = starts;
+					Pending = new int[Live.Length];
 					var built = new bool[Live.Length];
 					global::System.Array.Copy(Built, built, Built.Length);
 					Built  = built;
@@ -3012,7 +3279,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQTVBABBBCBDBEBFBGBHCEGBIBJ";
+			var data = "BDFHJLNPRUWCBCCCDCECFCGCHCIDFHCJCK";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[11], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -3039,8 +3306,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -3053,8 +3320,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -3062,8 +3329,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -277,10 +278,10 @@ public sealed class SwitchTests
 	}
 
 
-	static Assembly CompileDirect(string grammar, string members = "", bool lexical = false, bool direct = true)
+	static Assembly CompileDirect(string grammar, string members = "", bool lexical = false, bool direct = true, CarrierKind carrier = CarrierKind.Auto)
 	{
 		var result = GramCompiler.Compile((lexical ? "trivia = { ' '* }\n" : "") + grammar,
-			new GramCompilerOptions { Direct = direct, Lexical = lexical, CSharpScanner = RoslynCSharpScanner.Instance });
+			new GramCompilerOptions { Direct = direct, Lexical = lexical, Carrier = carrier, CSharpScanner = RoslynCSharpScanner.Instance });
 		EmittedCode.Quiet(result.Diagnostics);
 		var source = Assert.Single(result.Sources).Text;
 		if (direct)
@@ -414,6 +415,101 @@ public sealed class SwitchTests
 		Assert.Equal(1, assembly.GetType("Grammar")!.GetField("Calls")!.GetValue(null));
 	}
 
+
+	[Theory]
+	[InlineData("abz", true, true)]
+	[InlineData("az", true, true)]
+	[InlineData("abb", false, true)]
+	[InlineData("ab", false, true)]
+	[InlineData("abz", true, false)]
+	[InlineData("az", true, false)]
+	[InlineData("abb", false, false)]
+	public void Refused_selector_answer_does_not_hide_the_earlier_ways(string input, bool accepted, bool direct)
+	{
+		// A selector with no matching case answers -1; kept on the tape as a way, it must not be read as a spent
+		// stretch's pointer, or a retry stops there and never reaches the choice before it.
+		var assembly = CompileDirect("""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' }""" + "\nparse Start", direct: direct);
+
+		Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+	}
+
+	[Theory]
+	[InlineData("abz", true)]
+	[InlineData("az", true)]
+	[InlineData("abc", false)]
+	public void Refused_selector_answer_after_an_optional_and_a_choice_in_one_rule(string input, bool accepted)
+	{
+		foreach (var direct in new[] { false, true })
+		{
+			var assembly = CompileDirect("""
+				Pick = ("ab" | "a")
+				Start = (y: Pick) & 'b'? & switch @(y) { case "a": 'z' case "q": 'c' }
+				parse Start
+				""", direct: direct);
+
+			Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+		}
+	}
+
+	static readonly string[] RefusedSelectorGrammars =
+	[
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' default: 'd' } & eof""",
+		"""Start = (y: ("ab" | "a")) & ('b' | "bz")? & switch @(y) { case "a": 'z' } & 'd'? & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'* & switch @(y) { case "a": 'z' } & switch @(y) { case "a": 'd' } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & { switch @(y) { case "a": 'z' } } & eof""",
+		"""Start = { (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": switch @(y) { case "ab": 'z' } } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "ab": 'c' case "a": switch @(y) { case "a": 'z' } } & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & (switch @(y) { case "a": 'z' } | 'b' & 'z') & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'? & (switch @(y) { case "a": 'z' })? & 'd'? & eof""",
+		"""Start = (y: ("ab" | "a")) & 'b'+ & switch @(y) { case "a": 'z' } & eof | 'a' & 'b'? & 'z' & eof""",
+		"""Start = (y: ("ab" | "a")) & ('b' | 'c')* & switch @(y) { case "a": 'z' } & eof""",
+		"""
+		Start : @int = n: Sum & eof => @(n)
+		Sum : @int = 'c' => @(0) | n: Sum & (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } => @(n + 1)
+		""",
+		"""
+		Item = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' }
+		Start = Item+ & eof
+		""",
+		"""
+		trivia = { ' '* }
+		Start = (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } & eof
+		""",
+	];
+
+	[Theory]
+	[InlineData(CarrierKind.Immediate)]
+	[InlineData(CarrierKind.Deferred)]
+	public void Refused_selector_answer_reads_the_same_directly_and_on_the_engine(CarrierKind carrier)
+	{
+		// Every input over the alphabet up to length 5, on grammars that put a selector with no matching case
+		// after a way that can be tried again, in each place a switch can stand.
+		var alphabet = "abzdc";
+		var inputs = new List<string> { "" };
+
+		for (var start = 0; start < inputs.Count; start++)
+		{
+			if (inputs[start].Length < 5)
+				inputs.AddRange(alphabet.Select(letter => inputs[start] + letter));
+		}
+
+		foreach (var body in RefusedSelectorGrammars)
+		{
+			var grammar = body + "\nparse Start";
+			var direct = CompileDirect(grammar, direct: true, carrier: carrier);
+			var engine = CompileDirect(grammar, direct: false, carrier: carrier);
+
+			foreach (var input in inputs)
+			{
+				Assert.True(
+					EmittedCode.Match(direct, "Grammar", "TryParseStart", input).IsSuccess ==
+					EmittedCode.Match(engine, "Grammar", "TryParseStart", input).IsSuccess,
+					carrier + ": " + grammar + " on \"" + input + "\"");
+			}
+		}
+	}
 
 	[Fact]
 	public void Lexical_computed_selection_keeps_committed_rule_calls()

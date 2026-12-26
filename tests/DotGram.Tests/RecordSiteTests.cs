@@ -144,6 +144,87 @@ public class RecordSiteTests
 		Assert.Contains(sites, static site => site is DoorSite { Items: ["\"xy\""] });
 	}
 
+	/// <summary>
+	/// The literals that end a choice are a run only where what follows cannot begin with what the longer goes on
+	/// with: <c>'b' &amp; 'x' | 'b'</c> before something that may begin with <c>x</c> is no run, and at the end it is one.
+	/// A rule written into two places of one reader is both, and its literal is a member of the run in one place and
+	/// stands alone in the other: two places, each said once, where they were one place said two ways and the
+	/// generator threw.
+	/// </summary>
+	[Theory]
+	[InlineData("R1 = 'x' & (R1)? | 'b' & 'x' | 'b'\nR4 = R1 & R1\nS = R4\nparse S")]
+	[InlineData("R0 = 'x'\nR2 = 'a' & 'a' | 'a' | 'b' & R3\nR3 = (R2 & 'b')?\nS = R2 & R0 & (R2)*\nparse S")]
+	[InlineData("R0 = 'x' & 'x' | 'x'\nR2 = R5\nR5 = R0 | R0 & (R5)?\nS = R5 & R2\nparse S")]
+	[InlineData("R1 = R2\nR2 = 'b'\nR3 = 'b' & (R3 & 'x')? | 'a' & 'x' | 'a'\nR4 = R3\nS = (R1 & R4)*\nparse S")]
+	public void A_literal_is_a_member_of_a_run_in_one_place_and_alone_in_another(string grammar)
+	{
+		RecordSites.CheckedWhilePrinting = true;
+
+		try
+		{
+			var result = GramCompiler.Compile(grammar, Options(settle: true));
+
+			Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+
+			var sites   = result.Plan!.Machines.Single(static one => one.Sites is not null).Sites!.All().ToList();
+			var members = sites.Where(static one => one.Site is RunMemberSite).ToList();
+
+			Assert.NotEmpty(members);
+			Assert.All(members, static one => Assert.False(one.Site.Records));
+			Assert.Contains(sites, site => site.Site is TerminalSite && members.Any(member => ReferenceEquals(member.Node, site.Node) && ReferenceEquals(member.Owner, site.Owner)));
+		}
+		finally
+		{
+			RecordSites.CheckedWhilePrinting = false;
+		}
+
+		// And the reader reads what the engine reads: every text over the grammar's letters up to six of them.
+		var reader = EmittedCode.Compile(Assert.Single(GramCompiler.Compile(grammar, Options(settle: true)).Sources).Text);
+		var engine = EmittedCode.Compile(Assert.Single(GramCompiler.Compile(grammar, Options(settle: true, direct: false)).Sources).Text);
+		var texts  = new List<string> { "" };
+
+		for (var at = 0; at < texts.Count && texts[at].Length < 6; at++)
+			foreach (var letter in "abx")
+				texts.Add(texts[at] + letter);
+
+		foreach (var text in texts)
+			Assert.True(
+				EmittedCode.Match(reader, "Grammar", "TryParseS", text).IsSuccess == EmittedCode.Match(engine, "Grammar", "TryParseS", text).IsSuccess,
+				$"'{text}': the reader and the engine disagree");
+	}
+
+	/// <summary>
+	/// A choice that keeps a way and ends in literals, read with two continuations — a settled copy, where what follows
+	/// lets the literals be a run, and the rule's own reader, where it does not: the literal read as one of the run and
+	/// read on its own are two places, and both are held. The same class as the theory above, reached through a settled
+	/// copy; the first row is the grammar the generator was found throwing on.
+	/// </summary>
+	[Theory]
+	[InlineData("Start = '(' & Start & \"ab\"i* & '(' | R & R | \"ba\" | 'b'\nR = ('c'+)+\nparse Start")]
+	[InlineData("Start = '(' & Start & 'a' & ')' | R & R | \"ba\" | 'b'\nR = 'c'+\nparse Start")]
+	[InlineData("Start = '(' & Start & 'a' & ')' | R & R | \"bca\" | \"bc\" | 'b'\nR = 'c'+\nparse Start")]
+	public void A_literal_of_a_run_and_on_its_own_are_two_places(string grammar)
+	{
+		// Every place said again where it is printed, held to the plan's.
+		RecordSites.CheckedWhilePrinting = true;
+
+		try
+		{
+			var result = GramCompiler.Compile(grammar, Options(settle: true));
+
+			Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
+
+			var sites = result.Plan!.Machines.Single(static one => one.Sites is not null).Sites!.All().ToList();
+
+			Assert.Contains(sites, static site => site.Site is RunMemberSite { Records: false });
+			Assert.Contains(sites, one => one.Site is TerminalSite && sites.Any(other => other.Site is RunMemberSite && ReferenceEquals(other.Node, one.Node)));
+		}
+		finally
+		{
+			RecordSites.CheckedWhilePrinting = false;
+		}
+	}
+
 	/// <summary>A place the plan does not hold throws when it is asked for, and one place is never answered two ways.</summary>
 	[Fact]
 	public void A_place_the_plan_does_not_hold_throws()
@@ -214,7 +295,7 @@ public class RecordSiteTests
 		}
 	}
 
-	static GramCompilerOptions Options(bool settle)
+	static GramCompilerOptions Options(bool settle, bool direct = true)
 	{
 		return new GramCompilerOptions
 		{
@@ -222,6 +303,7 @@ public class RecordSiteTests
 			CSharpScanner  = RoslynCSharpScanner.Instance,
 			SymbolResolver = PermissiveSymbolResolver.Instance,
 			SettleRunTails = settle,
+			Direct         = direct,
 		};
 	}
 
@@ -241,5 +323,5 @@ public class RecordSiteTests
 
 	/// <summary>The places of the snapshot readers, by kind.</summary>
 	const string ExpectedKinds =
-		"DispatchSite 55, DoorSite 78, EndSite 38, GaveSite 3, LexemeSite 90, NamedSite 3, OverSite 40, PredictedSite 3, RunSite 2, SilentSite 11, TailsSite 2, TerminalSite 329";
+		"DispatchSite 55, DoorSite 78, EndSite 38, GaveSite 3, LexemeSite 90, NamedSite 3, OverSite 40, PredictedSite 3, RunMemberSite 4, RunSite 2, SilentSite 11, TailsSite 2, TerminalSite 325";
 }

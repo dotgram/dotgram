@@ -20,6 +20,7 @@ that thing is what the notation already means in C# or in .NET regular expressio
 ## Contents
 
 - [1. The file and the host class](#1-the-file-and-the-host-class)
+  - [1.1 `#pragma warning` — silencing a warning where it stands](#11-pragma-warning--silencing-a-warning-where-it-stands)
 - [2. Two vocabularies: `@` and its absence](#2-two-vocabularies--and-its-absence)
 - [3. Recognition expressions](#3-recognition-expressions)
   - [3.1 Elementary](#31-elementary)
@@ -140,6 +141,67 @@ target is a plain type: a nullable (`Ns.Item?`), a `global::` name or a tuple is
 through by the grammar's analysis, so name the type itself. An alias of a
 grammar namespace (`using R = X;`) is not a thing, and the alias directive stands among
 the imports (`GRAM2019` after the first declaration).
+
+### 1.1 `#pragma warning` — silencing a warning where it stands
+
+A warning or an information the generator tells a grammar is silenced in the grammar, with C#'s
+directive, where it applies and nowhere else:
+
+```dotgram
+#pragma warning disable GRAM4052          // fixed-width records: no run is longer than a field
+Runs  = ('x'+)* & 'b'
+Marks = ('-' | '-' & '-')+ & '|'
+#pragma warning restore GRAM4052
+
+#pragma warning disable once GRAM4052     // a header line, read once and short
+Head  = ('h'+)* & eol
+```
+
+- **Where it is read.** At the start of a line, with nothing but blanks before `#pragma`, between
+  the tokens of the grammar: not inside `@( … )`, a string or a block comment, which have read the
+  line already. Inside a class written over several lines, it is read between the class's items.
+  A line is a directive where a word follows `#pragma` on it: a count over a binding named
+  `$pragma` at the start of a line (`'a'{` and then `#pragma }` on the next) is still a count. A
+  comment may follow the identifiers, and that is where the reason goes; nothing checks that one is
+  there. A block comment there closes on the line, and nothing but another comment follows it.
+- **What it covers.** As in C#: the last line before a diagnostic that names its identifier, or
+  names none, decides — after a `disable` it is silenced, after a `restore` it is reported again at
+  the severity the project gives it. A `disable` with no `restore` covers the rest of the text. The
+  identifiers are separated by commas; a line with none is about every identifier. A line above
+  the first declaration covers the text from its start, where what is said of the grammar as a
+  whole is placed.
+- **`disable once`**, which C# does not have, covers the rule after it — every alternative — and
+  nothing past that rule's end. Before anything but a rule (a `parse`, a `namespace` block, nothing)
+  it covers nothing, and says so (`GRAM4076`); `disable` and `restore` cover those. Written inside
+  a rule, between its alternatives, it covers nothing either, and says so.
+- **Where a diagnostic is placed decides.** A diagnostic about a rule is placed at the rule's name,
+  one about a part of it at that part (a repetition, a terminal). A `disable` written between
+  two alternatives of a rule covers what is placed after it, and not what is placed at the rule's
+  name above it: for a rule as a whole, write `disable once` above it.
+- **Whose text.** A line covers its own text: the grammar it is written in. A grammar included with
+  `[GramInclude]` or inherited (§6.7) silences its own diagnostics for every grammar that includes
+  it, and nothing of theirs.
+- **Errors are not silenced.** A grammar's error leaves it uncompiled, and a silenced one would
+  leave no parser and no word of why. That is the line C# draws for its own compiler's errors; a C#
+  `#pragma` does silence an analyzer's error, and a grammar's is not one of those. A line that names
+  an identifier reported only as an error, one the generator does not report, or a `GRAM0xxx`,
+  which is reported on the `[Gram]` attribute rather than in the grammar, is warned of (`GRAM4076`).
+  Whether a diagnostic can be silenced is its own severity, not what the project makes of it: a
+  warning `<WarningsAsErrors>`, `TreatWarningsAsErrors` or a configured `error` raises is silenced,
+  as in C#, and `<NoWarn>` or a configured `none` silences what no line names.
+- **Raising is not.** A line lowers nothing below what the project says and raises nothing above it;
+  a severity is raised for the project (`<WarningsAsErrors>`, a global analyzer configuration), as
+  in C#.
+- **A malformed line is an error** (`GRAM2030`), where C# warns of one (`CS1634`) and goes on without
+  it: a misspelt `disbale` would otherwise leave the warning it was written for in place without a
+  word.
+
+What is silenced is still reported by the build, as suppressed: nothing shows it and no build fails
+over it, and a SARIF log (`<ErrorLog>`) lists it as suppressed in source, as it does a C# warning
+under a `#pragma`. `dotnet dotgram generate` and the editors leave it out of what they show. A
+grammar written in a `[Gram("…")]` string takes the same lines inside the string; a C# `#pragma`
+around the attribute still reaches what is placed in the C# file, but it covers the whole
+grammar.
 
 ---
 
@@ -415,6 +477,14 @@ The body of `X*`, `X+` or `X{n,m}` must consume at least one input item per
 iteration — a build-time check, not runtime behaviour. `(A?)*` and `(?!A)*` are
 rejected by the compiler.
 
+A repetition bounded at one turn — `X?`, `X{0,1}`, `X{1}` — may have a body that reads nothing,
+and a reading of the body that reads nothing is a reading like any other, in its place among the
+body's readings and with what it bound: `X?` is `X | ()` and `X{1}` is `X`, so the first reading of
+`X?` is the first reading of `X`, even where that one reads nothing. Braces keep it:
+`{ ('a'? | 'b')? }` reads nothing on `b`, and `{ ('a'? | 'b')? } & 'b'` accepts `b`. Inside
+braces an alternative after one that cannot fail, with nothing after it there that can, is never
+chosen, and the build warns of it (`GRAM4069`): put the alternative that may read nothing last.
+
 A bound may also be the length of a text bound earlier in the rule, `#q` (§3.5.1): `X{#q}`,
 `X{#q,}`, `X{n,#q}`. That count is read when it is reached, in input items, like the others.
 
@@ -440,7 +510,9 @@ not on a value (after `=>`, in `@(…)`) or on an element set's `[@M]`, which te
 
 A marked site is held to its mark where it is called: a success that read less throws
 `InvalidOperationException` — `@Op read 0 items, against its mark ':+'` — the same in every
-reading, the lexer's included (§7.2). An unmarked site is read as it always was.
+reading, the lexer's included (§7.2). An unmarked site is read as it always was, and may read
+nothing: in a repetition that may take more than one turn, a turn that may be such a site and
+nothing else is refused (`GRAM4001`, §7.2).
 
 **Repetitions that can be cut two ways.** Over characters a repetition and a choice give back
 what they read when something after them fails, and an input is refused only once every
@@ -777,6 +849,13 @@ later abandoned by backtracking. A guard inside a lookahead may not yet read a c
 before the lookahead (`GRAM4006`): the lookahead is a reading of its own and is not handed it.
 A guard reads nothing, so it needs no lookahead around it — `?=(when @(g))` is `when @(g)`,
 and `?!(when @(g))` is `when @(!(g))`.
+
+Nor is a guard certain to run on a path that is tried. Where the token that stands next is
+none that could follow the guard, the path fails whatever the guard would answer, and a
+reading that records nothing — the quiet reading of §6 — may leave the path there without
+calling the guard. A reading that says what it refused calls the guard where it is written, so
+the words of a refusal do not depend on this. A guard is asked a question; it is never told
+that something happened (§7.2).
 
 If the guard names a capture whose value is built by `=>`, that value has to exist before
 the guard can be called. The parser builds it at that point and caches it on the current
@@ -3153,7 +3232,8 @@ Say how many is enough where that is not what you want:
 public partial class MyParser { }
 ```
 
-Past that many the parse fails with `InsufficientExecutionStackException`. Zero, the
+Past that many the parse fails with `InsufficientExecutionStackException`. Zero is no
+extra stack at all, so that a reading deep enough to need one fails; `int.MaxValue`, the
 default, is no limit. A reading that never goes deep takes none whatever this says, and a
 grammar with no cycle in it never probes.
 
@@ -3217,7 +3297,7 @@ public sealed class ParserLimits
 {
 	public static ParserLimits Default { get; }      // the values [Gram] wrote
 	public int MaxBufferedInputLength { get; }       // int.MaxValue is no limit; buffered readings only
-	public int MaxExtraStacks { get; }               // 0 is no limit
+	public int MaxExtraStacks { get; }               // int.MaxValue is no limit; 0 is none
 	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException; buffered readings only
 	public ParserLimits WithMaxExtraStacks(int value);           // negative: ArgumentOutOfRangeException
 }
@@ -3458,7 +3538,7 @@ of it fails a build.
 | `DefaultAlias` | the class's own name | `[Gram]` only: the name another grammar includes this one under where its `[GramInclude]` gives no `Alias` (§6.7). |
 | `Name` | none — the host class itself | `[Gram]` only: the nested class the first reading goes into (§6.6). A `[GramParserVariant]` names its class as its one, required argument: `[GramParserVariant("Immediate", …)]`. |
 | `TargetMethodPartSize` | `0`, the measured default | how large the parts of a divided recognizer are aimed to be (§6.4). |
-| `MaxExtraStacks` | `0`, no limit | how many stacks one parse may take beyond the one it began on, where the class's `Limits` is not set (§6.5). |
+| `MaxExtraStacks` | `int.MaxValue`, no limit | how many stacks one parse may take beyond the one it began on, where the class's `Limits` is not set (§6.5). |
 | `ExportGrammar` | not set: exported when the class and every class around it are public | whether the grammar's text travels on the class, for an include across a project reference (§6.7). Written as `true`, it also marks a grammar that publishes nothing as one for other assemblies to include (`GRAM4059`). |
 | `Lexical` | `false` | read the input as tokens, the grammar cut into a lexer and a syntactic half (§4, §7.1). A grammar that cannot be cut is `GRAM5004`. The lexer's `Scan(text, pos, out kind)` is internal: the kind it answers with is the grammar's own numbering, which changes with the grammar. A host that wants token boundaries writes a method of its own under another name that calls it. |
 | `Carrier` | `GramCarrier.Auto` | how a reader carries what it read until the constructions run; below. |
@@ -4095,13 +4175,20 @@ ordinary C# rules.
   mark ':+'`) in every reading — methods, engine, every input form, the lexer's tokens and the
   host's measuring of a terminal. The editor's own reading of a C# string does not run the host's
   code; where its stand-in for a marked hook reads too little, it says that it cannot read the
-  site and why. What follows is about an unmarked site. Inside a repetition, the turns up to
-  its fewest are read and counted however far each moved, as the repetition written out turn by
-  turn would read them (§3.3: `xs: V{3}` holds three values); past the fewest, a turn that ends
-  where it began is not taken, and the repetition ends before it. So `(@M){3,}` over an `M` that
-  does not move reads `M` three times, and `(@M)*` none. In a recursion it is the other half of the
-  same rule: a rule that comes back to itself where it already stands, through a recognizer that
-  did not move — `Frames = @ReadFrame & Frames | eof` where `ReadFrame` read nothing — would come
+  site and why. What follows is about an unmarked site. Inside every repetition but one bounded
+  at one turn — `*`, `+`, `{n}` and `{n,m}` (`{0}` too), a count by a length, and the steps of a
+  left recursion (§4.3), as trivia spaces them (§4.5) or not — a turn that may be read by such a
+  site and nothing else is a turn that may read nothing, and is refused at build (`GRAM4001`), as
+  `('a'?)*` is (§3.3), whether the site is in the turn, in a rule it calls, or in the text a
+  back-reference in it repeats: `(@M)*`, `(@M){3,}`, `(@Ws | 'a')*` and `E = E & (@M | 'b') | 'a'`
+  are refused. The message names the recognizer the turn stands through, and the rule its site is
+  in. Where the recognizer always moves, mark the site, `@{M:+}*`; where it may read nothing, read
+  it outside the repetition, before it and after each turn: `@Ws & ('a' & @Ws)*`. A repetition bounded at one
+  turn, `(@M)?`, reads it as it reads any body that may read nothing (§3.3). A repetition in a
+  recovery's synchronization is not asked, as none there is (§8.2): a turn of it that ends where
+  it began ends the repetition. In a recursion
+  such a site is read, and checked: a rule that comes back to itself where it already stands,
+  through a recognizer that did not move — `Frames = @ReadFrame & Frames | eof` where `ReadFrame` read nothing — would come
   back the same way for ever, since the recognizer will not move on the next entry either. Where
   nothing is read after the call back, as in `Frames`, such an entry is cut instead, as an
   alternative that did not match, and the rule's other alternatives are read: it could only read
@@ -4225,14 +4312,19 @@ ordinary C# rules.
   made only where nothing on the way reads more than the text: no lookahead, braces, repetition,
   count, binding or `recover` around the call back, no strength, no `when` or `switch` that reads a
   value the cycle builds and no hook that names the `context`; such a cycle is counted instead,
-  and compiles only where it is a chain. The repetition, `Frames = @ReadFrame* & eof`, or a
-  recognizer whose site says it moves whenever it succeeds, `@ReadFrame:+` (§3.3), needs no
+  and compiles only where it is a chain. A recognizer whose site says it moves whenever it
+  succeeds, `@ReadFrame:+` (§3.3), or the repetition over it, `Frames = @{ReadFrame:+}* & eof`, needs no
   check; one that moves without its site saying so is checked all the same, so write the progress
   into the input position and mark the site.
 - An external recognizer and a `when` guard execute during recognition. Ordered choice
   and lookahead may invoke them repeatedly or abandon the path on which they ran. Their
   code must therefore be safe for speculative invocation and must not perform effects
-  that require rollback.
+  that require rollback. A `when` guard may also be left uncalled on a path that fails
+  without it: in a quiet reading, where the token that stands next could not follow the
+  guard (§3.6). Its code may count neither on how often it is called nor on being called.
+  A guard must not change a value it is handed — an array above all — nor keep it to change
+  later: the construction that follows may be handed the same instance, not a copy, so a guard
+  that sorts a list it was given changes what is built from it.
 - The answer of a `when` guard, a `switch` selector and an external recognizer depends only
   on its arguments and the text — not merely "no side effects": it may not read state that
   changes while the input is read. So a hook asked again at the same position answers the
@@ -4876,8 +4968,8 @@ synchronization begins where the bad element began and moves one character at a 
 that consumes nothing there — a lookahead, an empty alternative, a recognizer of the host that
 does not move — does not count, and the search goes on past it. So a bad element is at least one
 character long, and the parse reaches either a synchronization that consumed input or the end of
-the input. An element consumes input as well: the compiler checks it (§3.3), and a turn through a
-recognizer of the host that does not move ends the repetition rather than repeating (§7.2).
+the input. An element consumes input as well: the compiler checks it (§3.3), and counts a
+recognizer of the host whose site is not marked `:+` as one that may read nothing (§7.2).
 
 **What a bad element swallows is everything up to the end of the next synchronization match, or to
 the end of the input.** The search does not look for the next good element, only for the

@@ -51,7 +51,8 @@ Two differences by design: `#line` paths are relative to the output folder (`--l
 gives the build's text), and the generation report files (`DotGramReportGeneration`) are not written.
 The `EmbeddedAttribute` definition is the compiler's text and may differ in line endings from your
 SDK's. The diagnostics of DotGram itself are shown at the severities the build gives them
-(`.editorconfig`, `/nowarn`, `/warnaserror`); an error among them stops the run with exit 2, except when every one
+(`.editorconfig`, `/nowarn`, `/warnaserror`), and what a grammar's own `#pragma warning` silences is not
+shown, as the build shows it nowhere; an error among them stops the run with exit 2, except when every one
 is GRAM3004 (a type a grammar names is not in view), which exits 3. If the
 SDK's compiler is older than the one DotGram was built for, the build skips DotGram (CS9057) and the
 tool exits 3 instead of generating.

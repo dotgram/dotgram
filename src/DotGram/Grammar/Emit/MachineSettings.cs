@@ -196,6 +196,9 @@ sealed record MachineSettings
 	/// <summary>Whether the reader remembers what its rules read inside a look apart (<see cref="GramCompilerOptions.MemoiseWhileLooking"/>).</summary>
 	public bool MemoisesWhileLooking { get; init; }
 
+	/// <summary>Whether a lexical machine's engine remembers the endings of its recursive calls (<see cref="GramCompilerOptions.RememberCallEnds"/>).</summary>
+	public bool RemembersCallEnds { get; init; }
+
 	/// <summary>
 	/// The choices the shared-recursion analysis found in the grammar (<see cref="SharedRecursion"/>);
 	/// null where the analysis was not run.

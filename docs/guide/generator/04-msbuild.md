@@ -69,7 +69,7 @@ dotnet build -v:n -p:DotGramReportGeneration=full
 ```
 
 ```text
-DotGram: Demo.Adder, mode=characters, options: Lexical=False, Carrier=Auto, ConstructionsMayThrow=False, BufferedText=False, BufferedBytes=False, UseSpanCaptures=False, InitialBufferSize=4096, MaxBufferedInputLength=2147483647, MaxExtraStacks=0, TargetMethodPartSize=0, LocationType=none, ExportGrammar=True, Trace=False
+DotGram: Demo.Adder, mode=characters, options: Lexical=False, Carrier=Auto, ConstructionsMayThrow=False, BufferedText=False, BufferedBytes=False, UseSpanCaptures=False, InitialBufferSize=4096, MaxBufferedInputLength=2147483647, MaxExtraStacks=2147483647, TargetMethodPartSize=0, LocationType=none, ExportGrammar=True, Trace=False
 carrier: immediate; gate: none; reasons: none; told: none; machines: 1; deferred: 0; points: 5/5
 machine ParseSum [whole]: carrier: immediate; gate: none; building: 0; replayed: 0; read again: 0; refused: 0; points: 5/5
 ```

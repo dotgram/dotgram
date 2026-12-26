@@ -1040,6 +1040,10 @@ static partial class Build
 
 		static Ast.GroupingElement Grouping(Ast.Expression old)
 		{
+			// GROUPING SETS inside GROUPING SETS, as deep as the text nests them.
+			if (!WalkStack.Enough())
+				return Deeper(old, static read => Grouping((Ast.Expression)read));
+
 			if (old is Values.Call { Word: null } call)
 			{
 				var name = call.Name.ToUpperInvariant();

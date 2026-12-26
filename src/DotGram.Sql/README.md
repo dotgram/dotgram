@@ -210,7 +210,7 @@ answers yes and builds the wrong thing. The counts, and what is left out of them
 ## Taking one
 
 ```xml
-<PackageReference Include="DotGram.Sql" Version="0.4.0" />
+<PackageReference Include="DotGram.Sql" Version="0.4.1" />
 ```
 
 There is no companion runtime package, and no generator to install alongside it: the parsers

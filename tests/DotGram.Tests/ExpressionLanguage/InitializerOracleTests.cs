@@ -423,8 +423,7 @@ public sealed class InitializerOracleTests
 	{
 		return
 		[
-			.. AppDomain.CurrentDomain.GetAssemblies()
-				.Where(static one => !one.IsDynamic && one.Location.Length > 0)
+			.. LoadedAssemblies.Referable()
 				.Select(static one => (MetadataReference)MetadataReference.CreateFromFile(one.Location)),
 		];
 	}

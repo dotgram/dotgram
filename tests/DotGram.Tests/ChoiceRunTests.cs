@@ -39,8 +39,10 @@ public sealed class ChoiceRunTests
 	/// <param name="Reads">How the immediate reader passes over the turns: "class", "search", or null for either or neither.</param>
 	/// <param name="Slow">The slow side where it is not the grammar with the empty literal in.</param>
 	/// <param name="Reference">Whether the reference semantics read the grammar (they do not read Std's rules).</param>
+	/// <param name="Engine">Whether the engine reads it too, and not the readers alone.</param>
 	sealed record Row(
-		string Name, string Grammar, string Alphabet, string? Reads, string[] Inputs, string? Slow = null, bool Reference = true);
+		string Name, string Grammar, string Alphabet, string? Reads, string[] Inputs, string? Slow = null, bool Reference = true,
+		bool Engine = true);
 
 	static readonly Row[] Rows =
 	[
@@ -110,6 +112,32 @@ public sealed class ChoiceRunTests
 			"\"ab\\ ()", null,
 			["\"\"", "\"ab\"", "\"a\\\"b\"", "\"a\\", "\"ab", "(\"a\")"]),
 
+		// A turn that calls a rule that only recognizes is read as the rule's body: URI's
+		// `(Pchar | '/' | '?')*`, whose alternatives refuse before the class that reads.
+		new("called choice beside characters",
+			"""
+			Pchar = ['a'..'z' | '0'..'9' | '-'] | Pct | ['!' | '$'] | ':' | '@'
+			Pct   = '%' & Hex & Hex
+			Hex   = ['0'..'9' | 'a'..'f']
+			Body  = (Pchar{G} | '/' | '?')*
+			Start : @int = b: Body & '#' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"a-%1f!:@/?#()\u00e9", "class",
+			["#", "a/b?c#", "a%1fb#", "a%1#", "a%#", "a%1g#", "!$:@#", "a\u00e9#", "a b#", "abc", "(a#)"]),
+
+		// A class and an escape of two characters, called by a loop of its own: the stops are few,
+		// and searched for.
+		new("called escape",
+			"""
+			Char  = [^ '\'' | '\\'] | "\\'"
+			Body  = (Char{G})*
+			Start : @int = '\'' & b: Body & '\'' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"'a\\()", "search",
+			["''", "'ab'", "'a\\'b'", "'a\\'", "'\\''", "'ab", "'a\\", "'a\\b'", "('a')"]),
+
 		new("plus",
 			"""
 			Body  = (['a'..'z']{G} | '-' & ['0'..'9'])+
@@ -146,6 +174,137 @@ public sealed class ChoiceRunTests
 			""",
 			"axq()", null,
 			["aaaq", "axaq", "q", "aaa", "xq", "(aq)"]),
+
+		// The choice is a rule's, called: RFC 3986's `Segment = Pchar*`, where `Pchar` reads one
+		// character on everything it begins with but `%`.
+		new("called choice",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar = ['a'..'z' | ':']{G} | '%' & Hex & Hex
+			Body  = Pchar*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:%0fG;()", "class",
+			[";", "ab;", "a%0fb;", "%0f;", "a%0g;", "a%0", "a%", "ab", "(ab;)"]),
+
+		// And what it calls is a rule too, the class a rule of its own after an alternative: read
+		// through by the quiet reading alone, as the class second above.
+		new("called twice",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Plain = ['a'..'z']
+			Pchar = '%' & Hex & Hex | Plain{G} | ':'{G}
+			Path  = (Pchar | '/'{G})*
+			Start : @int = p: Path & ';' => @(p.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:/%0fG;()", "class",
+			[";", "a/b;", "a%0f/b;", "/%0f;", "a%0g;", "a/%0", "a%", "a/b", "(a/b;)"]),
+
+		// The rule says its own refusal, so the machine calls it rather than writing it in place.
+		// The readers alone: the engine declares no local for the turns of a repetition of such a
+		// rule where it is found or where the rule around it calls itself, read through or not.
+		new("called saying",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar on fail "Expected a path character." = ['a'..'z' | ':']{G} | '%' & Hex & Hex
+			Body  = Pchar+
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:%0fG;()", "class",
+			[";", "ab;", "a%0fb;", "%0f;", "a%0g;", "a%0", "a%", "ab", "(ab;)"],
+			Engine: false),
+
+		// An alternative that begins with nothing is never taken, and fails at every character
+		// before or after the class: RFC 5322's strict `Ctext`, its obsolete class put out of use.
+		// The readers alone, which are what the strict parsers run: the engine's scanner writes
+		// code nothing reaches after `?!any` in a repeated choice, read through or not.
+		new("never taken",
+			"""
+			Never = ?!any & any
+			Ctext = ['a'..'z']{G} | Never
+			Body  = Ctext+
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab1;()", "class",
+			[";", "ab;", "a1;", "ab", "1", "(ab;)"],
+			Engine: false),
+
+		// A called rule that looks before its first item: what the look reads first is kept out of
+		// the class beside it, as it is where the rule is written in the choice.
+		new("called looks",
+			"""
+			X     = ?!"xy" & ['a'..'c']
+			Body  = (X | ['x'..'z']{G})*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"abcxyz;()", "class",
+			[";", "x", "xy", "axy;", "ax", "x;", "xyz;", "(ax;)", "aax", "cx"]),
+
+		new("called looks saying",
+			"""
+			X on fail "Expected an x." = ?!"xy" & ['a'..'c']
+			Body  = (X | ['x'..'z']{G})*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"abcxyz;()", "class",
+			[";", "x", "xy", "axy;", "ax", "x;", "xyz;", "(ax;)", "aax", "cx"],
+			Engine: false),
+
+		new("called saying second",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar on fail "Expected a path character." = '%' & Hex & Hex | ['a'..'z' | ':']{G}
+			Body  = Pchar*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:%0fG;()", "class",
+			[";", "ab;", "a%0fb;", "%0f;", "a%0g;", "a%0", "a%", "ab", "(ab;)", "abG"],
+			Engine: false),
+
+		// The rows of `refused before` with the choice a rule of its own.
+		new("refused before called",
+			"""
+			P     = 'x' & any | any{G}
+			Start : @int = b: ((?!'q' & P)*) & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"axq()", null,
+			["aaaq", "axaq", "q", "aaa", "xq", "(aq)"]),
+
+		new("refused before repeated call",
+			"""
+			P     = 'x' & '1' | ['a'..'w']{G}
+			Start : @int = b: P* & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ax1q()", null,
+			["aaaq", "ax1aq", "q", "aaa", "x1q", "(aq)", "ax"]),
+
+		new("look before call",
+			"""
+			P     = 'x' & '1' | ['a'..'w']{G}
+			Start : @int = b: ((?!'q' & P)*) & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ax1q()", null,
+			["aaaq", "ax1aq", "q", "aaa", "x1q", "(aq)", "ax", "axq", "ax1"]),
+
+		new("look before call saying",
+			"""
+			P on fail "E." = 'x' & '1' | ['a'..'w']{G}
+			Start : @int = b: ((?!'q' & P)*) & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ax1q()", null,
+			["aaaq", "ax1aq", "q", "aaa", "x1q", "(aq)", "ax", "axq", "ax1"],
+			Engine: false),
 
 		new("std escaped",
 			"""
@@ -189,6 +348,9 @@ public sealed class ChoiceRunTests
 		foreach (var (carrier, direct) in new[]
 			{ (CarrierKind.Deferred, true), (CarrierKind.Immediate, true), (CarrierKind.Deferred, false), (CarrierKind.Immediate, false) })
 		{
+			if (!direct && !row.Engine)
+				continue;
+
 			var slow = Build(slowly + "\nparse Start\n", carrier, direct, null);
 
 			// The floor's loop and net8's search (NET8_0_OR_GREATER), both held to the loop.
@@ -216,6 +378,7 @@ public sealed class ChoiceRunTests
 			}
 		}
 
+		if (row.Engine)
 		{
 			var fast = Build(fastly + "\nparse Start\nfind Start\n", CarrierKind.Auto, direct: false, null);
 			var slow = Build(slowly + "\nparse Start\nfind Start\n", CarrierKind.Auto, direct: false, null);
@@ -236,6 +399,49 @@ public sealed class ChoiceRunTests
 					$"the class [{string.Join(", ", actual)}]");
 			}
 		}
+	}
+
+	/// <summary>
+	/// A chain of called rules, each of whose alternatives looks before it calls the next, is asked
+	/// what its turns read once a rule: asked twice a link, as it was, twenty links were a million
+	/// walks of the bottom rule and a generator that did not finish. The rules say their refusals, so
+	/// they are called and not written into one another, which would cost the size of the expansion
+	/// whatever this asked. Twenty links ask some sixty bodies; the bound is minutes, far above what
+	/// that takes on a loaded machine and far below what the doubling took.
+	/// </summary>
+	[Fact]
+	public void A_chain_of_called_rules_is_asked_once_a_link()
+	{
+		const int Links = 20;
+
+		var grammar = new StringBuilder();
+
+		for (var link = 0; link < Links; link++)
+			grammar.Append($"R{link} on fail \"Expected R{link}.\" = ?!'q' & R{link + 1} | ?!'r' & R{link + 1} | 'z'\n");
+
+		grammar.Append($"R{Links} = ['a'..'c']\n");
+		grammar.Append("Start : @int = b: R0* & ';' => @(b.Length)\nparse Start\n");
+
+		var options = new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance };
+		var thrown  = (Exception?)null;
+		var compile = new System.Threading.Thread(
+			() =>
+			{
+				try
+				{
+					EmittedCode.Quiet(GramCompiler.Compile(grammar.ToString(), options).Diagnostics);
+				}
+				catch (Exception exception)
+				{
+					thrown = exception;
+				}
+			},
+			64 * 1024 * 1024) { IsBackground = true };
+
+		compile.Start();
+
+		Assert.True(compile.Join(TimeSpan.FromMinutes(2)), $"A chain of {Links} called rules took more than two minutes to compile.");
+		Assert.Null(thrown);
 	}
 
 	/// <summary>
@@ -265,6 +471,31 @@ public sealed class ChoiceRunTests
 				EmittedCode.Match(slow, "Grammar", "TryParseStart", input),
 				EmittedCode.Match(net8, "Grammar", "TryParseStart", input));
 		}
+	}
+
+	/// <summary>
+	/// A class whose run ends at characters that are all ASCII, however many, is searched for them
+	/// under net8 (a JSON string's text ends at the controls, the quote and the backslash); one that
+	/// ends at a character past ASCII as well is read a character at a time everywhere.
+	/// </summary>
+	[Theory]
+	[InlineData("json string", true)]
+	[InlineData("quoted string", false)]
+	[InlineData("named class", false)]
+	public void Stops_all_ASCII_are_searched_for_under_net8(string name, bool searched)
+	{
+		var row    = Rows.Single(one => one.Name == name);
+		var result = GramCompiler.Compile(Fast(row) + "\nparse Start\n", new GramCompilerOptions
+		{
+			ClassName = "Grammar", Carrier = CarrierKind.Immediate, Direct = true, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var source = Assert.Single(result.Sources).Text;
+
+		Assert.Equal(searched, source.Contains("global::System.Buffers.SearchValues.Create(", StringComparison.Ordinal));
+		Assert.Equal(searched, source.Contains("var throughFound", StringComparison.Ordinal));
 	}
 
 	/// <summary>

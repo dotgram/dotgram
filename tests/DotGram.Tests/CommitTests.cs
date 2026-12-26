@@ -135,6 +135,23 @@ public sealed class CommitTests
 			""",
 			["A.=>: -", "A.=>: -", "A.A: -", "Start.=>: Rule(Start)", "Start.A: -"]
 		},
+
+		// Under trivia without braces a turn that begins with a space may begin where what follows
+		// reads that space as trivia: a failed turn is replaced, so what it read is not kept, and
+		// a turn that completed may be given back, so its end is no point.
+		{
+			"a turn after a seam that gives back",
+			"""
+			trivia = ' '*
+			S    : @string = t: 'a' => @("s")
+			T    : @string = t: 'a' => @("t")
+			File : @string = (' ' & s: S & ';')* & t: T & 'q' => @(t)
+			parse File
+			""",
+			["File.=>: Rule(File)", "File.S: Rule(File)", "File.T: Rule(File)", "File.trivia: Rule(File)",
+				"File.trivia: Rule(File)", "File.trivia: Rule(File)", "File.trivia: Rule(File)", "File.trivia: Rule(File)",
+				"S.=>: Caller(S)", "T.=>: Rule(T)"]
+		},
 	};
 
 	[Theory]

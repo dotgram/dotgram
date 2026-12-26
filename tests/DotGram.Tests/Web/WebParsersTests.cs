@@ -32,7 +32,7 @@ public sealed class WebParsersTests
 	public void The_limits_start_as_none()
 	{
 		Assert.Same(WebParserLimits.Default, WebParsers.Limits);
-		Assert.Equal(0, WebParsers.Limits.MaxExtraStacks);
+		Assert.Equal(int.MaxValue, WebParsers.Limits.MaxExtraStacks);
 	}
 
 	/// <summary>
@@ -64,7 +64,7 @@ public sealed class WebParsersTests
 		}
 
 		foreach (var grammar in grammars)
-			Assert.True(0 == Stacks(grammar), grammar.Name);
+			Assert.True(int.MaxValue == Stacks(grammar), grammar.Name);
 	}
 
 	/// <summary>
@@ -82,6 +82,7 @@ public sealed class WebParsersTests
 	/// JSON nested past what one extra stack holds is read where nothing limits the stacks, and refused with
 	/// <see cref="InsufficientExecutionStackException"/> where the limits allow one.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void Json_nested_past_the_limit_is_refused()
 	{
@@ -98,6 +99,32 @@ public sealed class WebParsersTests
 			Assert.IsType<InsufficientExecutionStackException>(Read(text));
 
 			// A shallow text takes no extra stack, and the limit does not touch it.
+			Assert.Null(Read("[[1]]"));
+		}
+		finally
+		{
+			WebParsers.Limits = WebParserLimits.Default;
+		}
+
+		Assert.Null(Read(text));
+	}
+
+	/// <summary>
+	/// Nought extra stacks is none: JSON that takes one is refused, and nested no deeper than a stack holds it is read.
+	/// </summary>
+	[Trait("Stack", "small")]
+	[Fact]
+	public void Nought_extra_stacks_refuses_deep_json()
+	{
+		const int depth = 400_000;
+
+		var text = new string('[', depth) + "1" + new string(']', depth);
+
+		try
+		{
+			WebParsers.Limits = WebParsers.Limits.WithMaxExtraStacks(0);
+
+			Assert.IsType<InsufficientExecutionStackException>(Read(text));
 			Assert.Null(Read("[[1]]"));
 		}
 		finally

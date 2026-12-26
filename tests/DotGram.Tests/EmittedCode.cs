@@ -75,6 +75,12 @@ static class EmittedCode
 	/// there, and the slow suite drives what it tells.
 	/// </para>
 	/// <para>
+	/// GRAM4069 likewise: a braced choice whose alternatives after one that cannot fail are never chosen is the shape
+	/// a good many of these tests pin down — the scan of such a choice, the code left after its dead alternative, the
+	/// refusal it reads — and that the author meant otherwise is not their question. It is asserted on in
+	/// <c>KeptAlternativeTests</c>, and the examples are built by the compiler with warnings as errors.
+	/// </para>
+	/// <para>
 	/// GRAM5022 is not let through: it names a publication that is not read by methods, and a test that
 	/// reaches the engine on purpose — a <c>find</c>, a stream, a position beside a run — says so with
 	/// <paramref name="allowed"/>, so that the message on a grammar that should have none is seen.
@@ -89,7 +95,7 @@ static class EmittedCode
 			diagnostics,
 			one => one.Severity != GramSeverity.Info &&
 				one.Id is not (GramCompiler.CarrierCaution or GramCompiler.CarrierRefused or GrammarNormalizer.SpacedLexeme or
-					GramCompiler.ExponentialRepetitions) &&
+					GramCompiler.ExponentialRepetitions or GrammarNormalizer.KeptAlternative) &&
 				Array.IndexOf(allowed, one.Id) < 0);
 	}
 
@@ -372,12 +378,9 @@ static class EmittedCode
 		return [.. positions];
 	}
 
-	/// <summary>Every assembly this process has loaded, which is what a test compilation may name.</summary>
+	/// <summary>Every assembly this process has loaded, which is what a test compilation may name (<see cref="LoadedAssemblies"/>).</summary>
 	internal static ImmutableArray<MetadataReference> References { get; } =
 	[
-		.. AppDomain.CurrentDomain
-			.GetAssemblies()
-			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-			.Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
+		.. LoadedAssemblies.Referable().Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
 	];
 }

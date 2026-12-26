@@ -958,10 +958,7 @@ sealed partial class Machine
 		// The root is the record whose value is wanted — the last one written, at the end;
 		// a captured rule's, for a guard. `from` is where the walk may begin: a guard's
 		// captures were recorded since its rule began, and nothing before that reaches them.
-		using (file.Block(
-			$"static void {DirectMaterializer}(" +
-			$"{WaysType} ways, {InputType} text, DirectValues_DotGram values, int root, {WaysType}.Snapshot since" +
-			$"{InputParameter}{TokensParameter}{ContextParameter}{ReadingParameter}, int roots = -1, long rootSlots = 0)"))
+		using (file.Block(Signature(DirectMaterializer)))
 		{
 			// A guard builds while the text is read, so the walk at the end must know what
 			// it already built; where no guard builds, nothing is ever built twice and the
@@ -969,9 +966,22 @@ sealed partial class Machine
 			var twice    = _directBuilds;
 			var strays   = DirectStrays(rules);
 			var placed   = DirectPositions(rules);
-			// Small materializers retain their straight walk. Large split methods can
-			// amortize selection; marks still need every record visited in order.
-			var selected = twice && strays && !UsesMarks && parts.Count > 1;
+			// Wherever a guard builds, a guard's walk follows references from its root, whatever the
+			// size of the grammar, whether or not records can stray, and whether marks stand or a
+			// recovery reads. A guard walks from its rule's mark, and the log is written children first,
+			// so for a guard at every level of a nest "since the mark" is the whole nest below: a walk
+			// that lists or steps over the log from there costs the nest at every level, and the nest the
+			// square of its depth — over characters and over kinds alike, small grammars and padded ones
+			// (a watermark of everything built below stops at the first record nobody asked for, a
+			// sibling read at every level). This one reads a record twice at most over a whole parse
+			// (DirectReach).
+			//
+			// The walk at the end of a parse is the straight one, a method of its own (below), and so is
+			// the only walk where no guard builds. A record the walk reaches is handed the marks standing
+			// over it from the journal of marks (MarkStanding), not from the records stepped over before
+			// it; a recovered element references nothing, so its arm needs no case in the switch that
+			// says what a record references.
+			var selected = twice;
 
 			// Rendered whole first and in parts only where that is too large, so the last rendering
 			// is the one kept, and what it says is what the store is written for.
@@ -993,10 +1003,11 @@ sealed partial class Machine
 							methods[DirectArm(rule, factory)] = DirectArmBody(rule, factory, shared);
 
 			// The other switch over the same arms, divided into the same groups (below), each
-			// handed the log and the flags only where one of its arms reads them.
+			// handed the log and the flags only where one of its arms reads them. Undivided, it is
+			// written in the walk itself: in the loop that marks, or in the one that follows references.
 			var reaches = new List<(Writer Body, List<(string Type, string Name)> Takes)>();
 
-			if (strays && parts.Count > 1)
+			if (parts.Count > 1 && (strays || selected))
 				foreach (var part in parts)
 				{
 					var body = new Writer(1);
@@ -1030,8 +1041,8 @@ sealed partial class Machine
 					.ToList())
 				.ToList();
 
-			// Which arm builds the record at `at`, into `slot`: the loop's, and the one-record path's.
-			void Dispatch()
+			// Which arm builds the record at `at`, into `slot`.
+			void Dispatch(Writer file)
 			{
 				using (file.Block("switch (log[at + 1])"))
 				{
@@ -1066,385 +1077,294 @@ sealed partial class Machine
 				}
 			}
 
-			// The caller's mark in the two numbers the walk counts in: where in the log, and which record.
-			file.Line("var from  = since.LogCount;");
-			file.Line("var first = since.Records;");
-			file.Line();
-
-			// THE WALK STARTS ABOVE WHAT IS ALREADY BUILT. Everything below the watermark is built, so
-			// there is nothing down there for any of the three passes to do; starting at it is what a
-			// collapsed record would have bought, without rewriting the log. All three are expressed in
-			// `from` and `first`, so none of them changes, and `Room` below then clears `Live` from the
-			// raised `first` rather than the caller's, which is what keeps the built values.
-			//
-			// Only for a single root, and never past it: a root below `first` would fall through every
-			// test that asks `root >= first` and reach the walk with nothing to do. It is built, so that
-			// answers correctly, but it answers by doing the whole walk to build nothing.
-			//
-			// A walk that follows references (`selected`, below) starts nowhere: what it reads is what
-			// its root reaches. Nor does anything there raise the watermark.
-			if (!selected)
+			// The walk, into a method of its own: the one a guard calls, and where the walk at the end of a
+			// parse is a method of its own (WholeMaterializer), that one too.
+			void Walk(Writer file, bool selected)
 			{
-				file.Line("if (roots < 0 && ways.AllBuilt > first && ways.AllBuilt <= root)");
-
-				using (file.Block(""))
-				{
-					file.Line("first = ways.AllBuilt;");
-					file.Line("from  = ways.AllBuiltAt;");
-				}
-
-				file.Line();
-			}
-
-			// THE INDEX STANDS FOR NOTHING THAT WAS PUT BACK. Where each record begins is kept from one
-			// walk to the next, and a give-back that discarded records lowers `ways.Built` to the first
-			// it discarded (UnwindRecords) — so before anything here raises `Built` again, the index is
-			// cut to it. The record at the cut is still where it was: everything below it is untouched,
-			// and it begins where the one before it ends.
-			if (selected)
-			{
-				file.Line("if (values.Indexed > ways.Built)");
-
-				using (file.Block(""))
-				{
-					file.Line("values.Indexed   = ways.Built;");
-					file.Line("values.IndexedAt = values.Starts[ways.Built];");
-				}
-
-				file.Line();
-			}
-
-			// Only what this walk reads is cleared: a guard walks from its own rule's mark, and
-			// clearing from the start of the log each time was a pass over every record before it.
-			// A walk that follows references reads no flags of liveness, and clears none.
-			file.Line($"values.Room(ways.Records{(strays && !selected ? "" : ", live: false")}{(DenseDirectValues ? ", dense: true" : "")}, from: first);");
-			file.Line("#if DOTGRAM_CHECKS");
-			file.Line("Ways_DotGram.CheckRecords = ways.Records;");
-			file.Line("#endif");
-			file.Line();
-			file.Line("var log   = ways.Log;");
-
-			// Where a recovered element is, counted on from the one before (Located_DotGram): the
-			// walk visits them in the order they were read.
-			if (!BufferedInput && _recoveryReads.Values.Any(read =>
-				_recoveryArms.ContainsKey(read.Plan.Id) && (read.Plan.Recovery.Locates || read.Plan.Recovery.Words)))
-				file.Line("var located = default(Located_DotGram);");
-
-			if (strays && !selected)
-				file.Line("var live  = values.Live;");
-
-			if (twice)
-			{
-				file.Line("var built = values.Built;");
-				file.Line();
-				// A record above the watermark was written since anything was built: whatever
-				// its flag says is about a record that was put back with the log.
-				file.Line("global::System.Array.Clear(built, ways.Built, ways.Records - ways.Built);");
-
-				// A guard asking for the record it has just captured, all of whose children were
-				// built for guards before it — the usual case, a guard at every level of a tower:
-				// the record is built where it stands, without listing the log from the rule's
-				// mark and marking what it reaches. That every record since the mark is built says
-				// its children are, the children of a record being written before it and after
-				// the mark. Where one is not, or marks stand over the walk, it walks.
-				//
-				// Not where the walk follows references (`selected`): that walk reaches the root, finds
-				// every record it holds built, and builds the root alone, which is what this does — and
-				// this one's proof is a scan of the flags from the rule's mark to the root, which on a nest
-				// is the whole nest below, at every level: the square of the depth again.
-				if (alone && strays && !UsesMarks && _recoveryReads.Count == 0 && !selected)
-				{
-					file.Line();
-					file.Line("if (roots < 0 && root >= first && root < ways.Records && built[root])");
-
-					using (file.Block(""))
-					{
-						file.Line("ways.Built = ways.Records;");
-						file.Line("return;");
-					}
-
-					file.Line();
-					// Everything below the root already known built answers in constant time; otherwise the
-					// scan, but only over what is genuinely unknown. `AllBuilt` may be below `first`, so the
-					// range starts at whichever is higher and the answer is the one the full scan gives.
-					file.Line("var known = ways.AllBuilt >= root;");
-					file.Line("var from_ = first > ways.AllBuilt ? first : ways.AllBuilt;");
-
-					// The record is found at `ways.Opened`, which is where the last record OPENED begins, and a
-					// give-back does not put that back. So after one that discarded a record, the root is the
-					// last record left and `Opened` still names the one discarded above it: `a +` with nothing
-					// after the `+` opens a record for the operator, gives it back, and the guard on `a` then
-					// built the operator into the operand's slot, leaving the operand's own table unwritten.
-					// A cold thread threw IndexOutOfRangeException reading it; a warm one read whatever an
-					// earlier parse had left there; and where the value went on into a factory, as in the
-					// located T-SQL reader, a NullReferenceException came out on any thread.
-					//
-					// `Opened` below the end of the log is exactly the case where it is the root. A discarded
-					// record began at or after the position the log was put back to, so `Opened` is then at or
-					// past the end; and where no marks are placed, which is the only place this is written,
-					// the log grows again only by opening a record, which moves `Opened` with it. That rests on
-					// two more things: a record's Begin, its values and its End are written with nothing between
-					// them, so a give-back never lands inside one; and no recovery reads the rule. One
-					// comparison here rather than `Opened` saved at every mark a give-back restores; where it
-					// fails, the walk below answers.
-					file.Line("if (roots < 0 && root >= first && root == ways.Records - 1 && ways.Opened < ways.LogCount &&");
-					file.Then("(known || global::System.MemoryExtensions.IndexOf(new global::System.ReadOnlySpan<bool>(built, from_, root - from_), false) < 0))");
-
-					using (file.Block(""))
-					{
-						file.Line("var at    = ways.Opened;");
-
-						// What the condition is there to make true: the record at `at` is the root, the last
-						// in the log. Asserted, not assumed, because a wrong `at` builds another record's kind
-						// into the root's slot and says nothing where the tables are long enough.
-						file.Line("#if DOTGRAM_CHECKS");
-						file.Line("if (at >= ways.LogCount || at + log[at] != ways.LogCount) throw new global::System.InvalidOperationException(\"record \" + root + \" is built where it stands, but the record there begins at \" + at + \" and the log ends at \" + ways.LogCount);");
-						file.Line("#endif");
-						file.Line("var slot  = root;");
-
-						if (placed)
-						{
-							file.Line($"var start = {PositionRead(rules, "at + 2")};");
-							file.Line($"var end   = {PositionRead(rules, "at + 3")};");
-						}
-
-						file.Line($"var read  = at + {HeadLength(rules, placed)};");
-						file.Line();
-						file.Line("built[slot] = true;");
-						// Raised only where the proof covers everything below the root: the scan proves
-						// [from_, root) and nothing below `first`, so a walk that began above a dead slot
-						// must not claim it. `known` already covers the whole prefix by induction.
-						//
-						// THE CONDITION IS NOT BELT AND BRACES, AND NO TEST HERE FAILS WITHOUT IT. Both halves
-						// of that were measured (benchmarks/results/allbuilt-2026-09-25). A walk that begins
-						// above a dead slot is ordinary — `a + b * c` reaches it — and against an
-						// unconditional raise the false watermark is then READ BACK thirty times over the
-						// suites, on `a[?($ < 1)]`, `a[last to]`, `a[?(exists($))]` and their kin.
-						//
-						// Every one of those readings is REFUSED, and a refused reading's values are never
-						// asked for, which is the only reason the wrong version passes all 29,728 tests. So
-						// the day this stops being harmless is the day anything reads values out of a refused
-						// reading — a recovery that keeps a partial tree. Whoever adds that has to come here
-						// first, because the suites will not stop them.
-						file.Line("if (known || ways.AllBuilt >= first) { ways.AllBuilt = root + 1; ways.AllBuiltAt = ways.LogCount; }");
-						file.Line();
-
-						// Divided, the parts are asked in turn, each answering whether the kind was
-						// one of its own: the walk's own switch written twice was past the JIT's budget.
-						if (parts.Count > 1)
-							for (var part = 0; part < parts.Count; part++)
-								file.Line(
-									(part < parts.Count - 1 ? "if (!" : "	") +
-									$"{Tag.Named("MaterializeDirectPart", part)}(log[at + 1]{Handed(handed[part])}" +
-									(part < parts.Count - 1 ? "))" : ");"));
-						else
-							Dispatch();
-
-						file.Line();
-						file.Line("ways.Built = ways.Records;");
-						file.Line("return;");
-					}
-				}
-			}
-
-			file.Line();
-
-			// What the root reaches, and nothing else: a valued rule that matched without being
-			// captured is in the log, and its factory must not run (docs/syntax.md §7.2).
-			if (selected)
-				DirectReach(file, rules, reaches.Select(static part => part.Takes).ToList());
-			else if (strays)
-			{
-				file.Line("var starts = values.Starts;");
-				file.Line("var listed = 0;");
-				file.Line();
-				file.Line("for (var at = from; at < ways.LogCount; at += log[at])");
-				file.Then("starts[listed++] = at;");
-				// Two counters a materializer, never one a rule: what a count gate reads, and nothing a
-				// consumer compiles (D144). Here rather than on `Ways_DotGram` because the reader's own numbers
-				// were flat while this walk was quadratic.
-				file.Line("#if DOTGRAM_COUNTS");
-				file.Line("Ways_DotGram.CountListed += listed;");
-				file.Line("Ways_DotGram.CountWalks++;");
-				file.Line("#endif");
-				file.Line();
-				// One root, or every record gathered for the slots asked since `roots`: a guard handed a
-				// list builds all of it in one walk (TapeCarrier.Gathered), not one walk an element.
-				file.Line("if (roots < 0)");
-				file.Then("live[root] = true;");
-				file.Line("else");
-
-				using (file.Block(""))
-				{
-					file.Line("for (var at = roots; at < ways.RefsCount; at += 3)");
-					file.Then("if ((rootSlots & (1L << ways.Refs[at])) != 0) live[ways.Refs[at + 1]] = true;");
-				}
-
+				// The caller's mark in the two numbers the walk counts in: where in the log, and which record.
+				file.Line("var from  = since.LogCount;");
+				file.Line("var first = since.Records;");
 				file.Line();
 
-				using (file.Block("for (var back = listed - 1; back >= 0; back--)"))
-				{
-					file.Line("var at   = starts[back];");
-					file.Line("var slot = first + back;");
-					file.Line();
-					// A built value already owns the values its factory consumed. Reaching
-					// its children again cannot build anything the requested root still needs.
-					// The rollback watermark has invalidated reused records above before here.
-					file.Line("if (!live[slot]) continue;");
-					if (selected) file.Line("if (built[slot]) { live[slot] = false; continue; }");
-					file.Line();
-					file.Line($"var read = at + {HeadLength(rules, DirectPositions(rules))};");
-					file.Line();
-
-					if (parts.Count == 1)
-					{
-						using (file.Block("switch (log[at + 1])"))
-							foreach (var (rule, factory) in _directArmed)
-								MarkDirectArm(file, rule, factory);
-					}
-					else
-					{
-						// Divided the same way and into the same groups, so that a reader
-						// looking for what a rule does finds both halves of it in the parts
-						// named after the same number.
-						file.Line("var kind = log[at + 1];");
-						file.Line();
-
-						for (var part = 0; part < parts.Count; part++)
-						{
-							var call = $"{Tag.Named("MaterializeDirectReaches", part)}(" +
-								string.Join(", ", reaches[part].Takes.Select(Argument)) + ")";
-
-							file.Line(part < parts.Count - 1 ? $"if (!{call})" : $"	{call};");
-						}
-					}
-				}
-			}
-
-			// Where the arms are methods of their own each takes its own tables, and the walk
-			// keeps them only for what it builds itself: a recovered element's arm.
-			if (!DenseDirectValues && (!alone || _recoveryReads.Count > 0))
-				foreach (var type in MaterializationTypes)
-					file.Line($"var values{Table(type)} = values.V{Table(type)}{(Carrier is TapeCarrier { AdaptiveStore: true } ? ".First" : "")};");
-
-			file.Line();
-
-			if (UsesMarks)
-			{
-				// The marks standing over the walk's start: those opened before it and not
-				// yet closed. Nothing else before the start is read — and that only where a
-				// record the walk may build hands its factory the marks. A guard builds a few
-				// records at the end of a long log, once per reading of it: walking the whole
-				// log in front of it every time was the tape's time growing with the square of
-				// the input (an expression of a thousand terms, 1.46 from a hundred).
-				var asking = parts
-					.SelectMany(static part => part)
-					.Where(one => !_factories.TryGetValue(one.Rule, out var made) || one.Factory < 0 || one.Factory >= made.Count ||
-						CSharpEmitter.Asks(_graph, made[one.Factory], "parserState") || CSharpEmitter.Asks(_graph, made[one.Factory], "parserMarks"))
-					.Select(one => DirectArm(one.Rule, one.Factory))
-					.Distinct()
-					.OrderBy(static arm => arm)
-					.ToList();
-
-				file.Line("var marked = 0;");
-				file.Line();
-
-				// Where the grammar recovers, its failure factories are arms of their own this does
-				// not look into, and the walk from the start stays on every call: a known limit. No
-				// grammar shipped or among the examples has recovery, a guard and a state together.
-				if (asking.Count > 0 || _recoveryReads.Count > 0)
-				{
-					var asked = _recoveryReads.Count > 0
-						? "from > 0"
-						: "from > 0 && " + Tag.Named("MaterializeDirectAsksMarks") + "(log, from, ways.LogCount)";
-
-					using (file.Block($"if ({asked})"))
-					{
-						// The marks the reader HAS open, not the log replayed to find them. They are a stack,
-						// so one opened later sits deeper, so their positions rise with the depth — and the
-						// ones standing over this walk are therefore a PREFIX of it, those opened before the
-						// walk begins. The rest were opened inside what this walk covers and are none of its
-						// business, exactly as the old pass stopping at `from` decided.
-						//
-						// This costs the NESTING DEPTH where the pass it replaces cost the whole log in front
-						// of the walk, which on n bracketing constructs was 1 + 2 + ... + n.
-						file.Line("var standing = ways.MarkOpen;");
-						file.Line();
-
-						using (file.Block("for (var open = 0; open < ways.MarkDepth && standing[open] < from; open++)"))
-						{
-							file.Line("var at = standing[open];");
-							file.Line("#if DOTGRAM_COUNTS");
-							file.Line("Ways_DotGram.CountMarkSteps++;");
-							file.Line("#endif");
-							file.Line();
-							DirectMarkOpen(file);
-						}
-					}
-
-					file.Line();
-
-					if (_recoveryReads.Count == 0)
-						_marksAsked = asking;
-				}
-			}
-
-			using (file.Block(selected
-				? "for (var next = 0; next < count; next++)"
-				: "for (int at = from, slot = first; at < ways.LogCount; at += log[at], slot++)"))
-			{
+				// THE INDEX STANDS FOR NOTHING THAT WAS PUT BACK. Where each record begins is kept from one
+				// walk to the next, and a give-back that discarded records lowers `ways.Built` to the first
+				// it discarded (UnwindRecords) — so before anything here raises `Built` again, the index is
+				// cut to it. The record at the cut is still where it was: everything below it is untouched,
+				// and it begins where the one before it ends.
 				if (selected)
 				{
-					// What the root reached and was not built, in the order of the log, which puts
-					// every record after the records it holds.
-					file.Line("var slot = pending[next];");
-					file.Line("var at   = starts[slot];");
-					file.Line();
-				}
-				if (UsesMarks)
-				{
-					using (file.Block("if (log[at + 1] < 0)"))
+					file.Line("if (values.Indexed > ways.Built)");
+
+					using (file.Block(""))
 					{
-						DirectMark(file);
-						file.Line("continue;");
+						file.Line("values.Indexed   = ways.Built;");
+						file.Line("values.IndexedAt = values.Starts[ways.Built];");
 					}
 
 					file.Line();
 				}
 
-				if (!selected && (strays || twice))
+				// Only what this walk reads is cleared: a guard walks from its own rule's mark, and
+				// clearing from the start of the log each time was a pass over every record before it.
+				// A walk that follows references reads no flags of liveness, and clears none.
+				file.Line($"values.Room(ways.Records{(strays && !selected ? "" : ", live: false")}{(DenseDirectValues ? ", dense: true" : "")}, from: first);");
+				file.Line("#if DOTGRAM_CHECKS");
+				file.Line("Ways_DotGram.CheckRecords = ways.Records;");
+				file.Line("#endif");
+				file.Line();
+				file.Line("var log   = ways.Log;");
+
+				// Where a recovered element is, counted on from the one before (Located_DotGram): the
+				// walk visits them in the order they were read.
+				if (!BufferedInput && _recoveryReads.Values.Any(read =>
+					_recoveryArms.ContainsKey(read.Plan.Id) && (read.Plan.Recovery.Locates || read.Plan.Recovery.Words)))
+					file.Line("var located = default(Located_DotGram);");
+
+				if (strays && !selected)
+					file.Line("var live  = values.Live;");
+
+				if (twice)
 				{
-					file.Line(
-						"if (" +
-						string.Join(" || ", new[] { strays ? "!live[slot]" : null, twice ? "built[slot]" : null }
-							.Where(one => one is not null)) +
-						") continue;");
+					file.Line("var built = values.Built;");
 					file.Line();
+					// A record above the watermark was written since anything was built: whatever
+					// its flag says is about a record that was put back with the log.
+					file.Line("global::System.Array.Clear(built, ways.Built, ways.Records - ways.Built);");
 				}
 
-				if (placed)
-				{
-					file.Line($"var start = {PositionRead(rules, "at + 2")};");
-					file.Line($"var end   = {PositionRead(rules, "at + 3")};");
-				}
-
-				file.Line($"var read  = at + {HeadLength(rules, placed)};");
 				file.Line();
 
-				// A walk that follows references flagged each record as it reached it.
-				if (twice && !selected)
+				// What the root reaches, and nothing else: a valued rule that matched without being
+				// captured is in the log, and its factory must not run (docs/syntax.md §7.2).
+				if (selected)
+					DirectReach(file, rules, parts[0], reaches.Select(static part => part.Takes).ToList());
+				else if (strays)
 				{
-					file.Line("built[slot] = true;");
+					file.Line("var starts = values.Starts;");
+					file.Line("var listed = 0;");
+					file.Line();
+					file.Line("for (var at = from; at < ways.LogCount; at += log[at])");
+					file.Then("starts[listed++] = at;");
+					// Two counters a materializer, never one a rule: what a count gate reads, and nothing a
+					// consumer compiles (D144). Here rather than on `Ways_DotGram` because the reader's own numbers
+					// were flat while this walk was quadratic.
+					file.Line("#if DOTGRAM_COUNTS");
+					file.Line("Ways_DotGram.CountListed += listed;");
+					file.Line("Ways_DotGram.CountWalks++;");
+					file.Line("#endif");
+					file.Line();
+					// One root, or every record gathered for the slots asked since `roots`: a guard handed a
+					// list builds all of it in one walk (TapeCarrier.Gathered), not one walk an element.
+					file.Line("if (roots < 0)");
+					file.Then("live[root] = true;");
+					file.Line("else");
+
+					using (file.Block(""))
+					{
+						file.Line("for (var at = roots; at < ways.RefsCount; at += 3)");
+						file.Then("if ((rootSlots & (1L << ways.Refs[at])) != 0) live[ways.Refs[at + 1]] = true;");
+					}
+
+					file.Line();
+
+					using (file.Block("for (var back = listed - 1; back >= 0; back--)"))
+					{
+						file.Line("var at   = starts[back];");
+						file.Line("var slot = first + back;");
+						file.Line();
+						// A built value already owns the values its factory consumed. Reaching
+						// its children again cannot build anything the requested root still needs.
+						// The rollback watermark has invalidated reused records above before here.
+						file.Line("if (!live[slot]) continue;");
+						file.Line();
+						file.Line($"var read = at + {HeadLength(rules, DirectPositions(rules))};");
+						file.Line();
+
+						if (parts.Count == 1)
+						{
+							using (file.Block("switch (log[at + 1])"))
+								foreach (var (rule, factory) in _directArmed)
+									MarkDirectArm(file, rule, factory);
+						}
+						else
+						{
+							// Divided the same way and into the same groups, so that a reader
+							// looking for what a rule does finds both halves of it in the parts
+							// named after the same number.
+							file.Line("var kind = log[at + 1];");
+							file.Line();
+
+							for (var part = 0; part < parts.Count; part++)
+							{
+								var call = $"{Tag.Named("MaterializeDirectReaches", part)}(" +
+									string.Join(", ", reaches[part].Takes.Select(Argument)) + ")";
+
+								file.Line(part < parts.Count - 1 ? $"if (!{call})" : $"	{call};");
+							}
+						}
+					}
+				}
+
+				// Where the arms are methods of their own each takes its own tables, and the walk
+				// keeps them only for what it builds itself: a recovered element's arm.
+				if (!DenseDirectValues && (!alone || _recoveryReads.Count > 0))
+				{
+					// Apart from the block that puts what was reached in order.
+					if (selected)
+						file.Line();
+
+					foreach (var type in MaterializationTypes)
+						file.Line($"var values{Table(type)} = values.V{Table(type)}{(Carrier is TapeCarrier { AdaptiveStore: true } ? ".First" : "")};");
+				}
+
+				file.Line();
+
+				// The marks a record's factory is handed, where the walk follows references: which records
+				// ask for them, every record where a recovery reads, its factories being arms of their own.
+				List<int>? marksAt = null;
+
+				if (UsesMarks && selected)
+				{
+					marksAt = _recoveryReads.Count > 0
+						? []
+						: parts
+							.SelectMany(static part => part)
+							.Where(one => !_factories.TryGetValue(one.Rule, out var made) || one.Factory < 0 || one.Factory >= made.Count ||
+								CSharpEmitter.Asks(_graph, made[one.Factory], "parserState") || CSharpEmitter.Asks(_graph, made[one.Factory], "parserMarks"))
+							.Select(one => DirectArm(one.Rule, one.Factory))
+							.Distinct()
+							.OrderBy(static arm => arm)
+							.ToList();
+
+					file.Line("var marked   = 0;");
+					file.Line("var markedAt = -2;");
 					file.Line();
 				}
 
-				Dispatch();
+				if (UsesMarks && !selected)
+				{
+					// This walk pushes and pops the store's stack of marks as it passes their records, so what
+					// a walk that follows references kept there stands no more.
+					if (twice)
+					{
+						file.Line("ways.MarkKept = 0;");
+						file.Line();
+					}
+
+					// Only the walk at the end of a parse is straight, and it begins at the start of the log
+					// (`since` is default there): no mark stands over it, and the marks are the ones its own
+					// records open.
+					file.Line("var marked = 0;");
+					file.Line();
+				}
+
+				using (file.Block(selected
+					? "for (var next = 0; next < count; next++)"
+					: "for (int at = from, slot = first; at < ways.LogCount; at += log[at], slot++)"))
+				{
+					if (selected)
+					{
+						// What the root reached and was not built, in the order of the log, which puts
+						// every record after the records it holds.
+						file.Line("var slot = pending[next];");
+						file.Line("var at   = starts[slot];");
+						file.Line();
+
+						if (marksAt is not null && (_recoveryReads.Count > 0 || marksAt.Count > 0))
+						{
+							if (_recoveryReads.Count > 0)
+								DirectMarksAt(file);
+							else
+							{
+								file.Line("switch (log[at + 1])");
+
+								using (file.Block(""))
+								{
+									foreach (var arm in marksAt)
+										file.Line($"case {arm}:");
+
+									using (file.Indent())
+									{
+										DirectMarksAt(file);
+										file.Line("break;");
+									}
+								}
+							}
+
+							file.Line();
+						}
+					}
+
+					// A walk that follows references reaches no mark: nothing captures one.
+					if (UsesMarks && !selected)
+					{
+						using (file.Block("if (log[at + 1] < 0)"))
+						{
+							DirectMark(file);
+							file.Line("continue;");
+						}
+
+						file.Line();
+					}
+
+					if (!selected && (strays || twice))
+					{
+						file.Line(
+							"if (" +
+							string.Join(" || ", new[] { strays ? "!live[slot]" : null, twice ? "built[slot]" : null }
+								.Where(one => one is not null)) +
+							") continue;");
+						file.Line();
+					}
+
+					if (placed)
+					{
+						file.Line($"var start = {PositionRead(rules, "at + 2")};");
+						file.Line($"var end   = {PositionRead(rules, "at + 3")};");
+					}
+
+					file.Line($"var read  = at + {HeadLength(rules, placed)};");
+					file.Line();
+
+					// A walk that follows references flagged each record as it reached it.
+					if (twice && !selected)
+					{
+						file.Line("built[slot] = true;");
+						file.Line();
+					}
+
+					Dispatch(file);
+				}
+
+				if (twice)
+				{
+					file.Line();
+					file.Line("ways.Built = ways.Records;");
+				}
 			}
 
+			Walk(file, selected);
+
+			// The walk at the end of a parse, where a guard's walk follows references: it reaches nearly
+			// every record, and listing the log once is cheaper than following references to each, a pass
+			// more to put them in order, and a call a record. Where the walk is divided and records stray,
+			// the walk that follows references was the only one, measured as cheap there, and its switches
+			// over the parts are the ones the straight walk would call by the same names: it stays, and the
+			// walk at the end calls it.
 			if (twice)
 			{
-				file.Line();
-				file.Line("ways.Built = ways.Records;");
+				after.Line();
+				after.Line("/// <summary>Builds the values of a parse that has accepted: the walk at its end (Machine.Direct.Values.cs).</summary>");
+
+				using (after.Block(Signature(WholeMaterializer)))
+				{
+					if (!(strays && parts.Count > 1))
+						Walk(after, selected: false);
+					else
+						after.Line(
+							$"{DirectMaterializer}(ways, text, values, root, since" +
+							$"{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, roots, rootSlots);");
+				}
 			}
 
 			// Methods of their own, for the reason the tape's materializer has parts
@@ -1530,31 +1450,6 @@ sealed partial class Machine
 					after.Line("pending[count++] = slot;");
 				}
 			}
-
-			// Whether a record between two places in the log hands its factory the marks.
-			if (_marksAsked is { } arms)
-			{
-				after.Line();
-				after.Line("// Whether a record the walk may build from here on is handed the marks standing over it.");
-
-				using (after.Block($"static bool {Tag.Named("MaterializeDirectAsksMarks")}(int[] log, int from, int end)"))
-				{
-					using (after.Block("for (var at = from; at < end; at += log[at])"))
-					{
-						after.Line("switch (log[at + 1])");
-
-						using (after.Block(""))
-						{
-							after.Line(string.Concat(arms.Select(static arm => $"case {arm}: ")) + "return true;");
-						}
-					}
-
-					after.Line();
-					after.Line("return false;");
-				}
-
-				_marksAsked = null;
-			}
 		}
 
 		file.Append(after);
@@ -1584,7 +1479,10 @@ sealed partial class Machine
 	/// record's factory reads the values of the records it holds, and those were written before it.
 	/// </para>
 	/// </remarks>
-	void DirectReach(Writer file, IReadOnlyList<RuleSymbol> rules, List<List<(string Type, string Name)>> parts)
+	/// <param name="arms">The arms of an undivided walk, whose switch is written here.</param>
+	/// <param name="parts">What each switch of a divided walk is handed; none where the walk is undivided.</param>
+	void DirectReach(
+		Writer file, IReadOnlyList<RuleSymbol> rules, List<(RuleSymbol Rule, int Factory)> arms, List<List<(string Type, string Name)>> parts)
 	{
 		file.Line("var starts  = values.Starts;");
 		file.Line("var pending = values.Pending;");
@@ -1621,14 +1519,26 @@ sealed partial class Machine
 		{
 			file.Line("var at   = starts[pending[next]];");
 			file.Line($"var read = at + {HeadLength(rules, DirectPositions(rules))};");
-			file.Line("var kind = log[at + 1];");
-			file.Line();
 
-			for (var part = 0; part < parts.Count; part++)
-				file.Line(
-					(part < parts.Count - 1 ? "if (!" : "	") +
-					$"{Tag.Named("MaterializeDirectReaches", part)}({string.Join(", ", parts[part].Select(Argument))})" +
-					(part < parts.Count - 1 ? ")" : ";"));
+			if (parts.Count == 0)
+			{
+				file.Line();
+
+				using (file.Block("switch (log[at + 1])"))
+					foreach (var (rule, factory) in arms)
+						MarkDirectArm(file, rule, factory, Tag.Named("MaterializeDirectReach"));
+			}
+			else
+			{
+				file.Line("var kind = log[at + 1];");
+				file.Line();
+
+				for (var part = 0; part < parts.Count; part++)
+					file.Line(
+						(part < parts.Count - 1 ? "if (!" : "	") +
+						$"{Tag.Named("MaterializeDirectReaches", part)}({string.Join(", ", parts[part].Select(Argument))})" +
+						(part < parts.Count - 1 ? ")" : ";"));
+			}
 		}
 
 		file.Line();
@@ -1882,9 +1792,6 @@ sealed partial class Machine
 		return tables;
 	}
 
-	/// <summary>The arms whose factories are handed the marks, for the walk being rendered.</summary>
-	List<int>? _marksAsked;
-
 	/// <summary>
 	/// The arms of a direct walk, in as few groups as will each keep inside the budget.
 	/// </summary>
@@ -1931,6 +1838,24 @@ sealed partial class Machine
 
 	string DirectMaterializer => Tag.Named("MaterializeDirect");
 
+	/// <summary>
+	/// What the walk at the end of a parse calls: a method of its own wherever a guard builds, the guard's walk
+	/// then following references from its root (DirectReach); the one walk there is otherwise.
+	/// </summary>
+	/// <remarks>
+	/// Asked where the readers are written, before the walk is, and so of nothing the writing of them adds to:
+	/// the marks, for one, are counted as their sites are written.
+	/// </remarks>
+	internal string WholeMaterializer => _directBuilds ? Tag.Named("MaterializeDirectWhole") : DirectMaterializer;
+
+	/// <summary>The signature of a walk: the guard's and the one at the end of a parse take the same.</summary>
+	string Signature(string name)
+	{
+		return $"static void {name}(" +
+			$"{WaysType} ways, {InputType} text, DirectValues_DotGram values, int root, {WaysType}.Snapshot since" +
+			$"{InputParameter}{TokensParameter}{ContextParameter}{ReadingParameter}, int roots = -1, long rootSlots = 0)";
+	}
+
 	/// <summary>A mark met on the walk: placed, its value goes on the stack a factory is shown; taken away, it comes off.</summary>
 	void DirectMark(Writer file)
 	{
@@ -1963,28 +1888,72 @@ sealed partial class Machine
 		file.Then("marked--;");
 	}
 
-	/// <summary>What a standing mark hands the walk: only the opening half, since only opens stand.</summary>
-	void DirectMarkOpen(Writer file)
+	/// <summary>
+	/// The marks standing over the record at <c>at</c>, for a walk that follows references: read off the journal
+	/// of marks (MarkStanding), and only where they differ from those standing over the record built before it.
+	/// </summary>
+	/// <remarks>
+	/// That walk builds a few records strewn over a stretch of the log and steps over nothing between them, so
+	/// the marks cannot be pushed and popped as their records pass. The chain goes up from the innermost and
+	/// stops at the first depth the store's stack already holds for the same entry (Ways.MarkEntries), kept
+	/// from one walk to the next: on a nest with a mark at every level, a level's record has one mark more than
+	/// the one before, and rewriting the whole chain was the depth of the nest at every level.
+	/// </remarks>
+	void DirectMarksAt(Writer file)
 	{
-		if (NamesMarks(_graph))
+		var names = NamesMarks(_graph);
+
+		file.Line("var markStanding = ways.MarkStanding(at);");
+		file.Line();
+
+		using (file.Block("if (markStanding != markedAt)"))
 		{
-			using (file.Block("if (marked == values.MarkState.Length)"))
+			file.Line("markedAt = markStanding;");
+			file.Line("marked   = markStanding < 0 ? 0 : ways.MarkLog[markStanding + 4] + 1;");
+			file.Line();
+
+			using (file.Block("if (marked > values.MarkState.Length)"))
 			{
 				file.Line("global::System.Array.Resize(ref values.MarkState, marked * 2);");
-				file.Line("global::System.Array.Resize(ref values.MarkAt, marked * 2);");
+
+				if (names)
+					file.Line("global::System.Array.Resize(ref values.MarkAt, marked * 2);");
 			}
 
 			file.Line();
-			file.Line($"values.MarkAt[marked] = {At("log[at + 3]")};");
-		}
-		else
-		{
-			file.Line("if (marked == values.MarkState.Length)");
-			file.Then("global::System.Array.Resize(ref values.MarkState, marked * 2);");
+			file.Line("if (marked > ways.MarkEntries.Length)");
+			file.Then("global::System.Array.Resize(ref ways.MarkEntries, marked * 2);");
 			file.Line();
-		}
+			file.Line("var depth = marked;");
+			file.Line();
 
-		file.Line($"values.MarkState[marked++] = {MarkValue("log[at + 2]")};");
+			using (file.Block("for (var open = markStanding; open >= 0; open = ways.MarkLog[open + 3])"))
+			{
+				file.Line("depth--;");
+				file.Line();
+				// The same entry at the same depth, written before anything was put back over it: it and
+				// every mark under it are on the stack already.
+				file.Line("if (depth < ways.MarkKept && open < ways.MarkLowest && ways.MarkEntries[depth] == open)");
+				file.Then("break;");
+				file.Line();
+				file.Line("var mark = ways.MarkLog[open];");
+				file.Line("#if DOTGRAM_COUNTS");
+				file.Line("Ways_DotGram.CountMarkSteps++;");
+				file.Line("#endif");
+				file.Line();
+				file.Line($"values.MarkState[depth] = {MarkValue("log[mark + 2]")};");
+
+				if (names)
+					file.Line($"values.MarkAt[depth] = {At("log[mark + 3]")};");
+
+				// Last, so that a mark's value that throws leaves no depth claiming what it does not hold.
+				file.Line("ways.MarkEntries[depth] = open;");
+			}
+
+			file.Line();
+			file.Line("ways.MarkKept   = marked;");
+			file.Line("ways.MarkLowest = int.MaxValue;");
+		}
 	}
 
 	/// <summary>
@@ -2174,7 +2143,7 @@ sealed partial class Machine
 			// Each record with the slot it was read in (ReadMember).
 			case MemberShape.Records when member.Member.Element is not null:
 				file.Line("for (var item = 0; item < log[read]; item++)");
-				file.Then("live[log[read + 1 + item * 2]] = true;");
+				file.Then(Reached(reach, "log[read + 1 + item * 2]"));
 				file.Line("read += 1 + log[read] * 2;");
 				break;
 

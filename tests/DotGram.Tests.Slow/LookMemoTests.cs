@@ -220,11 +220,10 @@ public sealed class LookMemoTests(ITestOutputHelper output)
 	/// <summary>
 	/// The shipped parsers whose looks reach their recursion, on the carrier they ship on, where a cell holds a
 	/// value: their corpora as <see cref="FailureMemoEqualityTests"/> reads them on the tape, answered as the parser
-	/// with no memo answers them.
+	/// with no memo answers them. T-SQL's is one pair of <see cref="TSqlMemoEqualityTests"/>.
 	/// </summary>
 	[Theory]
 	[InlineData(SqlVariants.Standard)]
-	[InlineData(SqlVariants.TransactSql)]
 	public void A_shipped_parser_reads_its_corpus_as_with_no_memo_on_the_immediate_carrier(string grammar)
 	{
 		var with    = SqlVariants.Parser(grammar, "off", memo: true, counts: false, immediate: true, looking: true);

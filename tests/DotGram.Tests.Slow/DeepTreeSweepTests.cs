@@ -31,6 +31,7 @@ namespace DotGram.Tests;
 /// <c>DeepNestingCountTests</c>; here they are held, like every other shape, to a verdict.
 /// </para>
 /// </remarks>
+[Trait("Stack", "small")]
 public sealed class DeepTreeSweepTests
 {
 	const int Depth = 10_000;

@@ -786,7 +786,8 @@ static partial class CSharpEmitter
 
 			{{/b}}/// <summary>
 			/// How many stacks one parse may take beyond the one it began on, on deep nesting; past that
-			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is no limit.
+			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
+			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxExtraStacks { get; }{{b}}
 
@@ -1009,24 +1010,7 @@ static partial class CSharpEmitter
 					// change what every later failure says.
 					if (expected.Length > 1)
 					{
-						var unique = new string[expected.Length];
-						var kept   = 0;
-
-						for (var i = 0; i < expected.Length; i++)
-						{
-							var seen = false;
-
-							for (var j = 0; j < kept; j++)
-								if (string.Equals(
-										unique[j], expected[i], global::System.StringComparison.Ordinal))
-								{
-									seen = true;
-									break;
-								}
-
-							if (!seen)
-								unique[kept++] = expected[i];
-						}
+						var unique = Distinct_DotGram(expected, out var kept);
 
 						if (kept < expected.Length)
 						{
@@ -1167,6 +1151,87 @@ static partial class CSharpEmitter
 				return Error;
 			}
 		}
+
+		/// <summary>The items of <paramref name="expected"/> each once, in the order they stand, and how many there are.</summary>
+		/// <remarks>
+		/// The mark of a cut list is not an item. Short lists are compared item by item; a list of
+		/// thousands (a refusal where every keyword of a language was tied) goes through a set kept
+		/// per thread, so that the cost grows with the list and not with its square.
+		/// </remarks>
+		static string[] Distinct_DotGram(string[] expected, out int kept)
+		{
+			var unique = new string[expected.Length];
+
+			kept = 0;
+
+			if (expected.Length <= 16)
+			{
+				for (var i = 0; i < expected.Length; i++)
+				{
+					if (expected[i] == "\u0001")
+						continue;
+
+					var seen = false;
+
+					for (var j = 0; j < kept; j++)
+					{
+						#if DOTGRAM_COUNTS
+						DistinctSteps_DotGram++;
+						#endif
+
+						if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
+						{
+							seen = true;
+							break;
+						}
+					}
+
+					if (!seen)
+						unique[kept++] = expected[i];
+				}
+
+				return unique;
+			}
+
+			var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
+
+			// Emptied at the start as well as at the end: a refusal interrupted between the two (an
+			// out-of-memory while the set grew) would leave strings that every later refusal here would leave out.
+			known.Clear();
+
+			for (var i = 0; i < expected.Length; i++)
+			{
+				#if DOTGRAM_COUNTS
+				DistinctSteps_DotGram++;
+				#endif
+
+				if (expected[i] != "\u0001" && known.Add(expected[i]))
+					unique[kept++] = expected[i];
+			}
+
+			// Emptied so that the set keeps none of the strings. The room it grew to is kept for the next refusal,
+			// bounded by the distinct items of the largest list this thread has refused with; past a few thousand it is let go.
+			known.Clear();
+
+			if (kept > 4096)
+				Known_DotGram = null;
+
+			return unique;
+		}
+
+		[global::System.ThreadStatic]
+		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
+
+		#if DOTGRAM_COUNTS
+
+		/// <summary>
+		/// The items looked at, or compared with one kept, in leaving repeats out of a refusal's list, for a test
+		/// that gates the work by counting. <b>Compiled only under <c>DOTGRAM_COUNTS</c>, which no project defines;
+		/// it is not a supported setting.</b>
+		/// </summary>
+		internal static long DistinctSteps_DotGram = 0;
+
+		#endif
 
 		/// <summary>
 		/// What was recorded, with the guards that said no where they belong: left out where
@@ -1922,7 +1987,7 @@ static partial class CSharpEmitter
 
 			more.RemoveAt(at);
 		}
-		// <direct>
+		// <untied>
 
 		/// <summary>Takes back the sets after the first so many, and out of the count where the list is counted.</summary>
 		private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
@@ -1933,6 +1998,8 @@ static partial class CSharpEmitter
 
 			more.RemoveRange(from, more.Count - from);
 		}
+		// </untied>
+		// <direct>
 
 		/// <summary>
 		/// Takes the first of a set out of the list, where it holds one: by the count where the list is
@@ -3393,26 +3460,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			if (expected.Length == 1 && !cut)
 				return expected[0];
 
-			var unique = new string[expected.Length];
-			var kept   = 0;
-
-			for (var i = 0; i < expected.Length; i++)
-			{
-				if (expected[i] == "\u0001")
-					continue;
-
-				var seen = false;
-
-				for (var j = 0; j < kept; j++)
-					if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
-					{
-						seen = true;
-						break;
-					}
-
-				if (!seen)
-					unique[kept++] = expected[i];
-			}
+			var unique = Distinct_DotGram(expected, out var kept);
 
 			if (kept == 0)
 				return "many alternatives, among others";
@@ -3673,32 +3721,6 @@ static partial class CSharpEmitter
 			/// written since — the log was put back past it and has grown again.
 			/// </summary>
 			internal int Built;
-
-			/// <summary>
-			/// How far up the log every record is already built, so that a guard asking again
-			/// need not read the flags at all.
-			/// </summary>
-			/// <remarks>
-			/// Stronger than <see cref="Built"/>, and not the same question. <c>Built</c> says the
-			/// flags below it are not stale — a record below it may still be false. This says every
-			/// record below it is true, which is what lets the scan be skipped rather than shortened.
-			/// <para>
-			/// It never runs ahead of <see cref="Built"/>, which is what keeps the clearing honest:
-			/// the flags are cleared from <c>Built</c> upwards, so a watermark above it would claim
-			/// records whose flags had just been wiped. It is raised only where <c>Built</c> is raised
-			/// with it and lowered wherever <c>Built</c> is lowered, so the two move together.
-			/// </para>
-			/// </remarks>
-			internal int AllBuilt;
-
-			/// <summary>Where <see cref="AllBuilt"/> is in the log: the position its record begins at.</summary>
-			/// <remarks>
-			/// The two are one fact in two units, and a walk needs both — the record number to index the
-			/// flags and the tables, the position to start stepping from. They move together and only
-			/// together: raised where the fast path raises the watermark, lowered wherever a give-back
-			/// lowers it, and the snapshot a give-back restores carries both.
-			/// </remarks>
-			internal int AllBuiltAt;
 			// <snap>
 
 			/// <summary>Where the log stood: what a reading given back puts it back to.</summary>
@@ -3742,8 +3764,8 @@ static partial class CSharpEmitter
 			// <rewindbuilt>
 
 			/// <summary>
-			/// The log put back, and the watermarks of what a guard built with it: a record above
-			/// them is one written since, and a value built in a derivation that was then abandoned is
+			/// The log put back, and the watermark of what a guard built with it: a record above
+			/// it is one written since, and a value built in a derivation that was then abandoned is
 			/// not the value of the record the next derivation writes at the same place. A method of its
 			/// own rather than a flag, so that the give-back where nothing builds has no branch.
 			/// </summary>
@@ -3756,12 +3778,6 @@ static partial class CSharpEmitter
 
 				if (Built > mark.Records)
 					Built = mark.Records;
-
-				if (AllBuilt > mark.Records)
-				{
-					AllBuilt   = mark.Records;
-					AllBuiltAt = mark.LogCount;
-				}
 			}
 			// </rewindbuilt>
 			// </snap>
@@ -3791,8 +3807,9 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// Every change to that stack, in log order, so a give-back can undo exactly the ones it
-			/// discards: the mark's log position, whether it opened or closed, and — for an open — the
-			/// slot value it overwrote.
+			/// discards: the mark's log position, whether it opened or closed, for an open the slot
+			/// value it overwrote, the entry of the mark innermost before it (<see cref="MarkInner"/>),
+			/// and for an open how many marks stood under it.
 			/// </summary>
 			/// <remarks>
 			/// <b>A bare stack is not exact here, and the case is reachable.</b> A mark brackets one node —
@@ -3830,11 +3847,41 @@ static partial class CSharpEmitter
 			/// reuses slot 0, and a give-back lands between A's open and its close. Undoing B has to put
 			/// A's position back before undoing A's close raises the depth over it.
 			/// </para>
+			/// <para>
+			/// The fourth integer makes the opens a tree: for an open, the open it was placed inside; for
+			/// a close, the open it closes. So the marks standing over any place in the log, and not only
+			/// over its end, are the chain up from one entry (<see cref="MarkStanding"/>): what a walk
+			/// that builds only the records a guard reaches reads, without stepping over the rest. The
+			/// fifth says how deep in that chain the open is.
+			/// </para>
 			/// </remarks>
-			internal int[] MarkLog = new int[24];
+			internal int[] MarkLog = new int[40];
 
-			/// <summary>How much of that journal is written; three integers an entry.</summary>
+			/// <summary>How much of that journal is written; five integers an entry.</summary>
 			internal int MarkLogCount;
+
+			/// <summary>The entry in <see cref="MarkLog"/> of the innermost mark open right now; -1 for none.</summary>
+			internal int MarkInner = -1;
+
+			/// <summary>
+			/// The entries whose marks the store's stack of marks holds, one a depth, as a walk that follows
+			/// references last put them there; <see cref="MarkKept"/> of them stand.
+			/// </summary>
+			/// <remarks>
+			/// So that the next record that asks for the marks rewrites only the depths where its chain
+			/// differs: on a nest with a mark at every level, the chain of each level's record is the one
+			/// before it with a mark more, and rewriting it whole was the depth of the nest at every level.
+			/// </remarks>
+			internal int[] MarkEntries = new int[8];
+
+			/// <summary>How many of <see cref="MarkEntries"/> the store's stack still holds.</summary>
+			internal int MarkKept;
+
+			/// <summary>
+			/// How far down the journal has been put back since <see cref="MarkEntries"/> were written: an
+			/// entry at or above this may be another mark's now.
+			/// </summary>
+			internal int MarkLowest;
 
 			// </marks>
 			// <memo>
@@ -3985,13 +4032,7 @@ static partial class CSharpEmitter
 			/// <summary>How much of the side stack is in use.</summary>
 			internal int RefsCount;
 
-			/// <summary>Where the record being written begins, and which record it is.</summary>
-			/// <remarks>
-			/// Once it is closed, where the last one begins: a guard asking for the record it just
-			/// captured is handed its place without a walk of the log to find it. A give-back does not
-			/// put it back, so where the last record opened was discarded it stands at or past the end
-			/// of the log, which is how the one reader of it tells that it names nothing.
-			/// </remarks>
+			/// <summary>Where the record being written begins: where its length is written when it closes.</summary>
 			internal int Opened;
 			int _number;
 
@@ -4071,14 +4112,15 @@ static partial class CSharpEmitter
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 				// <expectations>
 				spare.Expectations?.Clear();
 				// </expectations>
 				// <marks>
 				spare.MarkDepth    = 0;
 				spare.MarkLogCount = 0;
+				spare.MarkInner    = -1;
+				spare.MarkKept     = 0;
+				spare.MarkLowest   = 0;
 				// </marks>
 
 				return spare;
@@ -4386,7 +4428,9 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where each way's reading stood, two integers a way beside <see cref="Items"/>: for a run,
 			/// where it ended; for a turn, where it began, and for the first turn of a repetition the
-			/// last way the repetition took.
+			/// last way the repetition took — or, where its turns open ways of their own and a replay has
+			/// written them down, the last turn's way (-1 until then), and beside every later turn's place
+			/// the way of the turn before it.
 			/// </summary>
 			/// <remarks>
 			/// <para>
@@ -4420,6 +4464,31 @@ static partial class CSharpEmitter
 
 				return way;
 			}
+			// <placechain>
+
+			/// <summary>
+			/// Opens a turn's way, writing where the turn begins and, beside it, the way of the turn
+			/// before it: what a replay walks back along to the last turn still on the tape.
+			/// </summary>
+			internal int Open(int at, int last, int place, int previous)
+			{
+				var way = Open(at, last, place);
+
+				Places[way * 2 + 1] = previous;
+
+				return way;
+			}
+
+			/// <summary>The same for a turn's way a replay reads: written down as it is read again.</summary>
+			internal void Place(int way, int place, int previous)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2]     = place;
+				Places[way * 2 + 1] = previous;
+			}
+			// </placechain>
 			// </places>
 
 			/// <summary>
@@ -4515,11 +4584,12 @@ static partial class CSharpEmitter
 				Records++;
 
 				// <marks>
-				if (MarkLogCount + 3 > MarkLog.Length)
+				if (MarkLogCount + 5 > MarkLog.Length)
 					global::System.Array.Resize(ref MarkLog, MarkLog.Length * 2);
 
 				MarkLog[MarkLogCount]     = LogCount;
 				MarkLog[MarkLogCount + 1] = kind;
+				MarkLog[MarkLogCount + 3] = MarkInner;
 
 				if (kind == -1)
 				{
@@ -4527,14 +4597,17 @@ static partial class CSharpEmitter
 						global::System.Array.Resize(ref MarkOpen, MarkOpen.Length * 2);
 
 					MarkLog[MarkLogCount + 2] = MarkOpen[MarkDepth];
+					MarkLog[MarkLogCount + 4] = MarkDepth;
 					MarkOpen[MarkDepth++]     = LogCount;
+					MarkInner                 = MarkLogCount;
 				}
 				else
 				{
 					MarkDepth--;
+					MarkInner = MarkInner < 0 ? -1 : MarkLog[MarkInner + 3];
 				}
 
-				MarkLogCount += 3;
+				MarkLogCount += 5;
 
 				// </marks>
 				Log[LogCount++] = 5;
@@ -4552,9 +4625,10 @@ static partial class CSharpEmitter
 			/// </remarks>
 			internal void MarksBackTo(int logCount)
 			{
-				while (MarkLogCount > 0 && MarkLog[MarkLogCount - 3] >= logCount)
+				while (MarkLogCount > 0 && MarkLog[MarkLogCount - 5] >= logCount)
 				{
-					MarkLogCount -= 3;
+					MarkLogCount -= 5;
+					MarkInner     = MarkLog[MarkLogCount + 3];
 
 					if (MarkLog[MarkLogCount + 1] == -1)
 					{
@@ -4565,6 +4639,49 @@ static partial class CSharpEmitter
 						MarkDepth++;
 					}
 				}
+
+				if (MarkLogCount < MarkLowest)
+					MarkLowest = MarkLogCount;
+			}
+
+			/// <summary>
+			/// The entry of the innermost mark standing over the record that begins at <paramref name="position"/>:
+			/// opened before it and not closed before it; -1 for none.
+			/// </summary>
+			/// <remarks>
+			/// The journal is in log order, so the last entry before the record is found by halving, and
+			/// what stands after it is that open, or, after a close, the open the closed one was inside.
+			/// </remarks>
+			internal int MarkStanding(int position)
+			{
+				var low   = 0;
+				var high  = MarkLogCount / 5 - 1;
+				var found = -1;
+
+				while (low <= high)
+				{
+					var middle = (low + high) >> 1;
+
+					if (MarkLog[middle * 5] < position)
+					{
+						found = middle;
+						low   = middle + 1;
+					}
+					else
+						high = middle - 1;
+				}
+
+				if (found < 0)
+					return -1;
+
+				var entry = found * 5;
+
+				if (MarkLog[entry + 1] == -1)
+					return entry;
+
+				var closed = MarkLog[entry + 3];
+
+				return closed < 0 ? -1 : MarkLog[closed + 3];
 			}
 
 			// </marks>

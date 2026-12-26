@@ -29,10 +29,13 @@ namespace DotGram.Tests;
 /// proven final.
 /// </para>
 /// <para>
-/// <b>The gate is the growth, at four doubling sizes, and the accepted twin.</b> A ratio taken at
-/// one pair of sizes lets a small quadratic term through; four sizes do not. And a refusal that
-/// allocates more than about what the same text accepted allocates has rebuilt something: the one
-/// extra reading the attempt that stands costs is bounded by the accepted twin's own bytes.
+/// <b>The gate is the accepted twin, at one size.</b> A refusal that allocates more than about what
+/// the same text accepted allocates has rebuilt something: the one extra reading the attempt that
+/// stands costs is bounded by the accepted twin's own bytes, and the rebuilding this was written
+/// against cost a refusal of a thousand members twenty-four megabytes. How the work grows with the
+/// size is <c>GiveBackDemandTests</c>' to hold, in counts of constructions, which no runtime moves:
+/// the bytes of a reading do move with the runtime's own machinery, and growth held in bytes at four
+/// sizes failed on that alone.
 /// </para>
 /// <para>
 /// Not Alone: the bytes are counted on the measuring thread (<c>GC.GetAllocatedBytesForCurrentThread</c>),
@@ -78,7 +81,7 @@ public sealed class GiveBackAllocationTests
 		}
 		""";
 
-	static readonly int[] Sizes = [500, 1000, 2000, 4000];
+	const int Size = 1000;
 
 	static string ListOf(int count)
 	{
@@ -93,7 +96,7 @@ public sealed class GiveBackAllocationTests
 	[InlineData(CarrierKind.Immediate, Form.Reader)]
 	[InlineData(CarrierKind.Immediate, Form.Stream)]
 	[InlineData(CarrierKind.Deferred, Form.Text)]
-	public void A_refused_list_allocates_about_as_many_bytes_a_member_at_every_size(CarrierKind carrier, Form form)
+	public void A_refused_list_allocates_about_what_its_accepted_twin_does(CarrierKind carrier, Form form)
 	{
 		var host = Compile(carrier, form);
 
@@ -105,7 +108,7 @@ public sealed class GiveBackAllocationTests
 	[InlineData(CarrierKind.Immediate, Form.Reader)]
 	[InlineData(CarrierKind.Immediate, Form.Stream)]
 	[InlineData(CarrierKind.Deferred, Form.Text)]
-	public void A_refused_pair_allocates_about_as_many_bytes_a_member_at_every_size(CarrierKind carrier, Form form)
+	public void A_refused_pair_allocates_about_what_its_accepted_twin_does(CarrierKind carrier, Form form)
 	{
 		var host = Compile(carrier, form);
 
@@ -113,33 +116,24 @@ public sealed class GiveBackAllocationTests
 	}
 
 	/// <summary>
-	/// Bytes a refused text allocates grow by about two per doubling, and stay under about twice what
-	/// its accepted twin allocates: the first two attempts are built, the attempts after them are not.
-	/// Over a reader or a stream the buffer the call rents and the reader over it are the constant.
+	/// Bytes a refused text allocates stay under about twice what its accepted twin allocates: the
+	/// first two attempts are built, the attempts after them are not. Over a reader or a stream the
+	/// buffer the call rents and the reader over it are the constant.
 	/// </summary>
 	static void AssertLinear(Type host, string entry, Form form, Func<int, string> refused, Func<int, string> accepted)
 	{
 		var read = Reader(host, entry, form);
 
-		// Every size once before anything is measured, so that no pool grows inside a measurement.
-		foreach (var size in Sizes)
-		{
-			Assert.False(read(refused(size)), $"{size} members were read.");
-			Assert.True(read(accepted(size)), $"{size} members were refused.");
-		}
+		// Both texts once before anything is measured, so that no pool grows inside a measurement.
+		Assert.False(read(refused(Size)), $"{Size} members were read.");
+		Assert.True(read(accepted(Size)), $"{Size} members were refused.");
 
-		var bytes = Sizes.Select(size => (Size: size, Refused: Measure(read, refused(size)), Accepted: Measure(read, accepted(size)))).ToArray();
-		var shown = string.Join("; ", bytes.Select(static one => $"{one.Size}: refused {one.Refused:N0}, accepted {one.Accepted:N0}"));
+		var refusedBytes  = Measure(read, refused(Size));
+		var acceptedBytes = Measure(read, accepted(Size));
 
-		for (var i = 1; i < bytes.Length; i++)
-			Assert.True(
-				bytes[i].Refused <= 2.2 * bytes[i - 1].Refused + 1024,
-				$"A refusal at {bytes[i].Size} members allocates {(double)bytes[i].Refused / Math.Max(1, bytes[i - 1].Refused):F2} times what it does at {bytes[i - 1].Size}: {shown}.");
-
-		foreach (var (size, refusedBytes, acceptedBytes) in bytes)
-			Assert.True(
-				refusedBytes <= 2.1 * acceptedBytes + 16384,
-				$"A refusal at {size} members allocates {refusedBytes:N0} bytes where the accepted text allocates {acceptedBytes:N0}: {shown}.");
+		Assert.True(
+			refusedBytes <= 2.1 * acceptedBytes + 16384,
+			$"A refusal at {Size} members allocates {refusedBytes:N0} bytes where the accepted text allocates {acceptedBytes:N0}.");
 	}
 
 	/// <summary>

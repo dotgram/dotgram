@@ -5,6 +5,27 @@ BREAKING CHANGES, and what to write instead
 - ResolutionScope.ImportsDefault is ResolutionScope.UsesDefaultImports, the pair of WithoutDefaultImports(): scope.ImportsDefault is scope.UsesDefaultImports.
 - ExpressionParser.ParserLimits has MaxExtraStacks alone: MaxBufferedInputLength and WithMaxBufferedInputLength are gone. ExpressionParser reads whole strings, which it holds in no buffer, and the limit bounded nothing. Drop the call: ExpressionParser.Limits = ExpressionParser.Limits.WithMaxExtraStacks(n) is as it was.
 
+SECURITY
+
+- A text nested a few thousand levels deep ended the process with a stack overflow, which nothing can catch, on the 1 MiB stack Windows gives a process's main thread and sooner on a smaller one: a chain of ?. (about 2,300 levels), member initializers inside member initializers (2,150), conditionals whose branches meet in no type (4,300), and a deep expression in a text that also has a lambda or a switch waiting for its type (between 5,000 and 20,000). The generated parser already carried such a reading onto stacks of its own; the package's own walks of what it read did not. They do now: they go on on a stack of their own where theirs runs low, and ExpressionParser.Limits.WithMaxExtraStacks(n) is still what bounds the depth the parser lets through. 0.4.0 and earlier are affected.
+- A lambda returning a type nested a few thousand levels deep — (x, (x, …)), new List<List<…>>(), even a flat tuple of 20,000 elements, which nests seven to a level — ended the process the same way inside the runtime, which binds the lambda's delegate, and compiles it, by recursing over the type's nesting. ExpressionParser makes its lambdas on a stack with room for their types now. A text that builds a type a few hundred levels deep and is then refused by an operator or a conversion still ends the process, because the runtime names the type in its refusal by the same kind of recursion, and so does an array of a value tuple nested about ten thousand deep: docs/untrusted-input.md says how deep, and what to do meanwhile. Compiling such a lambda (ExpressionParser.Compile among the ways), naming its type, and running a compiled lambda that builds a deep tuple are the runtime's recursion still, on the caller's stack: see docs/untrusted-input.md.
+
+FASTER
+
+- Blocks, loops and try blocks one inside another are read in time that grows with their number. Each block was put among the blocks read so far by moving every block inside it, and what it declares was looked for among everything declared inside it, so the time grew with the square of the depth: 65,536 blocks one inside another, each declaring a variable (1.3 MB of text), took 27 s and take 0.2 s, and as many try blocks with a handler each (2.5 MB) took 25 s and take 0.2 s. Lambdas that say no types, nested in one another, wrote the same blocks down again at every reading, and a nest too deep for the limit on lambdas read again is refused in time that grows with the text: 4,000 of them (105 KB) took 14 s to refuse and take 2.4 s, with braces around each body 37 s and 1.6 s. What is left is the reading the limit allows.
+- A conditional in the first branch of another, b ? b ? b ? 1 : 2 : 2 : 2, an if in an if, and a chain of ?. that ends in a call giving nothing are built in time that grows with the nesting, where building each level asked its type across every level inside it: 16,384 levels of ?: (128 KB) took 1.3 s and take 20 ms, 65,536 levels took 20 s and take 50 ms, and 65,536 levels of an if with a block (0.7 MB) took 15 s and take 60 ms.
+- A name that is neither declared nor a type costs the same however many such names the process has been asked, where each of them counted all the ones remembered: 1,000 lambdas nested in one another, each naming its parameter differently, with a mistake after them (25 KB) took 0.5 s to refuse and take 0.2 s.
+
+FIXED
+
+- A lambda that says no types takes them from the variable of a delegate type it is declared with or assigned to, from the array element it is assigned to, and from the element type of the array it is written in: Func<int, int> f = y => y + x; was refused with "Expression of type 'System.Delegate' cannot be used for assignment to type 'System.Func`2[System.Int32,System.Int32]'", and new Func<int, int>[] { y => y + x } with "An expression of type 'System.Delegate' cannot be used to initialize an array of type 'System.Func`2[System.Int32,System.Int32]'". Put in an object, a Delegate or an Expression<...>, it is refused as before.
+- A refused text was answered with "nothing named 'x' is declared here." of a word that means something where it is written: the parameter of a lambda that says no types, xs.Select(a => a +), and a type, a namespace, a member a using static gives or the var of a declaration, read as such after it was asked about as a name, Math.Abs(xs.Select(v => v +).Sum()). Neither is told any more; the text is refused where the parse gave up, here with "Expected an expression." after the +. A word that is a name nothing declares is told as before.
+
+CHANGED
+
+- The tree of conditionals nested in the branch taken more than 32 deep - a ?: in the first branch of another, an if in an if, a chain of ?. that ends in a call giving nothing, a block that ends in one of them - holds a node of its own type at every 32nd level, so that no node's type is asked across more than 32 others: a Convert to that type where it gives a value, and where it gives nothing, which has no conversion, a block that ends in an empty expression. It compiles to the same code and answers the same; code that walks the tree meets the node.
+- A word with => after it is no longer told as a name nothing declares, since it may be the parameter of a lambda. A switch arm whose pattern ends in such a word and is not that word alone, -limit => 1 or 1 + limit => 1 with no limit declared, is refused where the parse gave up, with "Expected a name." after the arm, where it said "nothing named 'limit' is declared here." at the word; with limit declared it was refused so already. A pattern that is one name, limit => 1, is told as before.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.
@@ -12,6 +33,17 @@ LEFT OUT OF THE 0.4.0 NOTES
 - BREAKING. TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
 - NEW. Match<T>.ToString(): Success at 0: value, NoMatch at 7: Expected ..., in the invariant culture.
 - CHANGED. A text that ends in with after an operand ("a" with, x with ) is Starved, where it was NoMatch: the look for with { ... } asks for the brace through a negative look, and only with itself at the end asks in the open. The place and the messages are as they were (Expected 'with'. at wih { included); nothing else moves.
+
+0.4.1
+
+FASTER
+
+- Interpolated strings nested in each other's holes, with a string in a hole that never closes or closes late, are read in time that grows with their length, where every level of the nest cost what all the levels inside it did, two to nine times over: $"a{$"""a" + $"a{$"""a" + … x}"}" was read once for every way of reading the holes around each raw string left open. A raw string left open inside a raw one still costs the square of the nesting (KNOWN ISSUES, below). Other texts read as fast as they did, within a few per cent.
+
+KNOWN ISSUES
+
+- Interpolated strings nested in one another's holes, $"{$"{$"{x}"}"}", are read in time and memory that grow with the square of the depth: about 2 s and 0.1 GB at 8 KB, 7 s and 0.3 GB at 16 KB, 2 minutes and 3 GB at 64 KB. A raw string left open in a raw string's hole, nested, $"""{$"""{$"""{ …, costs the same before the text is refused: about 1.4 s and 0.1 GB at 8 KB, 5 s and 0.3 GB at 16 KB, 2 minutes and up to 5 GB at 64 KB. Bound the size of untrusted input.
+- A chain of comparisons written as generics, a < a < a < … > b, is read in time that grows with the square of its length, because every a is tried as the start of a generic type's arguments first: 4,000 operands (about 16 KB) take about 0.4 s, 8,000 about 1.6 s. Bound the size of untrusted input.
 
 0.4.0
 
@@ -29,7 +61,7 @@ BREAKING CHANGES, and what to do
 
 NEW
 
-- ExpressionParser.Limits sets how many extra stacks a parse may take on deep nesting (ParserLimits.MaxExtraStacks; zero, the default, is no limit).
+- ExpressionParser.Limits sets how many extra stacks a parse may take on deep nesting (ParserLimits.MaxExtraStacks; int.MaxValue, the default, is no limit, and zero is none).
 - Native AOT and trimming, in part: the package is marked AOT-compatible on net10.0, and under Native AOT a text over what the application kept reads and runs, its tree interpreted. The entry points that take no assembly throw there (pass the assembly or a ResolutionScope), and so does a generic instantiation nothing compiled ahead of time; members the trimmer removed are names the text cannot find. The README's "Native AOT and trimming" has the list.
 
 FASTER

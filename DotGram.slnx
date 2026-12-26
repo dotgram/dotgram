@@ -103,6 +103,9 @@
 		<Project Path="tests/DotGram.Examples.Tape/DotGram.Examples.Tape.csproj">
 			<BuildType Solution="Linux|*" Project="Release" />
 		</Project>
+		<Project Path="tests/DotGram.ExpressionLanguage.Counted/DotGram.ExpressionLanguage.Counted.csproj">
+			<BuildType Solution="Linux|*" Project="Release" />
+		</Project>
 		<Project Path="tests/DotGram.ExpressionLanguage.Tape/DotGram.ExpressionLanguage.Tape.csproj">
 			<BuildType Solution="Linux|*" Project="Release" />
 		</Project>

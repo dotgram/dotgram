@@ -49,11 +49,15 @@ enum GeneratorItem
 /// its group. The exponent is then read over the last three sizes, and is as loose as a clock is.
 /// </param>
 /// <param name="Item">The generator work this input waits for where it is not its shape's.</param>
+/// <param name="Control">
+/// For a row held by its time: the id of the shape whose input of the same name is read at the same sizes beside it, and the row is held to
+/// the exponent of the ratio of the two times, so that what the machine adds per level of depth cancels.
+/// </param>
 /// <param name="Linear">
 /// Whether the exponent is held to <see cref="SlowShapeLadder.LinearBound"/>. A shape is flipped to it by setting this, once the
 /// generator work it belongs to has landed, and then <see cref="Today"/> is not needed.
 /// </param>
-sealed record SlowInput(string Name, Func<int, string> Text, bool Accepted, double Today, int First = 2048, bool Linear = false, bool ByTime = false, GeneratorItem? Item = null);
+sealed record SlowInput(string Name, Func<int, string> Text, bool Accepted, double Today, int First = 2048, bool Linear = false, bool ByTime = false, GeneratorItem? Item = null, string? Control = null);
 
 /// <summary>A grammar kept as it was written before a rewrite made it fast, and the inputs that make it slow.</summary>
 /// <param name="Id">The namespace-safe name, which is also the file under <c>Sources</c> and the type's namespace.</param>
@@ -100,9 +104,9 @@ static class SlowShapes
 		// The calculator before its publication was put in braces (the parent of the commit that added `Whole`).
 		new("Calculator", "Calculator", "TryEvaluateInt", GeneratorItem.ClassA,
 		[
-			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 2.0),
-			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 2.0),
-			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 2.0),
+			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 1.0, Linear: true),
+			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 1.0, Linear: true),
+			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 1.0, Linear: true),
 		]),
 
 		// YAML before its runs and its lines were made atomic (the parent of the first rewrite). A run of one unit, then something no unit can be.
@@ -135,7 +139,7 @@ static class SlowShapes
 		[
 			new("children with attributes, the element never closed", n => "<a>" + Repeated("<b k=\"v\"/>", n), false, 1.0, Linear: true),
 			new("children with attributes, closed by another name", n => "<a>" + Repeated("<b k=\"v\"/>", n) + "</b>", false, 1.0, Linear: true),
-			new("elements nested to a depth, accepted", n => Nest(n), true, 1.0, First: 8192, Linear: true, ByTime: true),
+			new("elements nested to a depth, accepted", n => Nest(n), true, 1.0, First: 8192, Linear: true, ByTime: true, Control: "Xml"),
 			new("a long name, then a character that is none", n => "<" + Run('a', n) + "!", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
 		]),
 
@@ -159,6 +163,11 @@ static class SlowShapes
 			new("a long choice, then a character that is none", n => "A = " + Repeated("'a' | ", n) + "!", false, 2.0),
 			new("a long sequence, then a character that is none", n => "A = " + Repeated("'a' & ", n) + "!", false, 2.0, First: 1024),
 			new("a long reference, then a character that is none", n => "A = " + Run('a', n) + " !", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
+			// The size of this input is a number of guards and not of characters. `GuardBody` there reads a C# guard through two alternatives that end in the same place, so a refusal
+			// below k guards reads the rest of the text 2^k times: the one row of the kept shapes that doubles for every unit of its head, which is why it starts at two units and
+			// stops, like the others, at the first reading that costs fifty million entries. The shipped notation has since been rewritten so that its alternatives part at the
+			// guard (see the series of the same name in RefusalLadders); this copy is the one that is slow.
+			new("C# guards in a sequence, then a bad tail", n => "R = 'a'" + string.Concat(Enumerable.Repeat(" & when @(x)", n)) + " & )", false, 5.3, First: 2),
 		]),
 	];
 }

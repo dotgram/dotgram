@@ -29,7 +29,7 @@ public sealed class LimitsTests
 		var host = Compiled(new GramCompilerOptions { BufferedInput = true });
 
 		Assert.Equal(int.MaxValue, Get(host, "MaxBufferedInputLength"));
-		Assert.Equal(0,            Get(host, "MaxExtraStacks"));
+		Assert.Equal(int.MaxValue, Get(host, "MaxExtraStacks"));
 		Assert.True((bool)Call(host, "IsDefault")!);
 	}
 
@@ -57,6 +57,21 @@ public sealed class LimitsTests
 		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
 
 		Assert.Contains("public static ParserLimits Default { get; } = new ParserLimits(16, 3);", source, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// Nought written on the attribute is no extra stack, not no limit; left out, it is no limit.
+	/// </summary>
+	[Theory]
+	[InlineData(", MaxExtraStacks = 0", "0")]
+	[InlineData("", "2147483647")]
+	public void The_attribute_writes_nought_as_nought(string option, string written)
+	{
+		var run = GeneratorDriverTests.RunGenerator(
+			"[DotGram.Gram(\"Row = 'a'\\nparse Row\"" + option + ")]\npublic partial class Host;");
+		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
+
+		Assert.Contains("public static ParserLimits Default { get; } = new ParserLimits(" + written + ");", source, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -246,26 +261,44 @@ public sealed class LimitsTests
 	/// A nest deeper than a stack takes as many extra stacks as it needs where nothing limits them, and fails once the
 	/// limits allow fewer; changing them back lets it through again.
 	/// </summary>
+	/// <remarks>
+	/// How many levels an extra stack holds is not fixed, so no count of stacks taken by one parse holds for the next:
+	/// on Linux glibc hands a new thread the cached stack of a thread that ended, up to four times the size asked for,
+	/// and the other tests of the run end threads with larger stacks all the time. With two such stacks the nest went
+	/// through a limit of half what it had taken on stacks of the size asked for, and on those it was refused a limit
+	/// of what it had taken on the larger ones. So the limit it is refused is one extra stack, which even at four
+	/// times the size does not hold the nest, and the limit it goes through is four times what it took.
+	/// </remarks>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
 	public void The_limits_bound_the_stacks_a_parse_takes(bool address)
 	{
-		var host  = Deep(address);
-		var taken = Handed(host, Nest);
+		var host   = Deep(address);
+		var handed = host.GetField("Handed")!;
+		var taken  = Handed(host, Nest);
 
-		// Deep enough to need two at least, so that half of it is still a limit, and far enough below it that code
-		// compiled hot, with smaller frames than the code that counted, is still stopped by it.
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 		Assert.Equal(Depth, Run(host, Nest));
 
-		Call(host, "SetStacks", taken / 2);
+		// None at all: the reading that needs a stack is refused before it takes one, as at any other limit.
+		Call(host, "SetStacks", 0);
+		handed.SetValue(null, 0);
 		Assert.Equal("deep", Run(host, Nest));
+		Assert.Equal(0, (int)handed.GetValue(null)!);
 
-		Call(host, "SetStacks", taken);
+		// Refused once it has taken the one it may, and not before.
+		Call(host, "SetStacks", 1);
+		handed.SetValue(null, 0);
+		Assert.Equal("deep", Run(host, Nest));
+		Assert.Equal(1, (int)handed.GetValue(null)!);
+
+		// Each stack it took holds at most what four of the size asked for hold.
+		Call(host, "SetStacks", 4 * taken);
 		Assert.Equal(Depth, Run(host, Nest));
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, Nest));
 	}
 
@@ -273,6 +306,7 @@ public sealed class LimitsTests
 	/// A parse reads the limits once, as it begins: set while it runs — here by the parse itself, as it hands its
 	/// reading to another stack — they leave it alone and hold the next one.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -297,6 +331,7 @@ public sealed class LimitsTests
 	/// set during the first leave the second alone, and the call answers with the refusal rather than with the
 	/// limits it did not begin with.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -324,6 +359,7 @@ public sealed class LimitsTests
 	/// Limits set over and over from one thread while others parse: every parse ends as one of the two settings
 	/// says, and none fails any other way.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
@@ -340,7 +376,7 @@ public sealed class LimitsTests
 			while (Volatile.Read(ref stop) == 0)
 			{
 				Call(host, "SetStacks", 1);
-				Call(host, "SetStacks", 0);
+				Call(host, "SetStacks", int.MaxValue);
 			}
 		});
 
@@ -381,17 +417,18 @@ public sealed class LimitsTests
 		Assert.Empty(odd);
 		Assert.Equal(32, seen.Values.Sum());
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, Nest));
 	}
 
 	/// <summary>
 	/// How deep <see cref="Nest"/> is.
 	/// </summary>
-	const int Depth = 400_000;
+	const int Depth = 500_000;
 
 	/// <summary>
-	/// Brackets around a name, deeper than one extra stack holds.
+	/// Brackets around a name, deeper than one extra stack holds, even one four times the size asked for: a 16 MiB
+	/// stack holds about 95 000 levels, and glibc may hand a thread a cached stack of up to 64 MiB.
 	/// </summary>
 	static readonly string Nest = new string('(', Depth) + "a" + new string(')', Depth);
 
@@ -493,7 +530,7 @@ public sealed class LimitsTests
 	{
 		var field = host.GetField("Handed")!;
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, text));
 		field.SetValue(null, 0);
 		Assert.Equal(Depth, Run(host, text));

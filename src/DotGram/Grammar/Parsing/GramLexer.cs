@@ -78,6 +78,7 @@ static partial class GramLexer
 
 		var tokens      = new List<Token>();
 		var diagnostics = new List<GramDiagnostic>();
+		var pragmas     = new List<GramPragma>();
 		var from        = 0;
 
 		for (var i = 0; i <= cuts.Count; i++)
@@ -93,16 +94,36 @@ static partial class GramLexer
 			foreach (var diagnostic in piece.Diagnostics)
 				diagnostics.Add(diagnostic with { Position = diagnostic.Position + from });
 
+			foreach (var pragma in piece.Pragmas)
+				pragmas.Add(Moved(pragma, from));
+
 			from = to;
 		}
 
-		return new TokenList(tokens, diagnostics, text) { Wording = language.Wording };
+		return new TokenList(tokens, diagnostics, text) { Wording = language.Wording, Pragmas = pragmas };
+	}
+
+	/// <summary>A <c>#pragma</c> line of a text read alone, placed where that text stands in the joined one.</summary>
+	static GramPragma Moved(GramPragma pragma, int by)
+	{
+		var ids = new List<GramPragma.Name>(pragma.Ids.Count);
+
+		foreach (var name in pragma.Ids)
+			ids.Add(name with { At = name.At with { Position = name.At.Position + by } });
+
+		return pragma with
+		{
+			Ids  = ids,
+			At   = pragma.At   with { Position = pragma.At.Position   + by },
+			Text = pragma.Text with { Position = pragma.Text.Position + by },
+		};
 	}
 
 	static TokenList Lex(string text, ITargetLanguage language)
 	{
 		var tokens      = new List<Token>();
 		var diagnostics = new List<GramDiagnostic>();
+		var pragmas     = new List<GramPragma>();
 		var position    = 0;
 
 		// The generated code gives every name of its own (a parameter, a local, a method that calls the
@@ -233,6 +254,13 @@ static partial class GramLexer
 
 					continue;
 
+				// A line that begins with `#pragma` is a directive about the diagnostics (§1.1), read here
+				// whole and kept beside the tokens, as a comment is read and dropped: it stands between
+				// tokens, and the parser has nothing to make of it.
+				case '#' when OpensPragma(text, position):
+					position = ReadPragma(text, position, pragmas, diagnostics);
+					continue;
+
 				// `$q` and `#q` are one token each, the sigil glued to the name as `@(` is
 				// glued to its parenthesis: `$q` then `:` binds, anything else after it
 				// refers, and that stays a two-token question for the parser.
@@ -289,7 +317,7 @@ static partial class GramLexer
 
 		tokens.Add(new Token(TokenKind.EndOfFile, text.Length, 0, null));
 
-		return new TokenList(tokens, diagnostics, text) { Wording = language.Wording };
+		return new TokenList(tokens, diagnostics, text) { Wording = language.Wording, Pragmas = pragmas };
 	}
 
 	/// <summary>Longest match first, so <c>..</c> never lexes as two dots.</summary>

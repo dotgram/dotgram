@@ -35,13 +35,20 @@ static partial class SlowShapeCompiler
 
 	static Type Compile(SlowShape shape)
 	{
-		var ns     = "DotGram.SlowShapes." + shape.Id;
-		var text   = ExampleNamespace().Replace(File.ReadAllText(Path.Combine(Sources, shape.Id + ".cs.txt")), ns);
+		var ns   = "DotGram.SlowShapes." + shape.Id;
+		var text = ExampleNamespace().Replace(File.ReadAllText(Path.Combine(Sources, shape.Id + ".cs.txt")), ns);
+
+		return Compile(shape.Id, ns, shape.Class, text);
+	}
+
+	/// <summary>A grammar given as source, which names its own namespace, run through the generator with the entry counters written; the type of the class named in that namespace.</summary>
+	public static Type Compile(string id, string ns, string className, string text)
+	{
 		var parse  = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest).WithPreprocessorSymbols("DOTGRAM_COUNTS");
-		var tree   = CSharpSyntaxTree.ParseText(text, parse, shape.Id + ".cs");
+		var tree   = CSharpSyntaxTree.ParseText(text, parse, id + ".cs");
 
 		var compilation = CSharpCompilation.Create(
-			"DotGram.SlowShapes." + shape.Id,
+			"DotGram.SlowShapes." + id,
 			[tree],
 			EmittedCode.References,
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
@@ -61,8 +68,8 @@ static partial class SlowShapeCompiler
 
 		Assert.True(
 			result.Success,
-			$"{shape.Id} did not compile:\n" + string.Join("\n", result.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error).Take(20)));
+			$"{id} did not compile:\n" + string.Join("\n", result.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error).Take(20)));
 
-		return Assembly.Load(stream.ToArray()).GetType(ns + "." + shape.Class)!;
+		return Assembly.Load(stream.ToArray()).GetType(ns + "." + className)!;
 	}
 }

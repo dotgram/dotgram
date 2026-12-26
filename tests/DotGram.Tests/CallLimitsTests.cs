@@ -22,6 +22,17 @@ public sealed class CallLimitsTests
 	/// number, and any number handed to the call lets it through where the class allows too few. Over every form of a
 	/// whole reading and from a position.
 	/// </summary>
+	/// <remarks>
+	/// How many stacks the nest takes is not a property of the code, and no run is held to a count read on another.
+	/// A stack is as large as the operating system makes it: on Linux the C library gives a new thread a stack an
+	/// ended thread left behind when that is up to four times the size asked for, so the 16 MiB a reading asks for
+	/// can be 64 MiB, and the nest then takes fewer stacks whenever a test beside this one has just ended a thread
+	/// with a large stack. So each run is held to what its limit means for that run alone: it takes no more stacks
+	/// than the limit allows, and where it is refused it took every one it was allowed, so that the limit and nothing
+	/// else refused it. The answer itself is fixed only where no stack size can change it: none allowed, one allowed
+	/// (the nest needs more than a 1 MiB stack and a 64 MiB one hold), and any number.
+	/// </remarks>
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData("Parse")]
 	[InlineData("Try")]
@@ -30,23 +41,28 @@ public sealed class CallLimitsTests
 	[InlineData("Window")]
 	public void The_call_s_limits_bound_the_stacks_a_parse_takes(string form)
 	{
-		var host  = Deep();
-		var taken = Taken(host, form);
+		var host = Deep();
+
+		// The class allows any number, and so does a call that says nothing; the call one or none.
+		Call(host, "SetStacks", int.MaxValue);
+
+		var taken = Expect(Depth, host, form, null, int.MaxValue, "A call that says nothing, over a class that allows any number");
 
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 
-		// The class allows any number; the call too few: half of what the nest takes, so that a frame a little smaller
-		// than the one counted does not let it through.
-		Call(host, "SetStacks", 0);
-		Assert.Equal("deep", Run(host, form, taken / 2));
-		Assert.Equal(Depth, Run(host, form, null));
+		Expect("deep", host, form, 1, 1, "A call that allows one, over a class that allows any number");
+		Expect("deep", host, form, 0, 0, "A call that allows none, over a class that allows any number");
 
-		// The class too few; the call any number, and then enough: twice what it took, the headroom the half above
-		// gives the other way.
-		Call(host, "SetStacks", taken / 2);
-		Assert.Equal(Depth, Run(host, form, 0));
-		Assert.Equal(Depth, Run(host, form, taken * 2));
-		Assert.Equal("deep", Run(host, form, null));
+		// The class one; the call any number, then two, which bound the run whether or not they are enough.
+		Call(host, "SetStacks", 1);
+		Expect(Depth, host, form, int.MaxValue, int.MaxValue, "A call that allows any number, over a class that allows one");
+		Expect(null, host, form, 2, 2, "A call that allows two, over a class that allows one");
+		Expect("deep", host, form, null, 1, "A call that says nothing, over a class that allows one");
+
+		// The class none.
+		Call(host, "SetStacks", 0);
+		Expect("deep", host, form, null, 0, "A call that says nothing, over a class that allows none");
+		Expect(Depth, host, form, int.MaxValue, int.MaxValue, "A call that allows any number, over a class that allows none");
 	}
 
 	/// <summary>
@@ -93,6 +109,7 @@ public sealed class CallLimitsTests
 	/// A reading that shares the host's limits takes the host's for a call too: one value bounds a call of any reading
 	/// of the class, and the setting of the class stays as it was.
 	/// </summary>
+	[Trait("Stack", "small")]
 	[Fact]
 	public void A_reading_sharing_the_host_s_limits_takes_the_host_s_for_a_call()
 	{
@@ -117,8 +134,13 @@ public sealed class CallLimitsTests
 		Assert.Contains("more than 3 retained", Assert.IsType<IOException>(Thrown(() => Call(host, "Rows", 3))).Message, StringComparison.Ordinal);
 	}
 
-	/// <summary>How deep the nest is: deeper than one extra stack holds.</summary>
-	const int Depth = 400_000;
+	/// <summary>
+	/// How deep the nest is: deeper than the first stack and one extra stack hold, however large the operating system
+	/// makes them. Read by the methods of <see cref="Deep"/>, a level takes 168 bytes on Linux and more on Windows, so
+	/// the nest is about 96 MiB of frames, half as much again as the most those two can hold: the run asks for 256 KiB
+	/// and a reading moves to 16 MiB, and either can be given four times that.
+	/// </summary>
+	const int Depth = 600_000;
 
 	static readonly string Nest = new string('(', Depth) + "a" + new string(')', Depth);
 
@@ -135,9 +157,21 @@ public sealed class CallLimitsTests
 			Limits = Limits.WithMaxExtraStacks(most);
 		}
 
+		public static readonly global::System.Collections.Concurrent.ConcurrentQueue<string> Trail = new global::System.Collections.Concurrent.ConcurrentQueue<string>();
+
 		static partial void OnHandingOff(ref object? state)
 		{
 			global::System.Threading.Interlocked.Increment(ref Handed);
+
+			byte here = 0;
+
+			var thread  = global::System.Threading.Thread.CurrentThread;
+			var address = (ulong)(long)global::System.Runtime.CompilerServices.Unsafe.ByteOffset(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<byte>(), ref here);
+			var enough  = global::System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack();
+
+			Trail.Enqueue(
+				"hand-off " + Handed + ": managed thread " + thread.ManagedThreadId + ", pool thread " + thread.IsThreadPoolThread +
+				", stack address 0x" + address.ToString("x") + ", the runtime still finds room for another probe: " + enough);
 		}
 
 		public static object Run(string form, string text, int? stacks)
@@ -187,38 +221,45 @@ public sealed class CallLimitsTests
 		return EmittedCode.Compile(Assert.Single(result.Sources).Text, declarationMembers: DeepMembers).GetType("Grammar")!;
 	}
 
-	/// <summary>How many extra stacks a parse of the nest takes through a form, with nothing limiting them.</summary>
+	/// <summary>
+	/// A run of the nest held to what its limit means: it takes no more stacks than <paramref name="allowed"/>, and an
+	/// answer of "deep" comes only once it has taken all of them; where <paramref name="expected"/> is not null, the
+	/// answer is that too. Answers with the stacks the run took.
+	/// </summary>
 	/// <remarks>
-	/// Counted once the code has settled: the nest is read a few times first, since the frames of the code the
-	/// runtime compiles first are larger than those it compiles once the methods are hot, and a parse that needed
-	/// a stack more as it began would be let through by a limit of one fewer later on.
-	/// <para>
-	/// The highest of three readings: with tests running beside it, the stacks one reading takes vary slightly from
-	/// the next (a warmed reading has taken four where the others took five), for a reason not pinned down. So the
-	/// bounds the test holds a reading to have headroom both ways: half of this stops it, twice this lets it through.
-	/// </para>
+	/// The run is held to nothing a stack size decides, so a miss is the limit's: it says what the run took and how
+	/// each stack stood when it was handed on from.
 	/// </remarks>
-	static int Taken(Type host, string form)
+	static int Expect(object? expected, Type host, string form, int? stacks, int allowed, string what)
 	{
+		var trail = (System.Collections.Concurrent.ConcurrentQueue<string>)host.GetField("Trail")!.GetValue(null)!;
 		var field = host.GetField("Handed")!;
 
-		Call(host, "SetStacks", 0);
+		trail.Clear();
+		field.SetValue(null, 0);
 
-		for (var warm = 0; warm < 3; warm++)
-			Assert.Equal(Depth, Run(host, form, null));
+		var answer = Run(host, form, stacks);
+		var taken  = (int)field.GetValue(null)!;
 
-		var most = 0;
+		var miss =
+			answer is not ("deep" or Depth)               ? "the answer is neither the depth nor deep" :
+			taken > allowed                               ? $"it took more stacks than the {allowed} allowed" :
+			Equals(answer, "deep") && taken != allowed    ? $"it was refused after {taken} of the {allowed} stacks allowed" :
+			expected != null && !Equals(expected, answer) ? $"expected {expected}" :
+			null;
 
-		for (var reading = 0; reading < 3; reading++)
-		{
-			field.SetValue(null, 0);
-			Assert.Equal(Depth, Run(host, form, null));
+		if (miss is null)
+			return taken;
 
-			most = Math.Max(most, (int)field.GetValue(null)!);
-		}
+		Assert.Fail(
+			$"{what}: form {form}, limit {(stacks?.ToString() ?? "the class's")}, got {answer} after taking {taken} stacks: {miss}.\n" +
+			string.Join("\n", trail));
 
-		return most;
+		return taken;
 	}
+
+	/// <summary>The stack the thread a reading starts on is made with, so that it runs low early and the reading moves.</summary>
+	const int RunStackSize = 256 * 1024;
 
 	/// <summary>Reads the nest on a thread whose stack runs low early, so that the reading moves.</summary>
 	static object? Run(Type host, string form, int? stacks)
@@ -236,7 +277,7 @@ public sealed class CallLimitsTests
 			{
 				thrown = caught;
 			}
-		}, 256 * 1024);
+		}, RunStackSize);
 
 		thread.Start();
 		thread.Join();

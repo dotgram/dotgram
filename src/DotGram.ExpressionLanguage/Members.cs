@@ -123,11 +123,18 @@ public static partial class ExpressionParser
 	{
 		return member switch
 		{
-			FieldInfo    field    => field.IsPublic  || (field.IsAssembly  || field.IsFamilyOrAssembly)  && scope.Declares(field.DeclaringType!.Assembly),
-			MethodBase   method   => method.IsPublic || (method.IsAssembly || method.IsFamilyOrAssembly) && scope.Declares(method.DeclaringType!.Assembly),
-			PropertyInfo property => Reachable(property.GetMethod, scope)  || Reachable(property.SetMethod, scope),
+			FieldInfo    field    => field.IsPublic || (field.IsAssembly || field.IsFamilyOrAssembly) && scope.Declares(field.DeclaringType!.Assembly),
+			MethodBase   method   => Reachable(method, scope),
+			PropertyInfo property => Reachable(property.GetMethod, scope) || Reachable(property.SetMethod, scope),
 			_ => false,
 		};
+	}
+
+	/// <summary>The same, of a method or an accessor; none at all is not reachable.</summary>
+	static bool Reachable(MethodBase? method, ResolutionScope scope)
+	{
+		return method is not null &&
+			(method.IsPublic || (method.IsAssembly || method.IsFamilyOrAssembly) && scope.Declares(method.DeclaringType!.Assembly));
 	}
 
 	/// <summary>What <c>a[i]</c> reads.</summary>

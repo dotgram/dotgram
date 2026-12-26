@@ -92,6 +92,35 @@ public sealed class ExpressionBlowUpTests
 			$"{opens} with 64 of `{piece}` after it took {spent}.");
 	}
 
+	/// <summary>
+	/// A verbatim interpolated string opened in the hole of another, thirty-two deep and nothing closed, is refused at
+	/// once.
+	/// </summary>
+	/// <remarks>
+	/// Every hole is read by the lexer's own rules, and the string in it, which never closes, is read to the end of the
+	/// text by every way the holes around it can end: before the lexer's engine remembered the endings of its recursive
+	/// calls, this text took eleven to fifteen seconds, and each further level multiplied it. Remembered, it takes a few
+	/// milliseconds. The bound is a few hundred times that, after one reading of the shape at a small size, so that the
+	/// first sight of the code is not counted; the defect cannot pass it.
+	/// </remarks>
+	[Theory]
+	[InlineData("")]
+	[InlineData("(int x) => ")]
+	public void Verbatim_holes_opened_thirty_two_deep_are_refused_at_once(string head)
+	{
+		ExpressionParser.TryParse(head + Repeated("$@\"{", 4));
+
+		var text  = head + Repeated("$@\"{", 32);
+		var mark  = OwnClock.Start();
+		var match = ExpressionParser.TryParse(text);
+		var spent = OwnClock.Since(mark);
+
+		Assert.False(match.IsSuccess);
+		Assert.True(
+			spent.Own.TotalSeconds < 1,
+			$"`{text}` took {spent}.");
+	}
+
 	[Theory]
 	// Every way this language opens something, written and never closed. The text after the
 	// opener is what makes the parse look for a way on: a bare run of openers can be refused

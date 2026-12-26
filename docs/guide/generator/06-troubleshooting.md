@@ -215,9 +215,9 @@ All three are in [setup](01-setup.md#language-version-and-older-frameworks).
 
 ## A message in a `.gram` file will not be silenced
 
-An `.editorconfig` section for `*.gram` does not reach a grammar file's messages, and a `#pragma`
-cannot stand in one. Use `NoWarn` in the project, or a global analyzer configuration
-([diagnostics](07-diagnostics.md)).
+An `.editorconfig` section for `*.gram` does not reach a grammar file's messages, and a C# `#pragma`
+does not either. Write the grammar's own `#pragma warning disable once GRAMnnnn` above the rule, or use
+`NoWarn` in the project, or a global analyzer configuration ([diagnostics](07-diagnostics.md)).
 
 ## Generated files appear in the project's folder
 

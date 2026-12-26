@@ -53,6 +53,7 @@ namespace DotGram.Tests;
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class StackDepthTests
 {
 	/// <summary>
@@ -413,9 +414,9 @@ public sealed class StackDepthTests
 	[Fact]
 	public void An_interrupted_walk_leaves_nothing_behind_for_the_next()
 	{
-		var deeper = typeof(SqlStandardParser).Assembly.GetType("DotGram.Sql.SqlStack")!
+		var deeper = typeof(SqlStandardParser).Assembly.GetType("DotGram.WalkStack")!
 			.GetMethods(BindingFlags.Public | BindingFlags.Static)
-			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2)
+			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2 && method.GetParameters() is [_, _, { ParameterType.Name: "Action`2" }])
 			.MakeGenericMethod(typeof(ManualResetEventSlim), typeof(ManualResetEventSlim));
 
 		var reached  = new ManualResetEventSlim();
@@ -831,17 +832,17 @@ public sealed class StackDepthTests
 	}
 
 	/// <summary>DotGram.Sql's hand-off, which is internal to it.</summary>
-	static readonly Type SqlStackType = typeof(SqlStandardParser).Assembly.GetType("DotGram.Sql.SqlStack")!;
+	static readonly Type SqlStackType = typeof(SqlStandardParser).Assembly.GetType("DotGram.WalkStack")!;
 
 	/// <summary>The thread DotGram.Sql hands a walk to.</summary>
 	static readonly Type SqlWorker = SqlStackType.GetNestedType("Worker", BindingFlags.NonPublic)!;
 
-	/// <summary><c>SqlStack.Deeper</c> of two arguments.</summary>
+	/// <summary><c>WalkStack.Deeper</c> of two arguments.</summary>
 	static MethodInfo SqlDeeper(Type first, Type second)
 	{
 		return SqlStackType
 			.GetMethods(BindingFlags.Public | BindingFlags.Static)
-			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2)
+			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2 && method.GetParameters() is [_, _, { ParameterType.Name: "Action`2" }])
 			.MakeGenericMethod(first, second);
 	}
 

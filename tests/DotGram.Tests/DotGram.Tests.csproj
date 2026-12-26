@@ -68,6 +68,11 @@
 		<ProjectReference Include="..\DotGram.ExpressionLanguage.Tape\DotGram.ExpressionLanguage.Tape.csproj"
 		                  Aliases="tape" />
 
+		<!-- And the language with its counters, for the tests that count its steps (the project
+		     says how), under an alias for the same reason. -->
+		<ProjectReference Include="..\DotGram.ExpressionLanguage.Counted\DotGram.ExpressionLanguage.Counted.csproj"
+		                  Aliases="counted" />
+
 		<!-- And the tape's reading of the two examples that name the immediate carrier for a
 		     construction that throws, under the same alias for the same reason. -->
 		<ProjectReference Include="..\DotGram.Examples.Tape\DotGram.Examples.Tape.csproj"

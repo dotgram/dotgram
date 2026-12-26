@@ -98,14 +98,23 @@ if [ ${#EXTRA_REFS[@]} -gt 0 ]; then
 	} > "$EXTRA_XML"
 fi
 
+# A package that sets DotGramWalksDeep gets the repository's one WalkStack source from its build targets
+# (Directory.Build.targets); this project has no such targets, so it adds the file the same way.
+SHARED_XML=$(mktemp)
+if grep -q '<DotGramWalksDeep>true</DotGramWalksDeep>' "$SRC_ROOT"/*.csproj; then
+	printf '<ItemGroup><Compile Include="%s/src/Shared/WalkStack.cs" /></ItemGroup>\n' "$ROOT" > "$SHARED_XML"
+fi
+
 sed \
+	-e "/{{SHARED_SOURCES}}/r $SHARED_XML" \
+	-e "/{{SHARED_SOURCES}}/d" \
 	-e "s#{{PKG}}#$PKG#g" \
 	-e "s#{{SRC_ROOT}}#$SRC_ROOT#g" \
 	-e "s#{{SARIF}}#$SARIF#g" \
 	-e "/{{EXTRA_REFS}}/r $EXTRA_XML" \
 	-e "/{{EXTRA_REFS}}/d" \
 	"$TEMPLATES/Analysis.csproj.template" > "$OUT/Analysis.csproj"
-rm -f "$EXTRA_XML"
+rm -f "$EXTRA_XML" "$SHARED_XML"
 
 cp "$TEMPLATES/editorconfig.template" "$OUT/.editorconfig"
 

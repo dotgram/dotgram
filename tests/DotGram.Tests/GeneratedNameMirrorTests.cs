@@ -214,5 +214,16 @@ public sealed class GeneratedNameMirrorTests
 					yield return string.Join("_", parts.Skip(from).Take(to - from));
 	}
 
-	public static TheoryData<string> Snapshots => SnapshotTests.Snapshots;
+	/// <summary>Every snapshot; at push depth six of them, drawn from the commit, so that another commit reads others.</summary>
+	public static TheoryData<string> Snapshots()
+	{
+		// In order by name: the draw is the same for the same commit wherever the files are listed from.
+		var all = Directory.GetFiles(SnapshotTests.Directory, "*.gram")
+			.Select(Path.GetFileNameWithoutExtension)
+			.OfType<string>()
+			.Order(StringComparer.Ordinal)
+			.ToArray();
+
+		return [.. TestDepth.Some($"{nameof(GeneratedNameMirrorTests)}.{nameof(Every_name_a_snapshot_declares_can_be_the_authors)}", all, push: 6, "snapshots")];
+	}
 }

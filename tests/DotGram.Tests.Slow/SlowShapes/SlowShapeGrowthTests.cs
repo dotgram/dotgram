@@ -16,9 +16,10 @@ namespace DotGram.Tests.SlowShapes;
 /// in <c>Sources</c>, and each input that was slow is a row here with the exponent it costs today.
 /// </para>
 /// <para>
-/// <b>Flipping a row.</b> An input not yet fixed is held to its recorded exponent, within <see cref="SlowShapeLadder.Tolerance"/>, in
-/// either direction: the test fails when the refusal gets cheaper, and the message says to set <c>Linear</c> on the input, which holds
-/// it to <see cref="SlowShapeLadder.LinearBound"/> from then on. A shape's <see cref="GeneratorItem"/> says which generator work does it:
+/// <b>Flipping a row.</b> An input not yet fixed is held to its recorded exponent, within <see cref="SlowShapeLadder.Tolerance"/>, from
+/// above: the test fails when the refusal gets dearer. When it gets cheaper the test passes and says so, in a line beginning
+/// <c>IMPROVED</c>, which says to set <c>Linear</c> on the input, which holds it to <see cref="SlowShapeLadder.LinearBound"/> from then
+/// on, or to record the new exponent. A shape's <see cref="GeneratorItem"/> says which generator work does it:
 /// <see cref="GeneratorItem.ClassA"/> for a refused loop that reads its prefix again for every retry (the intermediate form's resumable
 /// replay and the C# emitter that follows it), <see cref="GeneratorItem.Seal"/> for the square of a nest's depth that sealing a group costs.
 /// </para>
@@ -44,9 +45,18 @@ public sealed class SlowShapeGrowthTests(Xunit.ITestOutputHelper output)
 		var ladder = SlowShapeLadder.Climb(SlowShapeCompiler.Parser(shape), shape.Entry, input);
 		var lines  = new List<string>();
 
+		SlowLadder? control = null;
+
+		if (input.Control is not null)
+		{
+			var other = SlowShapes.All.Single(one => one.Id == input.Control);
+
+			control = SlowShapeLadder.Match(SlowShapeCompiler.Parser(other), other.Entry, other.Inputs.Single(one => one.Name == inputName), ladder.Sizes);
+		}
+
 		try
 		{
-			SlowShapeLadder.Hold(shape, input, ladder, lines.Add);
+			SlowShapeLadder.Hold(shape, input, ladder, control, lines.Add);
 		}
 		finally
 		{

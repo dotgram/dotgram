@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -29,6 +30,7 @@ namespace DotGram.Tests;
 /// held to be the same to the byte; the moved one is also compiled, with the host's members.
 /// </para>
 /// </remarks>
+[Trait("Stack", "small")]
 public sealed class DeepStackTests
 {
 	/// <summary>The host's members the grammars below call.</summary>
@@ -51,6 +53,7 @@ public sealed class DeepStackTests
 	public static TheoryData<string, bool, bool> Grammars()
 	{
 		var data = new TheoryData<string, bool, bool>();
+		var all  = new List<(string Grammar, bool Direct, bool Lexical)>();
 
 		foreach (var grammar in new[]
 		{
@@ -74,10 +77,15 @@ public sealed class DeepStackTests
 			Chain(Calls),
 		})
 		{
-			data.Add(grammar, true, false);
-			data.Add(grammar, false, false);
-			data.Add(grammar, true, true);
+			all.Add((grammar, true, false));
+			all.Add((grammar, false, false));
+			all.Add((grammar, true, true));
 		}
+
+		// At push depth, the cases that hold every pair of grammar, reading and token split (TestDepth): every grammar
+		// is still read by methods and in the engine, over characters and over tokens.
+		foreach (var (grammar, direct, lexical) in TestDepth.Cells(nameof(DeepStackTests) + "." + nameof(A_walk_that_moves_to_a_fresh_stack_writes_what_it_would_have_written), all, static one => [one.Grammar, one.Direct, one.Lexical]))
+			data.Add(grammar, direct, lexical);
 
 		return data;
 	}

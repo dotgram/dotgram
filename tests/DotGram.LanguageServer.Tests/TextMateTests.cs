@@ -75,6 +75,30 @@ public sealed class TextMateTests
 		Assert.False(keywords!.StartsWith("keyword.control.", StringComparison.Ordinal), keywords);
 	}
 
+	/// <summary>
+	/// A <c>#pragma warning</c> line is painted as the core classifies it: the directive's words as one
+	/// keyword, then its identifiers; a count over a <c>$pragma</c> binding at the start of a line is not one.
+	/// </summary>
+	[Fact]
+	public void A_pragma_line_is_painted_as_the_core_classifies_it()
+	{
+		const string Grammar = "R = $pragma: 'x'+ & 'y'{\n#pragma }\n  #pragma warning disable once GRAM4018, GRAM4052 // why\nS = 'a'\nparse R\n";
+
+		var rule     = new Regex(Repository.Value.GetProperty("pragmas").GetProperty("match").GetString()!, RegexOptions.Multiline);
+		var painted  = Assert.Single(rule.Matches(Grammar));
+		var document = GramLanguageService.Analyze(Grammar);
+		var line     = Grammar.IndexOf("  #pragma warning", StringComparison.Ordinal);
+		var words    = document.Classifications
+			.Where(item => item.Position >= line && item.Position < painted.Index + painted.Length)
+			.ToArray();
+
+		Assert.Equal(GramSyntaxKind.Keyword, words[0].Kind);
+		Assert.Equal((words[0].Position, words[0].Length), (painted.Groups[1].Index, painted.Groups[1].Length));
+		Assert.All(words.Skip(1), item => Assert.Equal(GramSyntaxKind.Identifier, item.Kind));
+		Assert.Equal(2, words.Length - 1);
+		Assert.Equal(words[^1].Position + words[^1].Length, painted.Groups[2].Index + painted.Groups[2].Length);
+	}
+
 	static readonly Lazy<JsonElement> Manifest = new(static () =>
 		JsonDocument.Parse(File.ReadAllText(Path.Combine(LspClient.SourceRoot(), "editors", "vscode", "package.json"))).RootElement.Clone());
 

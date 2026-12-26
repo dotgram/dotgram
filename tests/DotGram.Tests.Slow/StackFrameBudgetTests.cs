@@ -62,6 +62,7 @@ namespace DotGram.Tests;
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class StackFrameBudgetTests
 {
 	/// <summary>What one probe to the next may cost, in KiB, before the guard can be stepped over.</summary>

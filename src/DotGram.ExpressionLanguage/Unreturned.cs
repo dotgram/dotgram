@@ -33,16 +33,20 @@ public static partial class ExpressionParser
 			return Returned(target) is { } returned && _body.Builds(returned);
 		}
 
-		public override Expression Built(Type target)
+		protected override Expression Formed(Type target)
 		{
 			var returned = Returned(target) ?? throw new InvalidOperationException(
 				$"The lambda converts to no '{target.Name}': it takes {_parameters.Length} parameter(s) of its own types.");
 
-			return Expression.Lambda(target, _body.Built(returned), _parameters);
+			return ExpressionParser.Lambda(target, _body.Built(returned), _parameters, null);
 		}
 
 		public override InvalidOperationException Refusal()
 		{
+			// A lambda that gives back a lambda that gives back… as deep as the text nests them.
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper(this, static lambda => lambda.Refusal());
+
 			return _body.Refusal();
 		}
 

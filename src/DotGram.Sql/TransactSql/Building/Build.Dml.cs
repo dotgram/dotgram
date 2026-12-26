@@ -198,6 +198,9 @@ static partial class Build
 		/// </summary>
 		static Ast.ReturningClause.Output? Output(Clause? old)
 		{
+			if (!WalkStack.Enough())
+				return Deeper(old!, static read => Output((Clause?)read));
+
 			if (old is null)
 				return null;
 

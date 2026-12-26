@@ -533,6 +533,7 @@ public sealed class GiveBackDemandTests
 		parse Nest
 		""";
 
+	[Trait("Stack", "small")]
 	[Theory]
 	[InlineData("!", 8000)]
 	[InlineData("", 8000)]

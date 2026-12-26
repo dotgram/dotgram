@@ -8,7 +8,7 @@ what to do about it, is in the reference, [`diagnostics.md`](../../diagnostics.m
 ## Reading a message
 
 ```text
-Hosts.cs(5,2): warning GRAM4018: Nothing reaches 'Unused': no publication names it, no rule the grammar reads calls it, and no rebinding puts it in place of one. Publish it, call it, or delete it. (https://github.com/dotgram/dotgram/blob/v0.4.0/docs/diagnostics.md#gram4018)
+Hosts.cs(5,2): warning GRAM4018: Nothing reaches 'Unused': no publication names it, no rule the grammar reads calls it, and no rebinding puts it in place of one. Publish it, call it, or delete it. (https://github.com/dotgram/dotgram/blob/v0.4.1/docs/diagnostics.md#gram4018)
 ```
 
 - **Where.** A grammar in a `.gram` file is pointed at in that file, at its line and column. A grammar
@@ -101,9 +101,24 @@ is_global = true
 dotnet_diagnostic.GRAM4018.severity = none
 ```
 
-A grammar in a `.gram` file has no C# around it: no `#pragma` stands in it, and an `.editorconfig`
-section for `*.gram` does not reach its messages, since the compiler applies sections to C# files only.
-For one of those, use `NoWarn`, `WarningsAsErrors` or the global configuration.
+**In the grammar itself**, a `.gram` file or the attribute's string alike — with the reason beside it:
+
+```dotgram fragment
+#pragma warning disable once GRAM4052   // fixed-width records: a run of 'x' is never long
+Runs = ('x'+)* & 'b'
+```
+
+`disable once` covers the rule after it; `#pragma warning disable GRAM4052` covers what follows, up to a
+`#pragma warning restore GRAM4052` ([the language](../language/01-grammar-and-host.md#silencing-a-warning-pragma-warning)).
+What it covers the build still reports, as suppressed: nothing shows it, `-warnaserror` does not fail
+over it, and a SARIF log (`<ErrorLog>`) lists it as suppressed in source. It wins over the project as a
+C# `#pragma` does: a warning `WarningsAsErrors` makes an error is silenced, and an error of the grammar's
+own is not.
+
+A grammar in a `.gram` file has no C# around it: a C# `#pragma` does not reach its messages, and an
+`.editorconfig` section for `*.gram` does not either, since the compiler applies sections to C# files
+only. For one of those, use the grammar's own `#pragma`, `NoWarn`, `WarningsAsErrors` or the global
+configuration.
 
 `dotnet dotgram generate` applies a project's settings the same way the build does, and stops on an
 error among them as the build would.
@@ -111,8 +126,8 @@ error among them as the build would.
 ## What to silence, and what not
 
 Silence a number where the grammar is right and the warning is wrong about it, at the narrowest place
-that covers it — a `#pragma` around one attribute before a project-wide `NoWarn` — and say why next to
-it. A number silenced project-wide is silenced for the next grammar too, about which it may be right.
+that covers it — `#pragma warning disable once` above the rule before a `#pragma` around one grammar,
+and either before a project-wide `NoWarn` — and say why next to it. A number silenced project-wide is silenced for the next grammar too, about which it may be right.
 
 Two families are worth reading rather than silencing:
 
@@ -142,7 +157,7 @@ reference, and a test fails where the two differ.
 | [`GRAM0006`](../../diagnostics.md#gram0006) | Error | Two readings of one grammar want the same scope. |
 | [`GRAM0007`](../../diagnostics.md#gram0007) | Error | The name a grammar is compiled under is not an identifier. |
 | [`GRAM0008`](../../diagnostics.md#gram0008) | Error | Two grammars are included under one name. |
-| [`GRAM0009`](../../diagnostics.md#gram0009) | Error | A buffer option is not positive. |
+| [`GRAM0009`](../../diagnostics.md#gram0009) | Error | A buffer or limit option is out of range. |
 | [`GRAM0010`](../../diagnostics.md#gram0010) | Error | The generated parser needs C# 8 or later. |
 | [`GRAM0011`](../../diagnostics.md#gram0011) | Error | The location type declares no `Locate`. |
 | [`GRAM0012`](../../diagnostics.md#gram0012) | Error | A name was renamed in 0.3.0. |
@@ -186,6 +201,7 @@ reference, and a test fails where the two differ.
 | [`GRAM2025`](../../diagnostics.md#gram2025) | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. |
 | [`GRAM2026`](../../diagnostics.md#gram2026) | Error | A C# alias of a sequence type: `@using R = Ns.Item[];`. |
 | [`GRAM2027`](../../diagnostics.md#gram2027) | Error | A hook's read-length mark malformed or misplaced: `@Op:*`, `@Op:{3}`, `@Op:++` for `@{Op:+}+`, `@{Op}` without a mark, or a mark on a value. |
+| [`GRAM2030`](../../diagnostics.md#gram2030) | Error | A `#pragma` line of a grammar is malformed, or does not begin its line. |
 | [`GRAM3001`](../../diagnostics.md#gram3001) | Error | A rule of this name is already defined in this namespace. |
 | [`GRAM3002`](../../diagnostics.md#gram3002) | Error | No rule of that name. |
 | [`GRAM3003`](../../diagnostics.md#gram3003) | Error | No namespace of that name is in view. |
@@ -273,6 +289,8 @@ reference, and a test fails where the two differ.
 | [`GRAM4065`](../../diagnostics.md#gram4065) | Error | A piece of grammar, a group or an operator, written where a value goes. |
 | [`GRAM4067`](../../diagnostics.md#gram4067) | Info | A value that may be absent joins an array that skips it where it is null. |
 | [`GRAM4068`](../../diagnostics.md#gram4068) | Warning | The analysis behind `GRAM4054` reached its budget, and what it says of the rules named is incomplete. |
+| [`GRAM4069`](../../diagnostics.md#gram4069) | Warning | Inside braces, an alternative after one that cannot fail is never chosen. |
+| [`GRAM4076`](../../diagnostics.md#gram4076) | Warning | A `#pragma` of a grammar can do nothing: it names an identifier this generator does not report, one reported on the host class or an error, or its once has no rule after it. |
 | [`GRAM5001`](../../diagnostics.md#gram5001) | Info | A publication gets no overload taking a reader, or, in a grammar that names `eos`, reads its segments whole. |
 | [`GRAM5002`](../../diagnostics.md#gram5002) | Info | A repetition can begin with the same input as what follows it. |
 | [`GRAM5003`](../../diagnostics.md#gram5003) | Warning | A generated method is left past the size at which the JIT stops optimizing it. |

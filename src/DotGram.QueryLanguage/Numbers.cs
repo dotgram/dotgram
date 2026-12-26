@@ -198,6 +198,9 @@ static class Evaluator
 {
 	public static bool HasParameters(BoundExpr value)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(value, static state => HasParameters(state));
+
 		if (value is BoundParameter)
 			return true;
 
@@ -211,6 +214,9 @@ static class Evaluator
 	/// <summary>The value; <paramref name="values"/> holds the call's values by parameter index, or is null at binding.</summary>
 	public static object? Evaluate(BoundExpr value, object?[]? values)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((value, values), static state => Evaluate(state.value, state.values));
+
 		switch (value)
 		{
 			case BoundLiteral literal:

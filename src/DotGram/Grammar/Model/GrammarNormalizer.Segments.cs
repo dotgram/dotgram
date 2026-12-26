@@ -218,6 +218,7 @@ sealed partial class GrammarNormalizer
 		["GrammarNormalizer._recoveries"]         = "Index",
 		// A call of the trivia rule, with no arguments: that rule's body is walked with the rest.
 		["GrammarNormalizer._trivia"]             = "Index",
+		["GrammarNormalizer._alternativesAt"]     = "Index",
 		["GrammarNormalizer._annotations"]        = "Index",
 		["GrammarNormalizer._argumentOrigins"]    = "Index",
 		["GrammarNormalizer._boundBodies"]        = "Index",
@@ -229,6 +230,8 @@ sealed partial class GrammarNormalizer
 		["GrammarNormalizer._powers"]             = "Index",
 		["GrammarNormalizer._refused"]            = "Index",
 		["GrammarNormalizer._repetitionsAt"]      = "Index",
+		// The choices and repetitions of the sealed climbs' bodies that need no way: nodes of walked bodies.
+		["GrammarNormalizer._sealedNodes"]        = "Index",
 		// A node of a settled copy, keyed and held: the node of its rule's body it stands for is walked there.
 		["GrammarNormalizer._settledNodes"]       = "Index",
 		["GrammarNormalizer._withRoots"]          = "Index",

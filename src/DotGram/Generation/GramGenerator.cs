@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Emit;
@@ -251,7 +252,8 @@ sealed class GramGenerator : IIncrementalGenerator
 		// parse options, which change when the symbols do and not on an edit.
 		// And one that defines DOTGRAM_NO_MEMO is compiled without the memo of failures, so that a
 		// test can hold the parser with it to the parser without it (GramCompilerOptions.MemoiseFailures);
-		// DOTGRAM_NO_SUCCESS_MEMO likewise for the memo of successes (GramCompilerOptions.MemoiseSuccesses).
+		// DOTGRAM_NO_SUCCESS_MEMO likewise for the memo of successes (GramCompilerOptions.MemoiseSuccesses), and
+		// DOTGRAM_NO_CALL_ENDS for the endings a lexical engine remembers (GramCompilerOptions.RememberCallEnds).
 		// And `DotGramTrace`: every grammar of the project compiled as a trace build, as if each of
 		// its readings said `Trace = true` (GramCompilerOptions.Trace). Off unless the property says
 		// `true`.
@@ -305,6 +307,7 @@ sealed class GramGenerator : IIncrementalGenerator
 				UnitBudget    =  MemoUnitBudget,
 				MeasuresUnits =  MeasureUnitWork,
 				WhileLooking  =  MemoiseWhileLooking,
+				CallEnds      = !input.Left.PreprocessorSymbolNames.Contains(NoCallEndsSymbol),
 			};
 		});
 
@@ -333,8 +336,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			Caching.On);
 
 		var compiled = answered.Combine(reporting).Combine(counting).Combine(positional).Combine(caching)
-			.Select(static (input, _) => CompileCached(
-				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right))
+			.Select(static (input, cancellationToken) => CompileCached(
+				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right, cancellationToken))
 			.WithTrackingName(CompiledStage);
 
 		// Each parser beside where its host is written. The lookup runs for every parser whenever
@@ -643,6 +646,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <summary>The symbol under which a test compiles a parser without the memo of failures.</summary>
 	const string NoMemoSymbol = "DOTGRAM_NO_MEMO";
 
+	/// <summary>The symbol under which a test compiles a lexical engine that does not remember the endings of its recursive calls (GramCompilerOptions.RememberCallEnds).</summary>
+	const string NoCallEndsSymbol = "DOTGRAM_NO_CALL_ENDS";
+
 	/// <summary>The symbol under which a test compiles a parser without the memo of successes (GramCompilerOptions.MemoiseSuccesses).</summary>
 	const string NoSuccessMemoSymbol = "DOTGRAM_NO_SUCCESS_MEMO";
 
@@ -703,6 +709,9 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether what a rule read inside a look is remembered apart (GramCompilerOptions.MemoiseWhileLooking).</summary>
 		public bool WhileLooking { get; init; }
+
+		/// <summary>Whether a lexical engine remembers the endings of its recursive calls (not <c>DOTGRAM_NO_CALL_ENDS</c>, GramCompilerOptions.RememberCallEnds).</summary>
+		public bool CallEnds { get; init; }
 	}
 
 	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
@@ -738,11 +747,12 @@ sealed class GramGenerator : IIncrementalGenerator
 		Split,
 	}
 
-	static Parser CompileSafely(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional)
+	static Parser CompileSafely(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, CancellationToken cancellationToken)
 	{
 		try
 		{
-			var parser = Compile(grammar, reporting, counting, positional);
+			var parser = Compile(grammar, reporting, counting, positional, cancellationToken);
 
 			// A host whose alias was written with an old name, here or by a grammar it is built on, is told
 			// so (GRAM0012), and not that a name that alias reached does not resolve; every other report
@@ -960,21 +970,47 @@ sealed class GramGenerator : IIncrementalGenerator
 	static readonly Guid GeneratorBuild = typeof(GramGenerator).Assembly.ManifestModule.ModuleVersionId;
 
 	/// <summary>
+	/// What a test asks of the compilations made in the flow that set it: a change to the options each grammar is compiled
+	/// with, and what each compiled to. Null, and nothing asked, everywhere else.
+	/// </summary>
+	/// <remarks>
+	/// The options a build can set are the attribute's and the build's properties, and neither offers the switches a test
+	/// holds the machines to one another with (<c>Direct</c>, <c>Flat</c>, <c>PrefixTables</c>). A test that compiles a
+	/// package of the repository through the generator, as its build does, sets them here; a probed compile is never kept
+	/// for another (<see cref="CompileCached"/>).
+	/// </remarks>
+	internal static readonly System.Threading.AsyncLocal<Probe?> Probing = new();
+
+	/// <summary>What <see cref="Probing"/> asks: <paramref name="tune"/> before each compile, <paramref name="compiled"/> after it, with the options it was compiled with.</summary>
+	internal sealed class Probe(Action<GramCompilerOptions>? tune, Action<GramCompilerOptions, GramCompilation>? compiled)
+	{
+		public Action<GramCompilerOptions>? Tune { get; } = tune;
+
+		public Action<GramCompilerOptions, GramCompilation>? Compiled { get; } = compiled;
+	}
+
+	/// <summary>
 	/// <see cref="CompileSafely"/>, or the parser an earlier compilation in this process made of the
 	/// same input.
 	/// </summary>
-	static Parser CompileCached(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching)
+	/// <remarks>
+	/// A compile the token ends throws, and nothing is kept of it: what it would have made is not known.
+	/// </remarks>
+	static Parser CompileCached(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching,
+		CancellationToken cancellationToken)
 	{
-		// No text is a grammar that never got as far as the compile, which only hands its reports on.
-		if (caching == Caching.Off || grammar.Text is null)
-			return CompileSafely(grammar, reporting, counting, positional);
+		// No text is a grammar that never got as far as the compile, which only hands its reports on; a probed one is a
+		// test's, which asks for its own options and must not be answered from the compilations made without them.
+		if (caching == Caching.Off || grammar.Text is null || Probing.Value is not null)
+			return CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		var key = new CompileKey(grammar, reporting, counting, positional, GeneratorBuild);
 
 		if (Compiled.TryGet(key, out var kept))
-			return caching == Caching.Verify ? Verified(key, kept) : kept;
+			return caching == Caching.Verify ? Verified(key, kept, cancellationToken) : kept;
 
-		var parser = CompileSafely(grammar, reporting, counting, positional);
+		var parser = CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		// A compile that failed inside is a defect, and is answered again next time rather than
 		// remembered: it may have been the moment and not the input.
@@ -988,9 +1024,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// A kept parser held to a fresh compile of its own input: where the two differ, something the
 	/// compile reads is missing from <see cref="CompileKey"/>, and the build fails saying so.
 	/// </summary>
-	static Parser Verified(CompileKey key, Parser kept)
+	static Parser Verified(CompileKey key, Parser kept, CancellationToken cancellationToken)
 	{
-		var fresh = CompileSafely(key.Grammar, key.Reporting, key.Counting, key.Positional);
+		var fresh = CompileSafely(key.Grammar, key.Reporting, key.Counting, key.Positional, cancellationToken);
 
 		if (Recalled(fresh) == kept)
 			return kept with { Summary = Recalled(kept.Summary, "cached and verified") };
@@ -1512,13 +1548,23 @@ sealed class GramGenerator : IIncrementalGenerator
 		}
 
 		// A limit or a capacity of nothing is no reading of any input: say so where it is
-		// written, rather than let every call throw ArgumentOutOfRangeException.
+		// written, rather than let every call throw ArgumentOutOfRangeException. A count of
+		// stacks below nought is no count at all; nought itself is a limit.
+		if (host.Options.MaxExtraStacks < 0)
+		{
+			reports.Add(Report.Of(
+				Diagnostics.BufferOptionOutOfRange, Site.Attribute, nameof(GramHostOptions.MaxExtraStacks),
+				host.Options.MaxExtraStacks.ToString(System.Globalization.CultureInfo.InvariantCulture), " is negative; it has to be 0 or more"));
+
+			return new Grammar(host, null, null, default, default, Values(reports));
+		}
+
 		foreach (var (option, value) in new[] { (nameof(GramHostOptions.MaxBufferedInputLength), host.Options.MaxBufferedInputLength), (nameof(GramHostOptions.InitialBufferSize), host.Options.InitialBufferSize) })
 		{
 			if (value > 0)
 				continue;
 
-			reports.Add(Report.Of(Diagnostics.BufferOptionNotPositive, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+			reports.Add(Report.Of(Diagnostics.BufferOptionOutOfRange, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture), " reads no input; it has to be at least 1"));
 
 			return new Grammar(host, null, null, default, default, Values(reports));
 		}
@@ -1686,7 +1732,8 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// Stage three: the grammar compiled against what the host answered. No compilation
 	/// reaches here, so it runs only when the grammar or one of the answers changed.
 	/// </summary>
-	static Parser Compile(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional)
+	static Parser Compile(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, CancellationToken cancellationToken)
 	{
 		if (grammar.Text is not { } text)
 			return new Parser(grammar.Host.Key, null, null, grammar.Reports);
@@ -1769,6 +1816,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			MemoUnitBudget     = counting.UnitBudget,
 			MeasureUnitWork    = counting.MeasuresUnits,
 			MemoiseWhileLooking = counting.WhileLooking,
+			RememberCallEnds   = counting.CallEnds,
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,
@@ -1780,6 +1828,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			// Experimental and off unless the build asks (DotGramPositionalFollow).
 			PositionalFollow      = positional != Positional.Off,
 			PositionalFollowSplit = positional == Positional.Split,
+
+			CancellationToken = cancellationToken,
 		};
 
 		// What the reading's attribute says, mapped where the editor maps it too, so that it analyses a
@@ -1787,9 +1837,15 @@ sealed class GramGenerator : IIncrementalGenerator
 		host.Options.ApplyTo(options);
 		options.Trace |= counting.Traces;
 
+		var probe = Probing.Value;
+
+		probe?.Tune?.Invoke(options);
+
 		// The compile alone runs on a stack of its own (DeepStack.Entry): what it reads was gathered
 		// before, and what it answers is reported to Roslyn after, on this thread.
 		var result = DeepStack.Entry(() => GramCompiler.Compile(text, options));
+
+		probe?.Compiled?.Invoke(options, result);
 
 		timer?.Stop();
 

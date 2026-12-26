@@ -149,7 +149,7 @@ static class EmbeddedGrammarService
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			var document        = GramLanguageService.Analyze(grammar.AnalysisText, grammar.Options);
+			var document        = GramLanguageService.Analyze(grammar.AnalysisText, grammar.Options, null, cancellationToken);
 			var classifications = new List<HostClassification>(document.Classifications.Count);
 			var diagnostics     = new List<HostDiagnostic>(document.Diagnostics.Count);
 			var symbols         = new List<HostSymbolOccurrence>(document.Symbols.Count);

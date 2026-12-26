@@ -193,6 +193,24 @@ public sealed class CarrierDifferentialTests
 			["1,2,3", "1;2;3", "1,2;3", "7"],
 			["1,;2", ";1", "1,2,"]),
 
+		new("separated lists, nested and given back",
+			"""
+			trivia = ' '*
+
+			Item    : @string = t: ['a'..'z']+ => @(t)
+			                  | '(' & l: Items & ')' => @("(" + string.Join(" ", l) + ")")
+			                  | '[' & n: Numbers & ']' => @(string.Join("+", n))
+			Items   : @string[] = Item & (',' & Item)*
+			Numbers : @int[] = first: Number & (';' & rest: Number)*
+			Number  : @int = d: ['0'..'9']+ => @(int.Parse(d))
+			Top     : @string = l: Items & '.' => @(string.Join("|", l) + ".")
+			                  | l: Items & '!' => @(string.Join("|", l) + "!")
+
+			parse Top
+			""",
+			["a.", "a, b!", "a,b,c,d,e,f,g,h,i,j.", "(a, b), c.", "a, (b, (c, d)), e!", "[1; 2; 3], ([4], x)."],
+			["a,.", "(a,.", "a b.", "[1;].", "(a, b."]),
+
 		new("lazy results, find and streams",
 			"""
 			Word  : @string = t: ['a'..'z']+ & ';' => @(t)
@@ -234,6 +252,25 @@ public sealed class CarrierDifferentialTests
 			["1;2;3;", "1,2;", "", "5:1!2!", "5:3?", "5:"],
 			["99999999999;1;99999999999;", "99999999999,99999999999,", "99999999999;99999999999;x", "99999999999,7;",
 				"1:99999999999!", "99999999999:1!2!x", "99999999999:1!2!", "1:2!99999999999?", "99999999999:1?", "1:0!"],
+			Members:
+			"""
+			static int Over(string text) { return int.Parse(text); }
+			""",
+			MayThrow: true),
+
+		// Under trivia without braces a turn that begins with a space may fail where what follows
+		// reads that space as trivia: the turn's construction, which throws, is never on the
+		// derivation that stands, and no carrier may run it.
+		new("a failed turn after a seam that gives back, whose construction throws",
+			"""
+			trivia = ' '*
+			File : @int = (' ' & s: S & ';')* & t: T & 'q' => @(t)
+			S    : @int = d: ['0'..'9']+ => @(Over(d))
+			T    : @int = d: ['0'..'9']+ => @(d.Length)
+			parse File
+			""",
+			["1q", " 1; 2q", " 99999999999q", "  99999999999q"],
+			[" 99999999999; 1q"],
 			Members:
 			"""
 			static int Over(string text) { return int.Parse(text); }

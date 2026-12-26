@@ -621,7 +621,8 @@ sealed partial class IrLowering
 					: new IrStmt.MatchSet(element.Ranges, element.IsNegated, Recorded<TerminalSite>(node) ?? Expect(element.ToString()));
 
 			case Node.Literal literal:
-				return new IrStmt.MatchText(literal.Text, literal.IgnoreCase, Recorded<TerminalSite>(node) ?? Expect(literal.ToString()));
+				// A literal that is one of a run is a place of its own kind, beside the one where it stands alone.
+				return new IrStmt.MatchText(literal.Text, literal.IgnoreCase, Recorded<TerminalSite, RunMemberSite>(node) ?? Expect(literal.ToString()));
 
 			case Node.Sequence sequence:
 			{
@@ -984,6 +985,17 @@ sealed partial class IrLowering
 			return null;
 
 		return Asked(Fact<T>(node)) is { } site ? site.Records ? Expect(site) : -1 : null;
+	}
+
+	/// <summary>What a terminal records where it may be either of two kinds of place, as the plan says; one place asked.</summary>
+	int? Recorded<T1, T2>(Node node)
+		where T1 : RecordSite
+		where T2 : RecordSite
+	{
+		if (_sites.Count == 0)
+			return null;
+
+		return Asked(Fact<T1>(node) ?? (RecordSite?)Fact<T2>(node)) is { } site ? site.Records ? Expect(site) : -1 : null;
 	}
 
 	/// <summary>

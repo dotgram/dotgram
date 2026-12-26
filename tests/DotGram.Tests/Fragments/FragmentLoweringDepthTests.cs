@@ -13,6 +13,7 @@ namespace DotGram.Tests.Fragments;
 /// A fragment as deep as a grammar can make it, lowered where the stack is smallest: a thread of a
 /// megabyte, which is what an analyzer gets on Windows.
 /// </summary>
+[Trait("Stack", "small")]
 public sealed class FragmentLoweringDepthTests
 {
 	const int Terms = 20_000;

@@ -870,9 +870,9 @@ public static partial class SqlWriter
 		void PutElement(TableElement element)
 		{
 			// T-SQL: CREATE TABLE (Transact-SQL). An element holds constraints, which reach elements again through T-SQL's.
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, element, static (into, node) => into.PutElement(node));
+				WalkStack.Deeper(this, element, static (into, node) => into.PutElement(node));
 
 				return;
 			}

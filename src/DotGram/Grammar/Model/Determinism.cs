@@ -90,9 +90,10 @@ static class Determinism
 	/// A body that leads with the seam is compared past it. Both the turn and the
 	/// continuation begin by reading the same trivia, so the characters that decide are
 	/// the ones after it — <see cref="FollowSets.Continuation.AfterSeam"/>'s half. Two
-	/// more things must then hold: the continuation must not be able to start <em>inside</em>
-	/// what the seam consumed, which <see cref="Contained"/> bounds, and the rest of the
-	/// turn must consume — a turn that is all trivia decides nothing.
+	/// more things must then hold: neither the continuation nor the rest of the turn may be
+	/// able to start <em>inside</em> what the seam consumed, which <see cref="Contained"/>
+	/// bounds, and the rest of the turn must consume — a turn that is all trivia decides
+	/// nothing.
 	/// </para>
 	/// <para>
 	/// Where the plain sets overlap only on a word literal's characters, what stands before the
@@ -157,25 +158,23 @@ static class Determinism
 			read is Node.Sequence(var parts) && parts.Count > 1 &&
 			parts[0] is Node.Call(var called, _) && ReferenceEquals(called, seam))
 		{
-			var contained = Contained(seam, graph);
-			var rest      = parts.Count == 2 ? parts[1] : new Node.Sequence([.. parts.Skip(1)]);
-			var decides   = FirstSets.Of(rest, graph);
+			var rest    = parts.Count == 2 ? parts[1] : new Node.Sequence([.. parts.Skip(1)]);
+			var decides = FirstSets.Of(rest, graph);
 
 			return !FirstSets.Nullable(rest, graph) &&
 				!decides.Overlaps(following.AfterSeam) &&
-				!following.AfterSeam.Overlaps(contained);
+				!BeginsInsideSeam(decides, following.AfterSeam, seam, graph);
 		}
 
 		// A turn that is a choice whose every alternative leads with the seam — an operator
 		// loop, and what left recursion is rewritten into — is compared past it the same way.
 		if (seam is not null && read is Node.Choice(var alternatives) && Rests(alternatives, seam) is { } rests)
 		{
-			var contained = Contained(seam, graph);
-			var decides   = rests.Aggregate(FirstSets.First.None, (set, rest) => set.Or(FirstSets.Of(rest, graph)));
+			var decides = rests.Aggregate(FirstSets.First.None, (set, rest) => set.Or(FirstSets.Of(rest, graph)));
 
 			return !rests.Exists(rest => FirstSets.Nullable(rest, graph)) &&
 				!decides.Overlaps(following.AfterSeam) &&
-				!following.AfterSeam.Overlaps(contained);
+				!BeginsInsideSeam(decides, following.AfterSeam, seam, graph);
 		}
 
 		var first = FirstSets.Of(body, graph);
@@ -688,6 +687,43 @@ static class Determinism
 		return graph.Bodies.TryGetValue(rule, out var body) && body is Node.Repeat(var unit, _, null) ? unit : null;
 	}
 
+	/// <summary>
+	/// Whether a turn that leads with the seam, or what follows the repetition past the same seam,
+	/// may begin inside the run the seam read rather than where it ends: then what each begins
+	/// with past the seam does not tell them apart.
+	/// </summary>
+	/// <remarks>
+	/// Trivia without braces gives back, and a side that begins with what the run is made of may
+	/// begin at any split of it (<see cref="Contained"/>). Under <c>trivia = [' ']*</c>,
+	/// <c>S = S &amp; 'c' | 'b'</c> before <c>' ' &amp; 'c'</c> reads <c>b c</c> either as a turn of
+	/// the seam and <c>c</c> or as <c>b</c> and a continuation of the space and <c>c</c>. Asked by
+	/// every proof that compares a turn with its continuation past the seam: whether a repetition
+	/// gives a turn back (<see cref="Possessive(Node, FollowSets.Continuation, RecognitionGraph, RuleSymbol?)"/>,
+	/// <see cref="NeverGivesBack"/>) and whether a failed turn is replaced (<see cref="Replay.TurnReplaced"/>).
+	/// </remarks>
+	internal static bool BeginsInsideSeam(FirstSets.First turn, FirstSets.First afterSeam, RuleSymbol seam, RecognitionGraph graph)
+	{
+		var contained = Contained(seam, graph);
+
+		return turn.Overlaps(contained) || afterSeam.Overlaps(contained);
+	}
+
+	/// <summary>
+	/// What a continuation could meet where it began inside a span the seam consumed: the characters before which
+	/// a reading of the seam other than the one taken could stop.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A seam that reads one way only — in braces, or nothing but parts that do — stops nowhere else. A repetition
+	/// stops between its turns, before what a turn begins with, and inside a turn where the turn could stop short.
+	/// </para>
+	/// <para>
+	/// A turn that reads one way only stops short nowhere: <c>trivia = Std.Spacing?</c>, an optional of a run in braces,
+	/// reads the whole run or nothing, so a continuation inside it can stand only at its start, on a character the
+	/// run begins with. So do <c>{ ' '+ }?</c>, <c>Std.Blank?</c> and a star of any of them, whose turns can stop only
+	/// where another begins.
+	/// </para>
+	/// </remarks>
 	internal static FirstSets.First Contained(RuleSymbol seam, RecognitionGraph graph)
 	{
 		if (!graph.Bodies.TryGetValue(seam, out var body))
@@ -697,6 +733,8 @@ static class Determinism
 		{
 			Node.Atomic                 => FirstSets.First.None,
 			Node.Empty                  => FirstSets.First.None,
+			_ when graph.NarrowsSeamStops && OneReading(body, graph)
+			                            => FirstSets.First.None,
 			Node.Repeat(Node.Call(var inner, { Count: 0 }), 0, 1) when Starred(inner, graph) is { } unit
 			                            => Boundaries(unit, graph),
 			Node.Repeat(var unit, _, _) => Boundaries(unit, graph),
@@ -708,16 +746,27 @@ static class Determinism
 	{
 		return unit switch
 		{
-			Node.Element => FirstSets.Of(unit, graph),
-			Node.Literal(var text) => text.Length == 0
-				? FirstSets.First.None
-				: FirstSets.First.Chars([new CharRange(text[0], text[0])]),
 			Node.Choice(var alternatives) => alternatives.Aggregate(
 				FirstSets.First.None, (set, alternative) => set.Or(Boundaries(alternative, graph))),
-			Node.Sequence(var sequenceParts) when sequenceParts.All(
-				static part => part is Node.Literal or Node.Element)
-				=> FirstSets.Of(unit, graph),
+			_ when OneReading(unit, graph) => FirstSets.Of(unit, graph),
 			_ => FirstSets.First.All,
+		};
+	}
+
+	/// <summary>
+	/// Whether a node reads at most one way from wherever it begins: a character, a literal, a group in braces, a
+	/// call of a rule that is a group in braces, and a sequence of these. The braces count only where the graph
+	/// <see cref="RecognitionGraph.NarrowsSeamStops"/>.
+	/// </summary>
+	static bool OneReading(Node node, RecognitionGraph graph)
+	{
+		return node switch
+		{
+			Node.Element or Node.Literal        => true,
+			Node.Atomic                         => graph.NarrowsSeamStops,
+			Node.Call(var called, { Count: 0 }) => graph.NarrowsSeamStops && graph.Bodies.TryGetValue(called, out var body) && body is Node.Atomic,
+			Node.Sequence(var parts)            => parts.All(part => OneReading(part, graph)),
+			_                                   => false,
 		};
 	}
 
@@ -740,8 +789,15 @@ static class Determinism
 
 		if (!following.Plain.IsKnown ||
 			FirstSets.Nullable(body, graph) ||
-			FirstSets.LedByRecovery(body, graph) ||
-			Decides(body, graph, seam).Overlaps(Against(body, following, seam)))
+			FirstSets.LedByRecovery(body, graph))
+			return false;
+
+		var decides = Decides(body, graph, seam);
+
+		if (decides.Overlaps(Against(body, following, seam)))
+			return false;
+
+		if (Past(body, seam) is not null && BeginsInsideSeam(decides, following.AfterSeam, seam!, graph))
 			return false;
 
 		within = following.Or(new FollowSets.Continuation(FirstSets.Of(body, graph), FirstSets.Of(body, graph)));
@@ -754,12 +810,17 @@ static class Determinism
 	/// it reads after the trivia where it leads with the trivia.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// §4.5 weaves <c>trivia</c> between every pair of operands, so a turn and the
-	/// continuation behind it both open by reading the same run of it. `trivia` is an atomic
-	/// group — it commits its first reading and never gives it back — so that run is the same
-	/// either way, and what decides between them is what each reads next. Compared plainly
-	/// the two overlap on the trivia itself and the comparison says nothing, which on a
-	/// grammar written the way §4.5 recommends is nearly every loop there is.
+	/// continuation behind it both open by reading the same run of it, and what decides
+	/// between them is what each reads next. Compared plainly the two overlap on the trivia
+	/// itself and the comparison says nothing, which on a grammar written the way §4.5
+	/// recommends is nearly every loop there is.
+	/// </para>
+	/// <para>
+	/// What each reads next begins where the run ends only where neither may begin inside it,
+	/// which <see cref="Turns"/> asks of <see cref="BeginsInsideSeam"/>.
+	/// </para>
 	/// </remarks>
 	static FirstSets.First Decides(Node body, RecognitionGraph graph, RuleSymbol? seam)
 	{
@@ -791,31 +852,38 @@ static class Determinism
 	/// has, under the continuation each part is followed by — so the walk is a list of questions
 	/// still open, any one of which answering no answers the whole. Held on a stack of its own
 	/// rather than as a C# frame per rule and per node: a chain of calls is as long as the
-	/// grammar makes it. The questions are asked in the order the recursion asked them, and the
-	/// path of rules the walk is inside (<see cref="Asked"/>) is put down and taken up at the same
-	/// points, so what is assumed of a rule met again on the way down is what it was.
+	/// grammar makes it.
+	/// </para>
+	/// <para>
+	/// A rule is asked once a continuation in a walk (<see cref="Asked"/>), not once a path to
+	/// it. What a rule's question goes on to ask depends on the rule and its continuation alone,
+	/// so a second asking of it asks nothing the first did not, and the walk's one answer is
+	/// the same either way. Of a continuation the walk reads only its two character halves,
+	/// <see cref="FollowSets.Continuation.Plain"/> and <see cref="FollowSets.Continuation.AfterSeam"/>,
+	/// which are what <see cref="Asked"/> tells two continuations apart by. A walk that came to
+	/// read anything else of one would have to tell them apart by that too. Asked once a path, a tower of left-recursive rules — each a loop
+	/// that reads the rule below once in front of the loop and once inside it — had the cycle
+	/// below every level walked again from each of its callers, four times the questions at
+	/// each level: the generator took minutes at twelve levels and did not finish at sixteen.
 	/// </para>
 	/// </remarks>
 	static bool Of(
 		Node node, Asked asked, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
 	{
-		var open  = new Stack<Question>();
-		var cache = graph.Continuations;
+		var open         = new Stack<Question>();
+		var cache        = graph.Continuations;
+		var cancellation = Ambient.Current.Cancellation;
 
 		open.Push(new Question(QuestionKind.Node, node, following));
 
 		while (open.Count > 0)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var question = open.Pop();
 
 			switch (question.Kind)
 			{
-				// Out of a rule: taken off the path, as the recursion did on its way back up.
-				case QuestionKind.Leave:
-					asked[question.Rule!].RemoveAt(asked[question.Rule!].Count - 1);
-
-					continue;
-
 				// Everything under a rule outside every cycle answered yes, which is its answer
 				// wherever it is called from (ContinuationCache.Determinate).
 				case QuestionKind.Settled:
@@ -937,8 +1005,6 @@ static class Determinism
 					if (Entered(rule, question.Following))
 						break;
 
-					open.Push(new Question(QuestionKind.Leave, null, question.Following, Rule: rule));
-
 					if (kept)
 						open.Push(new Question(QuestionKind.Settled, null, question.Following, Key: key));
 
@@ -968,11 +1034,16 @@ static class Determinism
 
 		// Whether a call is to something determinate, guarded against calling round.
 		//
-		// Met again on the way down, followed by the same thing: the question is the one already
-		// being answered, so it is assumed answered yes and the walk goes on. If the rest agrees
-		// the assumption held; if anything says no this says no with it, and the assumption goes
-		// with the path that made it. Assuming yes and checking is how "never more than one" is
-		// proved of a cycle at all.
+		// Met again, followed by the same thing: the question is one already asked in this walk,
+		// so it is assumed answered yes and the walk goes on. If the rest agrees the assumption
+		// held; if anything says no the walk says no, and the assumption goes with it. Assuming
+		// yes and checking is how "never more than one" is proved of a cycle at all. Met again on
+		// the way down, the question is the one being answered. Met again after it was answered,
+		// it is the same question again: what it asks below depends on the rule and the
+		// continuation alone, and every one of those was asked the first time, or is still on
+		// the stack to be asked. Taken off on the way back up, as it once was, the pair is
+		// walked again from every caller, and a tower of rules that each read the one below
+		// twice is walked a number of times exponential in its depth.
 		//
 		// Followed by something else, it is a different question about the same rule, and it is
 		// asked. It used to be refused instead, and that refusal is what a real grammar runs
@@ -980,13 +1051,12 @@ static class Determinism
 		// a continuation of their own — `Reference`, `TypeArgs`, `Type`, `Reference` — so the one
 		// question that mattered was the one being declined.
 		//
-		// It terminates for the reason the same-question case does: a pair is put on the path
-		// before it is walked and taken off after, so no pair is entered twice on one path, and
-		// there are finitely many — a continuation is a union of the grammar's own first sets
-		// and there are finitely many of those.
+		// It terminates because no pair is entered twice in a walk and there are finitely many —
+		// a continuation is a union of the grammar's own first sets and there are finitely many
+		// of those.
 		//
-		// True where the question is already being answered; otherwise the pair goes on the path,
-		// and the Leave the caller pushes takes it off.
+		// True where the question is already asked; otherwise the pair is kept, for the rest of
+		// the walk.
 		bool Entered(RuleSymbol rule, FollowSets.Continuation after)
 		{
 			if (asked.TryGetValue(rule, out var already))
@@ -1018,9 +1088,6 @@ static class Determinism
 		/// <summary>The part at <see cref="Question.At"/> answered yes; the one before it is next.</summary>
 		Passed,
 
-		/// <summary>The walk is out of <see cref="Question.Rule"/>.</summary>
-		Leave,
-
 		/// <summary>Everything under a rule outside every cycle answered yes, kept under <see cref="Question.Key"/>.</summary>
 		Settled,
 	}
@@ -1032,7 +1099,6 @@ static class Determinism
 		FollowSets.Continuation Following,
 		IReadOnlyList<Node>? Parts = null,
 		int At = 0,
-		RuleSymbol? Rule = null,
 		ContinuationCache.Key Key = default);
 
 	/// <summary>Whether one character tells every alternative from every other.</summary>
@@ -1075,12 +1141,12 @@ static class Determinism
 		return true;
 	}
 
-	/// <summary>Which rules the walk is inside, and under what continuations.</summary>
+	/// <summary>Which rules the walk has asked, and under what continuations.</summary>
 	/// <remarks>
-	/// The path down rather than everything met on the way: a rule is taken off again on the
-	/// way out, so meeting it twice in two places is not mistaken for recursion. More than one
-	/// continuation per rule, because a rule reached again under a different one is a
-	/// different question and gets asked.
+	/// Everything met on the way, and not only the path down: a rule met again under a
+	/// continuation it was asked under is a question asked already, whether the walk is still
+	/// inside it or not. More than one continuation per rule, because a rule reached again
+	/// under a different one is a different question and gets asked.
 	/// </remarks>
 	sealed class Asked : Dictionary<RuleSymbol, List<FollowSets.Continuation>>;
 }

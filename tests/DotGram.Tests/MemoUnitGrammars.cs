@@ -26,8 +26,12 @@ namespace DotGram.Tests;
 /// </remarks>
 static class MemoUnitGrammars
 {
-	/// <summary>One grammar: what the tables call it, its package, the grammar file where it has one, and its host class.</summary>
-	public sealed record Shipped(string Name, string Package, string? File, string Host);
+	/// <summary>
+	/// One grammar: what the tables call it, its package, the grammar file where it has one, and its host
+	/// class; and where its sources are not the package's folder under <c>src/</c>, those sources: folders and
+	/// files, from the repository's root.
+	/// </summary>
+	public sealed record Shipped(string Name, string Package, string? File, string Host, IReadOnlyList<string>? Sources = null);
 
 	public static readonly Shipped TransactSql = new("T-SQL", "DotGram.Sql", "TransactSql/TransactSql.gram", "TransactSqlParser");
 	public static readonly Shipped Standard    = new("SQL:2023", "DotGram.Sql", "Standard/SqlStandard.gram", "SqlStandardParser");
@@ -56,12 +60,23 @@ static class MemoUnitGrammars
 		var parse = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest);
 		var trees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText(Usings, parse, "Usings.cs") };
 
-		foreach (var file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories).OrderBy(static one => one, StringComparer.Ordinal))
+		foreach (var source in grammar.Sources?.Select(static one => Path.Combine(SourceRoot.Directory, one)) ?? [root])
 		{
-			var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+			var files = Directory.Exists(source) ? Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories) : [source];
 
-			if (!relative.StartsWith("obj/", StringComparison.Ordinal) && !relative.StartsWith("bin/", StringComparison.Ordinal))
-				trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), parse, file));
+			foreach (var file in files.OrderBy(static one => one, StringComparer.Ordinal))
+			{
+				var relative = Path.GetRelativePath(source, file).Replace('\\', '/');
+
+				if (!relative.StartsWith("obj/", StringComparison.Ordinal) && !relative.StartsWith("bin/", StringComparison.Ordinal))
+					trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), parse, file));
+			}
+
+			if (Directory.Exists(source))
+			{
+				foreach (var shared in SourceRoot.AddedByBuild(source))
+					trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared));
+			}
 		}
 
 		// What the process has loaded and the rest of the framework it runs on, which a package may name without this

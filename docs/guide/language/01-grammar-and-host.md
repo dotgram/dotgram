@@ -90,6 +90,38 @@ Notes:
   in full in [trivia](05-trivia-and-words.md)).
 - An unterminated `/*` is `GRAM1003`; a character nothing begins is `GRAM1005`.
 
+## Silencing a warning: `#pragma warning`
+
+A warning about a grammar that is right as it stands is silenced where it applies, with C#'s
+directive in the grammar and the reason in a comment beside it:
+
+```dotgram
+#pragma warning disable once GRAM4052   // fixed-width records: a run of 'x' is never long
+Runs = ('x'+)* & 'b'
+
+parse Runs
+```
+
+```text examples
+ParseRuns("xxb") → "xxb"
+```
+
+`disable once` covers the rule after it. `#pragma warning disable GRAM4052` covers every line after
+it, up to `#pragma warning restore GRAM4052` or the end of the grammar; a line may name several
+numbers with commas between, or none, for all of them. The directive begins its line, and only a
+comment may follow it.
+
+Notes:
+
+- What is silenced is still reported by the build, as suppressed, so a SARIF log lists it; nothing
+  shows it, and `-warnaserror` does not fail over it.
+- An error is not silenced: the grammar it is said of is not compiled. Naming one, or a number the
+  generator does not report, is `GRAM4076`; a line that is not a directive the grammar takes is
+  `GRAM2030`, where C# would warn and go on.
+- The whole of it, with the project's own settings beside it, is in the
+  [specification](../../syntax.md#11-pragma-warning--silencing-a-warning-where-it-stands) and on the
+  [diagnostics](../generator/07-diagnostics.md) page.
+
 ## Declarations
 
 A grammar is a sequence of declarations, in any order:

@@ -36,7 +36,7 @@ namespace DotGram.Tests;
 /// Seeded, so a failure is a failure again tomorrow, and the seed is in the message.
 /// </para>
 /// </remarks>
-public sealed class ReferenceDifferentialTests
+public sealed partial class ReferenceDifferentialTests
 {
 	[Theory]
 	[InlineData(1)]
@@ -174,6 +174,78 @@ public sealed class ReferenceDifferentialTests
 	}
 
 	/// <summary>
+	/// The same, over grammars whose start rule holds a repetition bounded at one turn — <c>X?</c>,
+	/// <c>X{0,1}</c>, <c>X{1}</c> — over a choice one alternative of which may read nothing, bare or
+	/// in braces, with something after it: where the reading that reads nothing stands among the
+	/// body's readings, which braces make the one kept (docs/syntax.md §3.3).
+	/// </summary>
+	[Theory]
+	[InlineData(1, true)]
+	[InlineData(2, true)]
+	[InlineData(3, true)]
+	[InlineData(1, false)]
+	[InlineData(2, false)]
+	[InlineData(3, false)]
+	public void The_automaton_agrees_with_the_semantics_on_a_turn_that_reads_nothing(int seed, bool direct)
+	{
+		var random   = new Random(seed * 15485863);
+		var compiled = 0;
+		var tried    = 0;
+
+		while (compiled < 30)
+		{
+			tried++;
+
+			Assert.True(tried < 600, $"seed {seed}: only {compiled} of {tried} generated grammars compile.");
+
+			var grammar = GenerateBoundedAtOne(random);
+			var result  = GramCompiler.Compile(
+				grammar,
+				new GramCompilerOptions
+				{
+					ClassName     = "Grammar",
+					CSharpScanner = RoslynCSharpScanner.Instance,
+					Direct        = direct,
+				});
+
+			if (result.Diagnostics.Any(diagnostic => diagnostic.Severity == GramSeverity.Error))
+				continue;
+
+			compiled++;
+
+			var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+			var graph    = Normalized(grammar);
+			var start    = graph.Rules.First(rule => rule.Name == "Start");
+
+			for (var round = 0; round < 30; round++)
+			{
+				var input  = Input(random);
+				var oracle = ReferenceInterpreter.Parses(graph, start, input);
+
+				bool parsed;
+
+				try
+				{
+					parsed = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess;
+				}
+				catch (Exception thrown)
+				{
+					Assert.Fail(
+						$"seed {seed}: the parser threw {thrown.GetType().Name}: {thrown.Message}\n" +
+						$"input: \"{input}\"\ngrammar:\n{grammar}");
+
+					return;
+				}
+
+				Assert.True(
+					parsed == oracle,
+					$"seed {seed}, direct {direct}: the parser says {parsed}, the semantics say {oracle}\n" +
+					$"input: \"{input}\"\ngrammar:\n{grammar}");
+			}
+		}
+	}
+
+	/// <summary>
 	/// The grammars the fuzzer above runs, asked of the grammar's own stages and the semantics
 	/// alone: enough of them pass every check to be worth running, and on none of them do the
 	/// semantics reach a reference some path left unbound — which the checks refuse, so a path
@@ -222,117 +294,6 @@ public sealed class ReferenceDifferentialTests
 	}
 
 	// ── The generator ────────────────────────────────────────────────────────────
-
-	/// <summary>
-	/// A small grammar inside the interpreter's fence: rules call only later rules, so
-	/// nothing recurses; nothing guards, nothing is external, nothing constructs.
-	/// </summary>
-	static string Generate(Random random)
-	{
-		var rules = random.Next(1, 4);
-		var text  = new StringBuilder();
-
-		// Most grammars are spaced, because the seam machinery is where the newest
-		// proofs live — the standing exits, the peel, the pair — and a third of those
-		// wear atomic braces with a comment form, which is what routes their seams
-		// through the scanner compilation.
-		switch (random.Next(4))
-		{
-			case 0:
-				text.AppendLine("trivia = [' ']*");
-
-				break;
-
-			case 1:
-				text.AppendLine("trivia = { (' ' | \"//\" & [^ 'c' | ' ']*)* }");
-
-				break;
-		}
-
-		for (var i = 0; i < rules; i++)
-		{
-			text.Append(i == 0 ? "Start = " : $"R{i} = ");
-			text.AppendLine(Body(random, depth: 0, callableFrom: i + 1, ruleCount: rules));
-		}
-
-		text.AppendLine("parse Start");
-
-		return text.ToString();
-	}
-
-	static string Body(Random random, int depth, int callableFrom, int ruleCount)
-	{
-		// Leaves only, once deep enough.
-		var pick = depth >= 3 ? random.Next(3) : random.Next(10);
-
-		switch (pick)
-		{
-			case 0:
-				return random.Next(3) switch
-				{
-					0 => $"'{Letter(random)}'",
-					1 => $"\"{Letter(random)}{Letter(random)}\"",
-					_ => $"\"{Letter(random)}\"i",
-				};
-
-			case 1:
-				return random.Next(3) switch
-				{
-					0 => "['a'..'b']",
-					1 => "[^ 'a' | 'c']",
-					_ => "['b'..'c' | 'x']",
-				};
-
-			case 2:
-				// A call, where there is a later rule to call; a leaf otherwise.
-				return callableFrom < ruleCount
-					? $"R{random.Next(callableFrom, ruleCount)}"
-					: $"'{Letter(random)}'";
-
-			case 3:
-			case 4:
-			{
-				var parts = new string[random.Next(2, 4)];
-
-				for (var i = 0; i < parts.Length; i++)
-					parts[i] = Body(random, depth + 1, callableFrom, ruleCount);
-
-				return "(" + string.Join(" & ", parts) + ")";
-			}
-
-			case 5:
-			case 6:
-			{
-				var alternatives = new string[random.Next(2, 4)];
-
-				for (var i = 0; i < alternatives.Length; i++)
-					alternatives[i] = Body(random, depth + 1, callableFrom, ruleCount);
-
-				return "(" + string.Join(" | ", alternatives) + ")";
-			}
-
-			case 7:
-			{
-				var quantifier = random.Next(5) switch
-				{
-					0 => "?",
-					1 => "*",
-					2 => "+",
-					3 => "{2}",
-					_ => "{1,3}",
-				};
-
-				return Body(random, depth + 1, callableFrom, ruleCount) + quantifier;
-			}
-
-			case 8:
-				return "{ " + Body(random, depth + 1, callableFrom, ruleCount) + " }";
-
-			default:
-				return (random.Next(2) == 0 ? "?= " : "?! ") +
-					Body(random, depth + 1, callableFrom, ruleCount);
-		}
-	}
 
 	/// <summary>
 	/// A grammar whose start rule binds <c>$q</c> to a generated body and then reads it again,
@@ -390,6 +351,52 @@ public sealed class ReferenceDifferentialTests
 		return text.ToString();
 	}
 
+	/// <summary>
+	/// A grammar whose start rule reads a repetition bounded at one turn over a choice with an
+	/// alternative that may read nothing, first or last, bare or in braces, and then generated
+	/// operands; the other rules are generated as above.
+	/// </summary>
+	static string GenerateBoundedAtOne(Random random)
+	{
+		var rules = random.Next(1, 3);
+		var text  = new StringBuilder();
+
+		if (random.Next(4) == 0)
+			text.AppendLine("trivia = [' ']*");
+
+		var empty = random.Next(4) switch
+		{
+			0 => Leaf(random) + "?",
+			1 => Leaf(random) + "*",
+			2 => $"(?= {Leaf(random)})",
+			_ => Body(random, depth: 2, callableFrom: 1, ruleCount: rules) + "?",
+		};
+
+		var other  = Body(random, depth: 1, callableFrom: 1, ruleCount: rules);
+		var choice = random.Next(3) == 0 ? $"({other} | {empty})" : $"({empty} | {other})";
+
+		var repetition = choice + random.Next(3) switch
+		{
+			0 => "?",
+			1 => "{0,1}",
+			_ => "{1}",
+		};
+
+		if (random.Next(3) != 0)
+			repetition = "{ " + repetition + " }";
+
+		var after = random.Next(4) == 0 ? "" : " & " + Body(random, depth: 2, callableFrom: 1, ruleCount: rules);
+
+		text.AppendLine($"Start = {repetition}{after}");
+
+		for (var i = 1; i < rules; i++)
+			text.AppendLine($"R{i} = " + Body(random, depth: 1, callableFrom: i + 1, ruleCount: rules));
+
+		text.AppendLine("parse Start");
+
+		return text.ToString();
+	}
+
 	/// <summary>One item, as a literal or a set: what a count repeats and a repeated binding binds.</summary>
 	static string Leaf(Random random)
 	{
@@ -410,11 +417,6 @@ public sealed class ReferenceDifferentialTests
 
 		return parsed.Diagnostics.Concat(model.Diagnostics).Concat(graph.Diagnostics)
 			.Any(static one => one.Severity == GramSeverity.Error);
-	}
-
-	static char Letter(Random random)
-	{
-		return (char)('a' + random.Next(3));
 	}
 
 	static string Input(Random random)

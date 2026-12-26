@@ -200,7 +200,7 @@ sealed class RoslynGramCompletion(Workspace workspace, Func<string?> filePath, F
 					continue;
 
 				var text = await grammar.GetTextAsync(cancellationToken).ConfigureAwait(false);
-				var api = GramLanguageService.Analyze(text.ToString()).PublishedApis
+				var api = GramLanguageService.Analyze(text.ToString(), null, null, cancellationToken).PublishedApis
 					.FirstOrDefault(candidate => names.Contains(candidate.MethodName, StringComparer.Ordinal));
 				if (api.MethodName is not null)
 				{
@@ -213,7 +213,7 @@ sealed class RoslynGramCompletion(Workspace workspace, Func<string?> filePath, F
 				syntax.ArgumentList?.Arguments is [{ Expression: LiteralExpressionSyntax literal }] &&
 				CSharpStringMap.TryCreate(literal.Token, out var map))
 			{
-				var api = GramLanguageService.Analyze(literal.Token.ValueText).PublishedApis
+				var api = GramLanguageService.Analyze(literal.Token.ValueText, null, null, cancellationToken).PublishedApis
 					.FirstOrDefault(candidate => names.Contains(candidate.MethodName, StringComparer.Ordinal));
 				var host = solution.GetDocument(syntax.SyntaxTree);
 				if (api.MethodName is not null && host?.FilePath is not null &&

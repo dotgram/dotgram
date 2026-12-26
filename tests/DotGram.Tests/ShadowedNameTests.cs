@@ -83,7 +83,7 @@ public sealed class ShadowedNameTests
 					Num   : @int    = d: ['0'..'9']+ => @(int.Parse(d))
 					Item  : @int    = n: Num & ';' => @(n)
 					Items : @int[]  = Item*
-					Word  : @string = w: @Letters => @(w)
+					Word  : @string = w: @Letters:+ => @(w)
 					Words : @List<string> = ws: Word* => @(new List<string>(ws))
 					Pair  : @KeyValuePair<string, int> = k: Word & '=' & v: Num & when @(v >= 0) => @(new KeyValuePair<string, int>(k, v))
 					parse Items

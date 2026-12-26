@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 
 using DotGram.Grammar.Binding;
@@ -23,7 +24,9 @@ sealed partial class GrammarNormalizer
 
 			// A trailing switch can build the enclosing rule after a shared prefix.
 			// Those constructions keep the prefix captures in their original scope.
-			var offered = Fold.Of(_bodies[owner], null);
+			// By value, as a list's Contains asked, and hashed so that a rule of many alternatives
+			// is not scanned once for every construction in it.
+			var offered = new HashSet<Node>(Fold.Of(_bodies[owner], null));
 
 			if (!Constructs(_bodies[owner]).Any(node => !offered.Contains(node)))
 				continue;
