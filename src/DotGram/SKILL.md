@@ -160,7 +160,8 @@ X{3}  X{2,4}  X{2,}     exactly, between, at least — the body must consume som
 @M                      an external recognizer, `bool M(ParserInput<char> input, ref int pos)`
 @M:+                    the same, which reads at least one item on every success: checked, and
                         a rule coming back to itself past it is no left recursion (below);
-                        repeated as `@{M:+}+`
+                        repeated as `@{M:+}+`; an unmarked `@M` that may be a whole turn
+                        of `*`, `+` or `{n,m}` is GRAM4001, as a turn that reads nothing
 name: X                 a capture
 $q: X                   a binding: q is the text X matched, and no capture
 $q                      the same text again (a back-reference)
@@ -997,7 +998,7 @@ runs each shape, refused and rewritten, and this grammar.
 | `GRAM2027` | a hook's read-length mark misspelt or misplaced: `@Op:+` is the one mark, `@{Op:+}+` when repeated |
 | `GRAM3002` | a name that is no rule, parameter or capture — often a standard rule without `Std.` |
 | `GRAM3004` | a `@Type` the grammar names is not in view — add `@using Ns;` inside the grammar, which is separate from the file's |
-| `GRAM4001` | a repetition's body can match nothing (an empty row): make each turn read something, `?!eof` before an optional part |
+| `GRAM4001` | a repetition's body can match nothing (an empty row): make each turn read something, `?!eof` before an optional part; an unmarked hook counts as reading nothing: `@{M:+}*` where it always moves, else read it outside the repetition, `@Ws & ('a' & @Ws)*` |
 | `GRAM4002` | recursion the parser cannot read: an alternative recursive on both sides (`E & '+' & E`, or through the rule it ends with), or left recursion through a rule that does something of its own |
 | `GRAM4003` | `trivia` must accept empty input |
 | `GRAM4008` | a `=>` on a rule that does not say what type it builds, or on some alternatives only; a string with a piece that has no text (a number, a span); a type no route builds or names the constructor of |

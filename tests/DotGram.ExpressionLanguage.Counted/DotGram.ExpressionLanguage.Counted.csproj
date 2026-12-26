@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- The expression language with its counters: the sources of src/DotGram.ExpressionLanguage
+	     compiled again with DOTGRAM_COUNTS, under which the generated readers count their steps
+	     and the lexer's engine lets a test say after how many calls taken back it begins again
+	     remembering the endings of its recursive calls. The scaling tests read the steps, which
+	     need no quiet machine and say directly whether a text twice as long costs twice as much;
+	     the agreement tests read the same texts with the endings remembered early, late and never.
+	     Not shipped: it is a fixture.
+
+	     Every type of the language is here again under the same full name, so the tests take this
+	     assembly under an alias (`extern alias counted`), as they take the tape's. -->
+	<PropertyGroup>
+		<!-- net10.0 alone: the tests are what read it. -->
+		<TargetFramework>net10.0</TargetFramework>
+		<IsPackable>false</IsPackable>
+		<RootNamespace>DotGram.ExpressionLanguage</RootNamespace>
+		<DefineConstants>$(DefineConstants);DOTGRAM_COUNTS</DefineConstants>
+
+		<!-- The package's own walk of deep trees, which its sources call (Directory.Build.targets). -->
+		<DotGramWalksDeep>true</DotGramWalksDeep>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\DotGram\DotGram.csproj"
+		                  OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="..\..\src\DotGram.ExpressionLanguage\**\*.cs"
+		         Exclude="..\..\src\DotGram.ExpressionLanguage\obj\**;..\..\src\DotGram.ExpressionLanguage\bin\**"
+		         LinkBase="ExpressionLanguage" />
+	</ItemGroup>
+
+</Project>

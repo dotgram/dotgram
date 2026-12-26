@@ -61,6 +61,7 @@ public sealed class WalkGuardTests
 		["Retention.EndsWithEol"] = "at most sixteen levels",
 		["Retention.IsTerminator"] = "at most sixteen levels",
 		["SeamSplits.Walk"] = "one rule's tree; a call ends the walk",
+		["Determinism.OneReading"] = "one node's tree; a call's body is looked at, not entered",
 		["Dump.Write"] = "prints one tree, for a reader",
 		["FirstSets.Following | FirstSets.Inner | FirstSets.Of"] =
 			"one node's tree; a call is read off the rules' settled first sets, not entered",

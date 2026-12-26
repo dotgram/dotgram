@@ -63,6 +63,10 @@ LEFT OUT OF THE 0.4.0 NOTES
 - FIXED. The first batch of a T-SQL script window in which a variable was substituted begins at the window, as a verbatim batch does, where its text began with the line breaks the window's leading text was cut as.
 - FASTER. SQL:2023 statements with string literals parse 45 to 51 % faster (a directional measurement on a shared machine, not a benchmark), and the generated SQL:2023 and PostgreSQL parsers are smaller, since the parser behind a token keeps a value table only for the types it builds.
 
+0.4.1
+
+No change: the package is built with DotGram 0.4.1, which generates its parsers as 0.4.0 did.
+
 0.4.0
 
 Since 0.3.0. A fourth parser, PostgreSqlParser, reads PostgreSQL 18 into the same tree, and PostgreSqlWriter prints it back.

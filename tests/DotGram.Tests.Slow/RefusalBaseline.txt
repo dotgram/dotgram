@@ -10,6 +10,7 @@
 # Five series added 2026-10-04, one long token before a control character in each of the Forwarded, Link (name and value), Cookie and Content-Disposition readers, once those read a token to its end. The two Link series measured Quadratic before it (time, not bytes: 192 bytes a character at every size) and Linear after; the other three Linear both before and after.
 # Four series added 2026-10-26, a run of spaces inside a MediaType, an Accept, a Forwarded and a Link field before a control character, once OWS read to its end in Rfc9110, Rfc7239 and Rfc8288. Before it three were cubic (2.6 s, 2.9 s and 0.7 s refusing 1,600 spaces) and the Accept one about n^1.8.
 # Two series added 2026-10-26, a long token and a long key before a control character in the Structured Field readers, once Rfc9651 read both to their end. Quadratic before it (25 ms at 6,400 characters).
+# Eight series added 2026-12-23 over the readers that a generation reports places for (the rules a refusal could read again from the same continuation): nested comments in the strict address list, nested elements in the XML example, nested parentheses in the calculator and in the filter, each closed and then refused and each never closed. Same procedure (worst of three runs in the process that reads it), taken on a shared machine under load (load average about 80), so the classes are the loosest of the readings: the strict list's closed nest read 1.04, 1.19 and 1.27 here and 0.92, 0.90, 1.02 in another process, and is held at Superlinear for that reason. None was explosive.
 
 UriTemplate | a literal run, then an unclosed { = Linear
 UriTemplate | literals and expressions, then an unclosed { = Linear
@@ -128,3 +129,11 @@ expression, immediate | conditionals, then a cut one = Linear
 GramGrammar.TryParseFile | C# guards in a sequence, then a bad tail = Quadratic
 GramGrammar.TryParseFile | C# guards with a message, then a bad tail = Quadratic
 GramGrammar.TryParseFile | conditions joined by and, then a bad tail = Quadratic
+EmailAddress.TryParseStrictList | comments nested, closed, then a bad tail = Superlinear
+EmailAddress.TryParseStrictList | comments nested and unclosed = Linear
+XmlParser.TryParseXml | elements nested, closed, then a bad tail = Linear
+XmlParser.TryParseXml | elements nested and never closed = Linear
+Calculator.TryEvaluateInt | parentheses nested, closed, then a bad tail = Linear
+Calculator.TryEvaluateInt | parentheses nested and never closed = Linear
+Filter.TryParseFilter | parentheses nested, closed, then a bad tail = Linear
+Filter.TryParseFilter | parentheses nested and never closed = Linear

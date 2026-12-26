@@ -386,7 +386,7 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 	/// reader asks its own ways again before it refuses, and braces leave none open.
 	/// </summary>
 	/// <remarks>Conservative: what is not known to leave no way, or not known never to fail, is taken to.</remarks>
-	bool FailsPastAWay(Node node, HashSet<RuleSymbol> seen)
+	internal bool FailsPastAWay(Node node, HashSet<RuleSymbol> seen)
 	{
 		// Follows nodes, so a nesting is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)

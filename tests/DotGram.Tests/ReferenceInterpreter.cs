@@ -391,11 +391,14 @@ static class ReferenceInterpreter
 		if (taken < max)
 			foreach (var (end, after) in Ends(body, text, at, bound, graph, live, setting))
 			{
-				// A turn that consumed nothing is not recursed into — it would recurse for
-				// ever — but it is not discarded either: the engine counts such turns, so
-				// `('a'?){3}` reads the empty input by taking three of them. Its whole
-				// effect is that any count up to the bound is reachable right here.
-				if (end == at)
+				// A turn that consumed nothing is a reading like any other, in its place among
+				// the body's readings and with the bindings it made: where it is the last turn
+				// the bound allows (`X?`, `X{0,1}`, `X{1}`), `X?` is `X | ()`. Where another
+				// turn may follow it is not recursed into — it would recurse for ever — but it
+				// is not discarded either: any count up to the bound is reachable right here.
+				// Only a recognizer of the host can stand so, since the compiler refuses a body
+				// that may read nothing under such a repetition (GRAM4001).
+				if (end == at && taken + 1 < max)
 				{
 					zeroWidth = true;
 

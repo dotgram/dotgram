@@ -6,10 +6,10 @@
 # or the ratchet only protects against regressing to a number looser than reality.
 # package	rule	count
 Examples	IDE0035	0
-Examples	IDE0059	625
+Examples	IDE0059	598
 Examples	IDE0060	92
 Examples	IDE0051	68
-Examples	IDE0052	20
+Examples	IDE0052	18
 Examples	IDE0004	3
 ExpressionLanguage	IDE0035	0
 ExpressionLanguage	IDE0059	188
@@ -30,14 +30,14 @@ QueryLanguage	IDE0051	10
 QueryLanguage	IDE0052	2
 QueryLanguage	IDE0004	3
 Sql	IDE0035	0
-Sql	IDE0059	5696
+Sql	IDE0059	5624
 Sql	IDE0060	2140
-Sql	IDE0051	1940
+Sql	IDE0051	1936
 Sql	IDE0052	29
 Sql	IDE0004	28
 Web	IDE0035	0
 Web	IDE0059	567
 Web	IDE0060	44
 Web	IDE0051	48
-Web	IDE0052	31
+Web	IDE0052	25
 Web	IDE0004	0

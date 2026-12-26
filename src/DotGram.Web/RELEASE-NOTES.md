@@ -18,6 +18,10 @@ LEFT OUT OF THE 0.4.0 NOTES
 - BREAKING. The nested enum ForwardedNode.Kinds is now the top-level ForwardedNodeKind; the ForwardedNode.Kind property keeps its name.
 - BREAKING. TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
 
+0.4.1
+
+No change: the package is built with DotGram 0.4.1, which generates its parsers as 0.4.0 did.
+
 0.4.0
 
 Since 0.3.0. The package's grammars take a limit on nesting that a program sets.

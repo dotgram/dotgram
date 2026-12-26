@@ -8,6 +8,14 @@ level rather than all of them.
 This is a reading of the emitter to price it, and a count witness for the shape it must change.
 No code, and no emitter change is proposed until Igor has agreed.
 
+> **Status: history.** Neither mechanism below is in the generator any more. The `AllBuilt`
+> watermark, its companion `AllBuiltAt` and the one-record fast path that raised them were removed
+> when a guard's walk began to follow references from its root wherever a guard builds
+> (`DirectReach` in `Machine.Direct.Values.cs`): that walk reads only what the guard's value holds,
+> so it needs no start above what is built, and nothing raised the watermark after it. `Built`
+> stays, as the mark below which the flags are not stale. Read what follows as the reasoning of its
+> time, not as a description of the code.
+
 It replaces the per-cycle construction design (`9223d2c5`, dropped): that needed a second carrier,
 touched 182 rules of SQL:2023, and rested on a soundness condition nothing could prove. This needs
 none of that — construction happens exactly where a `when` already demands it, so there is one
@@ -343,6 +351,8 @@ reader puts the log back to when that alternative is abandoned. `to == from` is 
 the inputs; it is the same number reached by two routes.
 
 ## 5b. The watermark start, taken over the log collapse
+
+(Since removed, with the fast path: see the status note at the top.)
 
 We do not have to collapse the log. We only have to stop the walk looking at what is already
 built, and `AllBuilt` already says where that is. Give it a companion log position and the

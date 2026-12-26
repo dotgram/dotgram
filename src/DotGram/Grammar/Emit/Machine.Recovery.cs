@@ -286,6 +286,8 @@ sealed partial class Machine
 						"(given.Kind == ParserEntry.Dead || given.Kind == ParserEntry.Choice)) break;");
 				}
 
+				EndsCut(atAfter, "entries.Count - 1", removed: true);
+
 				atAfter.Line($"goto {Label(atAfter, exit)};");
 			}
 		}

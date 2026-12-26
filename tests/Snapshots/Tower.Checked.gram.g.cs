@@ -689,6 +689,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -782,6 +783,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					while (true)
 					{
 						if ((uint)p >= (uint)text.Length)
@@ -802,6 +804,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -885,6 +888,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -968,6 +972,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1051,6 +1056,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1134,6 +1140,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1217,6 +1224,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1300,6 +1308,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1383,6 +1392,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1466,6 +1476,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1549,6 +1560,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1632,6 +1644,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1715,6 +1728,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1798,6 +1812,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1881,6 +1896,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1964,6 +1980,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -2047,6 +2064,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -2130,6 +2148,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					char c;
+					var text = this.text;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -2215,6 +2234,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var rb = ways.RefsCount;
 					int a0;
 					int b0;
@@ -2249,6 +2269,7 @@ namespace DotGram.Snapshots
 				public int RecWholeRead_Tower(int pos)
 				{
 					var p = pos;
+					var text = this.text;
 					var q0 = Read_trivia(p);
 					if (q0 < 0) return -1;
 					p = q0;
@@ -2303,7 +2324,7 @@ namespace DotGram.Snapshots
 						return end;
 					}
 
-					MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+					MaterializeDirectWhole_DotGram(ways, text, values, ways.Last, default);
 					value = values.V0[ways.Last].Value;
 
 					return end;
@@ -2337,7 +2358,7 @@ namespace DotGram.Snapshots
 						return end;
 					}
 
-					MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+					MaterializeDirectWhole_DotGram(ways, text, values, ways.Last, default);
 					value = values.V0[ways.Last].Value;
 
 					return end;
@@ -2354,43 +2375,361 @@ namespace DotGram.Snapshots
 				var from  = since.LogCount;
 				var first = since.Records;
 
-				if (roots < 0 && ways.AllBuilt > first && ways.AllBuilt <= root)
+				if (values.Indexed > ways.Built)
 				{
-					first = ways.AllBuilt;
-					from  = ways.AllBuiltAt;
+					values.Indexed   = ways.Built;
+					values.IndexedAt = values.Starts[ways.Built];
 				}
 
-				values.Room(ways.Records, from: first);
+				values.Room(ways.Records, live: false, from: first);
 				#if DOTGRAM_CHECKS
 				Ways_DotGram.CheckRecords = ways.Records;
 				#endif
 
 				var log   = ways.Log;
-				var live  = values.Live;
 				var built = values.Built;
 
 				global::System.Array.Clear(built, ways.Built, ways.Records - ways.Built);
 
-				if (roots < 0 && root >= first && root < ways.Records && built[root])
+				var starts  = values.Starts;
+				var pending = values.Pending;
+				var listed  = values.Indexed;
+
+				for (var at = values.IndexedAt; at < ways.LogCount; at += log[at])
+					starts[listed++] = at;
+				#if DOTGRAM_CHECKS
+				if (listed != ways.Records) throw new global::System.InvalidOperationException("the index of the log lists " + listed + " records where it holds " + ways.Records);
+				#endif
+				#if DOTGRAM_COUNTS
+				Ways_DotGram.CountListed += listed - values.Indexed;
+				#endif
+				values.Indexed   = listed;
+				values.IndexedAt = ways.LogCount;
+
+				var count = 0;
+
+				if (roots < 0)
+					MaterializeDirectReach_DotGram(built, pending, ref count, root);
+				else
 				{
-					ways.Built = ways.Records;
-					return;
+					for (var at = roots; at < ways.RefsCount; at += 3)
+						if ((rootSlots & (1L << ways.Refs[at])) != 0) MaterializeDirectReach_DotGram(built, pending, ref count, ways.Refs[at + 1]);
 				}
 
-				var known = ways.AllBuilt >= root;
-				var from_ = first > ways.AllBuilt ? first : ways.AllBuilt;
-				if (roots < 0 && root >= first && root == ways.Records - 1 && ways.Opened < ways.LogCount &&
-					(known || global::System.MemoryExtensions.IndexOf(new global::System.ReadOnlySpan<bool>(built, from_, root - from_), false) < 0))
+				for (var next = 0; next < count; next++)
 				{
-					var at    = ways.Opened;
-					#if DOTGRAM_CHECKS
-					if (at >= ways.LogCount || at + log[at] != ways.LogCount) throw new global::System.InvalidOperationException("record " + root + " is built where it stands, but the record there begins at " + at + " and the log ends at " + ways.LogCount);
-					#endif
-					var slot  = root;
-					var read  = at + 2;
+					var at   = starts[pending[next]];
+					var read = at + 2;
 
-					built[slot] = true;
-					if (known || ways.AllBuilt >= first) { ways.AllBuilt = root + 1; ways.AllBuiltAt = ways.LogCount; }
+					switch (log[at + 1])
+					{
+						case 0:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 1:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 2:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 3:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 4:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 5:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 6:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 7:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 8:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 9:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 10:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 11:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 12:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 13:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 14:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 15:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 16:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 17:
+						{
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("inner names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							#if DOTGRAM_CHECKS
+							if (log[read] >= Ways_DotGram.CheckRecords) throw new global::System.InvalidOperationException("tail names record " + log[read] + " of " + Ways_DotGram.CheckRecords + ", at " + read);
+							#endif
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 18:
+						{
+							read += 2;
+							break;
+						}
+					}
+				}
+
+				#if DOTGRAM_COUNTS
+				Ways_DotGram.CountListed += count;
+				Ways_DotGram.CountWalks++;
+				#endif
+
+				if (count > 1)
+				{
+					var low  = pending[0];
+					var high = low;
+
+					for (var next = 1; next < count; next++)
+					{
+						var slot = pending[next];
+
+						if (slot < low)
+							low = slot;
+						else if (slot > high)
+							high = slot;
+					}
+
+					if (high - low < count * 16)
+					{
+						var live = values.Live;
+
+						global::System.Array.Clear(live, low, high - low + 1);
+
+						for (var next = 0; next < count; next++)
+							live[pending[next]] = true;
+
+						var placed = 0;
+
+						for (var slot = low; slot <= high; slot++)
+						{
+							if (live[slot])
+								pending[placed++] = slot;
+						}
+					}
+					else
+						global::System.Array.Sort(pending, 0, count);
+				}
+
+				for (var next = 0; next < count; next++)
+				{
+					var slot = pending[next];
+					var at   = starts[slot];
+
+					var read  = at + 2;
 
 					switch (log[at + 1])
 					{
@@ -2433,10 +2772,26 @@ namespace DotGram.Snapshots
 						case 18:
 							MaterializeDirectArm18_DotGram(text, read, slot, values, log); break;
 					}
-
-					ways.Built = ways.Records;
-					return;
 				}
+
+				ways.Built = ways.Records;
+			}
+
+			static void MaterializeDirectWhole_DotGram(Ways_DotGram ways, global::System.ReadOnlySpan<char> text, DirectValues_DotGram values, int root, Ways_DotGram.Snapshot since, int roots = -1, long rootSlots = 0)
+			{
+				var from  = since.LogCount;
+				var first = since.Records;
+
+				values.Room(ways.Records, from: first);
+				#if DOTGRAM_CHECKS
+				Ways_DotGram.CheckRecords = ways.Records;
+				#endif
+
+				var log   = ways.Log;
+				var live  = values.Live;
+				var built = values.Built;
+
+				global::System.Array.Clear(built, ways.Built, ways.Records - ways.Built);
 
 				var starts = values.Starts;
 				var listed = 0;
@@ -3007,6 +3362,15 @@ namespace DotGram.Snapshots
 				values0[slot].Value = New_DotGram_Digits(captured0!);
 			}
 
+			static void MaterializeDirectReach_DotGram(bool[] built, int[] pending, ref int count, int slot)
+			{
+				if (built[slot])
+					return;
+
+				built[slot] = true;
+				pending[count++] = slot;
+			}
+
 			static bool RecognizeGuard0_DotGram(int inner) =>
 #line 35 "Tower.gram"
                             (inner >= 0);
@@ -3277,7 +3641,7 @@ namespace DotGram.Snapshots
                                (inner >= 0);
 #line default
 
-			/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+			/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 			/// <remarks>
 			/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 			/// never set — is not a success.
@@ -3322,7 +3686,7 @@ namespace DotGram.Snapshots
 
 				/// <summary>
 				/// Which kind of answer this is: the value, input that did not fit, or input
-				/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
+				/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 				/// </summary>
 				public Outcome Outcome { get; }
 
@@ -3443,7 +3807,7 @@ namespace DotGram.Snapshots
 				/// <summary>
 				/// Where the match began, or how far the input could be followed before it
 				/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-				/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
+				/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 				/// </summary>
 				public long Position { get; }
 
@@ -3959,10 +4323,6 @@ namespace DotGram.Snapshots
 
 				internal int Built;
 
-				internal int AllBuilt;
-
-				internal int AllBuiltAt;
-
 				internal struct Snapshot
 				{
 					internal int LogCount;
@@ -3992,12 +4352,6 @@ namespace DotGram.Snapshots
 
 					if (Built > mark.Records)
 						Built = mark.Records;
-
-					if (AllBuilt > mark.Records)
-					{
-						AllBuilt   = mark.Records;
-						AllBuiltAt = mark.LogCount;
-					}
 				}
 
 
@@ -4097,8 +4451,6 @@ namespace DotGram.Snapshots
 					spare.RefsCount = 0;
 					spare.Last      = -1;
 					spare.Built     = 0;
-					spare.AllBuilt  = 0;
-					spare.AllBuiltAt = 0;
 
 					return spare;
 				}
@@ -4479,6 +4831,9 @@ namespace DotGram.Snapshots
 				internal bool[] Live   = new bool[16];
 				internal int[]  Starts = new int[16];
 				internal bool[] Built  = new bool[16];
+				internal int[]  Pending = new int[16];
+				internal int Indexed;
+				internal int IndexedAt;
 				int _used;
 
 				[global::System.ThreadStatic]
@@ -4548,12 +4903,14 @@ namespace DotGram.Snapshots
 					global::System.Array.Clear(values.V0, 0, global::System.Math.Min(values._used, values.V0.Length));
 					global::System.Array.Clear(values.Built, 0, global::System.Math.Min(values._used, values.Built.Length));
 					values._used = 0;
+					values.Indexed   = 0;
+					values.IndexedAt = 0;
 
 					// Past the bound the store is not thrown away - that was a cliff
 					// and not a bound - it is kept while the work keeps wanting it, and handed
 					// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 					// first, above: what is kept is the room, never what was built in it.
-					if (0L + values.V0.Length + values.Live.Length + values.Starts.Length + values.Built.Length > 1048576)
+					if (0L + values.V0.Length + values.Live.Length + values.Starts.Length + values.Built.Length + values.Pending.Length > 1048576)
 					{
 						// The same question the ordinary slot asks below: is the room far larger than
 						// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -4608,7 +4965,10 @@ namespace DotGram.Snapshots
 					if (Live.Length < count)
 					{
 						Live   = new bool[global::System.Math.Max(count, Live.Length * 2)];
-						Starts = new int[Live.Length];
+						var starts = new int[Live.Length];
+						global::System.Array.Copy(Starts, starts, Starts.Length);
+						Starts  = starts;
+						Pending = new int[Live.Length];
 						var built = new bool[Live.Length];
 						global::System.Array.Copy(Built, built, Built.Length);
 						Built  = built;
@@ -4660,7 +5020,7 @@ namespace DotGram.Snapshots
 
 			static string[] ExpectedDecoded_DotGram(int id)
 			{
-				var data = "ACEGIKMPRBABBBCBDBEBFCFBBGBH";
+				var data = "BDFHJLNQSCBCCCDCECFCGDGCCHCI";
 				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[9], null) ?? ExpectedBuilt_DotGram!;
 				var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 					{
@@ -4685,8 +5045,8 @@ namespace DotGram.Snapshots
 					{
 						value = 0;
 						while (data[at] >= 0x60)
-							value = value << 5 | data[at++] & 0x1F;
-						value = (value << 5 | data[at++] & 0x1F) - 1;
+							value = value * 26 + data[at++] - 'a';
+						value = value * 26 + data[at++] - 'A' - 1;
 						starts[i] = value;
 					}
 
@@ -4699,8 +5059,8 @@ namespace DotGram.Snapshots
 				at = starts[id];
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 
 				var set = new string[value];
 
@@ -4708,8 +5068,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					set[i] = items[value];
 				}
 

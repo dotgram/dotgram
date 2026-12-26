@@ -231,6 +231,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_1 = values.Count1;
 				while (true)
 				{
@@ -352,6 +353,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				var a1 = -1;
@@ -453,6 +455,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 14);
@@ -495,9 +498,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Arg(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 8) > (uint)text.Length || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 8), global::System.MemoryExtensions.AsSpan("--output")))
 				{
 					return -1;
@@ -509,6 +514,7 @@ namespace DotGram.Snapshots
 			public int ReadPart2_Arg(int pos, ref int a1, ref int b1)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 9) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "--comment", false, !failure.Quiet, true, ref failure);
@@ -527,10 +533,14 @@ namespace DotGram.Snapshots
 				if (q0 < 0) return -1;
 				p = q0;
 				a1 = p;
-				var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var q1 = failure.Quiet ? Read_Comment(p) : ReadGiven_Comment(p);
-				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
-				if (q1 < 0) return -1;
+				var q1 = Scan_DotGram_Comment(text, p, ref failure, false, out var rq1);
+				if (q1 < 0 || rq1 > q1 && !failure.Quiet)
+				{
+					var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+					q1 = failure.Quiet ? -1 : ReadGiven_Comment(p);
+					if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
+					if (q1 < 0) return -1;
+				}
 				p = q1;
 				b1 = p;
 				var q2 = Read_eos(p);
@@ -542,6 +552,7 @@ namespace DotGram.Snapshots
 			public int ReadPart3_Arg(int pos, ref int a2, ref int b2)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 8) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "--quoted", false, !failure.Quiet, true, ref failure);
@@ -590,6 +601,7 @@ namespace DotGram.Snapshots
 			public int Read_eos(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\0')
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -603,6 +615,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					if ((uint)p >= (uint)text.Length)
@@ -624,6 +637,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -643,6 +657,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "/*", false, !failure.Quiet, true, ref failure);
@@ -720,9 +735,13 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Comment(int pos)
 			{
 				var p = pos;
+				var c = '\0';
+				var text = this.text;
 				var ro0 = failure.OutOfInput;
 				failure.Looking++;
-				var q0 = ReadPart1_Comment(p);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '*') ? ReadPart1_Comment(p) : -1;
 				failure.Looking--;
 				failure.OutOfInput = ro0;
 
@@ -735,9 +754,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Comment(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "*/", false, !failure.Quiet, true, ref failure);
@@ -759,6 +780,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\'')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -842,8 +864,12 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var c = '\0';
+				var text = this.text;
 				failure.Looking++;
-				var q0 = ReadPart1_Std_Quoted_0(p);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '\'') ? ReadPart1_Std_Quoted_0(p) : -1;
 				failure.Looking--;
 
 
@@ -855,9 +881,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\'')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -871,6 +899,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "''", false, !failure.Quiet, true, ref failure);
@@ -929,8 +958,12 @@ namespace DotGram.Snapshots
 			public int ReadPart3_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var c = '\0';
+				var text = this.text;
 				failure.Looking++;
-				var q0 = ReadPart4_Std_Quoted_0(p);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '\'') ? ReadPart4_Std_Quoted_0(p) : -1;
 				failure.Looking--;
 
 
@@ -942,9 +975,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart4_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\'')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -970,10 +1005,12 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -1022,6 +1059,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Args(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_1 = values.Count1;
 				var q0 = Read_Args(p);
 				if (q0 < 0) return -1;
@@ -1083,6 +1121,67 @@ namespace DotGram.Snapshots
 		}
 
 
+
+		static int Scan_DotGram_Comment(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, bool marks, out int reachedAt)
+		{
+			var p = pos;
+			int mark0;
+			var furthest = pos;
+
+			mark0 = p;
+			if (text.Length - p < 2 || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("/*")))
+			{
+				var reached = Reach_DotGram(text, p, global::System.MemoryExtensions.AsSpan("/*"));
+				if (reached > furthest) furthest = reached;
+				if ((uint)reached >= (uint)text.Length && marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+				goto Refuse;
+			}
+			p += 2;
+			var found0 = global::System.MemoryExtensions.IndexOf(text.Slice(p), global::System.MemoryExtensions.AsSpan("*/"));
+			var stop0 = global::System.MemoryExtensions.IndexOf(found0 < 0 ? text.Slice(p) : text.Slice(p, found0), '\0');
+			if (stop0 >= 0)
+			{
+				var reached = p + stop0;
+				if ((uint)reached < (uint)text.Length && text[reached] == '*')
+				{
+					reached += 1;
+				}
+				if (reached > furthest) furthest = reached;
+				goto L0_undo;
+			}
+			if (found0 < 0) { if (text.Length > furthest) furthest = text.Length; goto L0_undo; }
+			p += found0 + 2;
+			goto L1_on;
+			L0_undo:
+			if (p > furthest) furthest = p;
+			p = mark0;
+			goto Refuse;
+			L1_on: ;
+
+			reachedAt = furthest;
+			return p;
+
+			Refuse:
+			if (p > furthest) furthest = p;
+
+			reachedAt = furthest;
+			return -1 - furthest;
+		}
+
+		static int Reach_DotGram(global::System.ReadOnlySpan<char> text, int pos, global::System.ReadOnlySpan<char> want)
+		{
+			var room = text.Length - pos;
+
+			if (want.Length < room)
+				room = want.Length;
+
+			var at = 0;
+
+			while (at < room && text[pos + at] == want[at])
+				at++;
+
+			return pos + at;
+		}
 
 		/// <summary>Parses the segments as <c>Args</c>.</summary>
 		/// <exception cref="global::System.FormatException">
@@ -1248,7 +1347,7 @@ namespace DotGram.Snapshots
 			return p;
 		}
 
-		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 		/// <remarks>
 		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 		/// never set — is not a success.
@@ -1293,7 +1392,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
+			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -1414,7 +1513,7 @@ namespace DotGram.Snapshots
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
+			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.1/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -2181,10 +2280,6 @@ namespace DotGram.Snapshots
 
 			internal int Built;
 
-			internal int AllBuilt;
-
-			internal int AllBuiltAt;
-
 
 
 
@@ -2272,8 +2367,6 @@ namespace DotGram.Snapshots
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 
 				return spare;
 			}
@@ -2678,11 +2771,18 @@ namespace DotGram.Snapshots
 			internal void Push1(global::DotGram.Snapshots.Segmented.Arg item)
 			{
 				if (Count1 == Stack1.Length)
+				{
 					global::System.Array.Resize(ref Stack1, Count1 * 2);
+					Room += Count1;
+				}
 
 				Stack1[Count1++] = item;
 
-				if (Count1 > High1) High1 = Count1;
+				if (Count1 > High1)
+				{
+					High1 = Count1;
+					_used++;
+				}
 			}
 
 			internal global::DotGram.Snapshots.Segmented.Arg[] Take1(int from)
@@ -2716,6 +2816,10 @@ namespace DotGram.Snapshots
 				return taken;
 			}
 
+
+			internal long Room = 8;
+
+			int _used;
 
 			[global::System.ThreadStatic]
 			static ImmediateValues_DotGram? _spare;
@@ -2779,20 +2883,24 @@ namespace DotGram.Snapshots
 
 			internal static void Return(ImmediateValues_DotGram values)
 			{
-				var used = 0L + values.High1;
+				var used = 0L + values._used;
 
-				if (values.High1 > 0)
+				if (used != 0)
 				{
-					global::System.Array.Clear(values.Stack1, 0, values.High1);
-					values.Count1 = values.High1 = 0;
-				}
+					if (values.High1 > 0)
+					{
+						global::System.Array.Clear(values.Stack1, 0, values.High1);
+						values.Count1 = values.High1 = 0;
+					}
 
+					values._used = 0;
+				}
 
 				// Past the bound the store is not thrown away - that was a cliff
 				// and not a bound - it is kept while the work keeps wanting it, and handed
 				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 				// first, above: what is kept is the room, never what was built in it.
-				if (0L + values.Stack1.Length > 1048576)
+				if (0L + values.Room > 1048576)
 				{
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -2801,7 +2909,7 @@ namespace DotGram.Snapshots
 					// room counts three hundred value tables and the use counted only records, so
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
-					if (!(0L + values.Stack1.Length > 4L * used))
+					if (!(0L + values.Room > 4L * used))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -2825,7 +2933,7 @@ namespace DotGram.Snapshots
 				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
 				// wants the room straight back still gets it, while one that does not has stopped
 				// holding it against everybody else.
-				if (!(0L + values.Stack1.Length > 4L * used))
+				if (!(0L + values.Room > 4L * used))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -2877,7 +2985,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSUWY\u005B\u005EaAaCaEaJBABBBCBDBEBFBGBHBIBJBKBLBMCMHCNOBNBOENOMHGNOMHEB";
+			var data = "BDFHJLNPRTVXZbBbEbHbJbLbQCBCCCDCECFCGCHCICJCKCLCMCNDNIDOPCOCPFOPNIHOPNIFC";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[19], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -2909,8 +3017,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -2923,8 +3031,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -2932,8 +3040,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 

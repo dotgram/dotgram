@@ -71,6 +71,12 @@ static class MemoUnitGrammars
 				if (!relative.StartsWith("obj/", StringComparison.Ordinal) && !relative.StartsWith("bin/", StringComparison.Ordinal))
 					trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(file), parse, file));
 			}
+
+			if (Directory.Exists(source))
+			{
+				foreach (var shared in SourceRoot.AddedByBuild(source))
+					trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(shared), parse, shared));
+			}
 		}
 
 		// What the process has loaded and the rest of the framework it runs on, which a package may name without this

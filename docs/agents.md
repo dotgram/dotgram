@@ -33,7 +33,7 @@ plain Markdown, so any agent that can read a file can use it.
 No agent-specific setup is needed. Either say it in the prompt:
 
 ```text
-Before writing the grammar, read ~/.nuget/packages/dotgram/0.4.0/SKILL.md and follow it.
+Before writing the grammar, read ~/.nuget/packages/dotgram/0.4.1/SKILL.md and follow it.
 ```
 
 or put one line in the instructions file the agent already reads in your project (`AGENTS.md`,

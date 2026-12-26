@@ -461,8 +461,7 @@ public sealed class CompileCacheTests
 		var parseOptions = CSharpParseOptions.Default
 			.WithLanguageVersion(LanguageVersion.Preview)
 			.WithPreprocessorSymbols(symbols);
-		var references = AppDomain.CurrentDomain.GetAssemblies()
-			.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+		var references = LoadedAssemblies.Referable()
 			.Select(static assembly => MetadataReference.CreateFromFile(assembly.Location));
 		var compilation = CSharpCompilation.Create(
 			"CompileCache",

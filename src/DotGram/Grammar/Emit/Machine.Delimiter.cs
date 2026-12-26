@@ -331,16 +331,25 @@ sealed partial class Machine
 	/// alternatives obey what <see cref="UntilStops"/> asks of the bodies its looks refuse:
 	/// none matches nothing, each knows what it begins with, recognizes and nothing else, and
 	/// looks at nothing before its first item but the looks the class is read past; and the class
-	/// holds no character another alternative begins with or its looks read first (<see cref="Touches"/>),
-	/// so that none tried before the one taken reads further, and none after it could match instead.
+	/// holds no character an alternative before the one taken begins with or its looks read first
+	/// (<see cref="Touches"/>), nor one an alternative after it begins with, so that none tried
+	/// before the one taken reads further, and none after it could match instead.
 	/// </para>
 	/// </remarks>
-	UntilScan? ThroughTurns(Node body)
+	/// <param name="quietOrNot">
+	/// Whether the turns may be passed over where only a quiet reading may, though the machine has none: asked
+	/// for a scan, which records nothing in any reading.
+	/// </param>
+	UntilScan? ThroughTurns(Node body, bool quietOrNot = false)
 	{
 		// A body that is itself a character, or a lookahead before a character, is a run or an
-		// until scan of its own, read elsewhere. A call of a rule that only recognizes is read as
-		// its body is (ReadsThrough): `Pchar*`, with `Pchar` a choice of its own.
-		if (OneCharacter(body) is not null || body is not (Node.Choice or Node.Sequence) && !ReadsThrough(body))
+		// until scan of its own, read elsewhere. A call is read through as the rule it names is
+		// (CalledBody): `Segment = Pchar*`, with `Pchar` a choice of its own.
+		if (OneCharacter(body) is not null || (body is not (Node.Choice or Node.Sequence) && CalledBody(body) is null))
+			return null;
+
+		// What is told without walking the turns is asked first.
+		if (FirstSets.Of(body, _graph) is not { IsKnown: true } begins)
 			return null;
 
 		var longest = 1;
@@ -352,12 +361,9 @@ sealed partial class Machine
 
 		// Only where the class is what the loop mostly reads: the other turns begin with a few
 		// characters, an escape. A class of a few characters beside alternatives that begin with
-		// many would be tested at every turn and seldom read past one. A rule the turn calls is
-		// asked as its body (`(Pchar | '/' | '?')*`, whose other turns begin with `%` alone).
+		// many — `(Word | '/' | '?')*` with every turn of `Word` more than one character — would be
+		// tested at every turn and seldom read past one.
 		var others = 0;
-
-		if (FirstSets.Of(body, _graph) is not { IsKnown: true } begins)
-			return null;
 
 		foreach (var range in Without(begins.Ranges, FirstSets.First.Chars(through)))
 			if ((others += range.To - range.From + 1) > 5)
@@ -376,10 +382,27 @@ sealed partial class Machine
 		// Over a buffer the end is not known until it is read, and a class is read only over a span.
 		// And a machine with no quiet reading has none to pass the turns over in, where only that
 		// reading may.
-		if (BufferedInput && (longest > 1 || !searched) || quiet && !Quiets)
+		if (BufferedInput && (longest > 1 || !searched) || quiet && !Quiets && !quietOrNot)
 			return null;
 
 		return new UntilScan(searched ? [.. stops] : [], longest, through, quiet);
+	}
+
+	/// <summary>
+	/// The turns a scanner's repetition of <paramref name="body"/> passes over as a class (<see cref="ThroughTurns"/>),
+	/// before its loop reads on; null where it reads every turn.
+	/// </summary>
+	/// <remarks>
+	/// A scan records nothing, so it passes over the turns where the readers' quiet reading alone does: what an
+	/// alternative tried before the one that reads refuses there is said by no scan. Not over a window, which a
+	/// scanner asks whether the input ran out at every character.
+	/// </remarks>
+	UntilScan? ScanThrough(Node body)
+	{
+		if (BufferedInput || _settings.Starves || OverKinds)
+			return null;
+
+		return ThroughTurns(body, quietOrNot: true);
 	}
 
 	/// <summary>
@@ -388,33 +411,73 @@ sealed partial class Machine
 	/// </summary>
 	/// <param name="longest">Raised to the length of the longest literal in what is tried before.</param>
 	/// <param name="quiet">Set where an alternative is tried, and refuses, before the one that reads.</param>
+	/// <remarks>
+	/// Asked once of each node (<see cref="TurnsOf"/>): an alternative is asked twice, whether it
+	/// reads alone at all (<see cref="TriedAndRefused"/>) and what it reads, and a rule it calls is
+	/// asked as its body is, so a chain of rules whose alternatives each look before calling the
+	/// next was asked twice again at every link, and the generator's time doubled with each.
+	/// </remarks>
 	IReadOnlyList<CharRange>? Turns(Node node, ref int longest, ref bool quiet)
 	{
+		var turns = TurnsOf(node);
+
+		longest = global::System.Math.Max(longest, turns.Longest);
+		quiet  |= turns.Quiet;
+
+		return turns.Read;
+	}
+
+	/// <summary>
+	/// <see cref="Turns"/> of a node with nothing raised yet: what it reads, the longest literal it
+	/// tries, and whether only the quiet reading may pass it over. Kept by node, and by whether the
+	/// machine is lowering, which changes what <see cref="OneCharacter"/> follows.
+	/// </summary>
+	TurnsOfNode TurnsOf(Node node)
+	{
+		var known = _lowering ? _turnsAskedLowering : _turnsAsked;
+
+		if (known.TryGetValue(node, out var asked))
+			return asked;
+
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-		{
-			var deepLongest = longest;
-			var deepQuiet   = quiet;
-			var deep        = DeepStack.Run(() => Turns(node, ref deepLongest, ref deepQuiet));
+			return TurnsOfDeep(node);
 
-			longest = deepLongest;
-			quiet   = deepQuiet;
+		var longest = 1;
+		var quiet   = false;
+		var read    = TurnsWalked(node, ref longest, ref quiet);
 
-			return deep;
-		}
+		return known[node] = new TurnsOfNode(read, longest, quiet);
+	}
 
+	/// <summary><see cref="TurnsOf"/> on a stack of its own.</summary>
+	TurnsOfNode TurnsOfDeep(Node node)
+	{
+		return DeepStack.Run(() => TurnsOf(node));
+	}
+
+	/// <summary>What <see cref="TurnsOf"/> keeps of a node.</summary>
+	readonly record struct TurnsOfNode(IReadOnlyList<CharRange>? Read, int Longest, bool Quiet);
+
+	/// <summary><see cref="TurnsOf"/> by node, where the machine is not lowering.</summary>
+	readonly Dictionary<Node, TurnsOfNode> _turnsAsked = new(NodeIdentity.Instance);
+
+	/// <summary><see cref="TurnsOf"/> by node, where the machine is lowering.</summary>
+	readonly Dictionary<Node, TurnsOfNode> _turnsAskedLowering = new(NodeIdentity.Instance);
+
+	/// <summary><see cref="Turns"/> worked out, each part it asks asked through <see cref="Turns"/>.</summary>
+	IReadOnlyList<CharRange>? TurnsWalked(Node node, ref int longest, ref bool quiet)
+	{
 		if (OneCharacter(node) is { } one)
 			return one;
+
+		if (CalledBody(node) is { } called)
+			return Turns(called, ref longest, ref quiet);
 
 		switch (node)
 		{
 			case Node.Sequence([var only]):
 				return Turns(only, ref longest, ref quiet);
-
-			// A call of a rule that only recognizes turns as its body does: what the call adds is
-			// the rule's entry, which keeps nothing and says nothing of its own.
-			case Node.Call(var called, _) when ReadsThrough(node):
-				return Turns(_graph.Bodies[called], ref longest, ref quiet);
 
 			// Looks that refuse before a character: a turn the looks admit where none of what they
 			// refuse can begin.
@@ -435,14 +498,21 @@ sealed partial class Machine
 
 			case Node.Choice({ Count: >= 2 } alternatives) { Selection: null }:
 			{
-				var firsts = new FirstSets.First[alternatives.Count];
+				// What an alternative reads when it is tried, and what it can begin with: one before the
+				// one taken is tried at its character and must read nothing further there; one after it
+				// is never tried there, since the one taken matched and nothing asks the turn back, and
+				// must only be unable to begin there. A look in a later alternative reads nothing where
+				// it is never asked: `Ctext = [...] | Never`, with `Never = ?!any & any`.
+				var touched = new FirstSets.First[alternatives.Count];
+				var begins  = new FirstSets.First[alternatives.Count];
 
 				for (var i = 0; i < alternatives.Count; i++)
 				{
 					if (!TriedAndRefused(alternatives[i], ref longest, looks: true))
 						return null;
 
-					firsts[i] = Touches(alternatives[i]);
+					touched[i] = Touches(alternatives[i]);
+					begins[i]  = FirstSets.Of(alternatives[i], _graph);
 				}
 
 				var made = new List<CharRange>();
@@ -458,7 +528,7 @@ sealed partial class Machine
 
 					for (var j = 0; j < alternatives.Count; j++)
 						if (j != i)
-							others = others.Or(firsts[j]);
+							others = others.Or(j < i ? touched[j] : begins[j]);
 
 					var read = Without(single, others);
 
@@ -476,6 +546,39 @@ sealed partial class Machine
 			default:
 				return null;
 		}
+	}
+
+	/// <summary>
+	/// The body of the rule a node calls, where the plan could write the call in place; null for
+	/// anything else.
+	/// </summary>
+	/// <remarks>
+	/// Such a rule keeps nothing — no type, no members, no capture, no construction and no
+	/// recursion (<see cref="ExecutionPlan.CompiledInPlace"/>) — so a turn that reads one character
+	/// through it leaves nothing behind but the position, whether the call is written in place or
+	/// not. One the machine still calls says its own name where it refuses (<see cref="CanInline"/>),
+	/// or is past the ceiling on what is written in place; either way what it says, it says where it
+	/// refuses, and a turn passed over refused nothing. RFC 3986's <c>Pchar</c> is one, named in its
+	/// refusals and more than one character on <c>%</c>: <c>Segment = Pchar*</c> called it, and it
+	/// called <c>Unreserved</c>, for every letter of a path.
+	/// <para>
+	/// Which reading passes the turns over is the body's answer too: where the class is not the
+	/// body's first alternative, the quiet reading alone, as where the choice is written in the
+	/// loop. That is the careful answer and not a needed one today: the class holds no character
+	/// any other alternative touches (<see cref="Touches"/>), and the readers and the engine both
+	/// go to an alternative by the character in hand, so none is tried at a character of the class
+	/// and the reading that records has nothing there to say — whether the choice is called or
+	/// written in the loop, letting that reading pass the turns over as well changes the code and no
+	/// answer. Kept because the reason is the dispatch, which this does not ask.
+	/// </para>
+	/// </remarks>
+	Node? CalledBody(Node node)
+	{
+		if (node is not Node.Call(var rule, { Count: 0 }))
+			return null;
+
+		// A rule the machine still calls is read through too where it only recognizes (ReadsThrough).
+		return _plan.CompiledInPlace.Contains(rule) || ReadsThrough(node) ? _graph.Bodies[rule] : null;
 	}
 
 	/// <summary>
@@ -501,13 +604,31 @@ sealed partial class Machine
 
 	/// <summary>
 	/// The characters trying a node reads first: what it begins with, and what the looks before its
-	/// first item begin with, which they read at a character the node cannot begin with.
+	/// first item begin with, which they read at a character the node cannot begin with. Through a
+	/// call as through its body (<see cref="CalledBody"/>), as <see cref="Turns"/> reads it; and kept
+	/// by node, as <see cref="Turns"/> is and for the same reason: a rule called by two alternatives
+	/// of the rule above it is asked twice a link.
 	/// </summary>
 	FirstSets.First Touches(Node node)
 	{
+		if (_touched.TryGetValue(node, out var known))
+			return known;
+
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Touches(node));
+			return TouchesDeep(node);
+
+		return _touched[node] = TouchesWalked(node);
+	}
+
+	/// <summary><see cref="Touches"/> by node.</summary>
+	readonly Dictionary<Node, FirstSets.First> _touched = new(NodeIdentity.Instance);
+
+	/// <summary><see cref="Touches"/> worked out, each part it asks asked through <see cref="Touches"/>.</summary>
+	FirstSets.First TouchesWalked(Node node)
+	{
+		if (CalledBody(node) is { } called)
+			return FirstSets.Of(node, _graph).Or(Touches(called));
 
 		switch (node)
 		{
@@ -536,13 +657,15 @@ sealed partial class Machine
 				return touched;
 			}
 
-			// A call read as its body (Turns) touches what the body does, its looks included.
-			case Node.Call(var called, _) when ReadsThrough(node):
-				return FirstSets.Of(node, _graph).Or(Touches(_graph.Bodies[called]));
-
 			default:
 				return FirstSets.Of(node, _graph);
 		}
+	}
+
+	/// <summary><see cref="Touches"/> on a stack of its own.</summary>
+	FirstSets.First TouchesDeep(Node node)
+	{
+		return DeepStack.Run(() => Touches(node));
 	}
 
 	/// <summary>
@@ -551,13 +674,19 @@ sealed partial class Machine
 	/// alternative whose own looks <see cref="Turns"/> answers for — looks at nothing before its
 	/// first item.
 	/// </summary>
+	/// <remarks>
+	/// A node that begins with nothing knows what it begins with too: it fails at every character,
+	/// which is all that is asked of it here. RFC 5322's strict parsers write the obsolete forms as
+	/// <c>Never = ?!any &amp; any</c>, and <c>Ctext = [...] | ObsNoWsCtl</c> with <c>Never</c> in
+	/// place of the obsolete class is still a class and an alternative that is never taken.
+	/// </remarks>
 	bool TriedAndRefused(Node node, ref int longest, bool looks = false)
 	{
 		// Asked whether the alternative reads alone at all; which reading may pass it over is
 		// asked of it again where it is taken (Turns).
 		var quiet = false;
 
-		return !FirstSets.Nullable(node, _graph) && FirstSets.Of(node, _graph).IsKnown &&
+		return !FirstSets.Nullable(node, _graph) && !FirstSets.Of(node, _graph).Anything &&
 			OnlyRecognizes(node, ref longest) &&
 			(!LooksBeforeItsFirstItem(node, []) || looks && Turns(node, ref longest, ref quiet) is not null);
 	}

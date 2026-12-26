@@ -14,6 +14,10 @@ LEFT OUT OF THE 0.4.0 NOTES
 - BREAKING. FixContext.BufferSize is now InitialBufferSize, and FixContext.MaxRetained is now MaxFieldLength (it bounds one field, as MaxMessageLength bounds a message).
 - BREAKING. TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
 
+0.4.1
+
+No change of its own: the package is built with DotGram 0.4.1, which generates its parsers as 0.4.0 did, and depends on DotGram.ExpressionLanguage 0.4.1.
+
 0.4.0
 
 Since 0.3.0. The package is AOT-compatible on net10.0; applying a dictionary at run time is the part that warns.

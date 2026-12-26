@@ -13,7 +13,8 @@ namespace DotGram.Tests;
 /// The places of the grammars in the repository (<c>Machine.Doom.cs</c>): the rules a refusal could read
 /// the same continuation through once for every reading of the nest below them, as the carriers report
 /// names them. Held to the list below, so that a place appearing or going is seen; and none in a grammar
-/// that works today.
+/// that works today. And the rules that would be places were their readings not shown to end apart
+/// (<c>Machine.Doom.Apart.cs</c>), held to a list of their own, so that what the showing takes out is seen too.
 /// </summary>
 /// <remarks>
 /// Generated and not compiled, through the same generator a build runs, with the full report. That
@@ -41,19 +42,33 @@ public sealed class DoomPlaceTests
 	/// </summary>
 	static readonly string[] Pinned =
 	[
-		"DotGram.Benchmarks.Climbing: Climbed [whole]: 1: Expr",
-		"DotGram.Compatibility.Settings: Nested [whole]: 1: Nest",
-		"DotGram.Examples.Expressions.Calculator.Tape: BuildTree [whole]: 1: Expr_With3",
-		"DotGram.Examples.Expressions.Calculator.Tape: EvaluateDecimal [whole]: 1: Expr_With2",
-		"DotGram.Examples.Expressions.Calculator.Tape: EvaluateInt [whole]: 1: Expr_With1",
 		"DotGram.Examples.Formats.XmlParser: ParseXml [whole]: 2: Content, Element",
 		"DotGram.Examples.Languages.Filter.Tape: ParseFilter [whole]: 1: Expr",
 		"DotGram.Examples.Languages.GramGrammar: ParseFile [whole]: 31: AllTest, Alternative, AnyTest, AnyTest_Settled, " +
 			"Argument, Body, Captured, Glued, Guard, GuardBody, Marking, Namespace, OneTest, Operand, Prefixed, Primary, " +
 			"Quantified, QuantifiedCore, QuantifiedCore_Settled, Rebinding_Settled, Rebindings, Recovery, RefOrCall, " +
 			"Reference_Settled, Sequence, TestLeft, TestRight, Type, TypeArgs, Value, With",
-		"DotGram.Tests.Calculators.OneRuleParser: Read [whole]: 1: Expr",
-		"DotGram.Tests.Calculators.StrengthCalculator: Evaluate [whole]: 1: Expr",
+		"DotGram.Web.Rfc5322: ParseStrictAddrSpec [whole]: 2: Ccontent_With1, Comment_With1",
+		"DotGram.Web.Rfc5322: ParseStrictAddressList [whole]: 2: Ccontent_With4, Comment_With4",
+		"DotGram.Web.Rfc5322: ParseStrictMailbox [whole]: 2: Ccontent_With2, Comment_With2",
+		"DotGram.Web.Rfc5322: ParseStrictMailboxList [whole]: 2: Ccontent_With3, Comment_With3",
+	];
+
+	/// <summary>
+	/// Every rule that opens a way and reaches itself, the same way: the places as they are found before the
+	/// readings are looked at (<c>Machine.KeepsPlacesEndingApart</c>). What is here and not above is a rule
+	/// whose readings were shown to end apart; one going from above without having been here is a different
+	/// change, to what recurs.
+	/// </summary>
+	static readonly string[] Recurring =
+	[
+		"DotGram.Compatibility.Settings: Nested [whole]: 1: Nest",
+		"DotGram.Examples.Formats.XmlParser: ParseXml [whole]: 2: Content, Element",
+		"DotGram.Examples.Languages.Filter.Tape: ParseFilter [whole]: 1: Expr",
+		"DotGram.Examples.Languages.GramGrammar: ParseFile [whole]: 31: AllTest, Alternative, AnyTest, AnyTest_Settled, " +
+			"Argument, Body, Captured, Glued, Guard, GuardBody, Marking, Namespace, OneTest, Operand, Prefixed, Primary, " +
+			"Quantified, QuantifiedCore, QuantifiedCore_Settled, Rebinding_Settled, Rebindings, Recovery, RefOrCall, " +
+			"Reference_Settled, Sequence, TestLeft, TestRight, Type, TypeArgs, Value, With",
 		"DotGram.Web.Rfc5322: ParseAddressList, ParseMailboxList, ParseMailbox, ParseAddrSpec [whole]: 2: Ccontent, Comment",
 		"DotGram.Web.Rfc5322: ParseStrictAddrSpec [whole]: 2: Ccontent_With1, Comment_With1",
 		"DotGram.Web.Rfc5322: ParseStrictAddressList [whole]: 2: Ccontent_With4, Comment_With4",
@@ -73,10 +88,43 @@ public sealed class DoomPlaceTests
 	[Fact]
 	public void The_places_are_the_pinned_ones()
 	{
+		var found = Found(whole: false);
+
+		var working = found
+			.Where(static line => Working.Any(end => line.Substring(0, line.IndexOf(':')).EndsWith(end, StringComparison.Ordinal)))
+			.ToList();
+
+		Assert.True(working.Count == 0, "A grammar that works has a place:\n" + string.Join("\n", working));
+
+		var pinned = Pinned.OrderBy(static line => line, StringComparer.Ordinal).ToList();
+
+		Assert.True(
+			found.SequenceEqual(pinned),
+			"The places moved.\nNew:\n" + string.Join("\n", found.Except(pinned)) + "\nGone:\n" + string.Join("\n", pinned.Except(found)));
+	}
+
+	[Fact]
+	public void The_rules_that_recur_are_the_pinned_ones()
+	{
+		var found  = Found(whole: true);
+		var pinned = Recurring.OrderBy(static line => line, StringComparer.Ordinal).ToList();
+
+		Assert.True(
+			found.SequenceEqual(pinned),
+			"The rules that recur moved.\nNew:\n" + string.Join("\n", found.Except(pinned)) + "\nGone:\n" + string.Join("\n", pinned.Except(found)));
+	}
+
+	/// <summary>
+	/// The sites lines of every project, in order: the places, or with <paramref name="whole"/> the rules that
+	/// recur, those whose readings end apart among them.
+	/// </summary>
+	static List<string> Found(bool whole)
+	{
 		var found = new List<string>();
 		var told  = new StrongBox<int>();
 
-		Machine.DoomAnalysesTold = told;
+		Machine.DoomAnalysesTold             = told;
+		Machine.KeepsPlacesEndingApart.Value = whole;
 
 		try
 		{
@@ -85,25 +133,16 @@ public sealed class DoomPlaceTests
 		}
 		finally
 		{
-			Machine.DoomAnalysesTold = null;
+			Machine.DoomAnalysesTold             = null;
+			Machine.KeepsPlacesEndingApart.Value = false;
 		}
 
 		// The count reaches the generator's work on whatever thread it ran.
 		Assert.True(told.Value > 0, "No machine over characters was looked at for places.");
 
-		var working = found
-			.Where(static line => Working.Any(end => line.Substring(0, line.IndexOf(':')).EndsWith(end, StringComparison.Ordinal)))
-			.ToList();
-
-		Assert.True(working.Count == 0, "A grammar that works has a place:\n" + string.Join("\n", working));
-
 		found.Sort(StringComparer.Ordinal);
 
-		var pinned = Pinned.OrderBy(static line => line, StringComparer.Ordinal).ToList();
-
-		Assert.True(
-			found.SequenceEqual(pinned),
-			"The places moved.\nNew:\n" + string.Join("\n", found.Except(pinned)) + "\nGone:\n" + string.Join("\n", pinned.Except(found)));
+		return found;
 	}
 
 	/// <summary>The sites lines of every report a generation wrote, each after the name of its grammar.</summary>

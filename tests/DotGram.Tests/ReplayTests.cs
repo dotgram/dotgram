@@ -126,6 +126,7 @@ public sealed class ReplayTests
 	[Theory]
 	[InlineData("'.'", nameof(Replay.Because.Losing))]
 	[InlineData("'a' & 'z'", nameof(Replay.Because.Follows))]
+	[InlineData("' ' & 'a'", nameof(Replay.Because.Follows))]
 	public void Past_the_seam_a_turn_is_told_from_what_follows(string after, string expected)
 	{
 		var report = Report(
@@ -133,6 +134,30 @@ public sealed class ReplayTests
 			trivia = ' '*
 			File : @string = (s: S & ';')* & {{after}} => @("")
 			S : @string = t: 'a' => @(t)
+			parse File
+			""");
+
+		Assert.Equal(Enum.Parse<Replay.Because>(expected), Of(report, "S"));
+	}
+
+	/// <summary>
+	/// The trivia without braces gives back, so past it a side that begins with a space may begin
+	/// inside the run it read, where what the other reads next begins. A turn <c>' ' S ';'</c> before
+	/// <c>T 'q'</c> over <c> aq</c> reads the space by itself and then fails, and what follows reads
+	/// the space as trivia; a turn <c>S ';'</c> before <c>' ' 'a'</c> is the same the other way round
+	/// (above). Braced trivia reads one run, and the turn that failed is not replaced.
+	/// </summary>
+	[Theory]
+	[InlineData("' '*",     nameof(Replay.Because.Follows))]
+	[InlineData("{ ' '* }", nameof(Replay.Because.Losing))]
+	public void Past_a_seam_that_gives_back_a_turn_that_begins_with_a_space_is_replaced(string trivia, string expected)
+	{
+		var report = Report(
+			$$"""
+			trivia = {{trivia}}
+			File : @string = (' ' & s: S & ';')* & t: T & 'q' => @(t)
+			S : @string = t: 'a' => @(t)
+			T : @string = t: 'a' => @(t)
 			parse File
 			""");
 

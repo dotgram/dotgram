@@ -840,6 +840,19 @@ sealed class RecognitionGraph(
 	/// </remarks>
 	public IReadOnlyDictionary<Node, int> Ceilings { get; init; } = new Dictionary<Node, int>();
 
+	/// <summary>
+	/// The climbing rules whose reader seals what it opened once it has answered: every reading of one but
+	/// its first ends where a turn of its loop begins, and nothing that reads it outside its own operands can
+	/// begin there (<c>GrammarNormalizer.CommitClimbCalls</c>).
+	/// </summary>
+	public HashSet<RuleSymbol> SealedClimbs { get; init; } = [];
+
+	/// <summary>
+	/// The choices (by their first alternative) and repetitions of the sealed climbs' bodies that need no way: those
+	/// the proof walked, and none inside braces or a look (<c>GrammarNormalizer.Proved</c>).
+	/// </summary>
+	public HashSet<Node> SealedNodes { get; init; } = new(NodeIdentity.Instance);
+
 	/// <summary>Every rule's lowered body, one node to a line.</summary>
 	/// <remarks>
 	/// <para>
@@ -1113,6 +1126,13 @@ sealed class RecognitionGraph(
 	/// it, which the compiler is by default (<see cref="GramCompilerOptions.NarrowBehindWords"/>).
 	/// </summary>
 	public bool NarrowsBehind { get; init; }
+
+	/// <summary>
+	/// Whether a seam built of runs in braces is known to stop short only where such a run begins
+	/// (<c>Determinism.Contained</c>). On wherever a graph is made, unless the normalizer was asked otherwise
+	/// (<see cref="GramCompilerOptions.NarrowSeamStops"/>).
+	/// </summary>
+	public bool NarrowsSeamStops { get; init; } = true;
 
 	/// <summary>
 	/// Whether the rules read kinds: the syntactic half of a grammar cut in two

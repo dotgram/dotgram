@@ -104,9 +104,9 @@ static class SlowShapes
 		// The calculator before its publication was put in braces (the parent of the commit that added `Whole`).
 		new("Calculator", "Calculator", "TryEvaluateInt", GeneratorItem.ClassA,
 		[
-			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 2.0),
-			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 2.0),
-			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 2.0),
+			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 1.0, Linear: true),
+			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 1.0, Linear: true),
+			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 1.0, Linear: true),
 		]),
 
 		// YAML before its runs and its lines were made atomic (the parent of the first rewrite). A run of one unit, then something no unit can be.
@@ -163,6 +163,11 @@ static class SlowShapes
 			new("a long choice, then a character that is none", n => "A = " + Repeated("'a' | ", n) + "!", false, 2.0),
 			new("a long sequence, then a character that is none", n => "A = " + Repeated("'a' & ", n) + "!", false, 2.0, First: 1024),
 			new("a long reference, then a character that is none", n => "A = " + Run('a', n) + " !", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
+			// The size of this input is a number of guards and not of characters. `GuardBody` there reads a C# guard through two alternatives that end in the same place, so a refusal
+			// below k guards reads the rest of the text 2^k times: the one row of the kept shapes that doubles for every unit of its head, which is why it starts at two units and
+			// stops, like the others, at the first reading that costs fifty million entries. The shipped notation has since been rewritten so that its alternatives part at the
+			// guard (see the series of the same name in RefusalLadders); this copy is the one that is slow.
+			new("C# guards in a sequence, then a bad tail", n => "R = 'a'" + string.Concat(Enumerable.Repeat(" & when @(x)", n)) + " & )", false, 5.3, First: 2),
 		]),
 	];
 }

@@ -43,6 +43,11 @@ static class NodeWalk
 	/// Iterative: a grammar of any depth is a tree of that depth, and recursion here would
 	/// put the limit on the C# stack rather than on anything about grammars.
 	/// </para>
+	/// <para>
+	/// A walk that does not recurse never asks <see cref="DeepStack.Low"/>, which is where a recursive one
+	/// sees the compile's token; this asks it instead (<see cref="DeepStack.Poll"/>), so that a pass that
+	/// loops over every node ends soon after a cancel however many nodes are left.
+	/// </para>
 	/// </remarks>
 	public static IEnumerable<Node> Descendants(Node node)
 	{
@@ -55,6 +60,8 @@ static class NodeWalk
 
 		while (pending.Count > 0)
 		{
+			DeepStack.Poll();
+
 			var current = pending.Pop();
 
 			yield return current;

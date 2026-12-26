@@ -477,6 +477,14 @@ The body of `X*`, `X+` or `X{n,m}` must consume at least one input item per
 iteration — a build-time check, not runtime behaviour. `(A?)*` and `(?!A)*` are
 rejected by the compiler.
 
+A repetition bounded at one turn — `X?`, `X{0,1}`, `X{1}` — may have a body that reads nothing,
+and a reading of the body that reads nothing is a reading like any other, in its place among the
+body's readings and with what it bound: `X?` is `X | ()` and `X{1}` is `X`, so the first reading of
+`X?` is the first reading of `X`, even where that one reads nothing. Braces keep it:
+`{ ('a'? | 'b')? }` reads nothing on `b`, and `{ ('a'? | 'b')? } & 'b'` accepts `b`. Inside
+braces an alternative after one that cannot fail, with nothing after it there that can, is never
+chosen, and the build warns of it (`GRAM4069`): put the alternative that may read nothing last.
+
 A bound may also be the length of a text bound earlier in the rule, `#q` (§3.5.1): `X{#q}`,
 `X{#q,}`, `X{n,#q}`. That count is read when it is reached, in input items, like the others.
 
@@ -502,7 +510,9 @@ not on a value (after `=>`, in `@(…)`) or on an element set's `[@M]`, which te
 
 A marked site is held to its mark where it is called: a success that read less throws
 `InvalidOperationException` — `@Op read 0 items, against its mark ':+'` — the same in every
-reading, the lexer's included (§7.2). An unmarked site is read as it always was.
+reading, the lexer's included (§7.2). An unmarked site is read as it always was, and may read
+nothing: in a repetition that may take more than one turn, a turn that may be such a site and
+nothing else is refused (`GRAM4001`, §7.2).
 
 **Repetitions that can be cut two ways.** Over characters a repetition and a choice give back
 what they read when something after them fails, and an input is refused only once every
@@ -839,6 +849,13 @@ later abandoned by backtracking. A guard inside a lookahead may not yet read a c
 before the lookahead (`GRAM4006`): the lookahead is a reading of its own and is not handed it.
 A guard reads nothing, so it needs no lookahead around it — `?=(when @(g))` is `when @(g)`,
 and `?!(when @(g))` is `when @(!(g))`.
+
+Nor is a guard certain to run on a path that is tried. Where the token that stands next is
+none that could follow the guard, the path fails whatever the guard would answer, and a
+reading that records nothing — the quiet reading of §6 — may leave the path there without
+calling the guard. A reading that says what it refused calls the guard where it is written, so
+the words of a refusal do not depend on this. A guard is asked a question; it is never told
+that something happened (§7.2).
 
 If the guard names a capture whose value is built by `=>`, that value has to exist before
 the guard can be called. The parser builds it at that point and caches it on the current
@@ -4158,13 +4175,20 @@ ordinary C# rules.
   mark ':+'`) in every reading — methods, engine, every input form, the lexer's tokens and the
   host's measuring of a terminal. The editor's own reading of a C# string does not run the host's
   code; where its stand-in for a marked hook reads too little, it says that it cannot read the
-  site and why. What follows is about an unmarked site. Inside a repetition, the turns up to
-  its fewest are read and counted however far each moved, as the repetition written out turn by
-  turn would read them (§3.3: `xs: V{3}` holds three values); past the fewest, a turn that ends
-  where it began is not taken, and the repetition ends before it. So `(@M){3,}` over an `M` that
-  does not move reads `M` three times, and `(@M)*` none. In a recursion it is the other half of the
-  same rule: a rule that comes back to itself where it already stands, through a recognizer that
-  did not move — `Frames = @ReadFrame & Frames | eof` where `ReadFrame` read nothing — would come
+  site and why. What follows is about an unmarked site. Inside every repetition but one bounded
+  at one turn — `*`, `+`, `{n}` and `{n,m}` (`{0}` too), a count by a length, and the steps of a
+  left recursion (§4.3), as trivia spaces them (§4.5) or not — a turn that may be read by such a
+  site and nothing else is a turn that may read nothing, and is refused at build (`GRAM4001`), as
+  `('a'?)*` is (§3.3), whether the site is in the turn, in a rule it calls, or in the text a
+  back-reference in it repeats: `(@M)*`, `(@M){3,}`, `(@Ws | 'a')*` and `E = E & (@M | 'b') | 'a'`
+  are refused. The message names the recognizer the turn stands through, and the rule its site is
+  in. Where the recognizer always moves, mark the site, `@{M:+}*`; where it may read nothing, read
+  it outside the repetition, before it and after each turn: `@Ws & ('a' & @Ws)*`. A repetition bounded at one
+  turn, `(@M)?`, reads it as it reads any body that may read nothing (§3.3). A repetition in a
+  recovery's synchronization is not asked, as none there is (§8.2): a turn of it that ends where
+  it began ends the repetition. In a recursion
+  such a site is read, and checked: a rule that comes back to itself where it already stands,
+  through a recognizer that did not move — `Frames = @ReadFrame & Frames | eof` where `ReadFrame` read nothing — would come
   back the same way for ever, since the recognizer will not move on the next entry either. Where
   nothing is read after the call back, as in `Frames`, such an entry is cut instead, as an
   alternative that did not match, and the rule's other alternatives are read: it could only read
@@ -4288,14 +4312,19 @@ ordinary C# rules.
   made only where nothing on the way reads more than the text: no lookahead, braces, repetition,
   count, binding or `recover` around the call back, no strength, no `when` or `switch` that reads a
   value the cycle builds and no hook that names the `context`; such a cycle is counted instead,
-  and compiles only where it is a chain. The repetition, `Frames = @ReadFrame* & eof`, or a
-  recognizer whose site says it moves whenever it succeeds, `@ReadFrame:+` (§3.3), needs no
+  and compiles only where it is a chain. A recognizer whose site says it moves whenever it
+  succeeds, `@ReadFrame:+` (§3.3), or the repetition over it, `Frames = @{ReadFrame:+}* & eof`, needs no
   check; one that moves without its site saying so is checked all the same, so write the progress
   into the input position and mark the site.
 - An external recognizer and a `when` guard execute during recognition. Ordered choice
   and lookahead may invoke them repeatedly or abandon the path on which they ran. Their
   code must therefore be safe for speculative invocation and must not perform effects
-  that require rollback.
+  that require rollback. A `when` guard may also be left uncalled on a path that fails
+  without it: in a quiet reading, where the token that stands next could not follow the
+  guard (§3.6). Its code may count neither on how often it is called nor on being called.
+  A guard must not change a value it is handed — an array above all — nor keep it to change
+  later: the construction that follows may be handed the same instance, not a copy, so a guard
+  that sorts a list it was given changes what is built from it.
 - The answer of a `when` guard, a `switch` selector and an external recognizer depends only
   on its arguments and the text — not merely "no side effects": it may not read state that
   changes while the input is read. So a hook asked again at the same position answers the
@@ -4939,8 +4968,8 @@ synchronization begins where the bad element began and moves one character at a 
 that consumes nothing there — a lookahead, an empty alternative, a recognizer of the host that
 does not move — does not count, and the search goes on past it. So a bad element is at least one
 character long, and the parse reaches either a synchronization that consumed input or the end of
-the input. An element consumes input as well: the compiler checks it (§3.3), and a turn through a
-recognizer of the host that does not move ends the repetition rather than repeating (§7.2).
+the input. An element consumes input as well: the compiler checks it (§3.3), and counts a
+recognizer of the host whose site is not marked `:+` as one that may read nothing (§7.2).
 
 **What a bad element swallows is everything up to the end of the next synchronization match, or to
 the end of the input.** The search does not look for the next good element, only for the

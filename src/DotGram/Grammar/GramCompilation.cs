@@ -267,6 +267,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.WriteCeilings"/>
 	public bool WriteCeilings { get => Grammar.WriteCeilings; set => Grammar.WriteCeilings = value; }
 
+	/// <inheritdoc cref="GrammarOptions.NarrowSeamStops"/>
+	public bool NarrowSeamStops { get => Grammar.NarrowSeamStops; set => Grammar.NarrowSeamStops = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -281,6 +284,9 @@ sealed partial class GramCompilerOptions
 
 	/// <inheritdoc cref="AuthorOptions.MemoiseWhileLooking"/>
 	public bool MemoiseWhileLooking { get => Author.MemoiseWhileLooking; set => Author.MemoiseWhileLooking = value; }
+
+	/// <inheritdoc cref="AuthorOptions.RememberCallEnds"/>
+	public bool RememberCallEnds { get => Author.RememberCallEnds; set => Author.RememberCallEnds = value; }
 
 	/// <inheritdoc cref="GrammarOptions.AnalyseSharedRecursion"/>
 	public bool AnalyseSharedRecursion { get => Grammar.AnalyseSharedRecursion; set => Grammar.AnalyseSharedRecursion = value; }
@@ -339,6 +345,10 @@ sealed partial class GramCompilerOptions
 	/// the stages and in the loops of them that can be long (<see cref="Ambient.Cancellation"/>). None by
 	/// default.
 	/// </summary>
+	/// <remarks>
+	/// Best effort: a cancel that comes after the last place the token is asked is not seen, and the
+	/// compile ends with its full result.
+	/// </remarks>
 	public CancellationToken CancellationToken { get; set; }
 
 	/// <summary>
@@ -445,6 +455,14 @@ sealed class GrammarOptions
 	/// to the premise it rests on, which a parser without ceilings breaks.
 	/// </summary>
 	public bool WriteCeilings { get; set; } = true;
+
+	/// <summary>
+	/// Whether a seam built of runs in braces — <c>trivia = Std.Spacing?</c> — is known to stop short of what it read
+	/// only where such a run begins (<c>Determinism.Contained</c>), and not anywhere. On by default and not offered in
+	/// the attribute; off is for a test that holds the parser with it to the parser without it, which answers every
+	/// input alike.
+	/// </summary>
+	public bool NarrowSeamStops { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,
@@ -699,6 +717,26 @@ sealed class AuthorOptions
 	/// or on the generator they make.
 	/// </remarks>
 	public bool MemoiseWhileLooking { get; set; }
+
+	/// <summary>
+	/// Whether the engine of a lexical machine remembers every ending a call of a recursive rule came to in one
+	/// reading, once the reading has gone back past the call, and hands them to the next call of the same rule at
+	/// the same place instead of reading it again (<c>Machine.CallEnds.cs</c>). On by default; off is for a test
+	/// that holds the engine with it to the engine without it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Two alternatives that each read a nested instance of a rule's own recursion at one place read it once per
+	/// alternative at every level of the nest: a hole of an interpolated string holding a string that never
+	/// closes, nested, doubled at every level and more. With the endings remembered, each level is read once.
+	/// Nothing is written down until a reading has taken back a good many calls, so a text read once pays for a
+	/// count alone, and an engine with no rule that reaches itself is written as it was.
+	/// </para>
+	/// <para>
+	/// The generator sets it off where the compilation defines <c>DOTGRAM_NO_CALL_ENDS</c>, and nowhere else.
+	/// </para>
+	/// </remarks>
+	public bool RememberCallEnds { get; set; } = true;
 
 	/// <summary>
 	/// Whether the consumer's C# is 11 or later, so that the code may hold UTF-8 string

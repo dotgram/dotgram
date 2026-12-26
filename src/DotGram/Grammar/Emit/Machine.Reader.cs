@@ -96,9 +96,15 @@ sealed partial class Machine
 	/// </summary>
 	bool Trivial(RuleSymbol rule)
 	{
+		return Trivial(_graph.Bodies[rule]);
+	}
+
+	/// <summary>The same of what a rule or a part of one reads.</summary>
+	static bool Trivial(Node read)
+	{
 		var leaves = 0;
 
-		foreach (var node in NodeWalk.Descendants(_graph.Bodies[rule]))
+		foreach (var node in NodeWalk.Descendants(read))
 		{
 			switch (node)
 			{
@@ -161,10 +167,12 @@ sealed partial class Machine
 		{
 			again = false;
 
+			// A sealed climb (RecognitionGraph.SealedClimbs) seals what it opened once it has answered, as a
+			// rule over kinds does: nothing under it is left for a caller to retry either.
 			foreach (var rule in rules)
 				if (!opens.Contains(rule) &&
 					NodeWalk.Reading(_graph.Bodies[rule], _graph)
-						.Any(one => one is Node.Call(var called, _) && opens.Contains(called)))
+						.Any(one => one is Node.Call(var called, _) && opens.Contains(called) && !_graph.SealedClimbs.Contains(called)))
 				{
 					opens.Add(rule);
 					again = true;
@@ -576,7 +584,7 @@ sealed partial class Machine
 
 				if (tape)
 					RenderWayBack(
-						file, rule, DirectStrength(rule), seal: OverKinds,
+						file, rule, DirectStrength(rule), seal: OverKinds || _graph.SealedClimbs.Contains(rule),
 						deepens: Deepens(rule) ? rule : null);
 
 				file.Line(
@@ -677,7 +685,13 @@ sealed partial class Machine
 						file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 					}
 					else
+					{
 						file.Line($"/// <summary>One alternative of <c>{rule.Name}</c>, read where it stood.</summary>");
+
+						// A token or a few, called from one place: compiled there (ReaderWriter.Small).
+						if (reader.Small.Contains(name))
+							file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+					}
 
 					using (file.Block($"public int {name}(int pos{taken})"))
 					{
@@ -2507,6 +2521,20 @@ sealed partial class Machine
 		/// <summary>The parts only a failure reaches, written out of line (<see cref="EmitRecovering"/>).</summary>
 		public HashSet<string> Cold { get; } = [];
 
+		/// <summary>
+		/// The parts that are a token or a few tokens and nothing else (<see cref="Machine.Trivial(Node)"/>),
+		/// written to be compiled where they are called.
+		/// </summary>
+		/// <remarks>
+		/// A part is called from one place, so compiling it there writes nothing twice; and what such a
+		/// part is — the token a look asks for, an alternative that is one key word — is a test a person
+		/// would have written where it stands. The JIT does it on its own while the method that calls
+		/// has room left in what it may inline, which depends on everything else in that method: a
+		/// change to another line of <c>Identifier</c> in SQL:2023 left the one token its look asks for
+		/// behind a call, at every identifier of a query.
+		/// </remarks>
+		public HashSet<string> Small { get; } = [];
+
 		/// <summary>Whether the provisional method or any of its parts writes an open way.</summary>
 		public bool ObservedOpen { get; private set; }
 
@@ -2609,6 +2637,10 @@ sealed partial class Machine
 			// character a set or a literal is written in.
 			if (_character)
 				Declare(machine.BufferedBytes ? "var c = 0;" : "var c = '\\0';");
+
+			// The input through a local of the method's own, where the method reads it (ReadsInput).
+			if (!machine.BufferedInput && !machine.BufferedBytes && ReadsInput(code.Since(prefix)))
+				Declare("var text = this.text;");
 
 			// The refs mark: where this method writes a record, and where the rule gathers
 			// and this is its body, which hands the mark to every part whether or not it
@@ -2772,6 +2804,45 @@ sealed partial class Machine
 			}
 
 			return -1;
+		}
+
+		/// <summary>
+		/// Whether a method's text reads the input where it stands — <c>text[p]</c>, <c>text.Length</c>,
+		/// a slice of it — and so begins by taking the reader's span into a local of its own.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The span is a field of the reader, and a reader's method reaches it through <c>this</c>:
+		/// its length and its first character's place are loaded from the reader again at every
+		/// token asked for, because a call between two of them might have written the reader. A
+		/// local the method fills once is two registers, which nothing but the method writes. That
+		/// is a load or two less for every token tested: about one per cent of the instructions
+		/// an SQL statement takes to parse, for one line a method.
+		/// </para>
+		/// <para>
+		/// Every method that reads the input, and not only one that reads it often: held to the
+		/// methods that ask for two tokens or more the gain was half, and for four or more a
+		/// sixth. A method that never reads it — one that only calls others — is written as it was.
+		/// Not over a buffer that reads on as it is asked, which is an object and a load either way.
+		/// </para>
+		/// </remarks>
+		static bool ReadsInput(string body)
+		{
+			for (var at = body.IndexOf("text", StringComparison.Ordinal); at >= 0; at = body.IndexOf("text", at + 4, StringComparison.Ordinal))
+			{
+				// `context[`, `parserText.` and the like are other names.
+				if (at > 0 && (char.IsLetterOrDigit(body[at - 1]) || body[at - 1] == '_'))
+					continue;
+
+				if (string.CompareOrdinal(body, at + 4, "[", 0, 1) == 0 ||
+					string.CompareOrdinal(body, at + 4, ".Length", 0, 7) == 0 ||
+					string.CompareOrdinal(body, at + 4, ".Slice(", 0, 7) == 0)
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		/// <summary>
@@ -2971,6 +3042,9 @@ sealed partial class Machine
 
 		void EmitInside(Writer code, Node node, FollowSets.Continuation following, bool loaded)
 		{
+			// Whatever is written from here, the guard written before it is no longer the last thing written.
+			_guardLast = false;
+
 			// An alternative of a rule written with binding powers is entered only at a
 			// strength it allows. Refused without a word: what could not be entered here was
 			// never expected here, and the alternatives after it still can be.
@@ -3041,6 +3115,9 @@ sealed partial class Machine
 						{
 							EmitRecovering(code, recovering, read, following);
 
+							// A guard the sequence ends with was written inside the repetition's own blocks.
+							_guardLast = false;
+
 							break;
 						}
 
@@ -3059,6 +3136,52 @@ sealed partial class Machine
 						_wordLook = i + 1 < parts.Count && parts[i] is Node.Choice { Selection: null } && parts[i + 1] is Node.Lookahead { IsPositive: false } look
 							? look
 							: null;
+
+						// A guard handed text alone, and the one token that has to follow it: a quiet
+						// reading asks for the token first, and for the guard only where it is there
+						// (TokenFirst).
+						if (parts[i] is Node.Guard unasked && i + 1 < parts.Count &&
+							parts[i + 1] is Node.Literal { IgnoreCase: false, Text: { Length: 1 } token } &&
+							TokenFirst(unasked))
+						{
+							using (code.Block($"if (failure.Quiet && ({machine.RawPast("p")} || {CSharpEmitter.Differs(machine.ReadAt("p"), token[0], false)}))"))
+							{
+								code.Line(Refusal("null"));
+								code.Line(Fails());
+							}
+						}
+
+						// And where what has to follow it is one of a few tokens, or a rule only a few
+						// tokens begin: the same question, asked as a door asks it (Door). What may
+						// read nothing, or begin with anything, is not asked for; nor what many tokens
+						// begin, an operand say, where the token is there nearly every time and the
+						// question was only one more to ask before the guard (FewBegin).
+						else if (parts[i] is Node.Guard before && i + 1 < parts.Count && TokenFirst(before) &&
+							Doorway([parts[i + 1]]) is { } doorway && FewBegin(doorway) &&
+							Door([parts[i + 1]]) is { } begun)
+						{
+							var door = $"open{_doors++}";
+
+							using (code.Block("if (failure.Quiet)"))
+							{
+								code.Line($"var {door} = {machine.RawWithin("p")};");
+								code.Line();
+
+								using (code.Block($"if ({door})"))
+								{
+									code.Line($"c = {machine.ReadAt("p")};");
+									code.Line($"{door} = {begun};");
+								}
+
+								code.Line();
+
+								using (code.Block($"if (!{door})"))
+								{
+									code.Line(Refusal("null"));
+									code.Line(Fails());
+								}
+							}
+						}
 
 						Emit(code, parts[i], follows[i], still);
 
@@ -3170,6 +3293,7 @@ sealed partial class Machine
 
 				case Node.Guard guard:
 					EmitGuard(code, guard, loaded ? _guardRefuses : null);
+					_guardLast = true;
 					break;
 
 				// A mark is a record of its own: it goes with the log wherever the log is put
@@ -3185,9 +3309,11 @@ sealed partial class Machine
 					break;
 				}
 
+				// Where what was read ends with a guard, the record is written straight after it, in
+				// the block the guard is in, and may take a run the guard was handed (_guardRuns).
 				case Node.Construct(var built, _):
 					Emit(code, built, following, loaded);
-					EmitRecord(code, machine._constructs[node]);
+					EmitRecord(code, machine._constructs[node], _guardLast);
 					break;
 
 				case Node.Bind(var binding, var bound, _):
@@ -3217,6 +3343,12 @@ sealed partial class Machine
 			{
 				code.Line($"ceiled = {after};");
 			}
+
+			// A guard stays the last thing written through the sequences it ends, which write their
+			// parts one after another in one block, and through nothing else: any other node may
+			// have written it inside a block of its own, which has closed by now.
+			if (node is not (Node.Guard or Node.Sequence))
+				_guardLast = false;
 		}
 
 		/// <summary>
@@ -3467,7 +3599,12 @@ sealed partial class Machine
 		}
 
 		/// <summary>The rule's record: which arm wrote it, and each member the factory names.</summary>
-		void EmitRecord(Writer code, int factory)
+		/// <param name="guarded">
+		/// Whether a guard is the last thing written before the record, in the block the record
+		/// is written in: what it was handed of a gathered member still stands, and the record
+		/// takes it (<see cref="_guardRuns"/>).
+		/// </param>
+		void EmitRecord(Writer code, int factory, bool guarded = false)
 		{
 			// An alternative that only hands its operand up writes no record of its own, and
 			// the operand's is the value: for a folded rule that is what the step after it
@@ -3499,7 +3636,9 @@ sealed partial class Machine
 						member, First("a", "a", member.Slots), First("a", "b", member.Slots),
 						_guardTexts.TryGetValue(member.Member.Name, out var cut) ? cut : null),
 					MemberShape.Pieces  => machine.Carrier.Collect(member, Refs, true),
-					MemberShape.Records => machine.Carrier.Collect(member, Refs, member.Member.Element is not null),
+					MemberShape.Records => machine.Carrier.Collect(
+						member, Refs, member.Member.Element is not null,
+						guarded && _guardRuns.TryGetValue(member.Member.Name, out var run) ? run : null),
 					_                   => machine.Carrier.PutRecord(
 						member, machine.Carrier.FirstRecord(member.Slots, member.Member.Rule!)),
 				});
@@ -3882,6 +4021,29 @@ sealed partial class Machine
 			if (around is { } before)
 				code.Line(before.Before);
 
+			// A rule that has a scanner is scanned first, and read by its method only where the method's records are
+			// wanted (Machine.ScanFirst): in the quiet reading where the scan refused; in the reading that records, of a
+			// rule the engine scans first, where it refused or matched short of where it read to, and of any other rule
+			// always. What follows, down to the refusal, is then that method's reading as it always was, written inside
+			// the test of what the scan answered; and what it keeps before the call, it keeps only there.
+			var own     = _entry && ReferenceEquals(called, owner);
+			var first   = machine.ScansFirst(called) && Seamed is null && !own;
+			var reached = first ? $"r{result}" : null;
+			var scan    = around is null && strength.Length == 0 && call is Node.Call { Arguments.Count: 0 } && !own &&
+				Seamed is null && (first || machine.Quiets)
+					? machine.ScanFirst(called, reached)
+					: null;
+
+			if (scan is not null)
+				code.Line(first ? $"var {result} = {scan};" : $"var {result} = failure.Quiet ? {scan} : -1;");
+
+			// A scan that matched short of where it read to is taken by the quiet reading, whose only record is how
+			// far it got, and not by the reading that records, which says what the method wanted further in.
+			var readPast = reached is not null && scan is not null && scan.Contains($"out var {reached}", StringComparison.Ordinal)
+				? $" || {reached} > {result}{(machine.Quiets ? " && !failure.Quiet" : "")}"
+				: "";
+			var scanned = scan is null ? null : code.Block($"if ({result} < 0{readPast})");
+
 			// What was recorded here before the call, for a refusal said over the call's own
 			// (Refuse_DotGram_Over): nothing where the furthest refusal stood short of here, and
 			// otherwise how many sets had tied here, those after them being the call's.
@@ -3908,9 +4070,7 @@ sealed partial class Machine
 			// kept is three numbers (Refuse_DotGram_Gave): where the furthest refusal stood, where the input had run
 			// out, and how many sets tied there (-1 for none named) — not the sets, so that a call that moved the
 			// furthest refusal on and then gives it back leaves nothing named where it stood before.
-			var kept = machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner))
-				? $"k{result}"
-				: null;
+			var kept = first ? $"k{result}" : null;
 
 			if (kept is not null)
 				Site(call, 0, static () => new GaveSite());
@@ -3921,10 +4081,18 @@ sealed partial class Machine
 			// recording reading calls the rule through the one method of it that gives back (GivenOf).
 			var given = kept is not null && machine.Quiets && strength.Length == 0;
 
+			// A quiet reading whose scan refused does not ask the method after it: the method would refuse where the scan
+			// did, having read the same text again, and all it would add is how far it got, which only lowers where the
+			// reading that records begins to try its shut doors (Failure.Doors). Begun nearer, those doors say what they
+			// said, as where the scan matched (ScanFirst). Asked again, a lexeme tried in order that refuses after
+			// reading, a float before an integer, cost accepted input its text twice.
+			var skips = scan is not null && machine.Quiets;
+
 			if (given)
 			{
 				code.Line(
-					$"var {result} = failure.Quiet ? {machine.ReaderOf(called)}(p) : {machine.GivenOf(called)}(p);");
+					$"{(scan is null ? "var " : "")}{result} = failure.Quiet ? {(skips ? "-1" : $"{machine.ReaderOf(called)}(p)")} : " +
+					$"{machine.GivenOf(called)}(p);");
 			}
 			else
 			{
@@ -3933,8 +4101,10 @@ sealed partial class Machine
 						$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
 						$"var {kept}c = TiedHere_DotGram(ref failure);");
 
+				var read = $"{machine.ReaderOf(called)}(p{strength})";
+
 				code.Line(
-					$"var {result} = {machine.ReaderOf(called)}(p{strength});");
+					$"{(scan is null ? "var " : "")}{result} = {(skips ? $"failure.Quiet ? -1 : {read}" : read)};");
 
 				// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
 				// nothing.
@@ -4013,6 +4183,8 @@ sealed partial class Machine
 			{
 				code.Line($"if ({result} < 0) {Fails()}");
 			}
+
+			scanned?.Dispose();
 
 			code.Line($"p = {result};");
 		}
@@ -4601,6 +4773,11 @@ sealed partial class Machine
 
 			var tried = $"q{_calls++}";
 
+			// Whether c holds the token in hand, and what it is known to be one of where that is
+			// known: the alternatives' quiet doors below test it, and need not where it can only pass.
+			var inHand = loaded;
+			var known  = loaded ? _dispatched : null;
+
 			// Where the token in hand can begin none of the alternatives, the choice is
 			// refused here and as one thing — the expectation the rendering beside this one
 			// reports — rather than alternative by alternative, each recording its own
@@ -4627,6 +4804,9 @@ sealed partial class Machine
 					Refused(code, whole);
 
 				code.Line();
+
+				inHand = true;
+				known  = gate;
 			}
 
 			// A choice that is one run of text, where no shorter text can be wanted by what
@@ -4646,6 +4826,12 @@ sealed partial class Machine
 
 				return;
 			}
+
+			// Tried in order from here on, with no way of the choice: one that fails is not asked for
+			// its other readings and hands the place to the next as the tape stands, which is what the
+			// places are told by (Machine.Doom.Apart.cs).
+			if (analyzing)
+				machine.TriedInOrder(alternatives);
 
 			// An optional is a choice whose last alternative is nothing, and trying the
 			// others where the token in hand cannot begin any of them is a refusal for
@@ -4695,12 +4881,39 @@ sealed partial class Machine
 
 					opened = code.Block("");
 				}
+
+				inHand = true;
+				known  = Doorway(alternatives.Take(alternatives.Count - 1));
 			}
 
 			// Where the last alternatives are all text, the last of them refuses for all of
 			// them where they have all failed (RefusedRun).
 			var closing = Closing(alternatives, following);
 			var apart   = new PushedApart(this);
+			var shut    = QuietDoors(alternatives, known);
+
+			if (Array.Exists(shut, static test => test is not null))
+			{
+				if (!inHand)
+				{
+					var open = $"open{_doors++}";
+
+					code.Line($"var {open} = {machine.RawWithin("p")};");
+					code.Line();
+
+					using (code.Block($"if ({open})"))
+						code.Line($"c = {machine.ReadAt("p")};");
+
+					code.Line();
+
+					for (var i = 0; i < shut.Length; i++)
+						if (shut[i] is { } test)
+							shut[i] = $"{open} && ({test})";
+				}
+
+				if (shut[0] is not null)
+					code.Line($"var {tried} = -1;");
+			}
 
 			for (var i = 0; i < alternatives.Count - 1; i++)
 			{
@@ -4708,8 +4921,18 @@ sealed partial class Machine
 
 				var (part, undo, _, leaves) = Called(alternatives[i], following, Quiet(closing, alternatives, i));
 
-				// The first attempt is made; each after it, only where the one before failed.
-				using (i == 0 ? null : code.Block($"if ({tried} < 0)"))
+				// The first attempt is made, where its door lets it; each after it, only where the
+				// one before failed.
+				var admit = shut[i] is { } can ? Admitted(can, alternatives[i]) : null;
+				var guard = (i == 0, admit) switch
+				{
+					(true, null)  => null,
+					(true, _)     => $"if ({admit})",
+					(false, null) => $"if ({tried} < 0)",
+					_             => $"if ({tried} < 0 && ({admit}))",
+				};
+
+				using (guard is null ? null : code.Block(guard))
 				{
 					// What an alternative that failed wrote is not the rule's: what it
 					// pushed, the record written after it would collect, and what it
@@ -4746,7 +4969,7 @@ sealed partial class Machine
 					foreach (var line in raised)
 						code.Line(line);
 
-					code.Line(i == 0 ? $"var {tried} = {part};" : $"{tried} = {part};");
+					code.Line(i == 0 && shut[0] is null ? $"var {tried} = {part};" : $"{tried} = {part};");
 
 					foreach (var line in restored)
 						code.Line(line);
@@ -4840,6 +5063,92 @@ sealed partial class Machine
 			_character = true;
 
 			return machine.RangesTest(whole.Ranges, machine.Tabulate);
+		}
+
+		/// <summary>
+		/// For each alternative of a choice tried in order but the last, the test that the token
+		/// in hand can begin it, which the quiet reading asks before it calls the alternative;
+		/// null where there is none to ask.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A call that cannot begin with the token in hand refuses where it stands, and that is
+		/// all it does — in the SQL grammars, a fifth to a half of the calls a reader makes. The
+		/// quiet reading keeps only how far it got, and the choice goes on from the same place:
+		/// the parse either reads on or fails at a test at or past it that does run, so leaving
+		/// the call out changes nothing it answers. The reading that records makes every call as
+		/// before, and so says every refusal as before — except below where the quiet reading got
+		/// (<see cref="FromTheQuiet"/>), where what it would say is wiped when the furthest
+		/// refusal moves on. This is the door a repetition's turn already has.
+		/// </para>
+		/// <para>
+		/// Not for an alternative the first sets cannot decide, nor where the token is already
+		/// known to be one it can begin with (the case label or the door above it said so), nor
+		/// where it runs code of the host before its first item
+		/// (<see cref="Machine.RunsCodeBeforeItsFirstItem"/>): a guard is called as often as it
+		/// was. Not in a trace build, whose sink is told every reading as it was.
+		/// </para>
+		/// </remarks>
+		string?[] QuietDoors(IReadOnlyList<Node> alternatives, FirstSets.First? known)
+		{
+			var tests = new string?[alternatives.Count - 1];
+
+			if (!machine.Quiets || machine.Tracing is not null)
+				return tests;
+
+			for (var i = 0; i < tests.Length; i++)
+			{
+				if (machine.Decidable(alternatives[i]) is not { Ends: false } first)
+					continue;
+
+				if (known is { IsKnown: true } && first.IsKnown && first.Covers(known))
+					continue;
+
+				if (OpensToAll(first))
+					continue;
+
+				if (machine.RunsCodeBeforeItsFirstItem(alternatives[i]))
+					continue;
+
+				// A call of a rule that is a token or a few is written into the caller by the JIT,
+				// and what it begins with is the test the door would ask again.
+				if (Bare(alternatives[i]) is { } bare && machine.Trivial(bare.Rule))
+					continue;
+
+				// Nor before the first alternative where what it may begin with is too wide for a
+				// few comparisons (Tabulated): a name, mostly, which is what stands there as often
+				// as not, so that the door is a lookup paid on the common path, and a method the JIT
+				// wrote into its caller grows past what it will (T-SQL's `NamePartName`, +2 % on
+				// every statement).
+				if (i == 0 && first.Ranges.Count >= Tabulated)
+					continue;
+
+				_character = true;
+				tests[i]   = machine.RangesTest(first.Ranges, machine.Tabulate);
+			}
+
+			return tests;
+		}
+
+		/// <summary>
+		/// Whether a door on these tokens would open to every token there is — `any`, whose look is
+		/// `eof` — and so is no door: a test asked for nothing.
+		/// </summary>
+		static bool OpensToAll(FirstSets.First first)
+		{
+			return first.Ranges is [{ From: '\0', To: '\uFFFF' }];
+		}
+
+		/// <summary>
+		/// Whether an alternative behind a quiet door (<see cref="QuietDoors"/>) is called: where
+		/// the token in hand can begin it, and in the reading that records — from where the quiet
+		/// reading got, where that is kept.
+		/// </summary>
+		string Admitted(string test, Node alternative)
+		{
+			return FromTheQuiet(alternative)
+				? $"({test}) || (!failure.Quiet && p >= failure.Doors)"
+				: $"({test}) || !failure.Quiet";
 		}
 
 		/// <summary>The tokens that can begin one of the alternatives, or null where the first sets cannot say.</summary>
@@ -5124,10 +5433,14 @@ sealed partial class Machine
 
 			Parts.Add((name, Handing(given, taken, "int ", wider, ceilings, handed), written));
 
+			if (Trivial(part))
+				Small.Add(name);
+
 			foreach (var made in apart.Parts)
 				Parts.Add(made);
 
 			Cold.UnionWith(apart.Cold);
+			Small.UnionWith(apart.Small);
 
 			var undo = new System.Text.StringBuilder();
 
@@ -7211,7 +7524,9 @@ sealed partial class Machine
 			if (machine.Writes.Held(owner, alternatives[0], alternatives.Count, context) is { } held)
 				return held.WritesAWay;
 
-			var decision = machine._proofs.Choice(alternatives, following.Taught.Plain);
+			var decision = machine._graph.SealedClimbs.Contains(owner) && machine._graph.SealedNodes.Contains(alternatives[0])
+				? WriteDecision.By(WriteProof.SealedClimb)
+				: machine._proofs.Choice(alternatives, following.Taught.Plain);
 
 			machine.Writes.Record(owner, alternatives[0], alternatives.Count, context, decision);
 
@@ -7236,7 +7551,9 @@ sealed partial class Machine
 			if (machine.Writes.Held(owner, repeat, 0, context) is { } held)
 				return held.WritesAWay;
 
-			var decision = machine._proofs.Repetition(repeat, following.Taught, machine._seam, stopped);
+			var decision = machine._graph.SealedClimbs.Contains(owner) && machine._graph.SealedNodes.Contains(repeat)
+				? WriteDecision.By(WriteProof.SealedClimb)
+				: machine._proofs.Repetition(repeat, following.Taught, machine._seam, stopped);
 
 			machine.Writes.Record(owner, repeat, 0, context, decision);
 
@@ -7409,6 +7726,8 @@ sealed partial class Machine
 			var accumulator = machine.GuardAccumulator(rule, guard);
 			var members     = machine.GuardMembers(rule, guard);
 
+			_guardRuns.Clear();
+
 			// A value the guard names is built already on a carrier that builds as it reads, and
 			// what a construction under it threw is thrown now, where the tape would build it.
 			if (machine.GuardAsksValue(rule, guard))
@@ -7522,7 +7841,8 @@ sealed partial class Machine
 
 				// Gathered turn by turn on the tape, and collected here the way the rule's end
 				// would collect them.
-				machine.Carrier.Gathered(code, Refs, slots, handed, type, build, member.Rule is null);
+				if (machine.Carrier.Gathered(code, Refs, slots, handed, type, build, member.Rule is null) is { } of)
+					_guardRuns[member.Name] = (handed, of);
 			}
 
 			if (selection is null)
@@ -7557,17 +7877,20 @@ sealed partial class Machine
 			if (_tape && machine._opens is { Count: > 0 })
 			{
 				// Replaying a decision inside the selected body must keep its selector's
-				// answer. A way before this switch discards this sealed entry on retry.
+				// answer. A way before this switch discards this sealed entry on retry. The answer is
+				// kept one above its value: a refusal answers -1, and a negative reach on the tape
+				// reads as the pointer of a spent stretch, which would end every retry at this entry.
+				// A selection's stored answer must stay at or above zero: every answer the selector can give is.
 				call = $"selected{_ways++}";
 				code.Line($"int {call};");
 				using (code.Block("if (ways.Cursor < ways.Count)"))
-					code.Line($"{call} = ways.Items[ways.Cursor++ * 2];");
+					code.Line($"{call} = ways.Items[ways.Cursor++ * 2] - 1;");
 				code.Line("else");
 				using (code.Block(""))
 				{
 					var selector = EmitGuardCall(code, selection.Selector, selection);
 					code.Line($"{call} = {selector};");
-					code.Line($"ways.Open({call}, {call});");
+					code.Line($"ways.Open({call} + 1, {call} + 1);");
 				}
 			}
 			else
@@ -7594,6 +7917,72 @@ sealed partial class Machine
 				}
 			}
 			apart.Done();
+		}
+
+		/// <summary>
+		/// Whether a quiet reading may ask for the token that follows a guard before it asks the guard.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>name: QualifiedName &amp; when @(Callable(name)) &amp; '('</c> is how T-SQL reads a call, and
+		/// it is tried at every name. For a column, the name's text was cut and the guard asked, and
+		/// then the <c>(</c> was not there: a string and a call of the author's code for every column
+		/// of a query, a twentieth of what reading an ordinary SELECT costs. A guard's answer depends
+		/// on its arguments and the text alone (docs/syntax.md §7.2), so where the token is not there
+		/// the reading fails whatever the guard would have said, and leaving without asking it changes
+		/// nothing a quiet reading leaves behind: both refusals stand at the same place, and a quiet
+		/// reading keeps the place and nothing else.
+		/// </para>
+		/// <para>
+		/// The quiet reading only, which is the one every input pays for. A refused input is read
+		/// again to be said, and that reading asks the guard first, as it is written, so the refusal
+		/// is the guard's wherever the guard says no. Over tokens only, where one comparison says
+		/// whether the token is there. A guard handed text alone: one handed a built value throws,
+		/// where it is asked, what building that value threw (<c>ImmediateCarrier.GuardAsks</c>), and
+		/// a reading that left first would not; and one handed the <c>context</c> is handed what the
+		/// host keeps beside the reading, which is the host's to say when it is looked at. And not
+		/// in a trace build, whose sink is told what every guard answered.
+		/// </para>
+		/// </remarks>
+		bool TokenFirst(Node.Guard guard)
+		{
+			if (!machine.OverKinds || !machine.Quiets || machine.Tracing is not null)
+				return false;
+
+			var rule = machine._owners[guard];
+
+			if (machine.GuardAsksValue(rule, guard) || machine.GuardAccumulator(rule, guard) is not null)
+				return false;
+
+			if (_graph.ContextOf(rule) is not null && CSharpEmitter.Uses(_graph, guard.Text, "context"))
+				return false;
+
+			foreach (var (member, slots) in machine.GuardMembers(rule, guard))
+				if (member.Rule is not null && !(slots.Count > 0 && machine.MemberOfSlot(rule, slots[0])?.Shape == MemberShape.Text))
+					return false;
+
+			return true;
+		}
+
+		/// <summary>
+		/// Whether so few tokens begin what follows a guard that the token in hand is worth asking for
+		/// before the guard (<see cref="TokenFirst"/>): no more than four.
+		/// </summary>
+		/// <remarks>
+		/// The question pays where the token is usually not there, and costs where it usually is. A
+		/// name after a word, a bracket after a name, is one token of hundreds, and a reading tried at
+		/// every word finds it now and then. An operand after an operator is there nearly every time:
+		/// PostgreSQL's arithmetic asks a guard between the two at thirteen places, and asking for the
+		/// operand's token first made its ordinary SELECT a quarter of a per cent slower.
+		/// </remarks>
+		static bool FewBegin(FirstSets.First begins)
+		{
+			var kinds = 0;
+
+			foreach (var range in begins.Ranges)
+				kinds += range.To - range.From + 1;
+
+			return kinds <= 4;
 		}
 
 		void EmitGuard(Writer code, Node.Guard guard, string? expected = null)
@@ -7703,10 +8092,63 @@ sealed partial class Machine
 		/// <summary>Those locals' declarations, for the method's start.</summary>
 		readonly List<string> _hoisted = [];
 
+		/// <summary>
+		/// The gathered members the guard written last was handed as arrays, by name: the local
+		/// holding each, and what the carrier said it is of (<see cref="ValueCarrier.Gathered"/>).
+		/// The rule's record takes one instead of collecting the member again where the guard is
+		/// the last thing written before it (<see cref="_guardLast"/>).
+		/// </summary>
+		readonly Dictionary<string, (string Local, string Of)> _guardRuns = new(StringComparer.Ordinal);
+
+		/// <summary>
+		/// Whether a guard is the last thing this method wrote, and in the block being written:
+		/// set where a guard has been written, and cleared where any other node begins or ends,
+		/// a sequence's end excepted (<see cref="EmitInside"/>).
+		/// </summary>
+		bool _guardLast;
+
 		/// <summary>A record's value as a guard sees it.</summary>
 		string ValueAt(RuleSymbol rule, string record)
 		{
 			return machine.Carrier.ValueOf(rule, record);
+		}
+
+		/// <summary>
+		/// The test that the token in hand can begin a look's subject, asked before the subject is
+		/// called; null where there is none to ask.
+		/// </summary>
+		/// <remarks>
+		/// A subject that cannot begin with the token refuses at its first item, and that is all
+		/// it does: nothing is recorded inside a look, by either reading, and having read nothing
+		/// it cannot have run out of input. So the look's answer is known without the call — as a
+		/// case label already answers a negative look whose subject it excludes. Not where the
+		/// first sets cannot decide the subject, where the token is already known to be one it
+		/// can begin with, where the subject runs code of the host or looks around before its
+		/// first item (<see cref="Machine.RunsCodeBeforeItsFirstItem"/>,
+		/// <see cref="Machine.LooksBeforeItsFirstItem"/>), where it is a call of a rule the JIT
+		/// writes into the caller (<see cref="QuietDoors"/>), nor in a trace build, whose sink is
+		/// told every reading as it was.
+		/// </remarks>
+		string? LookDoor(Node inside, bool loaded)
+		{
+			if (machine.Tracing is not null || machine.Decidable(inside) is not { Ends: false } first)
+				return null;
+
+			if (loaded && _dispatched is { IsKnown: true } chosen && first.IsKnown && first.Covers(chosen))
+				return null;
+
+			if (OpensToAll(first))
+				return null;
+
+			if (machine.RunsCodeBeforeItsFirstItem(inside) || machine.LooksBeforeItsFirstItem(inside))
+				return null;
+
+			if (Bare(inside) is { } bare && machine.Trivial(bare.Rule))
+				return null;
+
+			_character = true;
+
+			return machine.RangesTest(first.Ranges, machine.Tabulate);
 		}
 
 		void EmitLookahead(Writer code, Node node, bool positive, Node inside, bool loaded = false)
@@ -7811,6 +8253,24 @@ sealed partial class Machine
 					code.Then("continue;");
 					code.Line();
 					code.Line("break;");
+				}
+			}
+			else if (LookDoor(inside, loaded) is { } admits)
+			{
+				// Asked only where the token in hand can begin the subject: elsewhere the subject
+				// refuses at its first item, and inside a look a refusal is recorded nowhere. At the
+				// end of the input it is asked as before, for what running out there says.
+				if (loaded)
+				{
+					code.Line($"var {seen} = ({admits}) ? {call} : -1;");
+				}
+				else
+				{
+					var open = $"open{_doors++}";
+
+					code.Line($"var {open} = {machine.RawWithin("p")};");
+					code.Line($"if ({open}) c = {machine.ReadAt("p")};");
+					code.Line($"var {seen} = !{open} || ({admits}) ? {call} : -1;");
 				}
 			}
 			else

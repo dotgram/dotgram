@@ -39,8 +39,11 @@ namespace DotGram.Examples.Formats;
 	Stream : @string[] = Frame* & eof
 
 	// The method consumes `5:hello,` and the capture is the text it covered, so the
-	// grammar still holds where each frame is and what it spans.
-	Frame : @string = whole: @ReadFrame => @(Payload(whole))
+	// grammar still holds where each frame is and what it spans. The mark `:+` says the
+	// method reads something whenever it succeeds — the shortest frame is `0:,` — which is
+	// what lets `Frame*` repeat it: unmarked, a turn could read nothing, which the build
+	// refuses (GRAM4001).
+	Frame : @string = whole: @ReadFrame:+ => @(Payload(whole))
 
 	parse Stream
 	""")]

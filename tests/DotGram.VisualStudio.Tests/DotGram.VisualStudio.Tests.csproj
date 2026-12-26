@@ -60,6 +60,7 @@
 		                  OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 		<ProjectReference Include="..\..\src\DotGram.VisualStudio\DotGram.VisualStudio.csproj" />
 		<Compile Include="..\DotGram.Tests\EmittedCode.cs" Link="EmittedCode.cs" />
+		<Compile Include="..\DotGram.Tests\LoadedAssemblies.cs" Link="LoadedAssemblies.cs" />
 	</ItemGroup>
 
 </Project>

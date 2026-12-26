@@ -67,7 +67,7 @@ public sealed class ReaderGiveBackGrowthTests
 	[InlineData(3, new[] { 25, 50, 100 })]
 	public void A_host_recognizer_is_called_in_step_with_the_engine(int copies, int[] sizes)
 	{
-		var grammar = Family("R0 = (@Odd)* & (@Nothing | @Odd)", copies);
+		var grammar = Family("R0 = @{Odd:+}* & (@Nothing | @Odd)", copies);
 		var direct  = Compiled(grammar, direct: true, Host);
 		var engine  = Compiled(grammar, direct: false, Host);
 		var seen    = new List<string>();

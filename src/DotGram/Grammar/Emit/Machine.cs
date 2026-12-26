@@ -2248,6 +2248,17 @@ sealed partial class Machine
 		// compiles its locations in tells none.
 		var gapped = host.LocationTakesGap;
 
+		// A value of a class is told through the location type itself, and one of a struct, or of a
+		// type nothing says is a class, through a method generic over the value, handed by reference
+		// so that the struct is told on the value it is returned as and not on a boxed copy of it. The
+		// generic one, written for every value, was one body for all the classes: what a class's
+		// `Locate` is was looked up from the type handed in at every call, and then called through
+		// that — between one and two per cent of what reading an ordinary T-SQL statement takes,
+		// where a call through the interface is one stub. The walk's offers hand by reference
+		// whatever the value is.
+		var classes = _offered.Where(IsReferenceType).ToList();
+		var others  = _offered.Count > classes.Count || _offeredInWalk.Count > 0;
+
 		foreach (var type in _offered)
 		{
 			helper.Line("/// <summary>A located value told where it was written, where the reading asked.</summary>");
@@ -2257,7 +2268,9 @@ sealed partial class Machine
 			{
 				// Below nought where the reading did not ask.
 				helper.Line("if (locating >= 0)");
-				helper.Then($"{Tag.Named("Locate")}(ref made, locating{handed}, from, length);");
+				helper.Then(classes.Contains(type)
+					? $"{Tag.Named("Locate")}(made, locating{handed}, from, length);"
+					: $"{Tag.Named("Locate")}(ref made, locating{handed}, from, length);");
 				helper.Line();
 				helper.Line("return made;");
 			}
@@ -2265,15 +2278,42 @@ sealed partial class Machine
 			helper.Line();
 		}
 
-		helper.Line("/// <summary>");
-		helper.Line("/// Where a run of tokens stood, and where the text between it and the token before it");
-		helper.Line("/// began: the end of that token, or where the reading began where it is the first.");
-		helper.Line("/// </summary>");
+		if (classes.Count > 0)
+		{
+			Summary();
 
-		// Generic over the value, handed by reference, so that a struct is told on the value it is
-		// returned as and not on a boxed copy of it.
-		using (helper.Block(
-			$"static void {Tag.Named("Locate")}<T>(ref T made, int floor{tokens}, int from, int length) where T : {located}"))
+			using (helper.Block(
+				$"static void {Tag.Named("Locate")}({located} made, int floor{tokens}, int from, int length)"))
+			{
+				Told();
+			}
+
+			if (others)
+				helper.Line();
+		}
+
+		if (others)
+		{
+			Summary();
+
+			using (helper.Block(
+				$"static void {Tag.Named("Locate")}<T>(ref T made, int floor{tokens}, int from, int length) where T : {located}"))
+			{
+				Told();
+			}
+		}
+
+		return helper.ToString();
+
+		void Summary()
+		{
+			helper.Line("/// <summary>");
+			helper.Line("/// Where a run of tokens stood, and where the text between it and the token before it");
+			helper.Line("/// began: the end of that token, or where the reading began where it is the first.");
+			helper.Line("/// </summary>");
+		}
+
+		void Told()
 		{
 			// A rule may hand back null for what was not written, and null is no value made.
 			helper.Line("if (made is null)");
@@ -2311,8 +2351,6 @@ sealed partial class Machine
 				helper.Line($"made.Locate(began, ended - began{gap});");
 			}
 		}
-
-		return helper.ToString();
 	}
 
 	/// <summary>How many recognizers asked whether they stand this machine has written, for the locals that hold their copies.</summary>
@@ -2888,6 +2926,9 @@ sealed partial class Machine
 
 			using (file.Block("try"))
 			{
+				// Where a reading begins again once it remembers the endings of its calls (Machine.CallEnds.cs).
+				EndsRestart(file);
+
 				file.Line("var entries = parser.Entries;");
 
 				// What the check at a marked rule's calls keeps (Machine.Reentry.cs).
@@ -2951,6 +2992,8 @@ sealed partial class Machine
 				DeclareRanOuts(file);
 				if (_usesCompleted)
 					file.Line("var completedCall = -1;");
+
+				EndsLocals(file);
 
 				// Declared only where a written state reads or writes it: a rule every
 				// call of which was compiled as a site leaves its own states unreachable,
@@ -3128,6 +3171,7 @@ sealed partial class Machine
 				}
 
 				file.Line();
+				EndsReturned(file);
 				file.Line("call = previousCall;");
 				file.Line("Step_DotGram(\"return\", state, p, entries.Count, text, \"\");");
 				file.Line("goto Dispatch;");
@@ -3137,6 +3181,8 @@ sealed partial class Machine
 				file.Line(BufferedInput
 					? $"if (whole && text.Peek(p, out _)) {{ expected = {EndOfInputExpected()}; goto Fail; }}"
 					: $"if (whole && p != text.Length) {{ expected = {EndOfInputExpected()}; goto Fail; }}");
+
+				EndsAccepted(file);
 
 				if (hasValues || _recoveryPlans.Count > 0)
 				{
@@ -3436,6 +3482,9 @@ sealed partial class Machine
 						if (Tracing is not null) file.Line("failure.Trace?.Popped(last);");
 						if (CountsSeam)          file.Line("if (entry.RuleIndex == -2) seaming--;");
 
+						// What a reading remembers of the call, or how many calls it has taken back (Machine.CallEnds.cs).
+						EndsPopped(file);
+
 						file.Line("call   = entry.CallIndex;");
 						file.Line("atomic = entry.AtomicIndex;");
 						file.Line("repeat = entry.RepeatIndex;");
@@ -3461,6 +3510,9 @@ sealed partial class Machine
 						file.Line("repeat = entry.RepeatIndex;");
 						file.Line("lookahead = entry.LookaheadIndex;");
 					}
+
+					// A way back that hands out a remembered call's endings (Machine.CallEnds.cs).
+					EndsUnwound(file);
 					file.Line("else");
 
 					using (file.Block(""))
@@ -4626,6 +4678,15 @@ sealed partial class Machine
 
 				// A rule that may be entered again where it stands is asked first whether it is (Machine.Reentry.cs).
 				EngineReentering(writer, rule);
+
+				// A recursive rule whose endings here may be known already (Machine.CallEnds.cs).
+				if (EndsSite(node, rule, saying, seams))
+				{
+					if (ValueRule(rule) >= 0)
+						EndsExpansion();
+
+					EndsAsked(writer, rule, next);
+				}
 
 				CountStep(writer);
 				writer.Line("var callIndex = entries.Count;");
@@ -7938,6 +7999,7 @@ sealed partial class Machine
 		if (KeepsRecords(body))
 		{
 			PutOutWaysBack(atCommit, "atomic", inclusive: false);
+			EndsCut(atCommit, "atomic", removed: false);
 		}
 		else
 		{
@@ -7945,6 +8007,7 @@ sealed partial class Machine
 				atCommit.Line("parser.Truncate(atomic, entries);");
 
 			atCommit.Line("entries.RemoveRange(atomic, entries.Count - atomic);");
+			EndsCut(atCommit, "atomic", removed: true);
 		}
 
 		atCommit.Line("atomic = boundary.AtomicIndex;");
@@ -8017,7 +8080,7 @@ sealed partial class Machine
 
 			using (writer.Block(
 				"if (inside.Kind == ParserEntry.Choice || inside.Kind == ParserEntry.Run || " +
-				"inside.Kind == ParserEntry.Lookahead)"))
+				"inside.Kind == ParserEntry.Lookahead" + (RemembersCallEnds ? $" || inside.Kind == {EndsStore}.Kind" : "") + ")"))
 			{
 				writer.Line(
 					"entries[back] = new ParserEntry(ParserEntry.Dead, inside.State, inside.Position, " +
@@ -8506,6 +8569,8 @@ sealed partial class Machine
 				atAfter.Line("entries.RemoveAt(entries.Count - 1);");
 				atAfter.Line($"if (given.Kind == ParserEntry.Choice && given.RepeatIndex == repeat && given.State == {Mark(Lands, exit)}) break;");
 			}
+
+			EndsCut(atAfter, "entries.Count - 1", removed: true);
 
 			atAfter.Line($"goto {Label(atAfter, exit)};");
 		}

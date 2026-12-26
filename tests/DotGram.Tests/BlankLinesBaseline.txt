@@ -70,8 +70,7 @@ src/DotGram/Grammar/Emit/LexerEmitter.cs short-if-group 1
 src/DotGram/Grammar/Emit/Machine.Carrier.cs control 2
 src/DotGram/Grammar/Emit/Machine.Delimiter.cs control 1
 src/DotGram/Grammar/Emit/Machine.Delimiter.cs short-if-group 2
-src/DotGram/Grammar/Emit/Machine.Direct.Values.cs control 3
-src/DotGram/Grammar/Emit/Machine.Direct.Values.cs short-if-group 2
+src/DotGram/Grammar/Emit/Machine.Direct.Values.cs control 2
 src/DotGram/Grammar/Emit/Machine.Flat.cs control 2
 src/DotGram/Grammar/Emit/Machine.Immediate.cs short-if-group 1
 src/DotGram/Grammar/Emit/Machine.Materialization.cs control 6
@@ -90,7 +89,7 @@ src/DotGram/Grammar/Emit/Machine.Scan.cs control 7
 src/DotGram/Grammar/Emit/Machine.Scan.cs declarations 1
 src/DotGram/Grammar/Emit/Machine.Scan.cs short-if-group 10
 src/DotGram/Grammar/Emit/Machine.Words.cs control 1
-src/DotGram/Grammar/Emit/Machine.cs control 28
+src/DotGram/Grammar/Emit/Machine.cs control 27
 src/DotGram/Grammar/Emit/Machine.cs declarations 9
 src/DotGram/Grammar/Emit/Machine.cs short-if-group 12
 src/DotGram/Grammar/Emit/StepCalls.cs control 1
