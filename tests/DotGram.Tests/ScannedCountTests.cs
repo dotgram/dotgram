@@ -18,7 +18,8 @@ namespace DotGram.Tests;
 /// An entry counter cannot see this cost: a run scanned again from every place inside itself is one
 /// entry a scan, and the scan is as long as what is left of the run. Each character a run's loop
 /// steps over is counted once each time it is stepped over, in a direct reader by the rule the run
-/// is in (<c>CountScanned_&lt;rule&gt;</c>) and in the engine by the machine (<c>Scanned</c>).
+/// is in (<c>CountScanned_&lt;rule&gt;</c>) and in the engine by the machine (<c>Scanned</c>); what
+/// the scans the engine calls go over, and what they give back, by the class (<c>Recognized</c>).
 /// </remarks>
 public sealed class ScannedCountTests
 {
@@ -36,6 +37,31 @@ public sealed class ScannedCountTests
 
 		parse Start
 		""";
+
+	/// <summary>
+	/// A rule the engine scans, which looks to the end of its word before it reads it: one step of the engine
+	/// however long the word, and a scanner whose look puts the position back.
+	/// </summary>
+	const string LooksAhead = """
+		Start = Word & '!'
+		Word  = ?=(['a'..'z']* & '!') & ['a'..'z']+
+
+		parse Start
+		""";
+
+	/// <summary>
+	/// What the engine's scans went over (<c>Recognized</c>): the word the scan read, and the word and the
+	/// <c>!</c> its look read and gave back. Without the look's, a look begun from every character of a long text
+	/// would cost the square of its length and count what the text is long.
+	/// </summary>
+	[Fact]
+	public void A_scan_the_engine_calls_counts_what_it_read_and_what_its_look_gave_back()
+	{
+		var assembly = Counted(LooksAhead, direct: false);
+
+		foreach (var length in new[] { 10, 100 })
+			Assert.Equal(2 * length + 1, Counter(assembly, new string('a', length) + "!", static name => name.StartsWith("Recognized", StringComparison.Ordinal)));
+	}
 
 	[Theory]
 	[InlineData(true)]
@@ -74,11 +100,16 @@ public sealed class ScannedCountTests
 	/// <summary>The characters one reading stepped over, from a fresh zero.</summary>
 	static long Scanned(Assembly assembly, string input)
 	{
+		return Counter(assembly, input, static name => name.StartsWith("CountScanned_", StringComparison.Ordinal) || name.StartsWith("Scanned", StringComparison.Ordinal));
+	}
+
+	/// <summary>What the counters <paramref name="named"/> picks counted in one reading, from a fresh zero.</summary>
+	static long Counter(Assembly assembly, string input, Func<string, bool> named)
+	{
 		var counters = new[] { assembly.GetType("Grammar")! }
 			.Concat(assembly.GetType("Grammar")!.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public))
 			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
-			.Where(static field => field.Name.StartsWith("CountScanned_", StringComparison.Ordinal) ||
-				field.Name.StartsWith("Scanned", StringComparison.Ordinal))
+			.Where(field => named(field.Name))
 			.ToList();
 
 		Assert.NotEmpty(counters);

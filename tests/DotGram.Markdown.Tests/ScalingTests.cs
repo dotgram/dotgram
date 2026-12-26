@@ -4,8 +4,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 
-using DotGram.Tests;
-
 using Xunit;
 
 namespace DotGram.Markdown.Tests;
@@ -24,8 +22,9 @@ public sealed class Alone;
 /// C# is invisible to the counters of the generated parsers, so no instrument is enough alone: the
 /// passes written in C# count their own steps (<see cref="ParseCounters"/>), which may grow 2.2
 /// times when the input doubles; the bytes the whole parse allocates may grow as much; and so may
-/// the rule entries and scans the generated parsers count (DOTGRAM_COUNTS). None of the three reads
-/// the clock, which a loaded machine moves; the rows the counts cannot see are timed, as below.
+/// the rule entries and scans the generated parsers count (DOTGRAM_COUNTS), which take in every
+/// character the block grammar's scans step over, those a look reads and gives back included. None
+/// of the three reads the clock, which a loaded machine moves.
 /// </para>
 /// <para>
 /// The blocks that look for where they end are held to the same: a fence whose every line is almost
@@ -61,10 +60,6 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	/// the large-object heap at both sizes, so that the doubling does not also move it there.
 	/// </summary>
 	const int Size = 16_000;
-
-	const double TimeExponent = 1.3;
-
-	const string ControlWhat = "plain words";
 
 	const double CountRatio = 2.2;
 
@@ -200,60 +195,6 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// The rows whose work the counts cannot see, which stay timed: the block grammar's recognizers
-	/// (a fence's body, the lines of an HTML block, a raw HTML construct at the start of a leaf) carry
-	/// no counters, so a rescan inside one changes neither the rule entries nor the bytes allocated.
-	/// A fence closed by no line, made to look ahead from every line, took 8 seconds and read 2.00
-	/// times the entries all the same. Where the control row does not read linear the machine is too
-	/// noisy to tell, and these rows are skipped as inconclusive rather than failed.
-	/// </summary>
-	[Theory]
-	[InlineData(ControlWhat)]
-	[InlineData("a fence closed by no line")]
-	[InlineData("lines that open no fence")]
-	[InlineData("an HTML comment never closed")]
-	[InlineData("a script with no end tag")]
-	[InlineData("unclosed HTML comments")]
-	[InlineData("unclosed processing instructions")]
-	[InlineData("unclosed CDATA sections")]
-	[InlineData("unclosed declarations")]
-	public void The_time_of_the_rows_the_counts_cannot_see_grows_by_an_exponent_of_at_most_1_3(string what)
-	{
-		var control = Control.Value;
-
-		if (!control.Within)
-		{
-			Assert.Skip(
-				$"The control row (\"{ControlWhat}\") read an exponent of {control.Exponent(2.0):F2} against its bound of " +
-				$"{TimeExponent:F2} on every one of {ScalingClock.Attempts} measurements ({control.Readings}); the machine " +
-				"is noisy and none of this class's rows can be trusted this run.");
-
-			return;
-		}
-
-		var reading = what == ControlWhat ? control : Timed(what);
-
-		output.WriteLine($"{what}: {reading.Shorter:F0} µs -> {reading.Longer:F0} µs, exponent {reading.Exponent(2.0):F2} ({reading.Readings})");
-
-		Assert.True(
-			reading.Within,
-			$"With {what}, twice the input took {reading.Ratio:F2} times as long ({reading.Shorter:F0} µs against " +
-			$"{reading.Longer:F0} µs), an exponent of {reading.Exponent(2.0):F2} against {TimeExponent:F2}, on every one of " +
-			$"{ScalingClock.Attempts} measurements ({reading.Readings}).");
-	}
-
-	/// <summary>The control's reading, measured once for the process and shared by every timed row.</summary>
-	static readonly Lazy<ScalingClock.Reading> Control = new(static () => Timed(ControlWhat));
-
-	static ScalingClock.Reading Timed(string what)
-	{
-		var shorter = Shape(what, Size);
-		var longer  = Shape(what, 2 * Size);
-
-		return ScalingClock.Settle(() => Read(what, shorter, null), () => Read(what, longer, null), Math.Pow(2.0, TimeExponent));
-	}
-
-	/// <summary>
 	/// What the generated parsers did reading a text: every rule entry and every scan their counters
 	/// hold (DOTGRAM_COUNTS, defined by this library's project). The counters are static, so a row
 	/// must run alone, which the collection sees to.
@@ -270,15 +211,17 @@ public sealed class ScalingTests(ITestOutputHelper output)
 		return counters.Sum(static counter => (long)counter.GetValue(null)!);
 	}
 
-	/// <summary>The counters a generated parser declares under DOTGRAM_COUNTS: rule entries, characters a run scanned, and what the engine stepped, searched and passed over.</summary>
-	static readonly string[] CounterPrefixes = ["CountEntered_", "CountScanned_", "Stepped_", "Searched_", "PassedOver_"];
-
+	/// <summary>
+	/// Every counter the generated parsers declare under DOTGRAM_COUNTS, which are this library's only static fields
+	/// of <see cref="long"/>: rule entries, the characters a run or a scan the engine called went over, and what the
+	/// engines and the inline phase's walks stepped, searched, passed over and visited. All of them, so that a rescan
+	/// that shows in one kind of work alone is not left out of the sum.
+	/// </summary>
 	static readonly Lazy<List<FieldInfo>> CounterFields = new(static () =>
 	{
 		var counters = typeof(MarkdownParser).Assembly.GetTypes()
-			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
-			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral &&
-				CounterPrefixes.Any(prefix => field.Name.StartsWith(prefix, StringComparison.Ordinal)))
+			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral)
 			.ToList();
 
 		Assert.NotEmpty(counters);
@@ -291,7 +234,6 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	{
 		switch (what)
 		{
-			case ControlWhat:                         return Repeated("lorem ipsum ", count);
 			case "nested emphasis":                   return Repeated("*a **a ", count) + "b" + Repeated(" a** a*", count);
 			case "many openers without closers":      return Repeated("_a ", count) + "b";
 			case "many closers without openers":      return "a" + Repeated(" a_", count);

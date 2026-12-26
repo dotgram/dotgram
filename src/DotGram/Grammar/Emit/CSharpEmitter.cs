@@ -1360,6 +1360,14 @@ static partial class CSharpEmitter
 				(tracing is not null ? FailureFields.Trace : 0)));
 			file.Line();
 
+			// One counter for the class, beside the failure every machine writes, that the scans of any of them add to
+			// (Machine.Recognized): a machine of lowered methods alone declares none of the engine's own counters.
+			if (options.CountRules)
+			{
+				file.Write(RecognizedCounter);
+				file.Line();
+			}
+
 			// The thread's list for a reading's ties, where some machine writes ties at all. Ties are taken back past
 			// the first so many by a reader by methods, of a reading it replays, and by the engine that reads tokens
 			// again, of a reading it begins again with the endings of its calls (Machine.CallEnds.cs).

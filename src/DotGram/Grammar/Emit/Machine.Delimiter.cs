@@ -887,8 +887,10 @@ sealed partial class Machine
 	/// which ends the loop where it gives any (as Reader.EmitRun's way does for a run).
 	/// </remarks>
 	/// <param name="turns">A count of turns to add the passed-over ones to, or null.</param>
+	/// <param name="recognized">Whether the characters passed over are counted as the engine's (<see cref="Recognized"/>):
+	/// the engine's own turns have no counter of their own to add them to.</param>
 	internal void EmitUntilSkip(
-		Writer writer, UntilScan until, int? exit = null, string? turns = null, string? gave = null)
+		Writer writer, UntilScan until, int? exit = null, string? turns = null, string? gave = null, bool recognized = false)
 	{
 		if (until.Through is not null && (exit is not null || gave is not null))
 			throw new InvalidOperationException("The turns of a choice are passed over only where nothing asks them back.");
@@ -896,14 +898,14 @@ sealed partial class Machine
 		using (until.Quiet ? writer.Block("if (failure.Quiet)") : null)
 		{
 			if (until.Stops.Length == 0)
-				EmitThrough(writer, until, turns);
+				EmitThrough(writer, until, turns, recognized);
 			else
-				EmitPassOver(writer, until, exit, turns, gave);
+				EmitPassOver(writer, until, exit, turns, gave, recognized);
 		}
 	}
 
 	/// <summary><see cref="EmitUntilSkip"/>'s search for the stops.</summary>
-	void EmitPassOver(Writer writer, UntilScan until, int? exit, string? turns, string? gave)
+	void EmitPassOver(Writer writer, UntilScan until, int? exit, string? turns, string? gave, bool recognized)
 	{
 		var stops = until.Stops;
 
@@ -928,7 +930,9 @@ sealed partial class Machine
 				if (exit is not null || turns is not null || gave is not null)
 					writer.Line("var untilFrom = p;");
 
+				KeepSkippedFrom(writer, recognized);
 				writer.Line($"p = until < 0 ? {end} : until;");
+				CountSkipped(writer, recognized);
 
 				if (turns is not null)
 					writer.Line($"{turns} += p - untilFrom;");
@@ -978,7 +982,7 @@ sealed partial class Machine
 	/// fit, as <see cref="EmitUntilSkip"/> stops short.
 	/// </summary>
 	/// <param name="turns">A count of turns to add the passed-over ones to, or null.</param>
-	void EmitThrough(Writer writer, UntilScan until, string? turns)
+	void EmitThrough(Writer writer, UntilScan until, string? turns, bool recognized)
 	{
 		var test = RangesTest(until.Through!, Tabulate);
 
@@ -1002,6 +1006,7 @@ sealed partial class Machine
 				if (turns is not null)
 					writer.Line("var untilFrom = p;");
 
+				KeepSkippedFrom(writer, recognized);
 				writer.Line("p++;");
 
 				// The characters that end the run, where they are all ASCII however many: the
@@ -1029,6 +1034,8 @@ sealed partial class Machine
 
 				if (stops is not null)
 					writer.Line("#endif");
+
+				CountSkipped(writer, recognized);
 
 				if (turns is not null)
 					writer.Line($"{turns} += p - untilFrom;");

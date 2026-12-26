@@ -782,6 +782,7 @@ sealed partial class Machine
 			{
 				Seam = SeamReached.Contains(rule) && Tag != MachineTag.Seam,
 				LocalsBare = only is not null,
+				Counted = CountsRules ? Recognized : null,
 			};
 			var inner = scan.Render(body, ScannerReports(rule));
 
@@ -1357,6 +1358,29 @@ sealed partial class Machine
 		/// (Machine.ScanFirst), which are written for the first time beside it; the engine's keep their form.
 		/// </summary>
 		public bool LocalsBare { get; init; }
+
+		/// <summary>
+		/// The class's counter of the characters its scans went over (Machine.Recognized), where the parser is
+		/// written with its counters; null elsewhere. What a scanner gives back — a look that puts
+		/// the position back, a way back to where a part began — is added to it where it is given back, so that
+		/// with what the engine adds at the call every character the scan stepped over is counted.
+		/// </summary>
+		public string? Counted { get; init; }
+
+		/// <summary>Puts the position back to <paramref name="to"/>, counting what it gives back where the scanner counts (<see cref="Counted"/>).</summary>
+		void Restore(Writer code, string to)
+		{
+			foreach (var line in Restored(to))
+				code.Line(line);
+		}
+
+		/// <summary>The lines of <see cref="Restore"/>.</summary>
+		string[] Restored(string to)
+		{
+			return Counted is { } counter
+				? ["#if DOTGRAM_COUNTS", $"{counter} += p - {to};", "#endif", $"p = {to};"]
+				: [$"p = {to};"];
+		}
 
 		/// <summary>
 		/// A step of the position right before it is put back where a look began (<c>p++;</c> then <c>p = mark0;</c>):
@@ -2132,7 +2156,7 @@ sealed partial class Machine
 							code.Line($"{restore}:");
 							if (_lookingAhead == 0)
 								code.Line("if (p > furthest) furthest = p;");
-							code.Line($"p = mark{mark};");
+							Restore(code, $"mark{mark}");
 							code.Line($"goto {fail};");
 						}
 
@@ -2141,7 +2165,7 @@ sealed partial class Machine
 						if (quiet)
 						{
 							code.Line($"{restore}_q:");
-							code.Line($"p = mark{mark};");
+							Restore(code, $"mark{mark}");
 							code.Line($"goto {Quiet(fail)};");
 						}
 
@@ -2295,7 +2319,7 @@ sealed partial class Machine
 							// put the position back. Counting it would have `eof` — which is
 							// `?!any` — report a refusal one character past where the input
 							// failed to end.
-							code.Line($"p = mark{mark};");
+							Restore(code, $"mark{mark}");
 
 							if (keeps)
 								code.Line($"failure.OutOfInput = kept{mark};");
@@ -2349,7 +2373,7 @@ sealed partial class Machine
 						// always holds, and the refusal it would write after the body is never reached.
 						if (Falls(written))
 						{
-							code.Line($"p = mark{mark};");
+							Restore(code, $"mark{mark}");
 							if (Seam)
 								code.Line("quietAt = p;");
 							code.Line($"goto {Quiet(fail)};");
@@ -2435,7 +2459,7 @@ sealed partial class Machine
 				[
 					"if (text.Length > furthest) furthest = text.Length;",
 					.. recordsRunOut && _lookingAhead == 0 ? (string[])[$"if (mark{mark} > ranOut) ranOut = mark{mark};"] : [],
-					$"p = mark{mark};",
+					.. Restored($"mark{mark}"),
 					$"goto {fail};",
 				], starves);
 			}
@@ -2484,7 +2508,7 @@ sealed partial class Machine
 					using (code.Block(""))
 					{
 						code.Line("if (p > furthest) furthest = p;");
-						code.Line($"p = {from};");
+						Restore(code, from);
 						code.Line($"goto {fail};");
 					}
 				}
@@ -2550,7 +2574,7 @@ sealed partial class Machine
 					using (code.Block(""))
 					{
 						if (mark >= 0)
-							code.Line($"p = mark{mark};");
+							Restore(code, $"mark{mark}");
 
 						code.Line($"goto {Quiet(fail)};");
 					}
@@ -2568,7 +2592,7 @@ sealed partial class Machine
 				using (code.Block(""))
 				{
 					code.Line("if (p > furthest) furthest = p;");
-					code.Line($"p = mark{mark};");
+					Restore(code, $"mark{mark}");
 					code.Line($"goto {fail};");
 				}
 

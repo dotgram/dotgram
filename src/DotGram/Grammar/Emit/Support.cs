@@ -1789,6 +1789,21 @@ static partial class CSharpEmitter
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 		""";
 
+	/// <summary>The counter of the characters every machine's scans went over (Machine.Recognized), for a build that counts.</summary>
+	internal const string RecognizedCounter = """
+		#if DOTGRAM_COUNTS
+
+		/// <summary>
+		/// The characters the scans of every machine of the class stepped over, summed over every reading: from
+		/// where an engine called one to where it matched or refused, what a scan gave back, and what an engine's
+		/// search for the end of its turns went over. For a test that gates them by counting rather than by a clock.
+		/// <b>Compiled only under <c>DOTGRAM_COUNTS</c>, which no project defines; it is not a supported setting.</b>
+		/// </summary>
+		internal static long Recognized_DotGram = 0;
+
+		#endif
+		""";
+
 	/// <summary>
 	/// Where a reading's ties go, and what a refusal hands over of them: the list is the thread's,
 	/// taken by a reading's first tie and given back with the refusal, so that a refusal read twice

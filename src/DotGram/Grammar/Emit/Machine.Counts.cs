@@ -98,6 +98,78 @@ sealed partial class Machine
 		file.Line();
 	}
 
+	/// <summary>
+	/// The counter of the characters the scanners an engine calls went over: from where each call began to where its
+	/// scan matched or refused, and what each scan gave back on the way (ScanWriter.Counted). A rule the engine scans is one step however far it reads, and a scan begun again from
+	/// every place inside a long stretch of text costs the square of its length while the steps stay linear; this
+	/// holds that cost to a count, as <see cref="Scanned"/> does the engine's own runs.
+	/// </summary>
+	/// <remarks>
+	/// One for the class, declared beside the failure (CSharpEmitter), and not one for each machine: a machine of lowered
+	/// methods alone writes its calls of the scanners as an engine does, and declares none of the engine's fields.
+	/// </remarks>
+	const string Recognized = "Recognized" + CSharpEmitter.NameMark;
+
+	/// <summary>
+	/// Keeps where a scan the engine calls begins, for <see cref="CountRecognized"/>, where the call is written as
+	/// an assignment to the position and the position it began at is not there to read after it.
+	/// </summary>
+	/// <param name="writer">Where the call is being written, right before it.</param>
+	void KeepRecognizedFrom(Writer writer)
+	{
+		if (!CountsRules)
+			return;
+
+		writer.Line("#if DOTGRAM_COUNTS");
+		writer.Line("var recognizedFrom = p;");
+		writer.Line("#endif");
+	}
+
+	/// <summary>Counts the characters a scan the engine called went over (<see cref="Recognized"/>).</summary>
+	/// <param name="writer">Where the call is being written, right after it.</param>
+	/// <param name="from">The position the scan began at.</param>
+	/// <param name="scanned">What the scanner answered: where it matched, or the negated place it refused at.</param>
+	void CountRecognized(Writer writer, string from, string scanned)
+	{
+		if (!CountsRules)
+			return;
+
+		writer.Line("#if DOTGRAM_COUNTS");
+		writer.Line(scanned == "p" ? $"{Recognized} += p - {from};" : $"{Recognized} += ({scanned} < 0 ? -1 - {scanned} : {scanned}) - {from};");
+		CountLimit(writer);
+		writer.Line("#endif");
+	}
+
+	/// <summary>Keeps where a search the engine makes for the end of its turns begins, for <see cref="CountSkipped"/>.</summary>
+	/// <param name="writer">Where the search is being written, before the position moves.</param>
+	/// <param name="recognized">Whether the search is the engine's, whose characters <see cref="Recognized"/> counts.</param>
+	void KeepSkippedFrom(Writer writer, bool recognized)
+	{
+		if (!CountsRules || !recognized)
+			return;
+
+		writer.Line("#if DOTGRAM_COUNTS");
+		writer.Line("var skippedFrom = p;");
+		writer.Line("#endif");
+	}
+
+	/// <summary>
+	/// Counts the characters a search the engine made went over in place of its turns (<see cref="Recognized"/>):
+	/// they are the turns' characters, read in one go.
+	/// </summary>
+	/// <param name="writer">Where the search is being written, after the position moved.</param>
+	/// <param name="recognized">Whether the search is the engine's.</param>
+	void CountSkipped(Writer writer, bool recognized)
+	{
+		if (!CountsRules || !recognized)
+			return;
+
+		writer.Line("#if DOTGRAM_COUNTS");
+		writer.Line($"{Recognized} += p - skippedFrom;");
+		CountLimit(writer);
+		writer.Line("#endif");
+	}
+
 	/// <summary>Counts a step of the engine (<see cref="Stepped"/>): a call of a rule, or a failure gone back from.</summary>
 	/// <param name="writer">Where the call or the failure is being written.</param>
 	void CountStep(Writer writer)

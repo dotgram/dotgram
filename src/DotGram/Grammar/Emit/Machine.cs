@@ -4492,6 +4492,7 @@ sealed partial class Machine
 				var state   = Reserve(out var atFirst);
 
 				atFirst.Line($"var scannedFirst = {Scanning(rule, $"{first}(text, p{ScannerArgumentsOf(rule)}{(reports ? ", out var scanReached" : "")})")};");
+				CountRecognized(atFirst, "p", "scannedFirst");
 				atFirst.Line($"if (scannedFirst >= 0{(reports ? " && scanReached <= scannedFirst" : "")}) {{ p = scannedFirst; goto {Label(atFirst, next)}; }}");
 				atFirst.Line($"goto {Label(atFirst, inPlace)};");
 
@@ -4524,7 +4525,9 @@ sealed partial class Machine
 							? inside
 							: _graph.Bodies[rule]))
 					{
+						KeepRecognizedFrom(atScan);
 						atScan.Line($"p = {Scanning(rule, $"{scanner}(text, p{ScannerArgumentsOf(rule)}{reached})")};");
+						CountRecognized(atScan, "recognizedFrom", "p");
 
 						if (reports)
 							RecordReached(atScan, node, DeclareExpected([Named(rule)]));
@@ -4534,6 +4537,7 @@ sealed partial class Machine
 						var arrayName = DeclareExpected([Named(rule)]);
 
 						atScan.Line($"var scanned = {Scanning(rule, $"{scanner}(text, p{ScannerArgumentsOf(rule)}{reached})")};");
+						CountRecognized(atScan, "p", "scanned");
 						atScan.Line("if (scanned < 0)");
 
 						using (atScan.Block(""))
@@ -4654,6 +4658,7 @@ sealed partial class Machine
 					using (writer.Block("if (scalarEnd >= 0)"))
 					{
 						CountStep(writer);
+						CountRecognized(writer, "p", "scalarEnd");
 						writer.Line("completedCall = entries.Count;");
 						writer.Line(
 							$"entries.Add(new ParserEntry(ParserEntry.Completed, {Resuming(writer, next)}, p, " +
@@ -7816,7 +7821,7 @@ sealed partial class Machine
 			if (UntilStops(repeatNode) is { } stops)
 			{
 				_usesChar = true;
-				EmitUntilSkip(atLoop, stops);
+				EmitUntilSkip(atLoop, stops, recognized: true);
 			}
 
 			if (!direct)
@@ -8260,7 +8265,7 @@ sealed partial class Machine
 		if (min == 0 && UntilStops(repeatNode) is { } stops && (settled || stops.Through is null))
 		{
 			_usesChar = true;
-			EmitUntilSkip(atLoop, stops, settled ? null : exit);
+			EmitUntilSkip(atLoop, stops, settled ? null : exit, recognized: true);
 		}
 
 		if (settled || min > 0 || max is not null)
