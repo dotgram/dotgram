@@ -45,9 +45,10 @@ sealed class RefusalPlaces
 		IReadOnlyList<RefusalPlace> places, IReadOnlyDictionary<Node, RefusalPlace> byNode,
 		Func<IReadOnlyDictionary<Publication, IReadOnlyList<int>>> numbers, IReadOnlyDictionary<Node, IReadOnlyList<RefusalPlace>> nextTurns,
 		IReadOnlyDictionary<Node, LexemeScope> scopes, IReadOnlyCollection<RuleSymbol> beginNothing,
-		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun)
+		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun, IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
 	{
 		Places       = places;
+		Tops         = tops;
 		ByNode       = byNode;
 		_numbers     = new Lazy<IReadOnlyDictionary<Publication, IReadOnlyList<int>>>(numbers);
 		NextTurns    = nextTurns;
@@ -91,6 +92,13 @@ sealed class RefusalPlaces
 	/// </summary>
 
 	public IReadOnlyList<RefusalPlace> Places { get; }
+
+	/// <summary>
+	/// For each published rule with words of its own (<c>on fail</c>, or what a forwarder that vanished into it said), the
+	/// place of the call of it a publication's entry makes, which no rule's body holds: it says the words, as a call of the
+	/// rule anywhere does. Identities after every place a publication reaches; no publication numbers them.
+	/// </summary>
+	public IReadOnlyDictionary<RuleSymbol, RefusalPlace> Tops { get; }
 
 	/// <summary>The place of a node, by identity; a copy of a node is asked for as the node it was copied from.</summary>
 	public IReadOnlyDictionary<Node, RefusalPlace> ByNode { get; }
@@ -209,7 +217,8 @@ sealed class RefusalSteps
 /// <param name="ID">The identity of the place in its grammar: a constant a record holds.</param>
 /// <param name="Node">
 /// The node, as the rule's own body holds it; null for the end of the input wanted after a published rule, the place
-/// with identity 0, which every publication numbers last.
+/// with identity 0, which every publication numbers last, and for the call of a published rule an entry makes
+/// (<see cref="RefusalPlaces.Tops"/>).
 /// </param>
 /// <param name="Kind">What records there.</param>
 /// <param name="Items">What the place names where it refuses, as a refusal says it; empty where it names nothing.</param>

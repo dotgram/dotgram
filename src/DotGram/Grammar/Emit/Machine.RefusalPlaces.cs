@@ -91,6 +91,10 @@ sealed partial class Machine
 		if (facts.Of(_graph, node) is { } place)
 			return [place.ID];
 
+		// The call of a published rule the entry makes, which no rule's body holds, where the rule has words of its own.
+		if (site is MessageSite && node is Node.Call { Rule: var published } && facts.Tops.TryGetValue(published, out var top))
+			return [top.ID];
+
 		// A choice of classes read as one test of a character names what its alternatives begin with.
 		if (site is TerminalSite && node is Node.Choice or Node.Sequence && facts.Begun([node]) is { Count: > 0 } begun)
 			return Identities(begun);
@@ -202,6 +206,21 @@ sealed partial class Machine
 
 			_minted = true;
 
+			// A publication reads its rule through a call of it the reader makes for the entry, which is no node of the
+			// grammar: where the rule has words of its own, that call says them as any call of it would, at a place of
+			// its own, one for every publication of the rule. After the places a walk reaches, so that it moves none of
+			// theirs; no publication numbers it.
+			var tops = new Dictionary<RuleSymbol, RefusalPlace>();
+
+			foreach (var publication in publications)
+				if (!tops.ContainsKey(publication.Rule) && _machine!.SaysOf(publication.Rule) is { } said)
+				{
+					var top = new RefusalPlace(_places.Count, null, RefusalPlaceKind.Words, [Spoken(said)], false);
+
+					_places.Add(top);
+					tops[publication.Rule] = top;
+				}
+
 			var scopes = Scopes(publications);
 
 			Empties();
@@ -224,7 +243,7 @@ sealed partial class Machine
 
 			_machine = null;
 
-			return new RefusalPlaces(_places, _byNode, () => Numbers(publications), turns, scopes, _beginNothing, Asked)
+			return new RefusalPlaces(_places, _byNode, () => Numbers(publications), turns, scopes, _beginNothing, Asked, tops)
 			{
 				BeginNothingSteps = _steps.BeginNothing,
 				Steps             = _steps,
