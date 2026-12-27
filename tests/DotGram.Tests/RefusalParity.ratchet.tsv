@@ -3560,7 +3560,7 @@ packages slow	SqlStandardParser.ParseSql	methods	cells read	3000
 packages slow	SqlStandardParser.ParseSql	refused		1295
 packages slow	TransactSqlParser.ParseSyntaxSql	engine	cells read	3000
 packages slow	TransactSqlParser.ParseSyntaxSql	flat	cells read by another machine	3000
-packages slow	TransactSqlParser.ParseSyntaxSql	machines	word otherwise	381
+packages slow	TransactSqlParser.ParseSyntaxSql	machines	word otherwise	367
 packages slow	TransactSqlParser.ParseSyntaxSql	methods	cells read	3000
 packages slow	TransactSqlParser.ParseSyntaxSql	refused		1114
 slow	Rfc3339.ParseTimestamp	all machines	stop outside a lexeme	205
