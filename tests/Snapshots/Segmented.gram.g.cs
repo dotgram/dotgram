@@ -233,8 +233,8 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				var text = this.text;
 				var rb_1 = values.Count1;
-				var h0 = -1;
-				while (true)
+				var h0 = -2;
+
 				{
 					var o2 = (uint)p < (uint)text.Length;
 
@@ -246,97 +246,174 @@ namespace DotGram.Snapshots
 
 					if (!o2 && (failure.Quiet || p < failure.Doors))
 					{
-						break;
+						h0 = -3;
 					}
+				}
 
-					if (h0 == -1)
+				if (h0 == -2)
+				{
+					if (ways.Cursor == ways.Count)
 					{
-						if (ways.Cursor < ways.Count)
+						ways.Stamp();
+
+						while (true)
 						{
-							h0 = ways.Cursor;
-							ways.Cursor = h0 + 1;
+							var s3  = ways.Cursor;
+							var u3  = 0;
+							var rr3_1 = values.Count1;
+							int q0;
 
-							if (unbuilt == 0)
+							while (true)
 							{
-								ways.Unclose(h0);
-								h0 = -2;
-							}
-							else if (ways.Items[h0 * 2] != 0)
-							{
-								var qh0 = ways.Step(h0, p);
+								q0 = ReadPart0_Args(p, rb_1);
 
-								if (qh0 < 0)
+								if (q0 >= 0)
 								{
-									p = ~qh0;
+									if (u3 > 1)
+									{
+										u3 = Stood_DotGram(u3, s3);
+
+										if (u3 > 0)
+										{
+											values.Count1 = rr3_1;
+
+											continue;
+										}
+									}
+
 									break;
 								}
 
-								p = qh0;
-							}
-							else
-								ways.Forget(h0);
-						}
-						else
-						{
-							ways.OpenSpent();
-							h0 = -2;
-						}
-					}
+								values.Count1 = rr3_1;
 
-					var s3  = ways.Cursor;
-					var u3  = 0;
-					var rr3_1 = values.Count1;
-					int q0;
-
-					while (true)
-					{
-						q0 = ReadPart0_Args(p, rb_1);
-
-						if (q0 >= 0)
-						{
-							if (u3 > 1)
-							{
-								u3 = Stood_DotGram(u3, s3);
-
-								if (u3 > 0)
+								if (ways.Cursor > s3 && ways.Retry(s3))
 								{
-									values.Count1 = rr3_1;
+									u3 = Retried_DotGram(u3);
 
 									continue;
 								}
+
+								Undeferred_DotGram(u3);
+
+								break;
 							}
 
-							break;
+							if (q0 < 0)
+							{
+
+								break;
+							}
+
+							p = q0;
+
+							var o2 = (uint)p < (uint)text.Length;
+
+							if (o2)
+							{
+								c = text[p];
+								o2 = (c >= '\0' && c <= '\uFFFF');
+							}
+
+							if (!o2 && (failure.Quiet || p < failure.Doors))
+							{
+								break;
+							}
 						}
-
-						values.Count1 = rr3_1;
-
-						if (ways.Cursor > s3 && ways.Retry(s3))
-						{
-							u3 = Retried_DotGram(u3);
-
-							continue;
-						}
-
-						Undeferred_DotGram(u3);
-
-						break;
 					}
-
-					if (q0 < 0)
+					else
 					{
+						h0 = ways.Stamped(0, p);
+						var qh0 = p;
 
-						break;
+						if (unbuilt == 0)
+						{
+							ways.Unclose(h0);
+							h0 = -2;
+						}
+						else if (h0 < 0)
+						{
+							h0 = ~h0;
+							qh0 = ways.Step(h0, p);
+						}
+
+						if (qh0 >= 0)
+						{
+							p = qh0;
+
+							while (true)
+							{
+								var s3  = ways.Cursor;
+								var u3  = 0;
+								var rr3_1 = values.Count1;
+								int q0;
+
+								while (true)
+								{
+									q0 = ReadPart0_Args(p, rb_1);
+
+									if (q0 >= 0)
+									{
+										if (u3 > 1)
+										{
+											u3 = Stood_DotGram(u3, s3);
+
+											if (u3 > 0)
+											{
+												values.Count1 = rr3_1;
+
+												continue;
+											}
+										}
+
+										break;
+									}
+
+									values.Count1 = rr3_1;
+
+									if (ways.Cursor > s3 && ways.Retry(s3))
+									{
+										u3 = Retried_DotGram(u3);
+
+										continue;
+									}
+
+									Undeferred_DotGram(u3);
+
+									break;
+								}
+
+								if (q0 < 0)
+								{
+
+									break;
+								}
+
+								if (h0 >= 0 && ways.Cursor > s3)
+									ways.Note(h0, s3, p);
+
+								p = q0;
+
+								var o2 = (uint)p < (uint)text.Length;
+
+								if (o2)
+								{
+									c = text[p];
+									o2 = (c >= '\0' && c <= '\uFFFF');
+								}
+
+								if (!o2 && (failure.Quiet || p < failure.Doors))
+								{
+									break;
+								}
+							}
+						}
+						else
+							p = ~qh0;
+
+						if (h0 >= 0)
+							ways.Close(h0, p);
 					}
-
-					if (h0 >= 0 && ways.Cursor > s3)
-						ways.Note(h0, s3, p);
-
-					p = q0;
 				}
-
-				if (h0 >= 0)
-					ways.Close(h0, p);
 				var q1 = Read_eof(p);
 				if (q1 < 0) { values.Count1 = rb_1; return -1; }
 				p = q1;
@@ -2417,6 +2494,9 @@ namespace DotGram.Snapshots
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
+				spare.Noted       = 1;
+				spare.Free        = 0;
+				spare.Uncollected = 0;
 
 				return spare;
 			}
@@ -2433,15 +2513,15 @@ namespace DotGram.Snapshots
 				// pool's largest kept array is 2^20 elements, the very number this bound is
 				// written in, so it would decline exactly these arrays and "pool it" would mean
 				// "drop it" in more words.
-				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length > 1048576)
+				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length > 1048576)
 				{
 					if (_large != null && !ReferenceEquals(_large, ways))
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(_large)).SetTarget(_large);
 
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
-					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length
-						> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount)))
+					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length
+						> 4L * (ways.Count * 5L + ways.LogCount + ways.RefsCount + ways.Noted * 8L)))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -2463,8 +2543,8 @@ namespace DotGram.Snapshots
 				// release's counts are the same quantity twice. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
-				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length
-					> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount)))
+				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Stamps.Length + ways.Notes.Length + ways.Turns.Length
+					> 4L * (ways.Count * 5L + ways.LogCount + ways.RefsCount + ways.Noted * 8L)))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -2485,7 +2565,7 @@ namespace DotGram.Snapshots
 			internal int Open(int at, int last)
 			{
 				if (Count * 2 + 2 > Items.Length)
-					global::System.Array.Resize(ref Items, Items.Length * 2);
+					Grow();
 
 				Items[Count * 2]     = at;
 				Items[Count * 2 + 1] = last;
@@ -2557,83 +2637,247 @@ namespace DotGram.Snapshots
 					Items[way * 2 + 1] = Items[way * 2];
 			}
 
-			internal int[] Places = new int[32];
+			internal int[] Stamps = new int[17];
 
-			internal int Open(int at, int last, int place)
+			internal int[] Notes = new int[64];
+
+			internal int Noted = 1;
+
+			int Free;
+
+			int Uncollected;
+
+			const int Unfound = 0;
+
+			#if DOTGRAM_COUNTS
+
+			internal static int NotesMost = 0;
+
+			internal static long CountUnfound = 0;
+
+			internal static long CountReclaimed = 0;
+
+			#endif
+
+			internal int[] Turns = new int[32];
+
+			internal void Stamp()
 			{
-				var way = Open(at, last);
-
-				if (Places.Length < Items.Length)
-					global::System.Array.Resize(ref Places, Items.Length);
-
-				Places[way * 2] = place;
-
-				return way;
+				Stamps[Count] = -1;
 			}
 
-			internal int[] Turns = new int[48];
-
-			internal void OpenSpent()
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			void Grow()
 			{
-				Open(0, 0);
+				global::System.Array.Resize(ref Items, Items.Length * 2);
+				global::System.Array.Resize(ref Stamps, Items.Length / 2 + 1);
 			}
 
-			internal void Forget(int way)
+			internal int Stamped(int repetition, int place)
 			{
-				if (Turns.Length < Items.Length / 2 * 3)
-					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+				var at    = Cursor;
+				var first = Stamps[at];
 
-				Turns[way * 3 + 2] = -1;
-			}
-
-			internal void Note(int way, int turn, int place)
-			{
-				if (Turns.Length < Items.Length / 2 * 3)
-					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
-
-				Turns[turn * 3]     = place;
-				Turns[turn * 3 + 1] = Turns[way * 3 + 2];
-				Turns[way * 3 + 2]  = turn;
-			}
-
-			internal void Close(int way, int place)
-			{
-				if (Places.Length < Items.Length)
-					global::System.Array.Resize(ref Places, Items.Length);
-
-				Places[way * 2]     = place;
-				Places[way * 2 + 1] = Cursor;
-				Items[way * 2]      = 1;
-			}
-
-			internal void Unclose(int way)
-			{
-				Items[way * 2]     = 0;
-				Items[way * 2 + 1] = 0;
-			}
-
-			internal int Step(int way, int place)
-			{
-				if (Places[way * 2 + 1] < Count)
+				// A record is one span of eight, whose length is asked once. The walk ends where the list does,
+				// and at notes that are not of this place. None are: a replay asks only at a place the reading it
+				// repeats stamped, whose list holds only notes begun there since. Were a list ever to lead to
+				// notes freed or begun elsewhere, the repetition is read again from its first turn, rather than
+				// stepped by another place's notes or walked round the free list into those nobody finds.
+				for (var notes = first; notes > Unfound;)
 				{
-					Cursor = Places[way * 2 + 1];
+					var found = new global::System.Span<int>(Notes, notes * 8, 8);
 
-					return ~Places[way * 2];
+					if (found[7] != at)
+						break;
+
+					if (found[0] != repetition || found[1] != place)
+					{
+						notes = found[2];
+
+						continue;
+					}
+
+					if (found[3] >= 0)
+						return ~notes;
+
+					// Written down again from the first turn, by this replay.
+					found[3] = -1;
+					found[5] = -1;
+
+					return notes;
 				}
 
-				var turn = Turns[way * 3 + 2];
+				var made = Free;
+
+				if (made > 0)
+					Free = Notes[made * 8 + 2];
+				else if (Noted * 8 < Notes.Length)
+					made = Noted++;
+				else if ((made = MoreNotes()) == Unfound)
+					return Unfound;
+
+				var record = new global::System.Span<int>(Notes, made * 8, 8);
+
+				record[0]  = repetition;
+				record[1]  = place;
+				record[2]  = first;
+				record[3]  = -1;
+				record[5]  = -1;
+				record[7]  = at;
+				Stamps[at] = made;
+
+				return made;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			int MoreNotes()
+			{
+				if (Uncollected > 0)
+				{
+					Uncollected--;
+					#if DOTGRAM_COUNTS
+					CountUnfound++;
+					#endif
+
+					return Unfound;
+				}
+
+				var room  = Notes.Length / 8;
+				var most  = global::System.Math.Max(64, Stamps.Length / 4);
+				#if DOTGRAM_COUNTS
+				if (NotesMost > 0)
+					most = NotesMost;
+				#endif
+				var freed = Reclaim();
+
+				if ((freed < room / 2 || room < Count / 2) && room < most)
+				{
+					global::System.Array.Resize(ref Notes, Notes.Length * 2);
+
+					return Noted++;
+				}
+
+				// Too few freed for what a reclaim costs: the next quarter are handed the first without one.
+				if (freed < room / 4)
+					Uncollected = room / 4;
+
+				var made = Free;
+
+				if (made > 0)
+				{
+					Free = Notes[made * 8 + 2];
+
+					return made;
+				}
+
+				#if DOTGRAM_COUNTS
+				CountUnfound++;
+				#endif
+
+				return Unfound;
+			}
+
+			int Reclaim()
+			{
+				#if DOTGRAM_COUNTS
+				CountReclaimed++;
+				#endif
+
+				// Marked by the complement of their repetition's number, which is never below zero.
+				for (var at = 0; at < Count; at++)
+				{
+					for (var notes = Stamps[at]; notes > Unfound && notes < Noted && Notes[notes * 8 + 7] == at && Notes[notes * 8] >= 0;)
+					{
+						Notes[notes * 8] = ~Notes[notes * 8];
+						notes            = Notes[notes * 8 + 2];
+					}
+				}
+
+				var freed = 0;
+
+				Free = 0;
+
+				// From the last down, so that the first freed is taken first.
+				for (var notes = Noted - 1; notes > Unfound; notes--)
+				{
+					var record = new global::System.Span<int>(Notes, notes * 8, 8);
+
+					if (record[0] < 0)
+						record[0] = ~record[0];
+					else if (record[3] != -1)
+					{
+						record[2] = Free;
+						record[3] = -2;
+						record[7] = -1;
+						Free      = notes;
+						freed++;
+					}
+				}
+
+				return freed;
+			}
+
+			internal void Note(int notes, int turn, int place)
+			{
+				// Every turn before it opened no way, so none is written down before it.
+				if (turn == Notes[notes * 8 + 7])
+					Notes[notes * 8 + 6] = place;
+				else
+				{
+					if (Turns.Length < Items.Length)
+						global::System.Array.Resize(ref Turns, Items.Length);
+
+					Turns[turn * 2]     = place;
+					Turns[turn * 2 + 1] = Notes[notes * 8 + 5];
+				}
+
+				Notes[notes * 8 + 5] = turn;
+			}
+
+			internal void Close(int notes, int place)
+			{
+				Notes[notes * 8 + 3] = Cursor;
+				Notes[notes * 8 + 4] = place;
+			}
+
+			internal void Unclose(int notes)
+			{
+				if (notes < 0)
+					notes = ~notes;
+
+				Notes[notes * 8 + 3] = -2;
+			}
+
+			internal int Step(int notes, int place)
+			{
+				if (Notes[notes * 8 + 3] < Count)
+				{
+					Cursor = Notes[notes * 8 + 3];
+
+					return ~Notes[notes * 8 + 4];
+				}
+
+				var turn = Notes[notes * 8 + 5];
 
 				while (turn >= Count)
-					turn = Turns[turn * 3 + 1];
+					turn = Turns[turn * 2 + 1];
 
-				if (turn >= 0)
+				if (turn == Notes[notes * 8 + 7])
 				{
-					place  = Turns[turn * 3];
+					place  = Notes[notes * 8 + 6];
 					Cursor = turn;
-					turn   = Turns[turn * 3 + 1];
+					turn   = -1;
+				}
+				else if (turn >= 0)
+				{
+					place  = Turns[turn * 2];
+					Cursor = turn;
+					turn   = Turns[turn * 2 + 1];
 				}
 
-				Turns[way * 3 + 2] = turn;
+				// Written down again from the turn stepped to, by this replay: what it stepped from is cut.
+				Notes[notes * 8 + 3] = -1;
+				Notes[notes * 8 + 5] = turn;
 
 				return place;
 			}

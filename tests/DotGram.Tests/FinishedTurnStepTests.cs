@@ -72,6 +72,11 @@ public sealed class FinishedTurnStepTests
 		"a", "+", "*", " ", "^", "?", "+b", "*c", " +b", " *c", " ^d", "^d", " +b*c", "*c +b", " +b ^c",
 	];
 
+	static readonly string[] StampPieces =
+	[
+		" ", "k", "=", "v", " k", " k=v", " k =v", " k = v", ",", ";", "(", ")", " =", "x", ",k", ",k=v", ",k =v", " k ",
+	];
+
 	static readonly string[] PostfixPieces =
 	[
 		"-a", "a", "?", " *b", "*b", " ^c", "^c", " +d", "+d", "!", " ",
@@ -250,6 +255,90 @@ public sealed class FinishedTurnStepTests
 			Name  : string = ['a'..'c']
 			""", "[", " a=b", ["[", " ", "a", "b", "c", "=", ".", " a", " a=b", " c", " c=b", "=b"], ["", ".", "=b.", " c.", " a.", " c=b a=b.", "=b a=b.", " a=b c."], "",
 			"chain unbuilt", "", Ladder: false),
+		// A repetition inside the first turn of another stands at the same place on the tape, as the text
+		// opens them, and its notes are found there among the outer one's by its own number.
+		new("lists nested at one place, building", """
+			trivia = none
+
+			Start : @string = l: List & eof => @(l)
+			List  : @string = '(' & (g: Group & ';')* & ')' => @(string.Join("/", g))
+			Group : @string = (' ' & i: Item)* => @(string.Join(",", i))
+			Item  : @string = n: Name & (' '? & '=' & v: Name)? => @(n + "=" + v)
+			Name  : string = ['a'..'z']+
+			""", "(", " k =v", StampPieces, ["", ")", " )", ";)", " =)", " k;)", " k =v;)", " k ;)"], "", "own unbuilt", "", Ladder: false),
+
+		// The same where the turns only recognize.
+		new("lists nested at one place, recognizing", """
+			trivia = none
+
+			Start  : string = '(' & Groups & ')' & eof
+			Groups : string = (Attr* & ';')*
+			Attr   = ' ' & Name & (' '? & '=' & Name)?
+			Name   : string = ['a'..'z']+
+			""", "(", " k =v", StampPieces, ["", ")", " )", ";)", " =)", " k;)", " k =v;)", " k ;)"], "", "own", "own", Ladder: false),
+
+		// The outer list has a fewest: it is stamped where its first turn after them is offered, the
+		// inner one where it begins.
+		new("lists nested at one place, the outer with a fewest", """
+			trivia = none
+
+			Start : @string = l: List & eof => @(l)
+			List  : @string = '(' & (g: Group & ';')+ & ')' => @(string.Join("/", g))
+			Group : @string = (' ' & i: Item)+ => @(string.Join(",", i))
+			Item  : @string = n: Name & (' '? & '=' & v: Name)? => @(n + "=" + v)
+			Name  : string = ['a'..'z']+
+			""", "(", " k =v", StampPieces, ["", ")", " )", ";)", " =)", " k;)", " k =v;)", " k ;)"], "", "own unbuilt", "", Ladder: false),
+
+		// Two lists one after the other: where the first reads no turn, the second stands at its place.
+		new("two lists at one place, one after the other", """
+			trivia = none
+
+			Start : string = '(' & A1 & A2 & ')' & eof
+			A1    : string = (' ' & Name & (' '? & '=' & Name)?)*
+			A2    : string = (',' & Name & (' '? & '=' & Name)?)*
+			Name  : string = ['a'..'z']+
+			""", "(", " k =v", StampPieces, ["", ")", " )", ",)", " =)", ",k )", " k ,k =v)", ",k ,k)"], "", "own", "own", Ladder: false),
+
+		// One list read twice, the second time at the place the first left where it read no turn: the
+		// same number at one place, told apart by where in the text each stood.
+		new("one list read twice at one place", """
+			trivia = none
+
+			Start : string = '(' & Attrs & ';' & Attrs & ')' & eof
+			Attrs : string = Attr*
+			Attr  = ' ' & Name & (' '? & '=' & Name)?
+			Name  : string = ['a'..'z']+
+			""", "(", " k =v", StampPieces, ["", ")", " )", ";)", " =)", ";k )", " k ; k =v)", "; k ; k)"], "", "own", "own", Ladder: false),
+
+		// A list inside an item of itself: the same number at one place, nested, at another place in the
+		// text.
+		new("a list inside its own items, building", """
+			trivia = none
+
+			Start : @string = v: Value & eof => @(v)
+			Value : @string = n: Name => @(n) | '(' & (' ' & i: Item)* & ')' => @("(" + string.Join(",", i) + ")")
+			Item  : @string = n: Name & (' '? & '=' & v: Value)? => @(n + "=" + v)
+			Name  : string = ['a'..'z']+
+			""", "(", " k =( k =v)", [.. StampPieces, " k=(", " k=( k)", " k =( k =v)"], ["", ")", " )", "))", " =)", " k ))", " k =v)", ")) k)"], "", "own unbuilt", "", Ladder: false),
+
+		// The same where the turns only recognize.
+		new("a list inside its own items, recognizing", """
+			trivia = none
+
+			Start : string = Value & eof
+			Value : string = Name | '(' & Item* & ')'
+			Item  = ' ' & Name & (' '? & '=' & Value)?
+			Name  : string = ['a'..'z']+
+			""", "(", " k =( k =v)", [.. StampPieces, " k=(", " k=( k)", " k =( k =v)"], ["", ")", " )", "))", " =)", " k ))", " k =v)", ")) k)"], "", "own", "own", Ladder: false),
+
+		// A look reads the list first, and the reading after it reads it again from the same place.
+		new("a list read after a look at it", """
+			trivia = none
+
+			Start : string = '(' & ?=(Attr* & ')') & Attr* & ')' & eof | '(' & Attr* & ';' & eof
+			Attr  = ' ' & Name & (' '? & '=' & Name)?
+			Name  : string = ['a'..'z']+
+			""", "(", " k =v", StampPieces, ["", ")", " )", ";", " =)", " k ;", " k =v)", " k ;)"], "", "own", "own", Ladder: false),
 	];
 
 	/// <summary>Repetitions no replay steps over, on either carrier, and why.</summary>
