@@ -95,6 +95,9 @@ static partial class CSharpEmitter
 				// <quiet>
 				record.Quiet = Quiet > 0;
 				// </quiet>
+				// <noquiet>
+				record.Quiet = false;
+				// </noquiet>
 				// <look>
 				if (_looks > 0)
 				{
@@ -419,7 +422,7 @@ static partial class CSharpEmitter
 		var quiet    = facts.BeginNothing.Count > 0;
 		var unread   = facts.Places.Any(static one => one.Kind is RefusalPlaceKind.Lexeme or RefusalPlaceKind.Words);
 
-		var text = Region(Region(Region(Region(Region(ProbeRecorderSupport, "look", look), "negative", negative), "trivia", trivia), "quiet", quiet), "unread", unread);
+		var text = Region(Region(Region(Region(Region(Region(ProbeRecorderSupport, "look", look), "negative", negative), "trivia", trivia), "quiet", quiet), "noquiet", !quiet), "unread", unread);
 
 		// The tables: items and kinds of the places, the place set of every site, and each publication's walk as the
 		// differences of the identities in the order it numbers them.

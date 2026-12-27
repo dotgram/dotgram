@@ -23,7 +23,7 @@ static string Assembly(string root, string project)
 	return File.Exists(moved) ? moved : Path.Combine(root, "src", project, "bin", "Release", "net10.0", project + ".dll");
 }
 
-foreach (var project in new[] { "DotGram.Sql", "DotGram.ExpressionLanguage" })
+foreach (var project in new[] { "DotGram.Sql", "DotGram.Web" })
 {
 	foreach (var file in Directory.GetFiles(Generated(roots[1], project), project + "*.g.cs"))
 	{
