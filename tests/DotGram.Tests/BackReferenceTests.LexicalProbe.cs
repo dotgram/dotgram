@@ -349,7 +349,7 @@ public sealed class LexicalBindingProbe
 
 	/// <summary>
 	/// A window that holds nothing but trivia keeps the behaviour the specification gives it: over
-	/// tokens there is nothing left to read, so the answer is Starved, while over characters an
+	/// tokens there is nothing left to read, so the answer is Incomplete, while over characters an
 	/// empty repetition reads the empty span. The same holds for a reading from a position where
 	/// only trivia is left; the whole input of trivia alone is read on both forms.
 	/// </summary>
@@ -385,7 +385,7 @@ public sealed class LexicalBindingProbe
 
 	/// <summary>
 	/// Reading from a position where only trivia is left follows the same rule as a window of
-	/// trivia: over tokens the answer is Starved, over characters the empty repetition succeeds.
+	/// trivia: over tokens the answer is Incomplete, over characters the empty repetition succeeds.
 	/// The whole input of trivia alone is read on both forms.
 	/// </summary>
 	[Theory]

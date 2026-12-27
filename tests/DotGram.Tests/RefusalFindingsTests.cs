@@ -26,7 +26,7 @@ public sealed class RefusalFindingsTests
 {
 	/// <summary>
 	/// A rule read as one scan over a string — a run, then a literal — still said <c>NoMatch</c> where the
-	/// literal's first characters agreed and the input ended; the readers said <c>Starved</c> at the end.
+	/// literal's first characters agreed and the input ended; the readers said <c>Incomplete</c> at the end.
 	/// </summary>
 	[Theory]
 	[InlineData("R = ['a'..'b']+ & \"cd\"\nT = R",       "ac",  "Incomplete@2")]
@@ -60,7 +60,7 @@ public sealed class RefusalFindingsTests
 	}
 
 	/// <summary>
-	/// A look at the end of the input is undecided, so the refusal is <c>Starved</c> there; an earlier alternative
+	/// A look at the end of the input is undecided, so the refusal is <c>Incomplete</c> there; an earlier alternative
 	/// of an optional literal that disagreed with the input made the direct reader say <c>NoMatch</c> instead,
 	/// for an input that one more character turns into a match.
 	/// </summary>

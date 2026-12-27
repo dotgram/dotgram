@@ -214,7 +214,7 @@ public sealed partial class FormOutcomeTests
 		// recorders, and the engine's guard and recognizer failures.
 		// Over a string the scan of a positive look's body kept no mark of the input that ran out
 		// inside it, and both readers answered NoMatch from the trivia's start where the reader forms
-		// (the row below) answered Starved where the look stands.
+		// (the row below) answered Incomplete where the look stands.
 		["ScannedPositiveLookBodyRanOutInTrivia"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Incomplete@1"),
 		["ScannedPositiveLookBodyRanOutInTriviaRead"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Incomplete@1"),
 		// Known issue: a choice the engine resumes inside the trivia after a rule it called returned
@@ -288,7 +288,7 @@ public sealed partial class FormOutcomeTests
 		// A positive look over a rule the engine reads as a scan: the literal the input ends inside
 		// marks the input as run out (§7.5), as it does read by methods, and the look keeps the
 		// mark. The scanner lost it, and the engine's string form said NoMatch where its buffered
-		// forms and the direct reader said Starved.
+		// forms and the direct reader said Incomplete.
 		["LookOverScannedLiteralRanOut"] = new("R0 : @int = ?=R1 & when @(true) & 'z' => @(0)\nR1 = { \"ab\" }\npositional parse R0\n", "a", "string", 0, "Incomplete@0"),
 
 		// A positive look whose body ran out past its first item is starved where it began (§7.5): the
@@ -304,14 +304,14 @@ public sealed partial class FormOutcomeTests
 		["ScannedLookRefusedAtTheEndPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & 'c') & any }\npositional parse R0\n", "xa", "string", 0, "Incomplete@1"),
 
 		// A look of a rule another rule calls, whose body ran out: the engine said NoMatch where the
-		// reader said Starved, and where the shorter literal came first both said NoMatch.
+		// reader said Incomplete, and where the shorter literal came first both said NoMatch.
 		["LookRanOutInACalledRule"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "string", 0, "Incomplete@0", Rule: "Start"),
 		["LookRanOutInACalledRuleRead"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "reader", 0, "Incomplete@0", Rule: "Start"),
 		["LookRanOutAfterALongerLiteral"] = new("R0 = ?=((\"aa\" | 'a') & 'b')\npositional parse R0\n", "a", "string", 0, "Incomplete@0"),
 
 		// A positive look that holds wants nothing more of the input, whatever its body tried on the
 		// way: `"aa"` ran out, `'a'` held, and `'b'` is refused by the `a` that is there. The engine
-		// kept the mark `"aa"` left and said Starved in every form.
+		// kept the mark `"aa"` left and said Incomplete in every form.
 		["LookHeldAfterARunOut"] = new("R0 = ?=(\"aa\" | 'a') & 'b'\npositional parse R0\n", "a", "string", 0, "NoMatch@0"),
 		["LookHeldAfterARunOutRead"] = new("R0 = ?=(\"aa\" | 'a') & 'b'\npositional parse R0\n", "a", "reader", 0, "NoMatch@0"),
 		["LookHeldAfterARunOutStreamed"] = new("R0 = ?=(\"aa\" | 'a') & 'b'\npositional parse R0\n", "a", "stream", 0, "NoMatch@0"),
@@ -397,7 +397,7 @@ public sealed partial class FormOutcomeTests
 	/// <summary>
 	/// The outcome, the position and the value are the same in every form of one reader too (§7.5):
 	/// the string, a reader, a stream and bytes. A rule read as a scan kept no mark of input that
-	/// ran out, and the engine's string form said NoMatch where every other form said Starved.
+	/// ran out, and the engine's string form said NoMatch where every other form said Incomplete.
 	/// </summary>
 	[Theory]
 	[InlineData("R0 : @int = ?=R1 & when @(true) & 'z' => @(0)\nR1 = { \"ab\" }\npositional parse R0\n", "a")]

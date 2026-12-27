@@ -471,7 +471,7 @@ public sealed class TokenReadingFindingsTests
 	/// </summary>
 	/// <remarks>
 	/// The form from a position cut the whole input and the cutting ended at the <c>#</c>
-	/// before <c>at</c>, so no token was left at or after it and the answer was Starved. The
+	/// before <c>at</c>, so no token was left at or after it and the answer was Incomplete. The
 	/// cutting now goes on past it.
 	/// </remarks>
 	[Fact]
@@ -500,11 +500,11 @@ public sealed class TokenReadingFindingsTests
 	/// as it is over characters (§6.3), whether or not a token is left after it: a rule that
 	/// must read something is refused there (<c>NoMatch</c>), and one that can read nothing
 	/// reads nothing there. Where nothing but trivia is left there is nothing to read over
-	/// tokens and the answer is <c>Starved</c>.
+	/// tokens and the answer is <c>Incomplete</c>.
 	/// </summary>
 	/// <remarks>
 	/// The last column is the reading over characters, written out where it differs. Where
-	/// nothing but trivia is left the two are not compared: over tokens that is <c>Starved</c>
+	/// nothing but trivia is left the two are not compared: over tokens that is <c>Incomplete</c>
 	/// by §6.3, and over characters it depends on whether the rule can read nothing past the
 	/// trivia, which is not this question.
 	/// </remarks>
@@ -549,7 +549,7 @@ public sealed class TokenReadingFindingsTests
 	}
 
 	/// <summary>
-	/// A host reading a growing text a statement at a time is told <c>Starved</c> only while the
+	/// A host reading a growing text a statement at a time is told <c>Incomplete</c> only while the
 	/// text may still grow into something: past the trivia after the last statement, or inside
 	/// a token. A character no token begins with is there to answer, whatever follows it.
 	/// </summary>
@@ -686,7 +686,7 @@ public sealed class TokenReadingFindingsTests
 	/// <c>Given</c> does not get one back from it.
 	/// </para>
 	/// <para>
-	/// Starved, where the refusal is at the end of the text: the repetition's next turn wanted
+	/// Incomplete, where the refusal is at the end of the text: the repetition's next turn wanted
 	/// more (§7.5), as <c>{ Lex.Text* } &amp; Lex.Text</c> is starved over characters.
 	/// </para>
 	/// </remarks>
