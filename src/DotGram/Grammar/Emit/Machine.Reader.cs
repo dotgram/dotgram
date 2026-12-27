@@ -8142,11 +8142,7 @@ sealed partial class Machine
 			// A place said again keeps the places it was said with: they are said by its node and the nodes it names, which
 			// its key holds, and working them out at every saying would cost the reader's every pass over its rules.
 			if (sites.Held<T>(rule, node, count) is { } said)
-			{
-				made.Places = said.Places;
-
-				return sites.Record(rule, node, count, made);
-			}
+				return sites.Record(rule, node, count, (T)made.At(said.Places));
 
 			return sites.Record(rule, node, count, Placed(made, rule, node, named));
 		}
@@ -8161,13 +8157,13 @@ sealed partial class Machine
 		T Placed<T>(T site, RuleSymbol rule, Node node, IReadOnlyList<Node>? named)
 			where T : RecordSite
 		{
-			site.Places = machine.PlacesOf(site, node, named);
+			var places = machine.PlacesOf(site, node, named);
 
-			if (RecordSites.CheckedWhilePrinting && site.Places is null && !(site is TerminalSite && node is Node.Behind or Node.Same))
+			if (RecordSites.CheckedWhilePrinting && places is null && !(site is TerminalSite && node is Node.Behind or Node.Same))
 				throw new InvalidOperationException(
 					$"A place of '{rule.Name}' at {node} ({typeof(T).Name}) is no place of the grammar's refusal facts.");
 
-			return site;
+			return (T)site.At(places);
 		}
 
 		static RecordSites PlannedSites(MachinePlan plan)

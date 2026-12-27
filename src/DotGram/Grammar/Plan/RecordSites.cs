@@ -42,9 +42,22 @@ class RecordSite
 	/// The places of the grammar that would name what this one names, by identity (<see cref="RefusalPlaces"/>): the
 	/// node's own place for a literal, a class or a call; for a place that merges what several alternatives begin with,
 	/// or a repetition's next turn, every place an attempt of them records where it begins; none for a place that
-	/// records nothing of its own. Null where the node is no place the facts know. Set by the reader that notes it.
+	/// records nothing of its own. Null where they are not worked out: not yet given by the reader that notes the place,
+	/// or at a node whose place the facts do not say yet.
 	/// </summary>
-	public IReadOnlyList<int>? Places { get; set; } = [];
+	public IReadOnlyList<int>? Places { get => _places; init => _places = value; }
+
+	IReadOnlyList<int>? _places;
+
+	/// <summary>The same place, with the places of the grammar that would name what it names.</summary>
+	internal RecordSite At(IReadOnlyList<int>? places)
+	{
+		var site = (RecordSite)MemberwiseClone();
+
+		site._places = places;
+
+		return site;
+	}
 
 	/// <summary>Whether another answer for the same place says what this one says.</summary>
 	public virtual bool SaysAs(RecordSite other)
@@ -58,7 +71,7 @@ class RecordSite
 	public override string ToString()
 	{
 		return $"{GetType().Name} [{string.Join(" | ", Items)}]{(Noted ? " noted" : "")}{(Furthest ? "" : " not furthest")}{(Records ? "" : " not recorded")}" +
-			(Places is null ? " no place" : $" at {string.Join(" ", Places)}");
+			(Places is null ? " no place worked out" : Places.Count == 0 ? " naming no place" : $" at {string.Join(" ", Places)}");
 	}
 }
 
