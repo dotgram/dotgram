@@ -45,9 +45,11 @@ sealed class RefusalPlaces
 		IReadOnlyList<RefusalPlace> places, IReadOnlyDictionary<Node, RefusalPlace> byNode,
 		Func<IReadOnlyDictionary<Publication, IReadOnlyList<int>>> numbers, IReadOnlyDictionary<Node, IReadOnlyList<RefusalPlace>> nextTurns,
 		IReadOnlyDictionary<Node, LexemeScope> scopes, IReadOnlyCollection<RuleSymbol> beginNothing,
-		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun, IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
+		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun, RefusalPlace nameless,
+		IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
 	{
 		Places       = places;
+		Nameless     = nameless;
 		Tops         = tops;
 		ByNode       = byNode;
 		_numbers     = new Lazy<IReadOnlyDictionary<Publication, IReadOnlyList<int>>>(numbers);
@@ -92,6 +94,14 @@ sealed class RefusalPlaces
 	/// </summary>
 
 	public IReadOnlyList<RefusalPlace> Places { get; }
+
+	/// <summary>
+	/// The one place that names nothing and stands for no node: what a look at the character behind records, and over
+	/// kinds two tokens that do not meet. Every such site of the grammar records at it alike, as they name nothing and no
+	/// rule tells them apart. Its identity follows every place a publication reaches, so that it moves none of theirs;
+	/// no publication numbers it.
+	/// </summary>
+	public RefusalPlace Nameless { get; }
 
 	/// <summary>
 	/// For each published rule with words of its own (<c>on fail</c>, or what a forwarder that vanished into it said), the
@@ -217,8 +227,8 @@ sealed class RefusalSteps
 /// <param name="ID">The identity of the place in its grammar: a constant a record holds.</param>
 /// <param name="Node">
 /// The node, as the rule's own body holds it; null for the end of the input wanted after a published rule, the place
-/// with identity 0, which every publication numbers last, and for the call of a published rule an entry makes
-/// (<see cref="RefusalPlaces.Tops"/>).
+/// with identity 0, which every publication numbers last, for the place that names nothing
+/// (<see cref="RefusalPlaces.Nameless"/>) and for the call of a published rule an entry makes (<see cref="RefusalPlaces.Tops"/>).
 /// </param>
 /// <param name="Kind">What records there.</param>
 /// <param name="Items">What the place names where it refuses, as a refusal says it; empty where it names nothing.</param>
@@ -242,6 +252,9 @@ enum RefusalPlaceKind
 
 	/// <summary>A text read again (<c>$q</c>), named by its binding as it is written.</summary>
 	Same,
+
+	/// <summary>The one place that names nothing and stands for no node (<see cref="RefusalPlaces.Nameless"/>).</summary>
+	Nameless,
 
 	/// <summary>The end of the input wanted: <c>eof</c>, <c>?!any</c>, or what follows the published rule.</summary>
 	End,

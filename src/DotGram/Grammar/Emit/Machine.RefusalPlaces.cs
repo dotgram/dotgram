@@ -69,6 +69,11 @@ sealed partial class Machine
 			case SilentSite when node is Node.Lookahead { IsPositive: true }:
 				return [];
 
+			// A look at the character behind, and over kinds two tokens that do not meet, name nothing and stand for no
+			// node of their own: they record at the one place that names nothing.
+			case TerminalSite when node is Node.Behind or Node.Glue:
+				return [facts.Nameless.ID];
+
 			// The end of the input wanted after the published rule, where the reader stands at the rule's body.
 			case EndSite when node is not (Node.Lookahead or Node.Call { Rule: { IsBuiltIn: true, Name: "eof" } }):
 				return [0];
@@ -206,6 +211,11 @@ sealed partial class Machine
 
 			_minted = true;
 
+			// The place that names nothing, after every place a publication reaches, so that it moves none of their identities.
+			var nameless = new RefusalPlace(_places.Count, null, RefusalPlaceKind.Nameless, [], false);
+
+			_places.Add(nameless);
+
 			// A publication reads its rule through a call of it the reader makes for the entry, which is no node of the
 			// grammar: where the rule has words of its own, that call says them as any call of it would, at a place of
 			// its own, one for every publication of the rule. After the places a walk reaches, so that it moves none of
@@ -243,7 +253,7 @@ sealed partial class Machine
 
 			_machine = null;
 
-			return new RefusalPlaces(_places, _byNode, () => Numbers(publications), turns, scopes, _beginNothing, Asked, tops)
+			return new RefusalPlaces(_places, _byNode, () => Numbers(publications), turns, scopes, _beginNothing, Asked, nameless, tops)
 			{
 				BeginNothingSteps = _steps.BeginNothing,
 				Steps             = _steps,
