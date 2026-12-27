@@ -44,7 +44,8 @@ public sealed class Alone;
 /// </para>
 /// <para>
 /// HTML comments, processing instructions, CDATA sections and declarations left open are the same
-/// shape for raw HTML: each closes on a string that may stand anywhere after it. So is a bare link
+/// shape for raw HTML: each closes on a string that may stand anywhere after it. Their rows begin
+/// with a word, so that the text is a paragraph whose inlines read them, and not an HTML block. So is a bare link
 /// destination with a parenthesis it never closes, read from every link that begins inside it. The
 /// autolinks, the tags and their quoted values left open are rows to show that they are not: none
 /// of them reads past the next opener of its own kind. An open tag of many attributes that never reaches its <c>&gt;</c> is a row of its own: an
@@ -211,17 +212,22 @@ public sealed class ScalingTests(ITestOutputHelper output)
 		return counters.Sum(static counter => (long)counter.GetValue(null)!);
 	}
 
+	/// <summary>What the generator marks the names it makes with: <c>Recognized_DotGram</c>, <c>Ways_DotGram.CountWalks</c>.</summary>
+	const string GeneratedMark = "_DotGram";
+
 	/// <summary>
-	/// Every counter the generated parsers declare under DOTGRAM_COUNTS, which are this library's only static fields
-	/// of <see cref="long"/>: rule entries, the characters a run or a scan the engine called went over, and what the
-	/// engines and the inline phase's walks stepped, searched, passed over and visited. All of them, so that a rescan
-	/// that shows in one kind of work alone is not left out of the sum.
+	/// Every counter the generated parsers declare under DOTGRAM_COUNTS: their static fields of <see cref="long"/>
+	/// that carry the generator's mark (<see cref="GeneratedMark"/>) in their name or in their type's, which no
+	/// name of this library's own can. Rule entries, the characters a run or a scan the engine called went over,
+	/// and what the engines and the inline phase's walks stepped, searched, passed over and visited: all of them,
+	/// so that a rescan that shows in one kind of work alone is not left out of the sum.
 	/// </summary>
 	static readonly Lazy<List<FieldInfo>> CounterFields = new(static () =>
 	{
 		var counters = typeof(MarkdownParser).Assembly.GetTypes()
 			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
-			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral)
+			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral &&
+				(field.Name.Contains(GeneratedMark, StringComparison.Ordinal) || field.DeclaringType!.Name.Contains(GeneratedMark, StringComparison.Ordinal)))
 			.ToList();
 
 		Assert.NotEmpty(counters);
@@ -244,10 +250,10 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "runs of <":                         return new string('<', 8 * count);
 			case "unclosed autolinks":                return Repeated("<ab:cd", count);
 			case "unclosed email autolinks":          return Repeated("<a.b@c-d", count);
-			case "unclosed HTML comments":            return Repeated("<!-- a ", count);
-			case "unclosed processing instructions":  return Repeated("<? a ", count);
-			case "unclosed CDATA sections":           return Repeated("<![CDATA[ a ", count);
-			case "unclosed declarations":             return Repeated("<!A a ", count);
+			case "unclosed HTML comments":            return "x " + Repeated("<!-- a ", count);
+			case "unclosed processing instructions":  return "x " + Repeated("<? a ", count);
+			case "unclosed CDATA sections":           return "x " + Repeated("<![CDATA[ a ", count);
+			case "unclosed declarations":             return "x " + Repeated("<!A a ", count);
 			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", count);
 			case "an open tag of many attributes":    return "x <x" + Repeated(" k", count);
 			case "backslashes":                       return new string('\\', 8 * count);
