@@ -845,6 +845,11 @@ sealed partial class Machine
 		// until this machine survives publication grouping before assigning them.
 		PlanSites();
 
+		// Asked by a test, every machine of a file works out the refusal facts through its own settings, held to the
+		// ones its graph shares (DotGram.Grammar.Plan.RefusalPlaces.CheckedAcrossMachines).
+		if (DotGram.Grammar.Plan.RefusalPlaces.CheckedAcrossMachines)
+			RefusalPlaces();
+
 		foreach (var rule in _rules)
 		{
 			cancellation.ThrowIfCancellationRequested();
