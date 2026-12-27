@@ -29,7 +29,7 @@ static class FixFieldBuilder
 	{
 		return type switch
 		{
-			FixValueType.Text           => new FixField.Text     (tag, FixConvert.ToText(value)),
+			FixValueType.Text           => new FixField.Text     (tag, (true, FixConvert.ToText(value))),
 			FixValueType.Character      => new FixField.Character(tag, FixConvert.ToCharacter(value)),
 			FixValueType.Boolean        => new FixField.Boolean  (tag, FixConvert.ToBoolean(value)),
 			FixValueType.Integer        => new FixField.Integer  (tag, FixConvert.ToInteger(value)),
@@ -51,7 +51,7 @@ static class FixFieldBuilder
 	{
 		return type switch
 		{
-			FixValueType.Text           => new FixField.Text     (tag, FixConvert.ToText(value)),
+			FixValueType.Text           => new FixField.Text     (tag, (true, FixConvert.ToText(value))),
 			FixValueType.Character      => new FixField.Character(tag, FixConvert.ToCharacter(value)),
 			FixValueType.Boolean        => new FixField.Boolean  (tag, FixConvert.ToBoolean(value)),
 			FixValueType.Integer        => new FixField.Integer  (tag, FixConvert.ToInteger(value)),

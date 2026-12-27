@@ -112,7 +112,8 @@ foreach (var field in FixParser.ParseFields(wire))
 - **`Value` throws when `IsValid` is false.** A field whose text does not convert —
   `38=abc`, a date of `20261340` — is still returned, with `IsValid` false. Test it
   first, or use `TryGetValue`.
-- A field a program builds is valid and holds its value: `new FixField.Decimal(FixTag.Price, 100.25m)`.
+- A field a program builds is valid and holds its value: `new FixField.Decimal(FixTag.Price, 100.25m)`. A constructor
+  refuses what the reader would never make: a tag below 1, a null, a text that is not a MonthYear.
   To read a value's text by the rules the reader reads it by — the octets of a tag the package does
   not know, say — use `FixConvert`: `FixConvert.ToDecimal(raw, out var price)` answers whether `raw` is
   a FIX `float` (no exponent, no culture) and the value.

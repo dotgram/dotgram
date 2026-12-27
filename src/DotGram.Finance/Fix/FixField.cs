@@ -18,9 +18,11 @@ namespace DotGram.Finance.Fix;
 /// <see cref="Invalid"/>.
 /// </para>
 /// <para>
-/// The set of classes is closed: their constructors are visible only inside this package, so a type
-/// outside it cannot derive from <see cref="FixField"/> or <see cref="Typed{T}"/>. A value of a kind
-/// the twelve do not hold is kept in a property of the message that carries it.
+/// The set of classes is closed: the twelve concrete ones are sealed, and the constructors of
+/// <see cref="FixField"/> and <see cref="Typed{T}"/> are private protected, so a type outside this
+/// package cannot derive from either. A typed class's public constructor makes a valid field and
+/// refuses a value the reader would never make. A value of a kind the twelve do not hold is kept in a
+/// property of the message that carries it.
 /// </para>
 /// </remarks>
 public abstract class FixField : IFixLocation
@@ -257,8 +259,12 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The typed value to store.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		private protected Typed(int tag, T value) : base(tag, true)
 		{
+			if (tag < 1)
+				throw new ArgumentOutOfRangeException(nameof(tag), tag, "A FIX tag is 1 or above.");
+
 			_value = value;
 		}
 
@@ -300,10 +306,31 @@ public abstract class FixField : IFixLocation
 	/// <remarks>
 	/// The value is the text itself, kept as the wire had it; it is always valid.
 	/// </remarks>
-	/// <param name="tag">The FIX tag.</param>
-	/// <param name="value">The field text.</param>
-	public sealed class Text(int tag, string value)
-		: Typed<string>(tag, value);
+	public sealed class Text : Typed<string>
+	{
+		/// <summary>
+		/// Initializes a valid field: one a program builds holds a value of its type, and only the
+		/// reader makes one whose text did not read as it.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">The field text.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
+		/// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
+		public Text(int tag, string value) : base(tag, value)
+		{
+			if (value is null)
+				throw new ArgumentNullException(nameof(value));
+		}
+
+		/// <summary>
+		/// Initializes a field from what a conversion read, which text always is.
+		/// </summary>
+		/// <param name="tag">The FIX tag.</param>
+		/// <param name="value">Whether the text read as the field's type, and the value it read as.</param>
+		internal Text(int tag, (bool Valid, string Value) value) : base(tag, value)
+		{
+		}
+	}
 
 	/// <summary>
 	/// A field whose value is a single character: FIX <c>char</c>.
@@ -316,6 +343,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Character(int tag, char value) : base(tag, value)
 		{
 		}
@@ -342,6 +370,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Boolean(int tag, bool value) : base(tag, value)
 		{
 		}
@@ -368,6 +397,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Integer(int tag, long value) : base(tag, value)
 		{
 		}
@@ -394,6 +424,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Decimal(int tag, decimal value) : base(tag, value)
 		{
 		}
@@ -420,6 +451,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Timestamp(int tag, DateTimeOffset value) : base(tag, value)
 		{
 		}
@@ -446,6 +478,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Time(int tag, TimeOnly value) : base(tag, value)
 		{
 		}
@@ -472,8 +505,14 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
+		/// <exception cref="ArgumentException">The offset is not whole minutes, or is more than fourteen hours either way.</exception>
 		public ZonedTime(int tag, (TimeOnly Time, TimeSpan Offset) value) : base(tag, value)
 		{
+			var limit = TimeSpan.FromHours(14);
+
+			if (value.Offset < -limit || value.Offset > limit || value.Offset.Ticks % TimeSpan.TicksPerMinute != 0)
+				throw new ArgumentException("An offset from UTC is whole minutes, at most fourteen hours either way.", nameof(value));
 		}
 
 		/// <summary>
@@ -498,6 +537,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Date(int tag, DateOnly value) : base(tag, value)
 		{
 		}
@@ -527,8 +567,16 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
+		/// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
+		/// <exception cref="ArgumentException"><paramref name="value"/> does not read as a month and year.</exception>
 		public MonthYear(int tag, string value) : base(tag, value)
 		{
+			if (value is null)
+				throw new ArgumentNullException(nameof(value));
+
+			if (!FixConvert.ToMonthYear(value.AsSpan(), out _))
+				throw new ArgumentException("A month and year is YYYYMM, YYYYMMDD or YYYYMMwN.", nameof(value));
 		}
 
 		/// <summary>
@@ -553,8 +601,25 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
+		/// <exception cref="ArgumentNullException"><paramref name="value"/> or one of its items is null.</exception>
+		/// <exception cref="ArgumentException"><paramref name="value"/> is empty, or an item is empty or holds a space.</exception>
 		public Multiple(int tag, string[] value) : base(tag, value)
 		{
+			if (value is null)
+				throw new ArgumentNullException(nameof(value));
+
+			if (value.Length == 0)
+				throw new ArgumentException("A list has at least one value.", nameof(value));
+
+			foreach (var item in value)
+			{
+				if (item is null)
+					throw new ArgumentNullException(nameof(value), "A value of the list is null.");
+
+				if (!FixConvert.ToMultipleString(item.AsSpan(), out var words) || words.Length != 1)
+					throw new ArgumentException("A value of the list is not empty and holds no space.", nameof(value));
+			}
 		}
 
 		/// <summary>
@@ -583,6 +648,7 @@ public abstract class FixField : IFixLocation
 		/// </summary>
 		/// <param name="tag">The FIX tag.</param>
 		/// <param name="value">The value.</param>
+		/// <exception cref="ArgumentOutOfRangeException"><paramref name="tag"/> is below 1.</exception>
 		public Data(int tag, ReadOnlyMemory<byte> value) : base(tag, value)
 		{
 		}
