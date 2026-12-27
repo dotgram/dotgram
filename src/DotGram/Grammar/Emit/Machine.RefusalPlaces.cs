@@ -590,7 +590,8 @@ sealed partial class Machine
 					DeepStack.Poll();
 
 					var (rule, next) = walk.Pop();
-					var begun        = _begins[rule];
+
+					var begun = _begins[rule];
 
 					// The next rule this one enters, gone into where it is new.
 					while (next < begun.Count && begun[next].Rule is null)
@@ -919,7 +920,8 @@ sealed partial class Machine
 					_steps.BeginNothing++;
 
 					var (rule, next) = walk.Pop();
-					var called       = callees[rule];
+
+					var called = callees[rule];
 
 					if (next < called.Count)
 					{
