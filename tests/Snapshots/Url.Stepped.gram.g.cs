@@ -6117,7 +6117,8 @@ namespace DotGram.Snapshots
 			}
 
 			// What the sets are built from and in: initialized by the runtime once, on the first use, which
-			// is a parser's first refusal.
+			// is a parser's first recorded refusal. With no static constructor the class is beforefieldinit,
+			// which lets the runtime initialize it earlier in principle; CoreCLR and NativeAOT do not here.
 			private static class ExpectedSets_DotGram
 			{
 				public static string Data => "BDFHJLNSUWbBbDbFbJbMbObQbSbUbYcAcCcEcGcIcNcPcRcUcWcYdBdECBCCCDCECFCGFBCDGCHCIFBCDJCKCLEMNODMNCMCOCPCQEBCDCRCSCTCUCVFBCDQCWCXDXWCYCZCbACbBCbC";

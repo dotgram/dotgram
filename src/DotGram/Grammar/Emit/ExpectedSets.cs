@@ -295,7 +295,8 @@ sealed class ExpectedSets
 
 		file.Line();
 		file.Line("// What the sets are built from and in: initialized by the runtime once, on the first use, which");
-		file.Line("// is a parser's first refusal.");
+		file.Line("// is a parser's first recorded refusal. With no static constructor the class is beforefieldinit,");
+		file.Line("// which lets the runtime initialize it earlier in principle; CoreCLR and NativeAOT do not here.");
 
 		using (file.Block($"private static class {Holder}"))
 		{
