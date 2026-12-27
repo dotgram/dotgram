@@ -5618,15 +5618,34 @@ static partial class CSharpEmitter
 		/// goes back to where it stood with nothing named there, and what was named there before is lost — said again
 		/// only where something reads there again. Where it stood still, the sets the call tied there are taken back.
 		/// </remarks>
+		internal static bool ProbeGaveKeeps_DotGram = false;
+
+		internal static long ProbeGaveCalls_DotGram = 0;
+
+		internal static long ProbeGaveMoved_DotGram = 0;
+
+		internal static long ProbeGaveStarved_DotGram = 0;
+
 		static void Refuse_DotGram_Gave(ref Failure failure, int at, int outOfInput, int tied)
 		{
 			var more = failure.ExpectedMore;
 
-			failure.OutOfInput = outOfInput;
+			ProbeGaveCalls_DotGram++;
+
+			if (failure.Position != at)
+				ProbeGaveMoved_DotGram++;
+
+			if (failure.OutOfInput != outOfInput)
+				ProbeGaveStarved_DotGram++;
+
+			if (!ProbeGaveKeeps_DotGram)
+				failure.OutOfInput = outOfInput;
 
 			if (failure.Position != at || tied < 0)
 			{
-				failure.Position = at;
+				if (!ProbeGaveKeeps_DotGram)
+					failure.Position = at;
+
 				failure.Expected = null;
 
 				if (more != null && more.Count > 0)

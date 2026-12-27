@@ -112,6 +112,14 @@ sealed partial class Machine
 		}
 	}
 
+	/// <summary>Probe, never merged: the methods reader asks no scan first (DOTGRAM_PROBE_NOSCAN=1 where the generator runs).</summary>
+#pragma warning disable RS1035 // A throwaway probe switch, read from the environment on purpose.
+	internal static bool ProbeNoScan => Environment.GetEnvironmentVariable("DOTGRAM_PROBE_NOSCAN") == "1";
+#pragma warning restore RS1035
+
+	/// <summary>Probe, never merged: whether the graph has trivia.</summary>
+	internal bool ProbeHasTrivia => _graph.Trivia.Count > 0;
+
 	HashSet<Node>? _recoverySyncs;
 
 	/// <summary>Whether a node is part of what a recovering repetition skips to (<see cref="RecognitionGraph.Recoveries"/>).</summary>

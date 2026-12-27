@@ -1663,6 +1663,12 @@ static partial class CSharpEmitter
 						: ""));
 			file.Line();
 
+			if (ProbeRecorderOn)
+			{
+				file.Write(ProbeRecorder(machines));
+				file.Line();
+			}
+
 			// Each carrier's own store, where its machines rent one: the tables the tape's
 			// walk fills, or the stacks an immediate parse gathers on. Asked of the carrier
 			// rather than switched on here, so that a carrier renting nothing — one that

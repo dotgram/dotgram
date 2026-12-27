@@ -4365,7 +4365,7 @@ sealed partial class Machine
 			var reached = first ? $"r{result}" : null;
 			var scan    = around is null && strength.Length == 0 && call is Node.Call { Arguments.Count: 0 } && !own &&
 				Seamed is null && (first || machine.Quiets)
-					? machine.ScanFirst(called, reached)
+					? (Machine.ProbeNoScan ? null : machine.ScanFirst(called, reached))
 					: null;
 
 			if (scan is not null)

@@ -24,6 +24,21 @@ using var output = new StreamWriter(args[1], false, new UTF8Encoding(false)) { N
 
 var lines = 0;
 
+// Probe, never merged: the give-back of a scanned call switched to keep the position (P2B_GAVE_KEEPS=1), and how often it
+// moves the position back, counted.
+var probeTypes = typeof(SqlParser).Assembly.GetTypes();
+var probeFields = (string name) => probeTypes
+	.Select(type => type.GetField(name, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+	.Where(static one => one is not null).Select(static one => one!).ToList();
+var probeCalls   = probeFields("ProbeGaveCalls_DotGram");
+var probeMoved   = probeFields("ProbeGaveMoved_DotGram");
+var probeStarved = probeFields("ProbeGaveStarved_DotGram");
+var probeSum     = (List<System.Reflection.FieldInfo> fields) => fields.Sum(static one => (long)one.GetValue(null)!);
+var probeMovedReadings = 0;
+
+foreach (var keeps in probeFields("ProbeGaveKeeps_DotGram"))
+	keeps.SetValue(null, Environment.GetEnvironmentVariable("P2B_GAVE_KEEPS") == "1");
+
 foreach (var file in files)
 {
 	var script = File.ReadAllText(Path.Combine(root, file));
@@ -46,6 +61,7 @@ foreach (var file in files)
 }
 
 Console.WriteLine($"{lines} readings of {files.Count} files");
+Console.WriteLine($"gave: {probeCalls.Count} hosts with it, {probeSum(probeCalls)} calls, {probeSum(probeMoved)} moved the position back, {probeSum(probeStarved)} put the ran-out flag back, {probeMovedReadings} readings with a position moved back");
 
 return;
 
@@ -58,6 +74,7 @@ IEnumerable<(string Mode, string Text)> Cuts(string text)
 void Report(string file, string what, string text, Func<string, string> read)
 {
 	string said;
+	var movedBefore = probeSum(probeMoved);
 
 	try
 	{
@@ -67,6 +84,9 @@ void Report(string file, string what, string text, Func<string, string> read)
 	{
 		said = "threw " + exception.GetType().Name;
 	}
+
+	if (probeSum(probeMoved) != movedBefore)
+		probeMovedReadings++;
 
 	output.Write(file);
 	output.Write('\t');

@@ -133,6 +133,9 @@ static class DiagnosticModel
 		/// </summary>
 		public Node? Place { get; init; }
 
+		/// <summary>Probe: a quiet record, which survives a matched lexeme and which a lexeme that read nothing does not count.</summary>
+		public bool Quiet { get; init; }
+
 		public Fate Fate { get; set; }
 
 		public override string ToString()
@@ -276,6 +279,9 @@ static class DiagnosticModel
 	/// look (the end of the input, or a place where nothing is named), a call, which is said where it names its rule, or a
 	/// text read again, named by its binding.
 	/// </summary>
+	/// <summary>Probe: what a look behind records where it refuses: 0 nothing, 1 a quiet record, 2 an ordinary place with no items.</summary>
+	public static readonly System.Threading.AsyncLocal<int> BehindRecords = new();
+
 	public static bool IsPlace(Node node)
 	{
 		return node is Node.Literal { Text.Length: > 0 } or Node.Element or Node.Guard or Node.Call or Node.Lookahead { IsPositive: false } or Node.Same;
@@ -491,6 +497,23 @@ static class DiagnosticModel
 			});
 		}
 
+		void RecordQuiet(Context context, int at, Node place)
+		{
+			if (context.Negative)
+				return;
+
+			var starved = at >= text.Length;
+
+			if (context.Trivia && !starved)
+				return;
+
+			Add(new Record
+			{
+				Position = context.Look >= 0 ? context.Look : at, Item = "", Scope = context.Scope, Starved = starved, Silent = true,
+				Lexeme = context.Lexeme, Place = place, Quiet = true, Fate = context.Never ? Fate.Never : Fate.Alive,
+			});
+		}
+
 		void Add(Record record)
 		{
 			_records.Add(record);
@@ -642,6 +665,10 @@ static class DiagnosticModel
 				case Node.Behind(var boundary):
 					if (at == 0 || !Admits(boundary, at - 1))
 						yield return (at, bound);
+					else if (BehindRecords.Value == 1)
+						RecordQuiet(context, at, node);
+					else if (BehindRecords.Value == 2)
+						Record(context, at, "", node, silent: true);
 
 					break;
 
@@ -845,7 +872,7 @@ static class DiagnosticModel
 				if (opens && _scoped.TryGetValue(scope, out var mine))
 				{
 					foreach (var one in mine)
-						if (one.Fate == Fate.Alive && one.Position <= end)
+						if (one.Fate == Fate.Alive && !one.Quiet && one.Position <= end)
 							one.Fate = Fate.EndOfLexeme;
 
 					mine.RemoveAll(static one => one.Fate != Fate.Alive);
@@ -868,7 +895,7 @@ static class DiagnosticModel
 			// A lexeme that read nothing, refused where it began, is named for its insides; a rule's own words are said
 			// for them where it is the refusal (rule 4).
 			var start = context.Look >= 0 ? context.Look : at;
-			var made  = _records.Skip(mark).Where(static one => one.Fate is not (Fate.LookHeld or Fate.Never or Fate.Unnamed)).ToList();
+			var made  = _records.Skip(mark).Where(static one => !one.Quiet && one.Fate is not (Fate.LookHeld or Fate.Never or Fate.Unnamed)).ToList();
 
 			if (made.Count == 0 || made.Max(static one => one.Position) != start)
 				yield break;
