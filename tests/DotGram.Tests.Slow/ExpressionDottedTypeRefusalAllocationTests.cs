@@ -61,16 +61,18 @@ public sealed class ExpressionDottedTypeRefusalAllocationTests
 
 	/// <summary>
 	/// A generic name asks nothing while it is read, so one longer than any type is read to its
-	/// arguments and refused where the type is looked for, naming the whole of it.
+	/// arguments and refused where the type is looked for, naming as much of it as a refusal quotes:
+	/// its first 79 characters and an ellipsis (the generator's RefusalText.QuotedCharacters).
 	/// </summary>
 	[Fact]
 	public void A_long_generic_name_is_still_refused_where_it_is_built()
 	{
 		var name  = "MissingRoot" + string.Concat(Enumerable.Repeat(".A", 100));
 		var match = ExpressionParser.TryParse("(" + name + "<int> x) => x");
+		var shown = (name + "<>").Substring(0, 79) + "\u2026";
 
 		Assert.False(match.IsSuccess);
-		Assert.Equal($"The type or namespace name '{name}<>' could not be found.", match.Error);
+		Assert.Equal($"The type or namespace name '{shown}' could not be found.", match.Error);
 	}
 
 	[Fact]
