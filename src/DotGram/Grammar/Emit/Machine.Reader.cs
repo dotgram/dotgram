@@ -8153,15 +8153,17 @@ sealed partial class Machine
 
 		/// <summary>
 		/// A place with the places of the grammar that would name its items (<see cref="Machine.PlacesOf"/>). Asked by a
-		/// test, one that has none throws, but for the nodes said to have none yet (<see cref="Machine.Unplaced"/>): it
-		/// would record nothing at all where the methods record by place.
+		/// test, one that has none throws — it would record nothing at all where the methods record by place — but for
+		/// the one kind said to have none yet: a literal place at a look at the character behind or at a text read again.
+		/// The diagnostic model reads neither as a place — the one records nothing where it refuses, the other is not
+		/// read without the text it repeats — and what they record by place is still to be said.
 		/// </summary>
 		T Placed<T>(T site, RuleSymbol rule, Node node, IReadOnlyList<Node>? named)
 			where T : RecordSite
 		{
 			site.Places = machine.PlacesOf(site, node, named);
 
-			if (RecordSites.CheckedWhilePrinting && site.Places is null && !Machine.Unplaced(node))
+			if (RecordSites.CheckedWhilePrinting && site.Places is null && !(site is TerminalSite && node is Node.Behind or Node.Same))
 				throw new InvalidOperationException(
 					$"A place of '{rule.Name}' at {node} ({typeof(T).Name}) is no place of the grammar's refusal facts.");
 

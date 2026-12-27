@@ -103,17 +103,6 @@ sealed partial class Machine
 		}
 	}
 
-	/// <summary>
-	/// Whether a place of a reader stands at a node the refusal facts know no place of, and that is said so: a look at
-	/// the character behind and a text read again. The diagnostic model reads neither as a place — the one records
-	/// nothing where it refuses, the other is not read without the text it repeats — and what they record by place is
-	/// still to be said; every other place of a reader has its place.
-	/// </summary>
-	internal static bool Unplaced(Node node)
-	{
-		return node is Node.Behind or Node.Same;
-	}
-
 	HashSet<Node>? _recoverySyncs;
 
 	/// <summary>Whether a node is part of what a recovering repetition skips to (<see cref="RecognitionGraph.Recoveries"/>).</summary>
