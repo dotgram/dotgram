@@ -368,7 +368,7 @@ sealed partial class Machine
 		/// </summary>
 		RefusalPlace? Place(Node node)
 		{
-			if (node is not (Node.Literal { Text.Length: > 0 } or Node.Element or Node.Guard or Node.Call or Node.Lookahead { IsPositive: false }))
+			if (node is not (Node.Literal { Text.Length: > 0 } or Node.Element or Node.Guard or Node.Call or Node.Lookahead { IsPositive: false } or Node.Same))
 				return null;
 
 			var original = _graph.Original(node);
@@ -391,6 +391,9 @@ sealed partial class Machine
 				Node.Literal literal => new RefusalPlace(_places.Count, original, RefusalPlaceKind.Literal, machine.ReaderDisplays(literal), Spacing(literal)),
 				Node.Element element => new RefusalPlace(_places.Count, original, RefusalPlaceKind.Class, machine.ReaderDisplays(element), Spacing(element)),
 				Node.Guard guard     => new RefusalPlace(_places.Count, original, RefusalPlaceKind.Guard, [Guarded(guard)], false),
+
+				// A text read again is named by its binding, as it is written: what it holds is the input's, not the grammar's.
+				Node.Same => new RefusalPlace(_places.Count, original, RefusalPlaceKind.Same, machine.ReaderDisplays(original), false),
 
 				// `?!any` is the end of the input written out; any other negative look names nothing where it refuses.
 				Node.Lookahead(_, var looked) when IsAny(looked, _graph.Segmented) => new RefusalPlace(_places.Count, original, RefusalPlaceKind.End, ["eof"], false),

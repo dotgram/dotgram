@@ -240,6 +240,9 @@ enum RefusalPlaceKind
 	/// <summary>A negative look refused where the input was there: the place is recorded, nothing is named.</summary>
 	Silent,
 
+	/// <summary>A text read again (<c>$q</c>), named by its binding as it is written.</summary>
+	Same,
+
 	/// <summary>The end of the input wanted: <c>eof</c>, <c>?!any</c>, or what follows the published rule.</summary>
 	End,
 
