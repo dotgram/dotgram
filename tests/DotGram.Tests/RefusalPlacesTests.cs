@@ -20,6 +20,7 @@ namespace DotGram.Tests;
 /// trees or attributes moves them; the spacing of a place, the rules that begin nothing, which calls open a lexeme's scope
 /// and what a stopped repetition's next turn records are what the model reads them as.
 /// </summary>
+[Collection(typeof(RefusalParityTests.WebGraphReaders))]
 public sealed class RefusalPlacesTests
 {
 	static RefusalPlaces Places(RecognitionGraph graph)
@@ -151,7 +152,8 @@ public sealed class RefusalPlacesTests
 	/// <summary>
 	/// The rules that can begin nothing, worked out over repetitions nested ever deeper (each turn a literal, then a
 	/// repetition, then a literal): the steps grow as the grammar does, twice as many for twice as deep, and not as
-	/// the turns a repetition is asked for to the power of how deeply they nest.
+	/// the turns a repetition is asked for to the power of how deeply they nest. Up to thirty-two deep: a grammar nested
+	/// further is refused by the grammar's own parser (GRAM2011), and its steps would say nothing of the walk.
 	/// </summary>
 	[Theory]
 	[InlineData("*")]
@@ -160,7 +162,7 @@ public sealed class RefusalPlacesTests
 	{
 		var steps = new List<(int Depth, long Steps)>();
 
-		for (var depth = 2; depth <= 2048; depth *= 2)
+		for (var depth = 2; depth <= 32; depth *= 2)
 		{
 			var text = new System.Text.StringBuilder("Row = ");
 

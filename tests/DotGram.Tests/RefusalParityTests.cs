@@ -15,8 +15,16 @@ namespace DotGram.Tests;
 /// The shipped grammars refused, held to the diagnostic model: how many of the messages they say would change under the one
 /// rule for what a refusal names, and why.
 /// </summary>
+[Collection(typeof(WebGraphReaders))]
 public sealed class RefusalParityTests
 {
+	/// <summary>
+	/// The classes that read the web package's graphs (<see cref="WebGraph"/>), one after another: a graph is shared, and
+	/// a machine built of it fills the graph's caches, which are not written by two threads at once.
+	/// </summary>
+	[CollectionDefinition]
+	public sealed class WebGraphReaders;
+
 	/// <summary>The graph of each grammar of the web package, by the class that hosts it.</summary>
 	static readonly Lazy<Dictionary<string, RecognitionGraph>> WebGraphs = new(static () =>
 	{

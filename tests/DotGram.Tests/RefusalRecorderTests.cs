@@ -32,6 +32,7 @@ namespace DotGram.Tests;
 /// hold, which both sides then see alike.
 /// </para>
 /// </remarks>
+[Collection(typeof(RefusalParityTests.WebGraphReaders))]
 public sealed class RefusalRecorderTests
 {
 	/// <summary>What the compiled recorder is driven through: the support's own members, one for one.</summary>

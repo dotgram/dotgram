@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 
 using DotGram.Grammar.Binding;
 using DotGram.Grammar.Model;
@@ -31,21 +33,57 @@ namespace DotGram.Grammar.Plan;
 /// A message lists each item once, placed by the smallest number among the places that named it and stand at the
 /// refusal; items that can begin only with spacing after all others; the end of the input last.
 /// </para>
+/// <para>
+/// The facts are the graph's: worked out once for a compiled graph and shared by every machine of its file, since what
+/// a place names does not depend on which of them asks (<see cref="CheckedAcrossMachines"/>). Every walk that works them
+/// out is linear in the grammar, and reads the compile's token as the walks beside it do.
+/// </para>
 /// </remarks>
 sealed class RefusalPlaces
 {
 	public RefusalPlaces(
 		IReadOnlyList<RefusalPlace> places, IReadOnlyDictionary<Node, RefusalPlace> byNode,
-		IReadOnlyDictionary<Publication, IReadOnlyList<int>> numbers, IReadOnlyDictionary<Node, IReadOnlyList<RefusalPlace>> nextTurns,
-		IReadOnlyDictionary<Node, LexemeScope> scopes, IReadOnlyCollection<RuleSymbol> beginNothing)
+		Func<IReadOnlyDictionary<Publication, IReadOnlyList<int>>> numbers, IReadOnlyDictionary<Node, IReadOnlyList<RefusalPlace>> nextTurns,
+		IReadOnlyDictionary<Node, LexemeScope> scopes, IReadOnlyCollection<RuleSymbol> beginNothing,
+		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun)
 	{
 		Places       = places;
 		ByNode       = byNode;
-		Numbers      = numbers;
+		_numbers     = new Lazy<IReadOnlyDictionary<Publication, IReadOnlyList<int>>>(numbers);
 		NextTurns    = nextTurns;
 		Scopes       = scopes;
 		BeginNothing = beginNothing;
+		_begun       = begun;
 	}
+
+	readonly Lazy<IReadOnlyDictionary<Publication, IReadOnlyList<int>>> _numbers;
+
+	readonly Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> _begun;
+
+	/// <summary>
+	/// For a test: whether a place asked for where the walk of the publications did not reach it throws, rather than
+	/// being none. Such a place would take its identity from the order it was asked in. Not a setting; nothing a parser
+	/// says depends on it.
+	/// </summary>
+	internal static bool CheckedMinting
+	{
+		get { return _checkedMinting.Value; }
+		set { _checkedMinting.Value = value; }
+	}
+
+	static readonly AsyncLocal<bool> _checkedMinting = new();
+
+	/// <summary>
+	/// For a test: whether every machine works the facts out again through its own settings and holds them to the ones
+	/// its graph shares, throwing where they differ. Not a setting; nothing a parser says depends on it.
+	/// </summary>
+	internal static bool CheckedAcrossMachines
+	{
+		get { return _checkedAcrossMachines.Value; }
+		set { _checkedAcrossMachines.Value = value; }
+	}
+
+	static readonly AsyncLocal<bool> _checkedAcrossMachines = new();
 
 	/// <summary>
 	/// Every place some publication reaches, by identity: the place with identity <c>i</c> stands at <c>i</c>, and 0 is
@@ -61,7 +99,8 @@ sealed class RefusalPlaces
 	/// For each publication, the number of each place by its identity, in the publication's walk; -1 for a place the
 	/// publication does not reach.
 	/// </summary>
-	public IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers { get; }
+	/// <remarks>What a test asks; worked out the first time it is asked.</remarks>
+	public IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers => _numbers.Value;
 
 	/// <summary>
 	/// For each repetition (<see cref="Node.Repeat"/>, <see cref="Node.Counted"/>), the places an attempt of a next
@@ -88,11 +127,82 @@ sealed class RefusalPlaces
 	/// </summary>
 	public long BeginNothingSteps { get; init; }
 
+	/// <summary>How many steps each walk that works the facts out took: what the tests hold to the size of the grammar.</summary>
+	public RefusalSteps Steps { get; init; } = new();
+
 	/// <summary>The place of a node, or null where it is none; a copy is asked for as its original.</summary>
 	public RefusalPlace? Of(RecognitionGraph graph, Node node)
 	{
 		return ByNode.TryGetValue(graph.Original(node), out var place) ? place : null;
 	}
+
+	/// <summary>
+	/// The places an attempt of the nodes records where it begins, each once: what would name the items of a place that
+	/// merges what several alternatives begin with. Worked out as <see cref="NextTurns"/> is, every rule's part once.
+	/// </summary>
+	/// <remarks>A node the walk of the publications did not reach records nothing here.</remarks>
+	public IReadOnlyList<RefusalPlace> Begun(IReadOnlyList<Node> nodes)
+	{
+		return _begun(nodes);
+	}
+
+	/// <summary>Where two workings-out of one graph's facts differ, said for a message; null where they agree.</summary>
+	/// <remarks>Places by identity, their kinds, what they name and their nodes; the next turns; the scopes; what begins nothing.</remarks>
+	public string? Differs(RefusalPlaces other)
+	{
+		if (other.Places.Count != Places.Count)
+			return $"{Places.Count} places against {other.Places.Count}";
+
+		for (var i = 0; i < Places.Count; i++)
+		{
+			var one = Places[i];
+			var two = other.Places[i];
+
+			if (one.Kind != two.Kind || one.Spacing != two.Spacing || !ReferenceEquals(one.Node, two.Node) ||
+				!one.Items.SequenceEqual(two.Items, StringComparer.Ordinal))
+				return $"place {i}: {one} against {two}";
+		}
+
+		if (NextTurns.Count != other.NextTurns.Count)
+			return $"{NextTurns.Count} repetitions against {other.NextTurns.Count}";
+
+		foreach (var pair in NextTurns)
+			if (!other.NextTurns.TryGetValue(pair.Key, out var others) || !pair.Value.Select(static one => one.ID).SequenceEqual(others.Select(static one => one.ID)))
+				return $"the next turn of {pair.Key}";
+
+		if (Scopes.Count != other.Scopes.Count || Scopes.Any(one => !other.Scopes.TryGetValue(one.Key, out var told) || told != one.Value))
+			return "the scopes of the lexemes' calls";
+
+		if (BeginNothing.Count != other.BeginNothing.Count || !BeginNothing.All(other.BeginNothing.Contains))
+			return "the rules that begin nothing";
+
+		return null;
+	}
+}
+
+/// <summary>How many steps each walk that works <see cref="RefusalPlaces"/> out took, by walk.</summary>
+sealed class RefusalSteps
+{
+	/// <summary>Working out the rules that begin nothing.</summary>
+	public long BeginNothing { get; set; }
+
+	/// <summary>The walk of the publications that gives every place its identity.</summary>
+	public long Identities { get; set; }
+
+	/// <summary>What each repetition's next turn records, and what each rule records where it begins.</summary>
+	public long Turns { get; set; }
+
+	/// <summary>What the places that merge several alternatives would name (<see cref="RefusalPlaces.Begun"/>).</summary>
+	public long Sets { get; set; }
+
+	/// <summary>Which calls open a lexeme's scope.</summary>
+	public long Scopes { get; set; }
+
+	/// <summary>Whether lexemes begin only with spacing.</summary>
+	public long Spacing { get; set; }
+
+	/// <summary>Telling the seam apart from other calls.</summary>
+	public long Seam { get; set; }
 }
 
 /// <summary>One place that can record a refusal, as every publication of its grammar shares it.</summary>

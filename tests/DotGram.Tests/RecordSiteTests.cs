@@ -67,8 +67,10 @@ public class RecordSiteTests
 			ExponentialRepetitionTests.Grammars(SourceRoot.Directory).Where(static one => one.Modes.Contains(false) && one.Included.Count == 0),
 			grammar =>
 			{
-				// And each place said again where it is printed, held to the plan's (RecordSites.CheckedWhilePrinting).
+				// And each place said again where it is printed, held to the plan's (RecordSites.CheckedWhilePrinting),
+				// each with the places of the refusal facts that would name it, which only the walk of the publications made.
 				RecordSites.CheckedWhilePrinting = true;
+				DotGram.Grammar.Plan.RefusalPlaces.CheckedMinting = true;
 
 				try
 				{
@@ -76,20 +78,21 @@ public class RecordSiteTests
 
 					// A generator that throws is told as a diagnostic.
 					foreach (var told in result.Diagnostics)
-						if (told.Message.Contains("place of", StringComparison.Ordinal))
+						if (told.Message.Contains("place of", StringComparison.Ordinal) || told.Message.Contains("no publication's walk", StringComparison.Ordinal))
 							faults.Add($"{grammar.Name}: {told.Message}");
 
 					foreach (var machine in result.Plan?.Machines ?? [])
 						if (machine.Sites is { } sites)
 							System.Threading.Interlocked.Add(ref places, sites.Count);
 				}
-				catch (InvalidOperationException error) when (error.Message.Contains("place of", StringComparison.Ordinal))
+				catch (InvalidOperationException error) when (error.Message.Contains("place of", StringComparison.Ordinal) || error.Message.Contains("no publication's walk", StringComparison.Ordinal))
 				{
 					faults.Add($"{grammar.Name}: {error.Message}");
 				}
 				finally
 				{
 					RecordSites.CheckedWhilePrinting = false;
+					DotGram.Grammar.Plan.RefusalPlaces.CheckedMinting = false;
 				}
 			});
 
