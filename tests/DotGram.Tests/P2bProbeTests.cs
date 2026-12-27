@@ -18,7 +18,10 @@ namespace DotGram.Tests;
 [Collection(typeof(RefusalParityTests.WebGraphReaders))]
 public sealed class P2bProbeTests
 {
-	sealed record Entry(string Corpus, string Label, string Host, string Method, IReadOnlyList<string> Inputs, Func<RefusalParityMatrix.Build?> Compile);
+	sealed record Entry(string Corpus, string Label, string Host, string Method, IReadOnlyList<string> Inputs, Func<RefusalParityMatrix.Build?> Compile)
+	{
+		public Func<Assembly, object>? Context { get; init; }
+	}
 
 	static string Output()
 	{
@@ -68,6 +71,26 @@ public sealed class P2bProbeTests
 				RefusalParityCorpus.Spread(RefusalParity.Inputs(entry.Seeds, 5000), most), Package);
 	}
 
+	/// <summary>The packages the matrix reads over characters, where they ship over kinds: the reading the model reads.</summary>
+	static IEnumerable<Entry> Packages(int most)
+	{
+		var builds = new Dictionary<string, Func<RefusalParityMatrix.Build?>>(StringComparer.Ordinal);
+
+		foreach (var entry in RefusalParity.Packages.Where(static one => one.OverCharacters && !one.Directory.Contains("Finance", StringComparison.Ordinal)))
+		{
+			if (!builds.TryGetValue(entry.Directory, out var compile))
+			{
+				RefusalParityMatrix.Build? build = null;
+				var directory = entry.Directory;
+
+				builds[directory] = compile = () => build ??= RefusalParityMatrix.Package(directory, RefusalParityMatrix.Methods, overCharacters: true);
+			}
+
+			yield return new Entry("packages", $"{entry.Host[(entry.Host.LastIndexOf('.') + 1)..]}.{entry.Method}", entry.Host, entry.Method,
+				RefusalParityCorpus.Spread(RefusalParity.Inputs(entry.Seeds, 5000), most), compile) { Context = entry.Context };
+		}
+	}
+
 	/// <summary>Every static field of that name in the assembly, nested types included.</summary>
 	static List<FieldInfo> Fields(Assembly assembly, string name)
 	{
@@ -82,6 +105,8 @@ public sealed class P2bProbeTests
 		return fields.Sum(static one => (long)one.GetValue(null)!);
 	}
 
+	static readonly List<string> Images = [];
+
 	/// <summary>What every entry's methods answer through every form, one line a cell; with the give-back counts.</summary>
 	static List<string> Cells(IReadOnlyList<Entry> entries, bool gaveKeeps, List<string>? gave)
 	{
@@ -91,7 +116,10 @@ public sealed class P2bProbeTests
 		foreach (var entry in entries)
 		{
 			if (!builds.TryGetValue(entry.Compile, out var build))
+			{
 				builds[entry.Compile] = build = entry.Compile();
+				Images.Add($"{entry.Corpus}\t{entry.Label}\t{build?.Image.Length ?? -1}");
+			}
 
 			if (build is null)
 			{
@@ -122,7 +150,9 @@ public sealed class P2bProbeTests
 					var ascii = input.All(static c => c < 0x80);
 					var (c0, m0, s0) = (Sum(calls), Sum(moved), Sum(starved));
 
-					foreach (var cell in RefusalParityMatrix.Ask(host, build.Plans[entry.Host], input, [null, 1], entry.Method))
+					var told = entry.Context is { } make ? () => make(assembly) : (Func<object>?)null;
+
+					foreach (var cell in RefusalParityMatrix.Ask(host, build.Plans[entry.Host], input, [null, 1], entry.Method, told))
 					{
 						if (cell.Ran != RefusalParityMatrix.Methods)
 							continue;
@@ -153,6 +183,7 @@ public sealed class P2bProbeTests
 		{
 			"exhaustive" => [.. Exhaustive()],
 			"pinned"     => [.. Pinned()],
+			"packages"   => [.. Packages(most)],
 			_            => [.. Web(most)],
 		};
 	}
@@ -178,6 +209,7 @@ public sealed class P2bProbeTests
 	[InlineData("exhaustive")]
 	[InlineData("pinned")]
 	[InlineData("web")]
+	[InlineData("packages")]
 	public void Scan_off_and_gave_keeping_the_position(string corpus)
 	{
 		var directory = Output();
@@ -212,6 +244,7 @@ public sealed class P2bProbeTests
 			$"{moves.Count(static one => one[4] != "0")} inputs with a position moved back, " +
 			$"{entries.Select(static one => one.Label).Distinct().Count()} entries\n";
 
+		File.WriteAllLines(Path.Combine(directory, $"{corpus}.images.tsv"), Images);
 		File.WriteAllText(Path.Combine(directory, $"{corpus}.report.txt"), report);
 		Assert.Fail(report);
 	}
@@ -221,6 +254,7 @@ public sealed class P2bProbeTests
 	[InlineData("exhaustive")]
 	[InlineData("pinned")]
 	[InlineData("web")]
+	[InlineData("packages")]
 	public void Behind_quiet_against_an_empty_place(string corpus)
 	{
 		var directory = Output();
@@ -330,6 +364,12 @@ public sealed class P2bProbeTests
 				try
 				{
 					var graph = ExponentialRepetitionTests.Built(grammar, lexical, out _);
+
+					var behinds = graph.Bodies.Values.Concat(graph.Trivia.Values).SelectMany(NodeWalk.Descendants).Count(static one => one is Node.Behind);
+					var glues   = graph.Bodies.Values.SelectMany(NodeWalk.Descendants).Count(static one => one is Node.Glue);
+
+					if (behinds + glues > 0)
+						lines.Add($"behind\t{grammar.Name}\t{(lexical ? "kinds" : "characters")}\t{behinds} behind\t{glues} glue");
 
 					if (graph.Recoveries.Count > 0)
 						lines.Add($"recover\t{grammar.Name}\t{(lexical ? "kinds" : "characters")}\t{graph.Recoveries.Count}\t{string.Join(", ", grammar.Included.Select(static one => one.Name))}");
