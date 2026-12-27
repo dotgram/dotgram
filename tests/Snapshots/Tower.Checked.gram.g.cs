@@ -5006,66 +5006,20 @@ namespace DotGram.Snapshots
 			}
 
 			// The sets a refusal names, by number: built the first time a refusal asks for one, never in the
-			// type's initializer, and then the same array for as long as the process lives, because refusals
-			// tell sets apart by reference.
-			static string[]?[]? ExpectedBuilt_DotGram;
-			static string[]? ExpectedItems_DotGram;
-			static int[]? ExpectedStarts_DotGram;
-
+			// parser class's initializer, and then the same array for as long as the process lives, because
+			// refusals tell sets apart by reference.
 			static string[] ExpectedSet_DotGram(int id)
 			{
-				var built = ExpectedBuilt_DotGram;
-
-				if (built != null)
-				{
-					var set = built[id];
-
-					if (set != null)
-						return set;
-				}
-
-				return ExpectedDecoded_DotGram(id);
+				return ExpectedSets_DotGram.Built[id] ?? ExpectedDecoded_DotGram(id);
 			}
 
 			static string[] ExpectedDecoded_DotGram(int id)
 			{
-				var data = "BDFHJLNQSCBCCCDCECFCGDGCCHCI";
-				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[9], null) ?? ExpectedBuilt_DotGram!;
-				var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
-					{
-						"' '",
-						"Digits",
-						"'#'",
-						"')'",
-						"\u0002when @(inner >= 0)",
-						"'('",
-						"['0'..'9']",
-						"end of input",
-					}, null) ?? ExpectedItems_DotGram!;
-				var starts = ExpectedStarts_DotGram;
-				var at = 0;
+				var data  = ExpectedSets_DotGram.Data;
+				var items = ExpectedSets_DotGram.Items;
+				var at    = ExpectedSets_DotGram.Starts[id];
 				int value;
 
-				if (starts == null)
-				{
-					starts = new int[9];
-
-					for (var i = 0; i < starts.Length; i++)
-					{
-						value = 0;
-						while (data[at] >= 0x60)
-							value = value * 26 + data[at++] - 'a';
-						value = value * 26 + data[at++] - 'A' - 1;
-						starts[i] = value;
-					}
-
-					for (var i = 0; i < starts.Length; i++)
-						starts[i] += at;
-
-					starts = global::System.Threading.Interlocked.CompareExchange(ref ExpectedStarts_DotGram, starts, null) ?? starts;
-				}
-
-				at = starts[id];
 				value = 0;
 				while (data[at] >= 0x60)
 					value = value * 26 + data[at++] - 'a';
@@ -5082,7 +5036,54 @@ namespace DotGram.Snapshots
 					set[i] = items[value];
 				}
 
-				return global::System.Threading.Interlocked.CompareExchange(ref built[id], set, null) ?? set;
+				// Atomic, so that two threads decoding one number leave with the same array.
+				return global::System.Threading.Interlocked.CompareExchange(ref ExpectedSets_DotGram.Built[id], set, null) ?? set;
+			}
+
+			// What the sets are built from and in: initialized by the runtime once, on the first use, which
+			// is a parser's first recorded refusal. With no static constructor the class is beforefieldinit,
+			// which lets the runtime initialize it earlier in principle; CoreCLR and NativeAOT do not here.
+			private static class ExpectedSets_DotGram
+			{
+				public static string Data => "BDFHJLNQSCBCCCDCECFCGDGCCHCI";
+
+				public static readonly string[]?[] Built = new string[]?[9];
+
+				public static readonly string[] Items = new string[]
+				{
+					"' '",
+					"Digits",
+					"'#'",
+					"')'",
+					"\u0002when @(inner >= 0)",
+					"'('",
+					"['0'..'9']",
+					"end of input",
+				};
+
+				public static readonly int[] Starts = DecodedStarts();
+
+				private static int[] DecodedStarts()
+				{
+					var data   = Data;
+					var starts = new int[9];
+					var at     = 0;
+					int value;
+
+					for (var i = 0; i < starts.Length; i++)
+					{
+						value = 0;
+						while (data[at] >= 0x60)
+							value = value * 26 + data[at++] - 'a';
+						value = value * 26 + data[at++] - 'A' - 1;
+						starts[i] = value;
+					}
+
+					for (var i = 0; i < starts.Length; i++)
+						starts[i] += at;
+
+					return starts;
+				}
 			}
 		}
 	}

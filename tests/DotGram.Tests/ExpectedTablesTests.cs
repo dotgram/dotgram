@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 using DotGram.Generation;
 using DotGram.Grammar;
@@ -241,6 +242,61 @@ public sealed class ExpectedTablesTests
 		Assert.True(EmittedCode.Match(assembly, "Grammar", "TryParseProgram", "k007 k040 k033 k149").IsSuccess);
 	}
 
+	/// <summary>
+	/// Threads that ask for one number at once all leave with the same array: the first to publish
+	/// wins, and the others take its array rather than their own, since refusals compare sets by
+	/// reference.
+	/// </summary>
+	[Fact]
+	public void Threads_decoding_one_set_leave_with_one_array()
+	{
+		const int threads = 8;
+
+		var words    = string.Join(" | ", Enumerable.Range(0, 60).Select(static i => $"\"k{i:000}\""));
+		var compiled = GramCompiler.Compile($$"""
+			wordboundary = ['a'..'z' | '0'..'9']
+			trivia = { ' '* }
+			Program = ({{words}}) & ({{words}}) & ';' & eof
+			parse Program
+			""", new GramCompilerOptions
+		{
+			Lexical = true, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		EmittedCode.Quiet(compiled.Diagnostics);
+
+		var source = Assert.Single(compiled.Sources).Text;
+		var sets   = SetsOf(source);
+
+		// A class of its own for every round: a set is decoded once in a process for each. A plain store
+		// in place of the atomic has failed by the third round in every measured run.
+		for (var round = 0; round < 5; round++)
+		{
+			var type = EmittedCode.Compile(source).GetType("Grammar")!;
+			var ids  = Enumerable.Range(0, sets.Count).Where(id => sets[id] is not null).ToArray();
+			var seen = new string[threads][][];
+
+			using (var start = new Barrier(threads))
+			{
+				var running = Enumerable.Range(0, threads).Select(thread => new Thread(() =>
+				{
+					start.SignalAndWait();
+					seen[thread] = [.. ids.Select(id => Set(type, id))];
+				})).ToArray();
+
+				foreach (var thread in running)
+					thread.Start();
+
+				foreach (var thread in running)
+					thread.Join();
+			}
+
+			foreach (var one in seen)
+				for (var i = 0; i < ids.Length; i++)
+					Assert.Same(seen[0][i], one[i]);
+		}
+	}
+
 	/// <summary>The array a generated class builds for the set numbered <paramref name="id"/>.</summary>
 	static string[] Set(Type type, int id)
 	{
@@ -257,7 +313,7 @@ public sealed class ExpectedTablesTests
 	/// </remarks>
 	internal static IReadOnlyList<string[]?> SetsOf(string source)
 	{
-		var data  = Regex.Match(source, @"var data = ""([^""]*)""(?:u8)?;");
+		var data  = Regex.Match(source, @" Data => ""([^""]*)""(?:u8)?;");
 		var count = Regex.Match(source, @"new string\[\]\?\[(\d+)\]");
 
 		if (!data.Success || !count.Success)
@@ -266,9 +322,7 @@ public sealed class ExpectedTablesTests
 		// Letters and nothing else (SpelledNumbers): the characters are the bytes.
 		var bytes = data.Groups[1].Value;
 
-		var listed = source.Substring(source.IndexOf("ExpectedItems_DotGram, new string[]", StringComparison.Ordinal));
-
-		listed = listed.Substring(0, listed.IndexOf("}, null) ?? ExpectedItems_DotGram!;", StringComparison.Ordinal));
+		var listed = Regex.Match(source, @"(?s)string\[\] Items = new string\[\]\s*\{(.*?)\n\s*\};").Groups[1].Value;
 
 		var items = Regex.Matches(listed, @"(?m)^\s*""((?:[^""\\]|\\.)*)"",\r?$")
 			.Select(static item => Unescaped(item.Groups[1].Value))

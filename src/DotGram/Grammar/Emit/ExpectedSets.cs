@@ -25,9 +25,17 @@ namespace DotGram.Grammar.Emit;
 /// </para>
 /// <para>
 /// A set is still one array for the life of the process, built where a refusal first asks for it
-/// and never in the type's initializer (D17): a refusal tells two sets apart by reference
+/// and never in the parser class's initializer (D17): a refusal tells two sets apart by reference
 /// (<c>Refuse_DotGram</c> drops a tie it holds already, <c>Refuse_DotGram_Over</c> removes the set a
 /// longer one covers), and a trace build's explanation finds a refusal by the same reference.
+/// </para>
+/// <para>
+/// What every set shares — the items, where each set begins and the slots the built sets are kept
+/// in — is held by a class of its own nested in the parser class (<see cref="Holder"/>), so that
+/// the runtime builds it once, on the first use, and every thread sees one of each. It has no
+/// static constructor, which leaves it <c>beforefieldinit</c>. A set of its own is the one thing
+/// built later, and so the one that takes an atomic: two threads that decode the same number must
+/// leave with the same array, since refusals tell sets apart by reference.
 /// </para>
 /// <para>
 /// Numbers are given by whoever owns the list a set is looked up in, not here: machines that share
@@ -41,6 +49,12 @@ sealed class ExpectedSets
 {
 	/// <summary>The accessor a site calls with a set's number, which a refusal passes on as it is.</summary>
 	public const string Accessor = "ExpectedSet_DotGram";
+
+	/// <summary>
+	/// The class nested in the parser class that holds what the sets are built from and in. Not
+	/// <c>Expected_DotGram</c>, which is a method of the recovery's.
+	/// </summary>
+	const string Holder = "ExpectedSets_DotGram";
 
 	/// <summary>
 	/// What a site calls to record a refusal of a numbered set where a quiet reading writes down
@@ -232,29 +246,11 @@ sealed class ExpectedSets
 		}
 
 		file.Line("// The sets a refusal names, by number: built the first time a refusal asks for one, never in the");
-		file.Line("// type's initializer, and then the same array for as long as the process lives, because refusals");
-		file.Line("// tell sets apart by reference.");
-		file.Line("static string[]?[]? ExpectedBuilt_DotGram;");
-		file.Line("static string[]? ExpectedItems_DotGram;");
-		file.Line("static int[]? ExpectedStarts_DotGram;");
-		file.Line();
+		file.Line("// parser class's initializer, and then the same array for as long as the process lives, because");
+		file.Line("// refusals tell sets apart by reference.");
 
 		using (file.Block($"static string[] {Accessor}(int id)"))
-		{
-			file.Line("var built = ExpectedBuilt_DotGram;");
-			file.Line();
-
-			using (file.Block("if (built != null)"))
-			{
-				file.Line("var set = built[id];");
-				file.Line();
-				file.Line("if (set != null)");
-				file.Then("return set;");
-			}
-
-			file.Line();
-			file.Line("return ExpectedDecoded_DotGram(id);");
-		}
+			file.Line($"return {Holder}.Built[id] ?? ExpectedDecoded_DotGram(id);");
 
 		file.Line();
 
@@ -265,52 +261,11 @@ sealed class ExpectedSets
 		// follows.
 		using (file.Block("static string[] ExpectedDecoded_DotGram(int id)"))
 		{
-			var line = new StringBuilder("var data = ");
-
-			SpelledNumbers.Append(line, numbers, utf8);
-			line.Append(';');
-			file.Line(line.ToString());
-			file.Line(
-				"var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(" +
-				$"ref ExpectedBuilt_DotGram, new string[]?[{size}], null) ?? ExpectedBuilt_DotGram!;");
-			file.Line("var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]");
-
-			using (file.Indent())
-			{
-				file.Line("{");
-
-				using (file.Indent())
-					foreach (var item in items)
-						file.Line($"\"{item}\",");
-
-				file.Line("}, null) ?? ExpectedItems_DotGram!;");
-			}
-
-			file.Line("var starts = ExpectedStarts_DotGram;");
-			file.Line("var at = 0;");
+			file.Line($"var data  = {Holder}.Data;");
+			file.Line($"var items = {Holder}.Items;");
+			file.Line($"var at    = {Holder}.Starts[id];");
 			file.Line("int value;");
 			file.Line();
-
-			using (file.Block("if (starts == null)"))
-			{
-				file.Line($"starts = new int[{size}];");
-				file.Line();
-
-				using (file.Block("for (var i = 0; i < starts.Length; i++)"))
-				{
-					Read(file);
-					file.Line("starts[i] = value;");
-				}
-
-				file.Line();
-				file.Line("for (var i = 0; i < starts.Length; i++)");
-				file.Then("starts[i] += at;");
-				file.Line();
-				file.Line("starts = global::System.Threading.Interlocked.CompareExchange(ref ExpectedStarts_DotGram, starts, null) ?? starts;");
-			}
-
-			file.Line();
-			file.Line("at = starts[id];");
 			Read(file);
 			file.Line();
 			file.Line("var set = new string[value];");
@@ -338,7 +293,60 @@ sealed class ExpectedSets
 			}
 
 			file.Line();
-			file.Line("return global::System.Threading.Interlocked.CompareExchange(ref built[id], set, null) ?? set;");
+			file.Line("// Atomic, so that two threads decoding one number leave with the same array.");
+			file.Line($"return global::System.Threading.Interlocked.CompareExchange(ref {Holder}.Built[id], set, null) ?? set;");
+		}
+
+		file.Line();
+		file.Line("// What the sets are built from and in: initialized by the runtime once, on the first use, which");
+		file.Line("// is a parser's first recorded refusal. With no static constructor the class is beforefieldinit,");
+		file.Line("// which lets the runtime initialize it earlier in principle; CoreCLR and NativeAOT do not here.");
+
+		using (file.Block($"private static class {Holder}"))
+		{
+			// A property, not a constant: a constant is a second copy of the text in the metadata.
+			var line = new StringBuilder(utf8
+				? "public static global::System.ReadOnlySpan<byte> Data => "
+				: "public static string Data => ");
+
+			SpelledNumbers.Append(line, numbers, utf8);
+			line.Append(';');
+			file.Line(line.ToString());
+			file.Line();
+			file.Line($"public static readonly string[]?[] Built = new string[]?[{size}];");
+			file.Line();
+			file.Line("public static readonly string[] Items = new string[]");
+			file.Line("{");
+
+			using (file.Indent())
+				foreach (var item in items)
+					file.Line($"\"{item}\",");
+
+			file.Line("};");
+			file.Line();
+			file.Line("public static readonly int[] Starts = DecodedStarts();");
+			file.Line();
+
+			using (file.Block("private static int[] DecodedStarts()"))
+			{
+				file.Line("var data   = Data;");
+				file.Line($"var starts = new int[{size}];");
+				file.Line("var at     = 0;");
+				file.Line("int value;");
+				file.Line();
+
+				using (file.Block("for (var i = 0; i < starts.Length; i++)"))
+				{
+					Read(file);
+					file.Line("starts[i] = value;");
+				}
+
+				file.Line();
+				file.Line("for (var i = 0; i < starts.Length; i++)");
+				file.Then("starts[i] += at;");
+				file.Line();
+				file.Line("return starts;");
+			}
 		}
 
 		return file.ToString();
