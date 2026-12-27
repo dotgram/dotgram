@@ -28,6 +28,7 @@ namespace DotGram.Tests;
 /// naming the shape, in <see cref="Failing"/>, until the machine is changed to say it.
 /// </para>
 /// </remarks>
+[Collection(typeof(RefusalParityTests.WebGraphReaders))]
 public sealed class RefusalParityRowsTests
 {
 	/// <summary>A pinned row: the shape it stands for, the grammar, the publication, the input and what the model says.</summary>

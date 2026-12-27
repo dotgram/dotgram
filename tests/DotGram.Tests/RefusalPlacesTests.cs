@@ -20,6 +20,7 @@ namespace DotGram.Tests;
 /// trees or attributes moves them; the spacing of a place, the rules that begin nothing, which calls open a lexeme's scope
 /// and what a stopped repetition's next turn records are what the model reads them as.
 /// </summary>
+[Collection(typeof(RefusalParityTests.WebGraphReaders))]
 public sealed class RefusalPlacesTests
 {
 	static RefusalPlaces Places(RecognitionGraph graph)
