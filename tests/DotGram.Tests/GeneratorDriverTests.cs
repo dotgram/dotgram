@@ -3914,7 +3914,7 @@ public sealed class GeneratorDriverTests
 		// The string the sets' numbers are written in, as the source spells it.
 		static string? Sets(string source)
 		{
-			var data = System.Text.RegularExpressions.Regex.Match(source, @"var data = ""([^""]*)"";");
+			var data = System.Text.RegularExpressions.Regex.Match(source, @" Data => ""([^""]*)"";");
 
 			return data.Success ? data.Groups[1].Value : null;
 		}

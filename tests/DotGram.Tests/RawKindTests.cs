@@ -102,7 +102,7 @@ public sealed class RawKindTests
 		{
 			var trimmed = line.Trim();
 
-			if (trimmed.Contains("ExpectedItems_DotGram ?? ", StringComparison.Ordinal))
+			if (trimmed.Contains("string[] Items = new string[]", StringComparison.Ordinal))
 			{
 				inside = true;
 
