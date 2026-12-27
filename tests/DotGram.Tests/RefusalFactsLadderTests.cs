@@ -134,24 +134,40 @@ public sealed class RefusalFactsLadderTests
 	[Fact]
 	public void The_places_of_merged_sites_are_worked_out_in_linear_steps()
 	{
-		Climb("sets-choices", Doubling(50, 800), static choices =>
-		{
-			var text = new StringBuilder(Chain(20, 8));
+		Climb("sets-choices", Doubling(50, 800), static choices => Merged(choices, 20));
+	}
 
-			for (var i = 1; i <= choices; i++)
-				text.Append($"C{i} = E1 & \"c{i}\" | E1 & \"d{i}\" | \"e{i}\"\n");
+	/// <summary>
+	/// The choices and the chain their alternatives begin with grown together: what each choice begins with, walked
+	/// down the chain again for every choice, would grow as their product.
+	/// </summary>
+	[Fact]
+	public void The_places_of_merged_sites_stay_linear_where_the_choices_and_their_chain_grow_together()
+	{
+		Climb("sets-both", Doubling(10, 160), static size => Merged(size, size));
+	}
 
-			text.Append("S = ").Append(string.Join(" & ", Enumerable.Range(1, choices).Select(static i => $"C{i}"))).Append("\nparse S\n");
+	/// <summary>
+	/// The steps of asking what every choice of a grammar begins with, and of what the rules they enter begin with, where <paramref name="choices"/> choices each have
+	/// two alternatives that begin with a call of the head of a chain of precedence <paramref name="length"/> rules long.
+	/// </summary>
+	static long Merged(int choices, int length)
+	{
+		var text = new StringBuilder(Chain(length, 8));
 
-			var graph  = RefusalRecorderTests.Graph(text.ToString());
-			var places = new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings()).RefusalPlaces();
+		for (var i = 1; i <= choices; i++)
+			text.Append($"C{i} = E1 & \"c{i}\" | E1 & \"d{i}\" | \"e{i}\"\n");
 
-			foreach (var body in graph.Bodies.Values)
-				foreach (var choice in NodeWalk.Descendants(body).OfType<Node.Choice>())
-					places.Begun(choice.Nodes);
+		text.Append("S = ").Append(string.Join(" & ", Enumerable.Range(1, choices).Select(static i => $"C{i}"))).Append("\nparse S\n");
 
-			return places.Steps.Sets;
-		});
+		var graph  = RefusalRecorderTests.Graph(text.ToString());
+		var places = new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings()).RefusalPlaces();
+
+		foreach (var body in graph.Bodies.Values)
+			foreach (var choice in NodeWalk.Descendants(body).OfType<Node.Choice>())
+				places.Begun(choice.Nodes);
+
+		return places.Steps.Sets + places.Steps.Turns;
 	}
 
 	/// <summary>Which calls open a lexeme's scope, over many publications of one shared body.</summary>
