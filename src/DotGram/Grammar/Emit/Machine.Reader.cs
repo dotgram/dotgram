@@ -4032,8 +4032,10 @@ sealed partial class Machine
 				? Expected(node, 0, () => new RunMemberSite { Items = Said(machine.ReaderDisplays(node)), Records = false })
 				: Expected(node, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(node)) });
 			var closing = _closing;
+			var run     = _closingRun;
 
-			_closing = null;
+			_closing    = null;
+			_closingRun = null;
 
 			// A literal of a run records nothing of its own, and the last of them refuses for
 			// the run (RefusedRun).
@@ -4048,7 +4050,7 @@ sealed partial class Machine
 				using (code.Block($"if ({machine.LacksRoom(text.Length, text, folded)} || {mismatch})"))
 				{
 					if (closing is not null)
-						RefusedRun(code, node, closing);
+						RefusedRun(code, node, closing, run!);
 					else
 						code.Line(Fails());
 				}
@@ -4123,6 +4125,9 @@ sealed partial class Machine
 		/// <summary>The texts of the run the literal being written closes, where it closes one.</summary>
 		List<string>? _closing;
 
+		/// <summary>The literals of the run <see cref="_closing"/> names, as nodes.</summary>
+		IReadOnlyList<Node>? _closingRun;
+
 		/// <summary>The literal this part is, where it is one of a run and so records nothing.</summary>
 		Node? _quiet;
 
@@ -4158,10 +4163,11 @@ sealed partial class Machine
 		/// as the engine places it. The literals themselves record nothing (<see cref="_quiet"/>),
 		/// so what the message says, and in what order, is what the engine's does.
 		/// </summary>
-		void RefusedRun(Writer code, Node last, List<string> texts)
+		/// <param name="run">The literals of the run, whose places it names: those still agreeing where it refused.</param>
+		void RefusedRun(Writer code, Node last, List<string> texts, IReadOnlyList<Node> run)
 		{
 			var displays = texts.Select(text => machine.Display(new Node.Literal(text))).ToList();
-			var all      = Expected(last, 0, () => new RunSite { Items = Said(displays) });
+			var all      = Expected(last, 0, () => new RunSite { Items = Said(displays) }, named: run);
 			var shared   = texts[0];
 
 			foreach (var text in texts)
@@ -4564,7 +4570,7 @@ sealed partial class Machine
 					Begins  = [.. groups.Select(static group => group.Set.Ranges)],
 					Members = Grouped(alternatives, groups.Select(static group => (IReadOnlyList<Node>)group.Members)),
 					Called  = widest,
-				});
+				}, named: alternatives);
 
 				// A group that is one alternative led by a guard is named in a refusal only where
 				// its guard would let it read: tried in order, that alternative would have asked
@@ -4685,7 +4691,7 @@ sealed partial class Machine
 							_refuseOver = Expected(alternatives[0], alternatives.Count, () => new OverSite
 							{
 								Items = Said(machine.ReaderPredicted(groups[widest].Members)),
-							});
+							}, named: groups[widest].Members);
 							_refuseUnless = asked;
 							apart.Next();
 							Emit(code, groups[widest].Members[0], following);
@@ -4745,7 +4751,7 @@ sealed partial class Machine
 				Items   = Said(machine.ReaderPredicted(alternatives)),
 				Begins  = [.. groups.Select(static group => group.Set.Ranges)],
 				Members = Grouped(alternatives, groups.Select(static group => (IReadOnlyList<Node>)group.Members)),
-			});
+			}, named: alternatives);
 			var asked = Asked(alternatives, groups);
 
 			_character = true;
@@ -4803,7 +4809,7 @@ sealed partial class Machine
 				? (LeadingGuard(guarded[0].Members[0])!, Expected(guarded[0].Members[0], 0, () => new UnguardedSite
 				{
 					Items = Said(machine.ReaderPredicted(alternatives.Where(one => !ReferenceEquals(one, guarded[0].Members[0])).ToList())),
-				}))
+				}, named: [.. alternatives.Where(one => !ReferenceEquals(one, guarded[0].Members[0]))]))
 				: null;
 		}
 
@@ -4827,7 +4833,7 @@ sealed partial class Machine
 				? Expected(members[0], members.Count, () => new GuardedGroupSite
 				{
 					Items = Said(machine.ReaderPredicted(alternatives.Where(one => !members.Contains(one)).ToList())),
-				})
+				}, named: [.. alternatives.Where(one => !members.Contains(one))])
 				: null;
 		}
 
@@ -4870,7 +4876,7 @@ sealed partial class Machine
 				Begins  = [.. chain.Select(static one => one.Set.Ranges)],
 				Members = Grouped(alternatives, chain.Select(static one => (IReadOnlyList<Node>)[one.Node])),
 				Seam    = true,
-			});
+			}, named: alternatives);
 			var began = $"k{_ways++}";
 
 			code.Line($"var {began} = p;");
@@ -4918,7 +4924,7 @@ sealed partial class Machine
 				Begins  = [.. chain.Select(static one => one.Set.Ranges)],
 				Members = Grouped(alternatives, chain.Select(static one => (IReadOnlyList<Node>)[one.Node])),
 				Called  = Leads(chain[^1].Node) is { } leading && machine.Decidable(leading) is { Ends: false } ? chain.Count - 1 : -1,
-			});
+			}, named: alternatives);
 			var name = machine.DeclareExpected(site.Items);
 
 			_character = true;
@@ -5110,7 +5116,7 @@ sealed partial class Machine
 			if (alternatives[alternatives.Count - 1] is not Node.Empty &&
 				Doorway(alternatives) is { } gate && !(loaded && Chosen(gate)))
 			{
-				var whole = Expected(alternatives[0], alternatives.Count, () => new PredictedSite { Items = Said(machine.ReaderPredicted(alternatives)), Begins = gate.Ranges });
+				var whole = Expected(alternatives[0], alternatives.Count, () => new PredictedSite { Items = Said(machine.ReaderPredicted(alternatives)), Begins = gate.Ranges }, named: alternatives);
 
 				if (!loaded)
 				{
@@ -5178,7 +5184,7 @@ sealed partial class Machine
 					Items  = Said(machine.ReaderPredicted(alternatives.Take(alternatives.Count - 1).ToList())),
 					Noted  = true,
 					Begins = Doorway(alternatives.Take(alternatives.Count - 1))!.Ranges,
-				});
+				}, named: [.. alternatives.Take(alternatives.Count - 1)]);
 
 				if (!loaded)
 				{
@@ -5314,10 +5320,12 @@ sealed partial class Machine
 			{
 				// The one written in place, and the only one that can still use the token
 				// the dispatch read: what came before it was a method, which reads its own.
-				_closing = closing;
+				_closing    = closing;
+				_closingRun = closing is null ? null : alternatives.Skip(alternatives.Count - closing.Count).ToList();
 				apart.Next();
 				Emit(code, alternatives[alternatives.Count - 1], following, loaded);
-				_closing = null;
+				_closing    = null;
+				_closingRun = null;
 
 				code.Line($"{tried} = p;");
 			}
@@ -5628,7 +5636,7 @@ sealed partial class Machine
 					code.Line($"if ({took} > {alternatives.Count - closing.Count})");
 					code.Then(Fails());
 					code.Line();
-					RefusedRun(code, alternatives[^1], closing);
+					RefusedRun(code, alternatives[^1], closing, [.. alternatives.Skip(alternatives.Count - closing.Count)]);
 				}
 			else
 			{
@@ -8089,10 +8097,10 @@ sealed partial class Machine
 		/// <summary>
 		/// The set a place of this reader names where it refuses (<see cref="Site"/>), declared.
 		/// </summary>
-		string Expected<T>(Node at, int count, Func<T> site)
+		string Expected<T>(Node at, int count, Func<T> site, IReadOnlyList<Node>? named = null)
 			where T : RecordSite
 		{
-			return machine.DeclareExpected(Site(at, count, site).Items);
+			return machine.DeclareExpected(Site(at, count, site, named).Items);
 		}
 
 		/// <summary>
@@ -8103,7 +8111,12 @@ sealed partial class Machine
 		/// <param name="at">The node the place stands at: a node of a settled copy is the node it was copied from.</param>
 		/// <param name="count">How many alternatives a choice is read among from <paramref name="at"/>; 0 for any other place.</param>
 		/// <param name="site">What the place records, said where nothing has said it yet.</param>
-		T Site<T>(Node at, int count, Func<T> site)
+		/// <param name="named">
+		/// For a place that names what several nodes begin with, merged — the alternatives of a choice, the body of a
+		/// repetition — those nodes, whose places would name its items (<see cref="RecordSite.Places"/>); null for any
+		/// other place.
+		/// </param>
+		T Site<T>(Node at, int count, Func<T> site, IReadOnlyList<Node>? named = null)
 			where T : RecordSite
 		{
 			var graph = machine._graph;
@@ -8116,7 +8129,7 @@ sealed partial class Machine
 
 				// Asked by a test, the place is said again where it is printed: an answer that depended on what
 				// the key does not hold — what follows the node, the seam — would differ here from the plan's.
-				if (RecordSites.CheckedWhilePrinting && site() is var again && !held.SaysAs(again))
+				if (RecordSites.CheckedWhilePrinting && Placed(site(), rule, node, named) is var again && !held.SaysAs(again))
 					throw new InvalidOperationException(
 						$"A place of '{rule.Name}' at {node} is printed as {again} where the plan says {held}.");
 
@@ -8124,8 +8137,35 @@ sealed partial class Machine
 			}
 
 			var sites = machine.Plan is { } printed ? PlannedSites(printed) : machine.RefusalSites;
+			var made  = site();
 
-			return sites.Record(rule, node, count, site());
+			// A place said again keeps the places it was said with: they are said by its node and the nodes it names, which
+			// its key holds, and working them out at every saying would cost the reader's every pass over its rules.
+			if (sites.Held<T>(rule, node, count) is { } said)
+			{
+				made.Places = said.Places;
+
+				return sites.Record(rule, node, count, made);
+			}
+
+			return sites.Record(rule, node, count, Placed(made, rule, node, named));
+		}
+
+		/// <summary>
+		/// A place with the places of the grammar that would name its items (<see cref="Machine.PlacesOf"/>). Asked by a
+		/// test, one that has none throws, but for the nodes said to have none yet (<see cref="Machine.Unplaced"/>): it
+		/// would record nothing at all where the methods record by place.
+		/// </summary>
+		T Placed<T>(T site, RuleSymbol rule, Node node, IReadOnlyList<Node>? named)
+			where T : RecordSite
+		{
+			site.Places = machine.PlacesOf(site, node, named);
+
+			if (RecordSites.CheckedWhilePrinting && site.Places is null && !Machine.Unplaced(node))
+				throw new InvalidOperationException(
+					$"A place of '{rule.Name}' at {node} ({typeof(T).Name}) is no place of the grammar's refusal facts.");
+
+			return site;
 		}
 
 		static RecordSites PlannedSites(MachinePlan plan)

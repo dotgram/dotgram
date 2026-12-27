@@ -38,17 +38,27 @@ class RecordSite
 	/// <summary>Whether the place records its set at all; not where it is named for another place that records for it.</summary>
 	public bool Records { get; init; } = true;
 
+	/// <summary>
+	/// The places of the grammar that would name what this one names, by identity (<see cref="RefusalPlaces"/>): the
+	/// node's own place for a literal, a class or a call; for a place that merges what several alternatives begin with,
+	/// or a repetition's next turn, every place an attempt of them records where it begins; none for a place that
+	/// records nothing of its own. Null where the node is no place the facts know. Set by the reader that notes it.
+	/// </summary>
+	public IReadOnlyList<int>? Places { get; set; } = [];
+
 	/// <summary>Whether another answer for the same place says what this one says.</summary>
 	public virtual bool SaysAs(RecordSite other)
 	{
 		return other.GetType() == GetType() && other.Noted == Noted && other.Furthest == Furthest && other.Records == Records &&
-			other.Items.SequenceEqual(Items, StringComparer.Ordinal);
+			other.Items.SequenceEqual(Items, StringComparer.Ordinal) &&
+			(other.Places is null ? Places is null : Places is not null && other.Places.SequenceEqual(Places));
 	}
 
 	/// <summary>The kind and what it names, for a message about the place.</summary>
 	public override string ToString()
 	{
-		return $"{GetType().Name} [{string.Join(" | ", Items)}]{(Noted ? " noted" : "")}{(Furthest ? "" : " not furthest")}{(Records ? "" : " not recorded")}";
+		return $"{GetType().Name} [{string.Join(" | ", Items)}]{(Noted ? " noted" : "")}{(Furthest ? "" : " not furthest")}{(Records ? "" : " not recorded")}" +
+			(Places is null ? " no place" : $" at {string.Join(" ", Places)}");
 	}
 }
 

@@ -43,6 +43,96 @@ sealed partial class Machine
 		return _refusalPlaces = shared;
 	}
 
+	/// <summary>
+	/// The places of the grammar that would name what a place of a reader names (<see cref="RecordSite.Places"/>), by
+	/// identity; null where the reader's place stands at a node the facts know no place of.
+	/// </summary>
+	/// <param name="site">What the reader's place records.</param>
+	/// <param name="node">The node it stands at, as the rule's own body holds it (<see cref="RecognitionGraph.Original"/>).</param>
+	/// <param name="named">The nodes whose beginnings a merged place names; null for any other place.</param>
+	internal IReadOnlyList<int>? PlacesOf(RecordSite site, Node node, IReadOnlyList<Node>? named)
+	{
+		var facts = RefusalPlaces();
+
+		// What a recovering repetition skips to is read on its own, outside every body the publications walk: it is no
+		// place of the facts, and what it records stays as it is, with the rest of the recovering turn's message.
+		if (InRecoverySync(node))
+			return [];
+
+		switch (site)
+		{
+			// What records nothing of its own names no place: a call the engine scans first gives back what the call
+			// recorded, a look in the seam or one that begins a turn is not recorded at all, and a positive look refused
+			// names nothing where it stands, what it looks for recording inside it.
+			case GaveSite:
+			case SilentSite { Records: false }:
+			case SilentSite when node is Node.Lookahead { IsPositive: true }:
+				return [];
+
+			// The end of the input wanted after the published rule, where the reader stands at the rule's body.
+			case EndSite when node is not (Node.Lookahead or Node.Call { Rule: { IsBuiltIn: true, Name: "eof" } }):
+				return [0];
+
+			// A repetition that stops, or is short of its fewest turns, names what its next turn would have begun with.
+			case DoorSite or ShortSite or TailsSite:
+				return Identities(facts.NextTurns.TryGetValue(node, out var turns)
+					? turns
+					: facts.Begun([node switch
+					{
+						Node.Repeat repeat   => repeat.Body,
+						Node.Counted counted => counted.Body,
+						_                    => node,
+					}]));
+		}
+
+		if (named is not null)
+			return Identities(facts.Begun(named));
+
+		if (facts.Of(_graph, node) is { } place)
+			return [place.ID];
+
+		// A choice of classes read as one test of a character names what its alternatives begin with.
+		if (site is TerminalSite && node is Node.Choice or Node.Sequence && facts.Begun([node]) is { Count: > 0 } begun)
+			return Identities(begun);
+
+		return null;
+
+		static IReadOnlyList<int> Identities(IReadOnlyList<RefusalPlace> places)
+		{
+			return [.. places.Select(static one => one.ID)];
+		}
+	}
+
+	/// <summary>
+	/// Whether a place of a reader stands at a node the refusal facts know no place of, and that is said so: a look at
+	/// the character behind and a text read again. The diagnostic model reads neither as a place — the one records
+	/// nothing where it refuses, the other is not read without the text it repeats — and what they record by place is
+	/// still to be said; every other place of a reader has its place.
+	/// </summary>
+	internal static bool Unplaced(Node node)
+	{
+		return node is Node.Behind or Node.Same;
+	}
+
+	HashSet<Node>? _recoverySyncs;
+
+	/// <summary>Whether a node is part of what a recovering repetition skips to (<see cref="RecognitionGraph.Recoveries"/>).</summary>
+	bool InRecoverySync(Node node)
+	{
+		if (_recoverySyncs is null)
+		{
+			var syncs = new HashSet<Node>(NodeIdentity.Instance);
+
+			foreach (var recovery in _graph.Recoveries.Values)
+				foreach (var inside in NodeWalk.Descendants(recovery.Sync))
+					syncs.Add(_graph.Original(inside));
+
+			_recoverySyncs = syncs;
+		}
+
+		return _recoverySyncs.Contains(node);
+	}
+
 	/// <summary>The walks that work <see cref="RefusalPlaces"/> out.</summary>
 	/// <remarks>
 	/// The machine is asked what a place names while the places are made, and let go of after: what the facts answer
