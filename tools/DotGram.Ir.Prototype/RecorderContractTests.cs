@@ -227,7 +227,7 @@ public sealed class RecorderContractTests
 
 		static string Kind(bool starved)
 		{
-			return starved ? "Starved" : "NoMatch";
+			return starved ? "Incomplete" : "NoMatch";
 		}
 	}
 

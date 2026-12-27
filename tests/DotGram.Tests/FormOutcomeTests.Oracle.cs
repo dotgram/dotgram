@@ -29,7 +29,7 @@ namespace DotGram.Tests;
 /// Positive looks only. A negative look holds where its body ran out, and what that body wanted is
 /// the look's business (the rows of <see cref="Rows"/> that say so). Nor is the other direction
 /// asked: a reading may run out where no extension helps (a look whose body wants two things at
-/// one place), and §7.5 calls that <c>Starved</c>.
+/// one place), and §7.5 calls that <c>Incomplete</c>.
 /// </para>
 /// </remarks>
 public sealed partial class FormOutcomeTests

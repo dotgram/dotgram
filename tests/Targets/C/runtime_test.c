@@ -107,7 +107,7 @@ static void refusalWords(const char *path)
 			{
 				dotgram_arena *arena = dotgram_arena_new();
 				dotgram_match *match = dotgram_internal_match_refused(
-					arena, one.starved ? DOTGRAM_STARVED : DOTGRAM_NO_MATCH, 7, one.sets, one.said, one.saidCount, one.rule);
+					arena, one.starved ? DOTGRAM_INCOMPLETE : DOTGRAM_NO_MATCH, 7, one.sets, one.said, one.saidCount, one.rule);
 				const char    *error = dotgram_match_error(match);
 
 				if (error == NULL || one.words == NULL || strcmp(error, one.words) != 0)
@@ -117,7 +117,7 @@ static void refusalWords(const char *path)
 				}
 
 				CHECK(dotgram_match_error(match) == error, "the sentence is kept once built");
-				CHECK(dotgram_match_outcome(match) == (one.starved ? DOTGRAM_STARVED : DOTGRAM_NO_MATCH), "the outcome is the one given");
+				CHECK(dotgram_match_outcome(match) == (one.starved ? DOTGRAM_INCOMPLETE : DOTGRAM_NO_MATCH), "the outcome is the one given");
 				CHECK(dotgram_match_value(match) == NULL && dotgram_match_length(match) == 0, "a refusal has no value");
 
 				dotgram_match_free(match);

@@ -349,14 +349,14 @@ public sealed class LexicalBindingProbe
 
 	/// <summary>
 	/// A window that holds nothing but trivia keeps the behaviour the specification gives it: over
-	/// tokens there is nothing left to read, so the answer is Starved, while over characters an
+	/// tokens there is nothing left to read, so the answer is Incomplete, while over characters an
 	/// empty repetition reads the empty span. The same holds for a reading from a position where
 	/// only trivia is left; the whole input of trivia alone is read on both forms.
 	/// </summary>
 	[Theory]
-	[InlineData("",       0, 0, "Success", "Starved")]
-	[InlineData("ab  ab", 2, 2, "Success", "Starved")]
-	[InlineData("ab  ",   2, 2, "Success", "Starved")]
+	[InlineData("",       0, 0, "Success", "Incomplete")]
+	[InlineData("ab  ab", 2, 2, "Success", "Incomplete")]
+	[InlineData("ab  ",   2, 2, "Success", "Incomplete")]
 	public void A_window_holding_only_trivia_is_starved_over_tokens_and_read_over_characters(string input, int at, int length, string overCharacters, string overTokens)
 	{
 		const string grammar =
@@ -385,12 +385,12 @@ public sealed class LexicalBindingProbe
 
 	/// <summary>
 	/// Reading from a position where only trivia is left follows the same rule as a window of
-	/// trivia: over tokens the answer is Starved, over characters the empty repetition succeeds.
+	/// trivia: over tokens the answer is Incomplete, over characters the empty repetition succeeds.
 	/// The whole input of trivia alone is read on both forms.
 	/// </summary>
 	[Theory]
-	[InlineData("ab  ", 2, "Success", "Starved")]
-	[InlineData("  ",   0, "Success", "Starved")]
+	[InlineData("ab  ", 2, "Success", "Incomplete")]
+	[InlineData("  ",   0, "Success", "Incomplete")]
 	[InlineData("  ",  -1, "Success", "Success")]
 	public void A_reading_with_only_trivia_left_is_starved_over_tokens_and_whole_trivia_input_is_read(string input, int at, string overCharacters, string overTokens)
 	{

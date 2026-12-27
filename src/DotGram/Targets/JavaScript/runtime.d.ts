@@ -14,7 +14,7 @@
 // no contract with users.
 
 /** What kind of answer a publication gave: the value, input that did not fit, or input that ran out. */
-export type Outcome = "Success" | "NoMatch" | "Starved";
+export type Outcome = "Success" | "NoMatch" | "Incomplete";
 
 /**
  * How a publication's UTF-8 form takes bytes that are not UTF-8: refused (where it is not said), a refusal
@@ -44,7 +44,7 @@ export interface Success<T>
 /** A match without one: where the input stopped fitting, in UTF-16 code units (bytes, from a UTF-8 form), and why. */
 export interface Refusal
 {
-	readonly outcome: "NoMatch" | "Starved";
+	readonly outcome: "NoMatch" | "Incomplete";
 	readonly isSuccess: false;
 	readonly value: undefined;
 	readonly position: number;
@@ -69,6 +69,6 @@ export declare class ParseError extends SyntaxError
 {
 	private constructor();
 	readonly name: "ParseError";
-	readonly outcome: "NoMatch" | "Starved";
+	readonly outcome: "NoMatch" | "Incomplete";
 	readonly position: number;
 }

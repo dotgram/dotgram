@@ -3508,7 +3508,7 @@ static partial class CSharpEmitter
 							file.Line("Recycle_DotGram(tokens);");
 							file.Line();
 							Refusing(
-								$"return {match}.Failed({OutcomeType}.Starved, " +
+								$"return {match}.Failed({OutcomeType}.Incomplete, " +
 								"\"Expected more input.\", at + length, null, null);");
 						}
 
@@ -3530,7 +3530,7 @@ static partial class CSharpEmitter
 							if (!kept) file.Line("Recycle_DotGram(tokens);");
 							file.Line();
 							Refusing(
-								$"return {match}.Failed({OutcomeType}.Starved, " +
+								$"return {match}.Failed({OutcomeType}.Incomplete, " +
 								"\"Expected more input.\", source.Length, null, null);");
 						}
 
@@ -3670,7 +3670,7 @@ static partial class CSharpEmitter
 							if (!kept) file.Line("Recycle_DotGram(tokens);");
 							file.Line();
 							Refusing(
-								$"return {match}.Failed({OutcomeType}.Starved, \"Expected more input.\", " +
+								$"return {match}.Failed({OutcomeType}.Incomplete, \"Expected more input.\", " +
 								$"{(windowed ? "at + length" : "source.Length")}, null, null);");
 						}
 
@@ -3713,7 +3713,7 @@ static partial class CSharpEmitter
 
 					Refusing(
 						$"return {match}.Failed(" +
-						$"starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+						$"starved ? {OutcomeType}.Incomplete : {OutcomeType}.NoMatch, " +
 						"otherwise, " +
 						// Against the token count and not the array's length: the caller sizes the
 						// arrays for the worst case and fills the front of them, so past the count
@@ -3736,7 +3736,7 @@ static partial class CSharpEmitter
 						if (!kept) file.Line("Recycle_DotGram(tokens);");
 						file.Line();
 						Refusing(
-							$"return {match}.Failed({OutcomeType}.Starved, \"Expected more input.\", " +
+							$"return {match}.Failed({OutcomeType}.Incomplete, \"Expected more input.\", " +
 							$"{(windowed ? "at + length" : "source.Length")}, null, null);");
 					}
 

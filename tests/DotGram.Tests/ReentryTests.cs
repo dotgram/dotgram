@@ -147,7 +147,7 @@ public sealed class ReentryTests
 	[InlineData("dot",      "x",     "ok@1")]
 	[InlineData("dot",      "..xbb", "ok@5")]
 	[InlineData("dot",      ".xb",   "ok@3")]
-	[InlineData("dot",      ".x",    "no@2 Starved")]
+	[InlineData("dot",      ".x",    "no@2 Incomplete")]
 	[InlineData("frames",   "..",    "ok@2")]
 	[InlineData("frames",   ".x",    "no@1 NoMatch")]
 	[InlineData("framesh",  "..",    "ok@2")]
@@ -160,10 +160,10 @@ public sealed class ReentryTests
 	[InlineData("tailback", "abc",   "ok@3")]
 	[InlineData("taillist", " 1+ 1", "ok@5")]
 	[InlineData("taillist", " 1 + 1", "no@2 NoMatch")]
-	[InlineData("taillist", "1+",    "no@2 Starved")]
-	[InlineData("nobase",   "ab",    "no@2 Starved")]
+	[InlineData("taillist", "1+",    "no@2 Incomplete")]
+	[InlineData("nobase",   "ab",    "no@2 Incomplete")]
 	[InlineData("nobase",   "abc",   "no@2 NoMatch")]
-	[InlineData("nobasecounted", "ab", "no@2 Starved")]
+	[InlineData("nobasecounted", "ab", "no@2 Incomplete")]
 	[InlineData("cutnamed", "abq",   "no@2 NoMatch")]
 	public void The_answers_are_the_rule_s(string name, string input, string expected)
 	{
@@ -194,9 +194,9 @@ public sealed class ReentryTests
 	/// what an alternative after it wanted there.
 	/// </summary>
 	[Theory]
-	[InlineData("nobase",        "ab",    "no@2 Starved Expected more input.")]
+	[InlineData("nobase",        "ab",    "no@2 Incomplete Expected more input.")]
 	[InlineData("nobase",        "abc",   "no@2 NoMatch Input does not match 'T'.")]
-	[InlineData("nobasecounted", "ab",    "no@2 Starved Expected more input.")]
+	[InlineData("nobasecounted", "ab",    "no@2 Incomplete Expected more input.")]
 	[InlineData("nobasecounted", "abc",   "no@2 NoMatch Input does not match 'T'.")]
 	[InlineData("cutnamed",      "abq",   "no@2 NoMatch Expected \"xy\".")]
 	[InlineData("cutnamed",      "ab q",  "no@3 NoMatch Expected \"xy\".")]

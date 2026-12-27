@@ -11,7 +11,86 @@ DotGram.Finance.Fix.Fix50.FixMessage.Findings.get -> DotGram.Finance.Fix.FixFind
 *REMOVED*DotGram.Finance.Fix.Fix50.FixMessage.Findings.get -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
 DotGram.Finance.Fix.Fix50.FixMessage.Validate(DotGram.Finance.Fix.Fix50.Fix50Context! context) -> DotGram.Finance.Fix.FixFinding![]!
 *REMOVED*DotGram.Finance.Fix.Fix50.FixMessage.Validate(DotGram.Finance.Fix.Fix50.Fix50Context! context) -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.FixConvert
+*REMOVED*DotGram.Finance.Fix.FixField.Boolean.Boolean(int tag, (bool Valid, bool Value) value) -> void
+DotGram.Finance.Fix.FixField.Boolean.Boolean(int tag, bool value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Character.Character(int tag, (bool Valid, char Value) value) -> void
+DotGram.Finance.Fix.FixField.Character.Character(int tag, char value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Data.Data(int tag, (bool Valid, System.ReadOnlyMemory<byte> Value) value) -> void
+DotGram.Finance.Fix.FixField.Data.Data(int tag, System.ReadOnlyMemory<byte> value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Date.Date(int tag, (bool Valid, System.DateOnly Value) value) -> void
+DotGram.Finance.Fix.FixField.Date.Date(int tag, System.DateOnly value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Decimal.Decimal(int tag, (bool Valid, decimal Value) value) -> void
+DotGram.Finance.Fix.FixField.Decimal.Decimal(int tag, decimal value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Integer.Integer(int tag, (bool Valid, long Value) value) -> void
+DotGram.Finance.Fix.FixField.Integer.Integer(int tag, long value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.MonthYear.MonthYear(int tag, (bool Valid, string! Value) value) -> void
+DotGram.Finance.Fix.FixField.MonthYear.MonthYear(int tag, string! value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Multiple.Multiple(int tag, (bool Valid, string![]! Value) value) -> void
+DotGram.Finance.Fix.FixField.Multiple.Multiple(int tag, string![]! value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Time.Time(int tag, (bool Valid, System.TimeOnly Value) value) -> void
+DotGram.Finance.Fix.FixField.Time.Time(int tag, System.TimeOnly value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.Timestamp.Timestamp(int tag, (bool Valid, System.DateTimeOffset Value) value) -> void
+DotGram.Finance.Fix.FixField.Timestamp.Timestamp(int tag, System.DateTimeOffset value) -> void
+DotGram.Finance.Fix.FixField.ZonedTime.ZonedTime(int tag, (System.TimeOnly Time, System.TimeSpan Offset) value) -> void
+*REMOVED*DotGram.Finance.Fix.FixField.ZonedTime.ZonedTime(int tag, (bool Valid, (System.TimeOnly Time, System.TimeSpan Offset) Value) value) -> void
 DotGram.Finance.Fix.FixFinding.Path.get -> DotGram.Finance.Fix.FixGroupStep[]!
 *REMOVED*DotGram.Finance.Fix.FixFinding.Path.get -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixGroupStep>!
 DotGram.Finance.Fix.FixParseError.Message.get -> string!
 *REMOVED*DotGram.Finance.Fix.FixParseError.Reason.get -> string!
+static DotGram.Finance.Fix.FixConvert.ToBoolean(System.ReadOnlySpan<byte> raw) -> (bool Valid, bool Value)
+static DotGram.Finance.Fix.FixConvert.ToBoolean(System.ReadOnlySpan<byte> raw, out bool value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToBoolean(System.ReadOnlySpan<char> raw) -> (bool Valid, bool Value)
+static DotGram.Finance.Fix.FixConvert.ToBoolean(System.ReadOnlySpan<char> raw, out bool value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToCharacter(System.ReadOnlySpan<byte> raw) -> (bool Valid, char Value)
+static DotGram.Finance.Fix.FixConvert.ToCharacter(System.ReadOnlySpan<byte> raw, out char value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToCharacter(System.ReadOnlySpan<char> raw) -> (bool Valid, char Value)
+static DotGram.Finance.Fix.FixConvert.ToCharacter(System.ReadOnlySpan<char> raw, out char value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToData(System.ReadOnlySpan<byte> raw) -> (bool Valid, System.ReadOnlyMemory<byte> Value)
+static DotGram.Finance.Fix.FixConvert.ToData(System.ReadOnlySpan<byte> raw, out System.ReadOnlyMemory<byte> value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToData(System.ReadOnlySpan<char> raw) -> (bool Valid, System.ReadOnlyMemory<byte> Value)
+static DotGram.Finance.Fix.FixConvert.ToData(System.ReadOnlySpan<char> raw, out System.ReadOnlyMemory<byte> value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToDate(System.ReadOnlySpan<byte> raw) -> (bool Valid, System.DateOnly Value)
+static DotGram.Finance.Fix.FixConvert.ToDate(System.ReadOnlySpan<byte> raw, out System.DateOnly value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToDate(System.ReadOnlySpan<char> raw) -> (bool Valid, System.DateOnly Value)
+static DotGram.Finance.Fix.FixConvert.ToDate(System.ReadOnlySpan<char> raw, out System.DateOnly value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToDecimal(System.ReadOnlySpan<byte> raw) -> (bool Valid, decimal Value)
+static DotGram.Finance.Fix.FixConvert.ToDecimal(System.ReadOnlySpan<byte> raw, out decimal value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToDecimal(System.ReadOnlySpan<char> raw) -> (bool Valid, decimal Value)
+static DotGram.Finance.Fix.FixConvert.ToDecimal(System.ReadOnlySpan<char> raw, out decimal value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToInteger(System.ReadOnlySpan<byte> raw) -> (bool Valid, long Value)
+static DotGram.Finance.Fix.FixConvert.ToInteger(System.ReadOnlySpan<byte> raw, out long value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToInteger(System.ReadOnlySpan<char> raw) -> (bool Valid, long Value)
+static DotGram.Finance.Fix.FixConvert.ToInteger(System.ReadOnlySpan<char> raw, out long value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToMonthYear(System.ReadOnlySpan<byte> raw) -> (bool Valid, string! Value)
+static DotGram.Finance.Fix.FixConvert.ToMonthYear(System.ReadOnlySpan<byte> raw, out string! value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToMonthYear(System.ReadOnlySpan<char> raw) -> (bool Valid, string! Value)
+static DotGram.Finance.Fix.FixConvert.ToMonthYear(System.ReadOnlySpan<char> raw, out string! value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToMultiple(System.ReadOnlySpan<byte> raw) -> (bool Valid, string![]! Value)
+static DotGram.Finance.Fix.FixConvert.ToMultiple(System.ReadOnlySpan<byte> raw, out string![]! value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToMultiple(System.ReadOnlySpan<char> raw) -> (bool Valid, string![]! Value)
+static DotGram.Finance.Fix.FixConvert.ToMultiple(System.ReadOnlySpan<char> raw, out string![]! value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToMultipleString(System.ReadOnlySpan<byte> raw) -> (bool Valid, string![]! Value)
+static DotGram.Finance.Fix.FixConvert.ToMultipleString(System.ReadOnlySpan<byte> raw, out string![]! value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToMultipleString(System.ReadOnlySpan<char> raw) -> (bool Valid, string![]! Value)
+static DotGram.Finance.Fix.FixConvert.ToMultipleString(System.ReadOnlySpan<char> raw, out string![]! value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToTag(System.ReadOnlySpan<byte> value) -> int
+static DotGram.Finance.Fix.FixConvert.ToTag(System.ReadOnlySpan<char> value) -> int
+static DotGram.Finance.Fix.FixConvert.ToText(System.ReadOnlySpan<byte> raw) -> string!
+static DotGram.Finance.Fix.FixConvert.ToText(System.ReadOnlySpan<char> raw) -> string!
+static DotGram.Finance.Fix.FixConvert.ToTime(System.ReadOnlySpan<byte> raw) -> (bool Valid, System.TimeOnly Value)
+static DotGram.Finance.Fix.FixConvert.ToTime(System.ReadOnlySpan<byte> raw, out System.TimeOnly value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToTime(System.ReadOnlySpan<char> raw) -> (bool Valid, System.TimeOnly Value)
+static DotGram.Finance.Fix.FixConvert.ToTime(System.ReadOnlySpan<char> raw, out System.TimeOnly value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToTimestamp(System.ReadOnlySpan<byte> raw) -> (bool Valid, System.DateTimeOffset Value)
+static DotGram.Finance.Fix.FixConvert.ToTimestamp(System.ReadOnlySpan<byte> raw, out System.DateTimeOffset value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToTimestamp(System.ReadOnlySpan<char> raw) -> (bool Valid, System.DateTimeOffset Value)
+static DotGram.Finance.Fix.FixConvert.ToTimestamp(System.ReadOnlySpan<char> raw, out System.DateTimeOffset value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToZonedTime(System.ReadOnlySpan<byte> raw) -> (bool Valid, (System.TimeOnly Time, System.TimeSpan Offset) Value)
+static DotGram.Finance.Fix.FixConvert.ToZonedTime(System.ReadOnlySpan<byte> raw, out (System.TimeOnly Time, System.TimeSpan Offset) value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToZonedTime(System.ReadOnlySpan<char> raw) -> (bool Valid, (System.TimeOnly Time, System.TimeSpan Offset) Value)
+static DotGram.Finance.Fix.FixConvert.ToZonedTime(System.ReadOnlySpan<char> raw, out (System.TimeOnly Time, System.TimeSpan Offset) value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToZonedTimestamp(System.ReadOnlySpan<byte> raw) -> (bool Valid, System.DateTimeOffset Value)
+static DotGram.Finance.Fix.FixConvert.ToZonedTimestamp(System.ReadOnlySpan<byte> raw, out System.DateTimeOffset value) -> bool
+static DotGram.Finance.Fix.FixConvert.ToZonedTimestamp(System.ReadOnlySpan<char> raw) -> (bool Valid, System.DateTimeOffset Value)
+static DotGram.Finance.Fix.FixConvert.ToZonedTimestamp(System.ReadOnlySpan<char> raw, out System.DateTimeOffset value) -> bool

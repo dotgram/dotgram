@@ -588,7 +588,7 @@ static partial class CSharpEmitter
 				file.Line();
 				file.Line("var starved = window.Ended && window.Furthest >= window.Offset + window.Length;");
 				file.Line(
-					$"var said    = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+					$"var said    = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Incomplete : {OutcomeType}.NoMatch, " +
 					$"starved ? \"Expected more input.\" : \"Input does not match '{EscapeDiagnostic(name)}'.\", window.Furthest, " +
 					"window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;");
 				file.Line();

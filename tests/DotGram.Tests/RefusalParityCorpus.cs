@@ -22,7 +22,7 @@ namespace DotGram.Tests;
 /// <para>
 /// A cell counts for the machine the compilation's plan says read it, and only where that is the machine the build asked
 /// for: a buffer is never flat, and a publication the flat machine cannot lower is read by methods there. The outcome
-/// (<c>Starved</c>/<c>NoMatch</c>), the place and, on success, the value of every counted cell of every machine must be
+/// (<c>Incomplete</c>/<c>NoMatch</c>), the place and, on success, the value of every counted cell of every machine must be
 /// one; a form that throws is held to the place alone, and a form over bytes only to inputs of ASCII, whose places in
 /// bytes are places in characters.
 /// </para>

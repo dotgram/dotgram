@@ -178,7 +178,7 @@ public sealed class CategoryNamingTests
 
 		var outcome = cell.Outcome switch
 		{
-			"Starved" => "starved",
+			"Incomplete" => "starved",
 			"NoMatch" => "no",
 			_         => "",
 		};

@@ -315,7 +315,7 @@ public sealed class TargetRuntimeTests
 	/// <summary>What the C# parser's <c>Match&lt;T&gt;.Error</c> says over sets as its tables write them, said in this order.</summary>
 	static string CSharpWords(bool starved, string rule, IEnumerable<string[]> sets)
 	{
-		var outcome = Enum.Parse(Failed.GetParameters()[0].ParameterType, starved ? "Starved" : "NoMatch");
+		var outcome = Enum.Parse(Failed.GetParameters()[0].ParameterType, starved ? "Incomplete" : "NoMatch");
 		var match   = Failed.Invoke(null, [outcome, starved ? "Expected more input." : "Input does not match '" + rule + "'.", 0L, null, sets.ToArray()])!;
 
 		return (string)match.GetType().GetProperty("Error")!.GetValue(match)!;
@@ -338,7 +338,7 @@ public sealed class TargetRuntimeTests
 			if (answer.Error is null || answer.Error.StartsWith("Input is not UTF-", StringComparison.Ordinal))
 				continue;
 
-			var words = Replacing.GetString(Replacing.GetBytes(CSharpWords(answer.Outcome == "Starved", rule, SetsOf(program, said!))));
+			var words = Replacing.GetString(Replacing.GetBytes(CSharpWords(answer.Outcome == "Incomplete", rule, SetsOf(program, said!))));
 
 			if (words != answer.Error)
 				wrong.Add($"{name} ({mark}): the runtime says {answer.Error}, the C# renderer {words}");
@@ -459,7 +459,7 @@ public sealed class TargetRuntimeTests
 			if (answers[i].Answer.Error is null)
 				continue;
 
-			var words = CSharpWords(answers[i].Answer.Outcome == "Starved", Rule, SetsOf(Json, answers[i].Said!));
+			var words = CSharpWords(answers[i].Answer.Outcome == "Incomplete", Rule, SetsOf(Json, answers[i].Said!));
 
 			Assert.True(answers[i].Answer.Error == words, $"{corpus[i].Name}: the runtime says {answers[i].Answer.Error}, C# says {words}");
 			refusals++;

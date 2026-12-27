@@ -26,7 +26,7 @@ public sealed class SqlMatchToStringTests
 	/// <summary>A refusal is written with the outcome, the position and the error.</summary>
 	[Theory]
 	[InlineData("SELECT 1 FROM )", SqlOutcome.NoMatch)]
-	[InlineData("SELECT 1 FROM",   SqlOutcome.Starved)]
+	[InlineData("SELECT 1 FROM",   SqlOutcome.Incomplete)]
 	public void A_refusal_is_written_with_its_error(string text, SqlOutcome outcome)
 	{
 		var match = SqlParser.TransactSql().TryParseStatement(text);

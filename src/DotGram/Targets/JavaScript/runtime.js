@@ -67,7 +67,7 @@ export class Match
 	}
 
 	/**
-	 * A refusal at `position`: `outcome` "NoMatch" or "Starved"; the sets recorded there, each an
+	 * A refusal at `position`: `outcome` "NoMatch" or "Incomplete"; the sets recorded there, each an
 	 * array of the items it expected; and what is said where they name nothing.
 	 */
 	static refused(outcome, position, sets, otherwise)
@@ -297,7 +297,7 @@ export function refusal(position, starved, said, sets, rule)
 		recorded.push(one === CUT_SET ? CUT_ITEMS : sets[one]);
 
 	return Match.refused(
-		starved ? "Starved" : "NoMatch", position, recorded,
+		starved ? "Incomplete" : "NoMatch", position, recorded,
 		starved ? "Expected more input." : "Input does not match '" + rule + "'.");
 }
 

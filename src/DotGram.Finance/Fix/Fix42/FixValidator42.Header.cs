@@ -50,7 +50,7 @@ partial class FixValidator42 : FixValidator
 		// A CheckSum that did not read is not three digits either.
 		if (message.CheckSum is { } sum)
 		{
-			if (!sum.IsValid || sum.Value.Length != 3 || sum.Value.AsSpan().ToTag() is var expected && expected < 0)
+			if (!sum.IsValid || sum.Value.Length != 3 || FixConvert.ToTag(sum.Value.AsSpan()) is var expected && expected < 0)
 				check.Add(FixRule.InvalidValue, FixTag.CheckSum, sum.Position, sum);
 			else if (message.MeasuredCheckSum >= 0 && expected != message.MeasuredCheckSum)
 				check.Add(FixRule.CheckSumMismatch, FixTag.CheckSum, sum.Position, sum);

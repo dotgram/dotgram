@@ -61,9 +61,9 @@ extern "C" {
 /* What kind of answer a publication gave. NO_MATCH is zero, so a match nobody made is not a success. */
 typedef enum dotgram_outcome
 {
-	DOTGRAM_NO_MATCH = 0, /* the input was there and did not fit */
-	DOTGRAM_SUCCESS  = 1, /* the input matched; the value is what it built */
-	DOTGRAM_STARVED  = 2  /* the input ran out where more was needed */
+	DOTGRAM_NO_MATCH   = 0, /* the input was there and did not fit */
+	DOTGRAM_SUCCESS    = 1, /* the input matched; the value is what it built */
+	DOTGRAM_INCOMPLETE = 2  /* the input ran out where more was needed */
 } dotgram_outcome;
 
 /* -- The arena ---------------------------------------------------------------------------------- */

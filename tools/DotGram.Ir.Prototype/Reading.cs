@@ -66,7 +66,7 @@ static class Reading
 		var position = (long)type.GetProperty("Position")!.GetValue(match)!;
 		var value    = accepted ? type.GetProperty("Value")!.GetValue(match) : null;
 		var error    = (string?)type.GetProperty("Error")!.GetValue(match);
-		var starved  = !accepted && type.GetProperty("Outcome")!.GetValue(match)!.ToString() == "Starved";
+		var starved  = !accepted && type.GetProperty("Outcome")!.GetValue(match)!.ToString() == "Incomplete";
 
 		return (new IrOutcome(accepted, accepted ? input.Length : (int)position, value, []) { Starved = starved }, log, error);
 	}

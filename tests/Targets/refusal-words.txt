@@ -5,7 +5,7 @@
 #   set<TAB>item<TAB>item...   a set said there, its items in order
 #   cut                        the mark of a list cut at its cap, said there
 #   rule<TAB>Name              the rule a refusal that names nothing does not match (NoMatch)
-#   starved                    the input ran out there (Starved)
+#   starved                    the input ran out there (Incomplete)
 #   words<TAB>sentence         what the refusal says
 # An item beginning with \0 is a rule's own words; with \2, a guard that said no; with \2\0, a guard
 # with its own words.

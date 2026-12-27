@@ -16,8 +16,8 @@ namespace DotGram.Finance.Fix;
 	LogSeparator = ' '* & '|' & ' '*
 	Text         = (?!Separator & any)+
 
-	Tag  : @int = value: { ['1'..'9'] & ['0'..'9']* } => @(value.ToTag())
-	Size : @int = value: { ['0'..'9']+ }              => @(value.ToTag())
+	Tag  : @int = value: { ['1'..'9'] & ['0'..'9']* } => @(FixConvert.ToTag(value))
+	Size : @int = value: { ['0'..'9']+ }              => @(FixConvert.ToTag(value))
 
 	Field : @FixField =
 		wire: (tag: Tag & '=' & switch @(context.Kind(tag)) {
@@ -93,7 +93,7 @@ sealed partial class FixGrammar
 			var value = wire[(wire.IndexOf('=') + 1)..];
 
 			if (context.Kind(tag) > 0)
-				Expect(tag, value.ToTag());
+				Expect(tag, FixConvert.ToTag(value));
 
 			return FixFieldBuilder.Value(tag, context.Type(tag), value);
 		}
@@ -103,7 +103,7 @@ sealed partial class FixGrammar
 			var value = wire[(wire.IndexOf((byte)'=') + 1)..];
 
 			if (context.Kind(tag) > 0)
-				Expect(tag, value.ToTag());
+				Expect(tag, FixConvert.ToTag(value));
 
 			return FixFieldBuilder.Value(tag, context.Type(tag), value);
 		}
