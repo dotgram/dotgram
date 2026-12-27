@@ -54,17 +54,25 @@ public class RecordSiteTests
 	}
 
 	/// <summary>
-	/// Every grammar of the repository read over characters, compiled for the reader: printed without a
-	/// place the plan did not answer, and with no place answered twice otherwise.
+	/// Every grammar of the repository, with what it includes, compiled for the reader in one way of reading: over
+	/// characters, over kinds, or over a buffer of bytes. Printed without a place the plan did not answer, with no place
+	/// answered twice otherwise, and with every place standing at places of the grammar's refusal facts — but the calls
+	/// said to name none: a call the engine scans first, which gives back what it recorded.
 	/// </summary>
-	[Fact]
-	public void Every_reader_of_the_repository_finds_its_places_in_the_plan()
+	[Theory]
+	[InlineData("characters")]
+	[InlineData("kinds")]
+	[InlineData("bytes")]
+	public void Every_reader_of_the_repository_finds_its_places_in_the_plan(string mode)
 	{
-		var faults = new System.Collections.Concurrent.ConcurrentBag<string>();
-		var places = 0;
+		var faults   = new System.Collections.Concurrent.ConcurrentBag<string>();
+		var places   = 0;
+		var compiled = 0;
+		var lexical  = mode == "kinds";
+		var bytes    = mode == "bytes";
 
 		System.Threading.Tasks.Parallel.ForEach(
-			ExponentialRepetitionTests.Grammars(SourceRoot.Directory).Where(static one => one.Modes.Contains(false) && one.Included.Count == 0),
+			ExponentialRepetitionTests.Grammars(SourceRoot.Directory).Where(one => one.Modes.Contains(lexical)),
 			grammar =>
 			{
 				// And each place said again where it is printed, held to the plan's (RecordSites.CheckedWhilePrinting),
@@ -74,18 +82,39 @@ public class RecordSiteTests
 
 				try
 				{
-					var result = GramCompiler.Compile(grammar.Text, Options(settle: true));
+					var options = Options(settle: true);
+
+					options.Lexical       = lexical;
+					options.BufferedInput = bytes;
+					options.BufferedBytes = bytes;
+
+					var text = grammar.Text;
+
+					if (grammar.Included.Count > 0)
+					{
+						var (joined, map) = GrammarSplice.Join(
+							new GrammarSplice.Part(text, null, null),
+							[.. grammar.Included.Select(static one => new GrammarSplice.Part(one.Text, one.Name, null))]);
+
+						options.Own  = text.Length;
+						options.Cuts = GrammarSplice.Cuts(joined, map.Segments.Skip(1).Select(static one => (one.Start, one.Length)));
+						text         = joined;
+					}
+
+					var result = GramCompiler.Compile(text, options);
 
 					// A generator that throws is told as a diagnostic.
 					foreach (var told in result.Diagnostics)
-						if (told.Message.Contains("place of", StringComparison.Ordinal) || told.Message.Contains("no publication's walk", StringComparison.Ordinal))
+						if (told.Message.Contains("A place of '", StringComparison.Ordinal) || told.Message.Contains("no publication's walk", StringComparison.Ordinal))
 							faults.Add($"{grammar.Name}: {told.Message}");
 
 					foreach (var machine in result.Plan?.Machines ?? [])
 						if (machine.Sites is { } sites)
 							System.Threading.Interlocked.Add(ref places, sites.Count);
+
+					System.Threading.Interlocked.Increment(ref compiled);
 				}
-				catch (InvalidOperationException error) when (error.Message.Contains("place of", StringComparison.Ordinal) || error.Message.Contains("no publication's walk", StringComparison.Ordinal))
+				catch (InvalidOperationException error) when (error.Message.Contains("A place of '", StringComparison.Ordinal) || error.Message.Contains("no publication's walk", StringComparison.Ordinal))
 				{
 					faults.Add($"{grammar.Name}: {error.Message}");
 				}
@@ -96,8 +125,9 @@ public class RecordSiteTests
 				}
 			});
 
-		TestContext.Current.SendDiagnosticMessage($"{places} places");
+		TestContext.Current.SendDiagnosticMessage($"{mode}: {compiled} grammars, {places} places");
 
+		Assert.True(compiled > 10, $"only {compiled} grammars");
 		Assert.True(places > 1000, $"only {places} places");
 		Assert.True(faults.IsEmpty, string.Join("\n", faults.Order(StringComparer.Ordinal)));
 	}
