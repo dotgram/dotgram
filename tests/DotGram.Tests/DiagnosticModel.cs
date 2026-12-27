@@ -273,11 +273,12 @@ static class DiagnosticModel
 
 	/// <summary>
 	/// Whether a node is a place that can record a refusal: a literal that reads something, a class, a guard, a negative
-	/// look (the end of the input, or a place where nothing is named), or a call, which is said where it names its rule.
+	/// look (the end of the input, or a place where nothing is named), a call, which is said where it names its rule, or a
+	/// text read again, named by its binding.
 	/// </summary>
 	public static bool IsPlace(Node node)
 	{
-		return node is Node.Literal { Text.Length: > 0 } or Node.Element or Node.Guard or Node.Call or Node.Lookahead { IsPositive: false };
+		return node is Node.Literal { Text.Length: > 0 } or Node.Element or Node.Guard or Node.Call or Node.Lookahead { IsPositive: false } or Node.Same;
 	}
 
 	/// <summary>One sentence for a refusal, as <c>Error</c> builds it: what was expected, or what is said where nothing is.</summary>
