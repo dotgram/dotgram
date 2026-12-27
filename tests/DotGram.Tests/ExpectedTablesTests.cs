@@ -168,9 +168,9 @@ public sealed class ExpectedTablesTests
 	/// The items are numbered in the order the sets first name them, so a set of a hundred and fifty
 	/// key words is a run or two, the same without ten from its middle one more, and every third of
 	/// them fifty runs of one. Each is asked for by a text that stops where it is wanted: the refusal
-	/// names the words the grammar wrote there and no other, and what the class builds for a number
-	/// is what the source says the number names. A grammar of few items keeps its sets item by item,
-	/// which the other tests here read.
+	/// names the words the grammar wrote there and no other, the first hundred of a longer set and how
+	/// many more there were, and what the class builds for a number is what the source says the number
+	/// names. A grammar of few items keeps its sets item by item, which the other tests here read.
 	/// </remarks>
 	[Theory]
 	[InlineData(false)]
@@ -213,15 +213,29 @@ public sealed class ExpectedTablesTests
 				Assert.Equal(set, Set(type, id));
 
 		// And what a refusal names is the words the grammar wrote where the text stops: each of
-		// them once, and no other.
+		// them once, and no other; of more than a refusal lists (the generator's
+		// RefusalText.ListedExpectations), the first of them and how many more.
+		const int listed = 100;
+
 		foreach (var (input, wanted) in new[] { ("", words), ("k000", gapped), ("k000 k001", thirds), ("k000 k001 k147", words) })
 		{
 			var match = EmittedCode.Match(assembly, "Grammar", "TryParseProgram", input);
 			var named = Regex.Matches(match.Error!, "k[0-9]{3}").Select(static word => word.Value).ToArray();
 
 			Assert.False(match.IsSuccess);
-			Assert.Equal(wanted.Length, named.Length);
-			Assert.Equal(wanted, named.OrderBy(static word => word, StringComparer.Ordinal));
+
+			if (wanted.Length <= listed)
+			{
+				Assert.Equal(wanted.Length, named.Length);
+				Assert.Equal(wanted, named.OrderBy(static word => word, StringComparer.Ordinal));
+			}
+			else
+			{
+				Assert.Equal(listed, named.Length);
+				Assert.Equal(listed, named.Distinct(StringComparer.Ordinal).Count());
+				Assert.Subset(wanted.ToHashSet(StringComparer.Ordinal), named.ToHashSet(StringComparer.Ordinal));
+				Assert.Contains($"\u2026 and {wanted.Length - listed} more", match.Error!, StringComparison.Ordinal);
+			}
 		}
 
 		Assert.True(EmittedCode.Match(assembly, "Grammar", "TryParseProgram", "k007 k040 k033 k149").IsSuccess);

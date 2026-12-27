@@ -4,6 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 
+using DotGram.Grammar;
+
 using Ast = DotGram.Sql.Ast;
 
 namespace DotGram.Sql.TransactSql;
@@ -757,7 +759,7 @@ static partial class Build
 			}
 
 			var value = Ast.QuotedText.String(SqlDialect.TransactSql, written, null, out var national, out var plain)
-				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
+				?? throw new ArgumentException($"`{RefusalText.Quoted(token)}` is no string T-SQL reads.", nameof(token));
 
 			return new Ast.LiteralValue.String(value, national, characterSet) { Spelling = Ast.QuotedText.Spelling(written, plain) };
 		}
@@ -770,7 +772,7 @@ static partial class Build
 		{
 			var dialect = text[0] == '0' ? SqlDialect.TransactSql : SqlDialect.StandardSql;
 			var digits  = Ast.QuotedText.Binary(dialect, text, out var plain)
-				?? throw new ArgumentException($"`{text}` is no binary string T-SQL reads.", nameof(text));
+				?? throw new ArgumentException($"`{RefusalText.Quoted(text)}` is no binary string T-SQL reads.", nameof(text));
 
 			return new Ast.LiteralValue.Binary(digits) { Spelling = Ast.QuotedText.Spelling(text, plain && dialect == SqlDialect.TransactSql) };
 		}
@@ -802,7 +804,7 @@ static partial class Build
 		public static Ast.Identifier StringName(string token)
 		{
 			var value = Ast.QuotedText.String(SqlDialect.TransactSql, token, null, out var national, out _)
-				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
+				?? throw new ArgumentException($"`{RefusalText.Quoted(token)}` is no string T-SQL reads.", nameof(token));
 
 			return new Ast.Identifier(value, national ? Ast.IdentifierStyle.NationalString : Ast.IdentifierStyle.String);
 		}

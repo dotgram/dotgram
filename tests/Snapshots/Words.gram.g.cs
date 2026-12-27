@@ -353,22 +353,52 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var c = '\0';
 				var text = this.text;
+				var h0 = -1;
 				while (true)
 				{
-					var o1 = (uint)p < (uint)text.Length;
+					var o2 = (uint)p < (uint)text.Length;
 
-					if (o1)
+					if (o2)
 					{
 						c = text[p];
-						o1 = c <= 255 && RecognizeClass1_DotGram_Statement[c] != 0;
+						o2 = c <= 255 && RecognizeClass1_DotGram_Statement[c] != 0;
 					}
 
-					if (!o1 && (failure.Quiet || p < failure.Doors))
+					if (!o2 && (failure.Quiet || p < failure.Doors))
 					{
 						break;
 					}
 
-					var s2  = ways.Cursor;
+					if (h0 == -1)
+					{
+						if (ways.Cursor < ways.Count)
+						{
+							h0 = ways.Cursor;
+							ways.Cursor = h0 + 1;
+
+							if (ways.Items[h0 * 2] != 0)
+							{
+								var qh0 = ways.Step(h0, p);
+
+								if (qh0 < 0)
+								{
+									p = ~qh0;
+									break;
+								}
+
+								p = qh0;
+							}
+							else
+								ways.Forget(h0);
+						}
+						else
+						{
+							ways.OpenSpent();
+							h0 = -2;
+						}
+					}
+
+					var s3  = ways.Cursor;
 					int q0;
 
 					while (true)
@@ -379,7 +409,7 @@ namespace DotGram.Snapshots
 							break;
 
 
-						if (ways.Cursor > s2 && ways.Retry(s2))
+						if (ways.Cursor > s3 && ways.Retry(s3))
 							continue;
 
 						break;
@@ -391,8 +421,14 @@ namespace DotGram.Snapshots
 						break;
 					}
 
+					if (h0 >= 0 && ways.Cursor > s3)
+						ways.Note(h0, s3, p);
+
 					p = q0;
 				}
+
+				if (h0 >= 0)
+					ways.Close(h0, p);
 				if ((uint)p >= (uint)text.Length || text[p] != ';')
 				{
 					RefusedSet_DotGram(ref failure, p, 0);
@@ -715,17 +751,18 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				var text = this.text;
 				var t0 = 0;
+				var h0 = -1;
 				while (true)
 				{
-					var o1 = (uint)p < (uint)text.Length;
+					var o2 = (uint)p < (uint)text.Length;
 
-					if (o1)
+					if (o2)
 					{
 						c = text[p];
-						o1 = c <= 255 && RecognizeClass2_DotGram_Spaced_List[c] != 0;
+						o2 = c <= 255 && RecognizeClass2_DotGram_Spaced_List[c] != 0;
 					}
 
-					if (!o1 && failure.Quiet)
+					if (!o2 && failure.Quiet)
 					{
 						if (t0 < 1)
 						{
@@ -736,7 +773,36 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var s2  = ways.Cursor;
+					if (h0 == -1 && t0 >= 1)
+					{
+						if (ways.Cursor < ways.Count)
+						{
+							h0 = ways.Cursor;
+							ways.Cursor = h0 + 1;
+
+							if (ways.Items[h0 * 2] != 0)
+							{
+								var qh0 = ways.Step(h0, p);
+
+								if (qh0 < 0)
+								{
+									p = ~qh0;
+									break;
+								}
+
+								p = qh0;
+							}
+							else
+								ways.Forget(h0);
+						}
+						else
+						{
+							ways.OpenSpent();
+							h0 = -2;
+						}
+					}
+
+					var s3  = ways.Cursor;
 					int q0;
 
 					while (true)
@@ -747,7 +813,7 @@ namespace DotGram.Snapshots
 							break;
 
 
-						if (ways.Cursor > s2 && ways.Retry(s2))
+						if (ways.Cursor > s3 && ways.Retry(s3))
 							continue;
 
 						break;
@@ -761,9 +827,15 @@ namespace DotGram.Snapshots
 						break;
 					}
 
+					if (h0 >= 0 && ways.Cursor > s3)
+						ways.Note(h0, s3, p);
+
 					p = q0;
 					t0++;
 				}
+
+				if (h0 >= 0)
+					ways.Close(h0, p);
 				var q1 = Read_Spaced_trivia(p);
 				if (q1 < 0) return -1;
 				p = q1;
@@ -1337,14 +1409,7 @@ namespace DotGram.Snapshots
 					if (expected.Length == 0)
 						return "Expected many alternatives, among others.";
 
-					var among = cut ? ", among others." : ".";
-
-					if (expected.Length == 1)
-						return "Expected " + expected[0] + among;
-
-					return "Expected " +
-						string.Join(", ", expected, 0, expected.Length - 1) +
-						" or " + expected[expected.Length - 1] + among;
+					return "Expected " + Listed_DotGram(expected, expected.Length) + (cut ? ", among others." : ".");
 				}
 			}
 
@@ -1507,6 +1572,18 @@ namespace DotGram.Snapshots
 			return unique;
 		}
 
+		static string Listed_DotGram(string[] items, int count)
+		{
+			if (count == 1)
+				return items[0];
+
+			if (count <= 100)
+				return string.Join(", ", items, 0, count - 1) + " or " + items[count - 1];
+
+			return string.Join(", ", items, 0, 100) + ", \u2026 and " +
+				(count - 100).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " more";
+		}
+
 		[global::System.ThreadStatic]
 		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
 
@@ -1551,17 +1628,21 @@ namespace DotGram.Snapshots
 				if (expected[i].Length > 1 && expected[i][0] == '\u0002' && expected[i][1] == '\u0000')
 					return new[] { expected[i].Substring(1) };
 
+			// Named as a list of things wanted is (Listed_DotGram): the first 100, and how many more there were.
 			var said = new global::System.Text.StringBuilder("\u0000");
 			var seen = new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
 
 			for (var i = 0; i < expected.Length; i++)
-				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]))
+				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]) && seen.Count <= 100)
 				{
 					if (said.Length > 1)
 						said.Append(" or ");
 
 					said.Append(expected[i], 1, expected[i].Length - 1);
 				}
+
+			if (seen.Count > 100)
+				said.Append(", \u2026 and ").Append((seen.Count - 100).ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
 
 			return new[] { said.Append(" said no.").ToString() };
 		}
@@ -1959,15 +2040,15 @@ namespace DotGram.Snapshots
 				// pool's largest kept array is 2^20 elements, the very number this bound is
 				// written in, so it would decline exactly these arrays and "pool it" would mean
 				// "drop it" in more words.
-				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length > 1048576)
+				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length > 1048576)
 				{
 					if (_large != null && !ReferenceEquals(_large, ways))
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(_large)).SetTarget(_large);
 
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
-					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length
-						> 4L * (ways.Count * 4L + ways.LogCount + ways.RefsCount)))
+					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length
+						> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount)))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -1989,8 +2070,8 @@ namespace DotGram.Snapshots
 				// release's counts are the same quantity twice. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
-				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length
-					> 4L * (ways.Count * 4L + ways.LogCount + ways.RefsCount)))
+				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length + ways.Places.Length + ways.Turns.Length
+					> 4L * (ways.Count * 7L + ways.LogCount + ways.RefsCount)))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -2095,6 +2176,73 @@ namespace DotGram.Snapshots
 				Places[way * 2] = place;
 
 				return way;
+			}
+
+			internal int[] Turns = new int[48];
+
+			internal void OpenSpent()
+			{
+				Open(0, 0);
+			}
+
+			internal void Forget(int way)
+			{
+				if (Turns.Length < Items.Length / 2 * 3)
+					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+
+				Turns[way * 3 + 2] = -1;
+			}
+
+			internal void Note(int way, int turn, int place)
+			{
+				if (Turns.Length < Items.Length / 2 * 3)
+					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+
+				Turns[turn * 3]     = place;
+				Turns[turn * 3 + 1] = Turns[way * 3 + 2];
+				Turns[way * 3 + 2]  = turn;
+			}
+
+			internal void Close(int way, int place)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2]     = place;
+				Places[way * 2 + 1] = Cursor;
+				Items[way * 2]      = 1;
+			}
+
+			internal void Unclose(int way)
+			{
+				Items[way * 2]     = 0;
+				Items[way * 2 + 1] = 0;
+			}
+
+			internal int Step(int way, int place)
+			{
+				if (Places[way * 2 + 1] < Count)
+				{
+					Cursor = Places[way * 2 + 1];
+
+					return ~Places[way * 2];
+				}
+
+				var turn = Turns[way * 3 + 2];
+
+				while (turn >= Count)
+					turn = Turns[turn * 3 + 1];
+
+				if (turn >= 0)
+				{
+					place  = Turns[turn * 3];
+					Cursor = turn;
+					turn   = Turns[turn * 3 + 1];
+				}
+
+				Turns[way * 3 + 2] = turn;
+
+				return place;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

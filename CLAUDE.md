@@ -63,6 +63,10 @@ src/
 		                  around one — classification, symbols, diagnostics — that the
 		                  editors compile; the generator compiles only its five Roslyn
 		                  seams. What may go where: Language/README.md
+		Targets/          the runtimes the generator is to write beside a parser in another
+		                  language: JavaScript/ (runtime.js and its .d.ts), C/ (dotgram.h and
+		                  dotgram.c). No build writes them yet; tests/Targets/ holds their own
+		                  tests, and tools/DotGram.Ir.Prototype reads its parsers through them
 		Language.projitems the shared core's list of sources, Grammar/ and Language/,
 		                  which every editor host imports
 		README.md         the package's own front page, not the repository's: what to

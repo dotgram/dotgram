@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
+using DotGram.Grammar;
 using DotGram.Sql.Ast;
 
 namespace DotGram.Sql.Standard;
@@ -1713,7 +1714,7 @@ static class Nodes
 	static LiteralValue String(string written, char? escape, CharacterSetName? characterSet)
 	{
 		var value = QuotedText.String(SqlDialect.StandardSql, written, escape, out var national, out var plain)
-			?? throw new ArgumentException($"`{written}` is no string the standard reads.", nameof(written));
+			?? throw new ArgumentException($"`{RefusalText.Quoted(written)}` is no string the standard reads.", nameof(written));
 
 		return new LiteralValue.String(value, national, characterSet) { Spelling = QuotedText.Spelling(written, plain, escape) };
 	}
@@ -1739,7 +1740,7 @@ static class Nodes
 	public static LiteralValue BinaryLiteral(string text)
 	{
 		var digits = QuotedText.Binary(SqlDialect.StandardSql, text, out var plain)
-			?? throw new ArgumentException($"`{text}` is no binary string the standard reads.", nameof(text));
+			?? throw new ArgumentException($"`{RefusalText.Quoted(text)}` is no binary string the standard reads.", nameof(text));
 
 		return new LiteralValue.Binary(digits) { Spelling = QuotedText.Spelling(text, plain) };
 	}
@@ -1748,7 +1749,7 @@ static class Nodes
 	public static LiteralValue BitStringLiteral(string text)
 	{
 		var bits = QuotedText.Bits(SqlDialect.StandardSql, text, out _, out var plain)
-			?? throw new ArgumentException($"`{text}` is no bit string SQL-92 reads.", nameof(text));
+			?? throw new ArgumentException($"`{RefusalText.Quoted(text)}` is no bit string SQL-92 reads.", nameof(text));
 
 		return new LiteralValue.BitString(bits) { Spelling = QuotedText.Spelling(text, plain) };
 	}
@@ -1771,7 +1772,7 @@ static class Nodes
 		var quoted = token.Substring(token.IndexOf('\''));
 
 		return QuotedText.Typed(SqlDialect.StandardSql, quoted, out _)
-			?? throw new ArgumentException($"`{token}` holds no string the standard reads.", nameof(token));
+			?? throw new ArgumentException($"`{RefusalText.Quoted(token)}` holds no string the standard reads.", nameof(token));
 	}
 
 	public static LiteralValue BooleanLiteral(string word)

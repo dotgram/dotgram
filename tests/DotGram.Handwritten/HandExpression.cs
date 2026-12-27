@@ -370,13 +370,15 @@ public static class HandExpression
 	}
 
 	// What a hole of an interpolated string and the body of a lambda that said no types are
-	// read with, over a window of the text: the grammar's `ParseHole` and `ParseBody`.
-	static Match Hole(string input, int at, int length, State context)
+	// read with, over a window of the text: the grammar's `ParseHole` and `ParseBody`. The
+	// limits are those the readings around it left; this parser counts no levels, and reads
+	// none of them.
+	static Match Hole(ExpressionParser.ParserLimits? limits, string input, int at, int length, State context)
 	{
 		return Window(input, at, length, context, body: false);
 	}
 
-	static Match Body(string input, int at, int length, State context)
+	static Match Body(ExpressionParser.ParserLimits? limits, string input, int at, int length, State context)
 	{
 		return Window(input, at, length, context, body: true);
 	}

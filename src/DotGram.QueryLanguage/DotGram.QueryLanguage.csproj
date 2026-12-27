@@ -8,6 +8,9 @@
 		<!-- Its walks of deep trees go on on a stack of their own where this one runs low (Directory.Build.targets). -->
 		<DotGramWalksDeep>true</DotGramWalksDeep>
 
+		<!-- What its own refusals quote of their input is bounded, as a generated parser's list is (Directory.Build.targets). -->
+		<DotGramQuotesInput>true</DotGramQuotesInput>
+
 		<!-- Its netstandard2.0 build declares MaybeNullWhenAttribute itself, so that a generated TryParse's value is
 		     annotated there as on net10.0 (Directory.Build.targets). -->
 		<DotGramDeclaresMaybeNullWhen>true</DotGramDeclaresMaybeNullWhen>

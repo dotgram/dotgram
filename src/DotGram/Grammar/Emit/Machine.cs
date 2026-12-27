@@ -851,7 +851,8 @@ sealed partial class Machine
 
 			_seam      = FollowSets.SeamOf(rule, graph);
 			_traceRule = Spoken(rule).Name;
-			_frame     = FrameOf(rule);
+			_frame      = FrameOf(rule);
+			_frameOwner = _graph.ValueOwner(rule);
 
 			// A rule that reads one lexeme says its name where a call of it read nothing: on the engine its
 			// call's entry says what it is said by, and Fail: says it (LexemeCalled); a lowered method
@@ -873,7 +874,8 @@ sealed partial class Machine
 			_withinLexeme     = false;
 			_lexemeFromTheTop = false;
 
-			_frame = "call";
+			_frame      = "call";
+			_frameOwner = null;
 			var entry = _states[_entries[rule] - First];
 
 			// Nothing but the jump, so that `JumpOnly` can collapse this state away and the
@@ -1061,10 +1063,11 @@ sealed partial class Machine
 
 	/// <summary>
 	/// Whether the generated <c>Parser</c> needs the value-cache fields at all: a typed
-	/// guard reads a value before the parse is accepted, and <c>built[]</c> is what tells
-	/// an already-materialized value from one still owed.
+	/// guard reads a value before the parse is accepted, or a construction is built where it
+	/// is read (<see cref="ContextBuilders"/>), and <c>built[]</c> is what tells an
+	/// already-materialized value from one still owed.
 	/// </summary>
-	public bool Caches => _guardValues;
+	public bool Caches => _guardValues || OrdersContext;
 
 	/// <summary>
 	/// Every type a rule's value can have, each with a table of its own to sit in.
@@ -2903,6 +2906,10 @@ sealed partial class Machine
 			// exist — is what says which of the locals below anything still reads.
 			PlanLayout();
 
+			// Written with the numbers the layout gave the states it names.
+			if (_asksCalls)
+				_extra.Add(AskedCallsHelper());
+
 			file.Line("Parser_DotGram parser = null!;");
 			file.Line("RentParser_DotGram(ref parser);");
 			// Whoever handed it over takes it back: a caller that pools its own gets it
@@ -3207,6 +3214,11 @@ sealed partial class Machine
 									file.Line("var built  = parser.Materialized();");
 									file.Line("if (!built[0]) values[0] = parser;");
 								}
+
+								// What a construction built where it was read threw is thrown once the reading it was
+								// raised in is accepted (BuildsInOrder), as the methods throw what they held.
+								if (HoldsOrdered)
+									file.Line("if (parser.Held(entries.Count) is { } held) held.Thrown.Throw();");
 
 								SpanRootFrame(file);
 								file.Line($"{Tag.Named("Materialize")}(text, parser, entries{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument});");
@@ -4384,6 +4396,13 @@ sealed partial class Machine
 					atClose.Line(
 						$"entries.Add(new ParserEntry(ParserEntry.RuleCapture, {slot}, capturedCall, " +
 						$"{_frame}, atomic, repeat, lookahead, p));");
+
+					if (ContextBuilders.Contains(capturedRule) && _frameOwner is { } owner)
+						BuildsInOrder(
+							atClose, Asked(owner, (Node.Call)body, _frame), "capturedCall", "capturedCall",
+							$"{Tag.Named("Materialize")}(text, parser, entries{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, capturedCall);",
+							marks: true);
+
 					atClose.Line($"Step_DotGram(\"rule capture\", {slot}, p, entries.Count{Traced});");
 					atClose.Line($"goto {Label(atClose, next)};");
 
@@ -4467,6 +4486,16 @@ sealed partial class Machine
 				atClose.Line(
 					$"entries.Add(new ParserEntry(ParserEntry.Construct, {factory}, p, " +
 					"call, atomic, repeat, lookahead, 0));");
+
+				// A fold's step is built where it is read, as its call is where it is captured
+				// (ContextBuilders): the value so far, kept at each construction for the next.
+				if (constructed is not null && _graph.Folds.ContainsKey(constructed) && ContextBuilders.Contains(constructed))
+					BuildsInOrder(
+						atClose, Asked(constructed, null, "call"), "entries.Count - 1", "call",
+						$"_ = {FoldSoFar(constructed)}(text, parser, " +
+						$"entries{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, call);",
+						marks: false);
+
 				atClose.Line($"Step_DotGram(\"construct\", {factory}, p, entries.Count{Traced});");
 				atClose.Line($"goto {Label(atClose, next)};");
 
@@ -4689,6 +4718,7 @@ sealed partial class Machine
 				}
 
 				CountStep(writer);
+				NoteCallDemand((Node.Call)node, rule, next);
 				writer.Line("var callIndex = entries.Count;");
 				writer.Line(
 					$"entries.Add(new ParserEntry(ParserEntry.Call, {Resuming(writer, next)}, p, call, atomic, repeat, " +
@@ -4961,6 +4991,9 @@ sealed partial class Machine
 									writer.Line("guardFrom = global::System.Math.Min(guardFrom, guardValueAt);");
 									writer.Line("guardNeedsMaterialization = true;");
 								}
+
+								if (HoldsOrdered)
+									writer.Line("else if (guardValues[guardValueAt] is Parser_DotGram.Fault held) held.Thrown.Throw();");
 							}
 						}
 
@@ -5028,6 +5061,7 @@ sealed partial class Machine
 								$"entries[guardCaptured{memberIndex}At].Value - " +
 								$"entries[guardCaptured{memberIndex}At].Position") + ";");
 					else if (!scalarGuard)
+					{
 						using (writer.Block(
 							$"if (guardCaptured{memberIndex}At >= 0 && !guardBuilt[guardCaptured{memberIndex}At])"))
 						{
@@ -5035,6 +5069,13 @@ sealed partial class Machine
 							writer.Line($"guardFrom = global::System.Math.Min(guardFrom, guardCaptured{memberIndex}At);");
 							writer.Line("guardNeedsMaterialization = true;");
 						}
+
+						// What building the value threw where it was read is thrown before the guard is handed it.
+						if (HoldsOrdered)
+							writer.Line(
+								$"else if (guardCaptured{memberIndex}At >= 0 && guardValues[guardCaptured{memberIndex}At] is Parser_DotGram.Fault held{memberIndex}) " +
+								$"held{memberIndex}.Thrown.Throw();");
+					}
 				}
 
 				if (hasTyped)
@@ -6257,6 +6298,13 @@ sealed partial class Machine
 		atSuccess.Line(
 			$"entries.Add(new ParserEntry(ParserEntry.RuleCapture, {slot}, capturedCall, {_frame}, atomic, " +
 			"repeat, lookahead, p));");
+
+		if (ContextBuilders.Contains(looked) && _frameOwner is { } owner)
+			BuildsInOrder(
+				atSuccess, Asked(owner, null, _frame), "capturedCall", "capturedCall",
+				$"{Tag.Named("Materialize")}(text, parser, entries{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, capturedCall);",
+				marks: true);
+
 		atSuccess.Line($"Step_DotGram(\"capture lookahead value\", {slot}, seenTo, entries.Count{Traced});");
 		atSuccess.Line($"goto {Label(atSuccess, next)};");
 

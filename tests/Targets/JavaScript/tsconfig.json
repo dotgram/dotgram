@@ -1,0 +1,14 @@
+{
+  "//": "tsc over the plain-JavaScript consumer, against runtime.d.ts (run.sh). No package.json: tsc is pinned by hash in CI.",
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "allowJs": true,
+    "checkJs": true,
+    "types": [],
+    "module": "nodenext",
+    "target": "es2022",
+    "lib": ["es2022"]
+  },
+  "files": ["consumer.js"]
+}

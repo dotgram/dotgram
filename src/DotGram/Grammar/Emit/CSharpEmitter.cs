@@ -376,6 +376,7 @@ static partial class CSharpEmitter
 			Tracing               = tracing,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
+			Depth                 = options.Depth is not null,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
 			RemembersRunEnds      = options.RememberRunEnds,
 			SettlesNullableLast   = options.SettleNullableLast,
@@ -736,6 +737,19 @@ static partial class CSharpEmitter
 		// What the target cannot read is said, and not printed: no parser comes out for it.
 		if (plan.Refused)
 			return null;
+
+		// MaxDepth asks the readers to count their levels, and the engine counts none: where it reads a
+		// publication of a grammar that nests, the input nests as deep as it likes whatever the limit says,
+		// and the member a caller sets would be trusted in vain without a word.
+		if (options.Depth is not null && diagnostics is not null)
+			foreach (var compiled in printed)
+				if (compiled.Plan.Strategy == ReadingStrategy.Jump && compiled.Machine.Probes)
+					foreach (var publication in compiled.Publications)
+						diagnostics.Add(new GramDiagnostic(GramCompiler.DepthUncounted,
+							$"MaxDepth is written, and '{publication.MethodName}' is read by the engine, which does not count " +
+							"levels: it reads input nested as deep as it goes, bounded only by MaxExtraStacks. Read it by methods " +
+							"(let the generator choose, or avoid what puts it on the engine), or bound its input otherwise.",
+							publication.At.Position, publication.At.Length, GramSeverity.Warning));
 
 		// The printer: everything after this writes the file, from the plan.
 		var machines = printed;
@@ -1421,7 +1435,7 @@ static partial class CSharpEmitter
 
 		if (limitsNeeded && !limitsShared)
 		{
-			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered));
+			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered, options.Depth));
 			file.Line();
 		}
 
@@ -1564,6 +1578,12 @@ static partial class CSharpEmitter
 			// And what writes down a turn that opens ways of its own (Machine.ChainsTurns).
 			var chains = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ChainsTurns);
 
+			// The ceiling a turn written down began under, where some reader steps over turns that may
+			// move it (Machine.KeepsCeilings), and the turns of a repetition that keeps no way per turn
+			// (Machine.StepsTurns).
+			var ceilings = machines.Exists(static compiled => compiled.Direct && compiled.Machine.KeepsCeilings);
+			var stepped  = machines.Exists(static compiled => compiled.Direct && compiled.Machine.StepsTurns);
+
 			// Where a sealed stretch begins, beside the way it ends at, where some reader seals: a
 			// seal or a retry steps over a stretch already spent in one move. Read off what the
 			// readers wrote — this file and the parts a split file has moved its methods into, all of
@@ -1587,15 +1607,21 @@ static partial class CSharpEmitter
 			var units    = machines.Exists(static compiled => compiled.Direct && compiled.Machine.WritesUnits);
 			var measured = machines.Exists(static compiled => compiled.Direct && compiled.Machine.MeasuresUnitWork);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "ceilings", ceilings), "turnsteps", stepped), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
 				.Replace("\t/*UNITS*/", (MemoUnitsSupport + (measured ? MemoUnitsMeasuredEnd : MemoUnitsEnd)).TrimEnd('\r', '\n'))
 				.Replace("/*TIEDHERE*/", Machine.TiedHere)
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
-				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
+				.Replace("/*PLACESROOM*/",
+					(places ? " + ways.Places.Length" : "") +
+					(ceilings ? " + ways.Ceilings.Length" : "") +
+					(stepped ? " + ways.Turns.Length" : ""))
 				.Replace("/*SKIPROOM*/", seals ? " + ways.Skip.Length" : "")
-				// Two integers a way on the tape, and two more beside it where the places are kept.
-				.Replace("/*WAYWIDTH*/2L", places ? "4L" : "2L")
+				// Two integers a way on the tape, and beside it two more where the places are kept, one
+				// where the ceilings are and three where a repetition's turns are written down.
+				.Replace(
+					"/*WAYWIDTH*/2L",
+					(2 + (places ? 2 : 0) + (ceilings ? 1 : 0) + (stepped ? 3 : 0)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "L")
 				// A refusal a recording reading records is told to the sink, where the build traces.
 				.Replace("\t/*REFUSED*/\r\n", tracing is null ? "" : "\tfailure.Trace?.Refused(at, expected);\r\n\r\n")
 				.Replace("\t/*REFUSED*/\n", tracing is null ? "" : "\tfailure.Trace?.Refused(at, expected);\n\n")
@@ -1656,12 +1682,13 @@ static partial class CSharpEmitter
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.KeepsTurns),
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.Places),
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.PlacesLines),
-				EngineTypes(machines, valuing)));
+				EngineTypes(machines, valuing),
+				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.HoldsOrdered)));
 
 		// What is said about the carrier, said here: which carrier a machine took is settled by what
 		// it turned out to hold, and nothing before the readers are written knows.
 		if (diagnostics is not null)
-			Told(diagnostics, requested, carrier, machines, graph, overKinds, options.ConstructionsMayThrow);
+			Told(diagnostics, requested, carrier, machines, graph, overKinds, options.ConstructionsMayThrow, options.Direct);
 
 		if (carriers is not null)
 		{
@@ -5085,7 +5112,7 @@ file.Line("return spare;");
 	/// over such a grammar changed nothing and said nothing.
 	/// </remarks>
 	static string? Unread(
-		Compiled compiled, RecognitionGraph graph, bool overKinds)
+		Compiled compiled, RecognitionGraph graph, bool overKinds, bool directAllowed)
 	{
 		return compiled.Direct ? null :
 
@@ -5102,7 +5129,7 @@ file.Line("return spare;");
 				? "it is read a window at a time, which the engine does" :
 			compiled.Machine.Refusal is var (rule, why)
 				? (rule is null ? "it" : $"'{graph.Origin(rule).Name}'") + $" cannot be read by methods because {why}"
-				: "it is not read by methods");
+				: directAllowed ? "it is not read by methods" : "methods are not asked for (Direct = false)");
 	}
 
 	/// <summary>Where a rule's captures are, with its fold loop known for what it is.</summary>
@@ -6422,8 +6449,9 @@ file.Line("return spare;");
 	/// <param name="inputDeclared">And of the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).</param>
 	/// <param name="maxRetained">The default of the limits the readings that share them read (<see cref="SharedNeeds.Limits"/>).</param>
 	/// <param name="stacks">The same, of the extra stacks.</param>
+	/// <param name="depth">The same, of the depth, where the readings count it; null where they do not.</param>
 	internal static string SharedTypes(
-		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks)
+		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks, int? depth)
 	{
 		var file  = new Writer(0);
 		var scope = new Stack<IDisposable>();
@@ -6459,7 +6487,7 @@ file.Line("return spare;");
 
 		if ((needs & SharedNeeds.Limits) != 0)
 		{
-			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0));
+			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0, depth));
 			file.Line();
 		}
 
@@ -6953,9 +6981,14 @@ file.Line("return spare;");
 	/// the option where it does not.
 	/// </para>
 	/// </remarks>
+	/// <summary>What a machine read by the engine whose constructions use the context is told it does (Machine.ContextBuilders).</summary>
+	const string Ordered =
+		"The engine builds the constructions that use `context` ahead of a hook that reads it as they are read, as the " +
+		"methods would, and the rest after the parse is accepted.";
+
 	static void Told(
 		ICollection<GramDiagnostic> diagnostics, CarrierKind requested, CarrierKind carrier, List<Compiled> machines,
-		RecognitionGraph graph, bool overKinds, bool constructionsMayThrow)
+		RecognitionGraph graph, bool overKinds, bool constructionsMayThrow, bool directAllowed)
 	{
 		if (requested == CarrierKind.Immediate)
 		{
@@ -6969,32 +7002,45 @@ file.Line("return spare;");
 			// by name is one somebody means to measure or rely on.
 			var reader  = machines.Exists(static one => one.Direct);
 			var carried = machines.Exists(static one => one.Direct && one.Plan.Carrier?.Immediate == true);
-			var refused = new List<(string Why, List<string> Read)>();
+			var refused = new List<(string Why, bool Ordered, List<string> Read)>();
 
 			foreach (var compiled in machines)
 			{
-				var why = compiled.Plan.Carrier?.Refusal ??
-					(reader ? null : Unread(compiled, graph, overKinds));
+				// A machine whose constructions the engine builds as they are read is not carried deferred: the
+				// engine keeps the immediate order where a hook reads the context, and says why it reads it. Told
+				// beside methods only where that order is why it is not read by them; a machine on the engine for
+				// a reason of its own beside methods is GRAM5005's.
+				// Where the order is not why, the machine is told why it left the methods as any other is.
+				var ordered = !compiled.Direct && !compiled.Flat && compiled.Machine.OrdersContext &&
+					(compiled.Machine.RefusedForOrder || !reader);
+				var why     = compiled.Machine is { RefusedForOrder: true, Refusal: var (rule, because) }
+					? (rule is null ? because : $"'{graph.Origin(rule).Name}' cannot be read by methods because {because}")
+					: compiled.Plan.Carrier?.Refusal ?? (reader ? null : Unread(compiled, graph, overKinds, directAllowed));
 
 				if (why is null)
 					continue;
 
-				var at = refused.FindIndex(one => one.Why == why);
+				var at = refused.FindIndex(one => one.Why == why && one.Ordered == ordered);
 
 				if (at < 0)
-					refused.Add((why, [Read(compiled)]));
+					refused.Add((why, ordered, [Read(compiled)]));
 				else if (!refused[at].Read.Contains(Read(compiled)))
 					refused[at].Read.Add(Read(compiled));
 			}
 
-			foreach (var (why, read) in refused)
+			foreach (var (why, ordered, read) in refused)
 				diagnostics.Add(new GramDiagnostic(
 					GramCompiler.CarrierRefused,
-					reader
-						? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred rather than as " +
-							$"Immediate: {why}." + (carried ? " The rest of the grammar is Immediate." : "")
-						: $"This grammar is carried deferred rather than as {carrier}: {why}. " +
-							"The parser is the one it would have been without the request.",
+					ordered
+						? (reader
+							? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} read by the engine rather than by methods: {why}. "
+							: $"This grammar is read by the engine rather than by methods: {why}. ") +
+							Ordered + (carried ? " The rest of the grammar is Immediate." : "")
+						: reader
+							? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred rather than as " +
+								$"Immediate: {why}." + (carried ? " The rest of the grammar is Immediate." : "")
+							: $"This grammar is carried deferred rather than as {carrier}: {why}. " +
+								"The parser is the one it would have been without the request.",
 					0,
 					0,
 					GramSeverity.Warning));
@@ -7015,7 +7061,7 @@ file.Line("return spare;");
 		// grammar says, or by a recovery the methods do not read yet. Over kinds GRAM5005 has said it
 		// already, and a machine that builds nothing has nothing to build later.
 		var direct = machines.Exists(static one => one.Direct);
-		var fell   = new List<(RuleSymbol? Rule, string Why, bool Engine, List<string> Read)>();
+		var fell   = new List<(RuleSymbol? Rule, string Why, bool Engine, bool Ordered, List<string> Read)>();
 
 		foreach (var compiled in machines)
 		{
@@ -7033,18 +7079,20 @@ file.Line("return spare;");
 				refusals.Add((rule, rule is null ? why : $"'{graph.Origin(rule).Name}' cannot be read by methods because {why}", true));
 			}
 
+			var ordered = !compiled.Direct && compiled.Machine.OrdersContext;
+
 			foreach (var (rule, why, engine) in refusals)
 			{
-				var known = fell.FindIndex(one => one.Rule == rule && one.Why == why && one.Engine == engine);
+				var known = fell.FindIndex(one => one.Rule == rule && one.Why == why && one.Engine == engine && one.Ordered == ordered);
 
 				if (known < 0)
-					fell.Add((rule, why, engine, [Read(compiled)]));
+					fell.Add((rule, why, engine, ordered, [Read(compiled)]));
 				else if (!fell[known].Read.Contains(Read(compiled)))
 					fell[known].Read.Add(Read(compiled));
 			}
 		}
 
-		foreach (var (rule, why, engine, read) in fell)
+		foreach (var (rule, why, engine, ordered, read) in fell)
 		{
 			// A recognizer of the host is a rule nobody declared: said at the first rule that calls it.
 			var at = rule is null ? null : graph.Origin(rule);
@@ -7061,16 +7109,22 @@ file.Line("return spare;");
 			var subject = $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")}";
 			var change  = rule is null ? "change what is named" : $"change '{graph.Origin(rule).Name}'";
 
+			var methods = valued ? " (a recognizer of the host that only moves the position, with no out value, is read by methods)" : "";
+
 			diagnostics.Add(new GramDiagnostic(
 				GramCompiler.CarrierFallback,
-				(engine
-					? $"{subject} read by the engine rather than by methods, and carried deferred instead of Immediate, " +
-						$"the default: {why}. The engine reads more slowly, and builds the values after the parse is accepted. " +
-						$"To get methods and Immediate, {change}" +
-						(valued ? " (a recognizer of the host that only moves the position, with no out value, is read by methods)" : "")
-					: $"{subject} carried deferred instead of Immediate, the default: {why}. The deferred carrier builds the " +
-						$"values after the parse is accepted, which is slower. To get Immediate, {change}") +
-					"; to stay deferred and silence this, write Carrier = GramCarrier.Deferred.",
+				ordered
+					? $"{subject} read by the engine rather than by methods, the default being Immediate: {why}. {Ordered} " +
+						$"The engine reads several times more slowly than methods. To get methods, {change}{methods}; writing " +
+						"Carrier = GramCarrier.Deferred silences this, and builds every construction after the parse is accepted, " +
+						"so that a hook no longer sees what a construction ahead of it wrote."
+					: (engine
+						? $"{subject} read by the engine rather than by methods, and carried deferred instead of Immediate, " +
+							$"the default: {why}. The engine reads more slowly, and builds the values after the parse is accepted. " +
+							$"To get methods and Immediate, {change}{methods}"
+						: $"{subject} carried deferred instead of Immediate, the default: {why}. The deferred carrier builds the " +
+							$"values after the parse is accepted, which is slower. To get Immediate, {change}") +
+						"; to stay deferred and silence this, write Carrier = GramCarrier.Deferred.",
 				span.Position,
 				span.Length,
 				GramSeverity.Info));
@@ -7081,10 +7135,11 @@ file.Line("return spare;");
 
 		if (reasons.Shared.Count > 0)
 			serious.Add(
-				$"what this grammar accepts, and the values it builds, can depend on the order in which the " +
-				$"constructions of {Three(reasons.Shared)} and its `when`/`switch`/recognizers that use `context` run: they " +
-				"share `context`, and the constructions now run as they are read, before the parse knows the reading " +
-				"stands, instead of after it");
+				$"what this grammar accepts, and the values it builds, depend on the order in which the " +
+				$"constructions of {Three(reasons.Shared)} and its `when`/`switch`/recognizers that use `context` run, which " +
+				"share it: carried immediately, a construction runs as it is read, also for a reading the parse then gives " +
+				"up, and a hook after it sees what it wrote; carried deferred, every construction runs once the parse is " +
+				"accepted, and no hook sees what any of them wrote");
 
 		if (reasons.Rebuilt.Count > 0)
 			serious.Add(
@@ -7099,9 +7154,15 @@ file.Line("return spare;");
 
 		if (reasons.Serious)
 		{
+			// Neither carrier is the safe one where the hooks share the context: each reads its own way, and
+			// which is meant is the author's to say. Deferred is the safer only for what a refusal costs.
+			var changes = reasons.Shared.Count == 0 ? "what a refused input costs"
+				: reasons.Rebuilt.Count == 0 ? "what it answers"
+				: "what it answers and what a refused input costs";
+
 			diagnostics.Add(new GramDiagnostic(
 				GramCompiler.CarrierCaution,
-				$"This grammar is carried as Immediate, and Deferred would be safer: {string.Join("; ", serious)}. {choose}",
+				$"This grammar is carried as Immediate, and the carrier changes {changes}: {string.Join("; ", serious)}. {choose}",
 				0,
 				0,
 				GramSeverity.Warning));

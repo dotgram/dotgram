@@ -1003,7 +1003,10 @@ then builds it once where the grammar as written would have built it twice. A co
 does not mind. One that
 counts, logs or throws does: an exception it throws there escapes the publication (§7.5) —
 unless the grammar says `ConstructionsMayThrow = true`, which holds what a construction throws
-and throws it only where the deferred carrier would have. In a
+and throws it only where the deferred carrier would have. Where two constructions of an accepted
+parse throw, which one escapes is not promised: methods throw the first they run and run no
+other, while the deferred carrier, and the engine for all but the constructions it builds where
+they are read, throws the first its walk after acceptance reaches. In a
 grammar with a `context`, constructions run interleaved with the hooks that share it (§7.7).
 The generator says where this can matter: `GRAM5016`, a warning, where constructions share
 `context` with a guard, a selector or a recognizer, or where a refused input can rebuild a list
@@ -3283,10 +3286,53 @@ construction whose value one of them reads answer from their arguments, captures
 or from `context` named as such. One that reads state some other way breaks it, and the memo
 then answers with the failure it remembered.
 
+#### `MaxDepth`, how deep the input may nest
+
+`MaxExtraStacks` bounds the stacks a deep reading takes, which bounds its depth only coarsely: a
+stack holds some thousands of levels, how many depending on the runtime and the grammar. A grammar
+that faces input it did not write can say how deep in levels:
+
+```csharp
+[Gram("…", MaxDepth = 256)]
+public partial class MyParser { }
+```
+
+A level is a call that goes back into a rule the reading is still inside: a bracket of JSON, a
+parenthesis of an expression however many rules of a precedence ladder it passes on its way back
+in, a prefix operator, the right operand of a binary one, an element of a right-recursive chain.
+A repetition is no level, nor is left recursion, which is read as a loop: a sum of a thousand
+terms is not deep, and neither is `int[][]…[]`. The first call of a rule, the one a publication
+makes, is none either, so `MaxDepth = 1` reads one bracket and refuses the second.
+
+The call that would be one level more than that fails with `InsufficientExecutionStackException`,
+the exception `MaxExtraStacks` throws, before it is made, in words that name the limit. The count
+goes with the reading onto every stack it is carried to, so the two limits hold together. One is the
+least; `int.MaxValue` counts and sets no limit, which is what a library writes so that its callers
+can set one.
+
+**Only a grammar that writes `MaxDepth` counts.** Writing it, at any value, is what asks for the
+count; left out, nothing of it is generated, and the parser is what it was. Asked for, a reading pays
+a comparison and two updates of a field for each level it enters.
+
+The count is the reader's. A reading by the engine — `Direct = false`, and the buffered `TextReader`
+and `Stream` forms of a recursive grammar ([`GRAM5014`](diagnostics.md#gram5014)) — keeps its levels
+in memory rather than on the stack, and does not count them; where `MaxDepth` is written and such a
+publication nests, the build says so ([`GRAM5026`](diagnostics.md#gram5026)). A positional publication
+read from an action of the grammar, as a hole of a string is read again, counts its own levels from the
+limits it is given: an action that reads one passes what is left, or the nest goes on unbounded there.
+
+**The limit bounds how deep the reading nests, not how deep a tree it builds.** Left recursion is a
+loop, so `x + x + … + x` of a hundred thousand terms is read under any limit, and its value is a tree
+a hundred thousand deep where its constructions build one: `Expression.ToString()`, a visitor or a
+printer that recurses over it can overflow the stack long after the parse, and so can the runtime's own
+compiler (`LambdaExpression.Compile`, `ExpressionParser.Compile`) over a long run of `&&` or `||`. Where code of yours walks
+what a grammar built, bound the text's length before the parse, and check the stack in your own walk
+(`RuntimeHelpers.TryEnsureSufficientExecutionStack()`), as [untrusted-input.md](untrusted-input.md) says.
+
 #### Limits at run time
 
-`MaxExtraStacks` and `MaxBufferedInputLength` are written when the parser is generated; the
-program that uses it may change them while it runs. The host declares a static property and the
+`MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are written when the parser is generated;
+the program that uses it may change them while it runs. The host declares a static property and the
 immutable value it holds, one for all of its readings — and the class of a `[GramParserVariant]`
 that says other defaults of either, its own beside it:
 
@@ -3300,13 +3346,16 @@ public sealed class ParserLimits
 	public int MaxExtraStacks { get; }               // int.MaxValue is no limit; 0 is none
 	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException; buffered readings only
 	public ParserLimits WithMaxExtraStacks(int value);           // negative: ArgumentOutOfRangeException
+	public int MaxDepth { get; }                     // int.MaxValue is no limit; where [Gram] wrote MaxDepth only
+	public ParserLimits WithMaxDepth(int value);                 // zero or less: ArgumentOutOfRangeException
 }
 ```
 
 `MaxBufferedInputLength` and `WithMaxBufferedInputLength` are declared only where a reading that
 shares the limits holds its input in a buffer — a `TextReader`, a `Stream` or a reader over
 segments. A class that reads only whole strings and arrays has nothing for that limit to bound, and
-its `ParserLimits` has `MaxExtraStacks` alone.
+its `ParserLimits` has `MaxExtraStacks` alone. `MaxDepth` and `WithMaxDepth` are declared only
+where the `[Gram]` wrote `MaxDepth`, which is what asks for the count.
 
 ```csharp
 MyParser.Limits = MyParser.Limits.WithMaxExtraStacks(4);
@@ -3320,7 +3369,7 @@ new ones. Nothing is locked, and a parse pays one read of a static field for it.
 
 Which value applies, first to last: a call's own `maxBufferedInputLength`, where a buffered overload is
 given one; then `Limits`; then the attribute's value, which is what `ParserLimits.Default` holds.
-`MaxExtraStacks` has no argument of a call.
+`MaxExtraStacks` and `MaxDepth` have no argument of a call.
 
 The setting is the process's, one for each grammar class: two parts of a program that want
 different limits for the same grammar share them, and a test that changes them runs apart from
@@ -3328,7 +3377,7 @@ the tests that read them. Every reading of the class reads the host's `Limits` �
 reading whose locations are asked for per call (`UsePerCallLocations`), which is the same
 reading, and a `[GramParserVariant]` compiled into a class of its own, from which the host's
 are in reach by their simple names — so one setting bounds the grammar however it is read. A
-variant whose `MaxExtraStacks` or `MaxBufferedInputLength` differs from the `[Gram]`'s cannot
+variant whose `MaxExtraStacks`, `MaxBufferedInputLength` or `MaxDepth` differs from the `[Gram]`'s cannot
 take its default from one value with the others, and its class declares `Limits` of its own. A
 class whose readings publish nothing declares none. `Limits` and `ParserLimits` are names the
 class keeps: a publication or a rule's type called either, a class a reading is compiled into
@@ -3539,6 +3588,7 @@ of it fails a build.
 | `Name` | none — the host class itself | `[Gram]` only: the nested class the first reading goes into (§6.6). A `[GramParserVariant]` names its class as its one, required argument: `[GramParserVariant("Immediate", …)]`. |
 | `TargetMethodPartSize` | `0`, the measured default | how large the parts of a divided recognizer are aimed to be (§6.4). |
 | `MaxExtraStacks` | `int.MaxValue`, no limit | how many stacks one parse may take beyond the one it began on, where the class's `Limits` is not set (§6.5). |
+| `MaxDepth` | not written: nothing counted | how many levels one parse may nest, where the class's `Limits` is not set; writing it, at any value, is what asks for the count, and `int.MaxValue` counts without a limit (§6.5). |
 | `ExportGrammar` | not set: exported when the class and every class around it are public | whether the grammar's text travels on the class, for an include across a project reference (§6.7). Written as `true`, it also marks a grammar that publishes nothing as one for other assemblies to include (`GRAM4059`). |
 | `Lexical` | `false` | read the input as tokens, the grammar cut into a lexer and a syntactic half (§4, §7.1). A grammar that cannot be cut is `GRAM5004`. The lexer's `Scan(text, pos, out kind)` is internal: the kind it answers with is the grammar's own numbering, which changes with the grammar. A host that wants token boundaries writes a method of its own under another name that calls it. |
 | `Carrier` | `GramCarrier.Auto` | how a reader carries what it read until the constructions run; below. |
@@ -3562,9 +3612,10 @@ A reader holds what it has read until the constructions (§3.7) run, and the car
 - **`Auto`** — the default: `Immediate` wherever that carrier can carry a machine, `Deferred`
   for a machine it refuses (told as information, `GRAM5024`; the carriers report says which).
   Where `Deferred` would hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
-  warning, where it would be safer — constructions share `context` with a guard, a `switch`
-  selector or a recognizer, so what is accepted and what is built can differ, or a refused
-  input can rebuild a list on every turn given back, in memory quadratic in its length; and
+  warning, where the carrier changes what the grammar answers or what a refusal costs — constructions share
+  `context` with a guard, a `switch` selector or a recognizer, so what is accepted and what is built differ
+  with the carrier, or a refused input can rebuild a list on every turn given back, in memory quadratic in
+  its length, which `Deferred` is the safer for; and
   `GRAM5012`, information, where a construction can run for text the parser then reads another
   way or a second time. Naming either carrier silences both, and every reason found later.
 - **`Deferred`** — what was read is recorded, and built into values once the parse is
@@ -3593,6 +3644,22 @@ A machine the immediate carrier cannot carry is compiled deferred, the rest of t
 keeping the carrier. Where `Carrier = Immediate` was named, `GRAM5007` says which publications
 moved and why — among the reasons, that no part of the grammar is read by methods, since a
 carrier is what a reader holds; left to the generator, the fallback is silent.
+
+One order is kept wherever the immediate carrier was asked for or left to choose. A construction
+that names `context` runs where it is read even on the engine (a `find`, a `yield` over a string,
+a recovery the methods do not read, a window), so a `when`, a `switch` selector or a recognizer
+after it sees what it did, as it would by methods: FIX's length field and the data field it
+measures are read alike by every machine. The engine builds there only what the methods would —
+nothing inside a lookahead or under a call nobody captures — and where `ConstructionsMayThrow` is
+set it holds what such a construction throws as the methods do: run once, thrown once the parse is
+accepted, and given back with a reading the parse gives up. A machine whose methods the immediate
+carrier refuses and whose constructions and hooks share the context is read by the engine for that
+reason (`GRAM5024`, `GRAM5007`), rather than by methods on the tape, where the hook would read the
+context before the construction ahead of it had run; the engine reads several times more slowly
+than methods. Only `Carrier = Deferred` named holds such a construction back until the parse is
+accepted, as it holds every other. The order is kept for what goes through `context` only: a
+construction that records into a field of the host, read by a recognizer of the host, is ordered
+by nothing the generator can see, and on the engine it runs once the parse is accepted.
 
 #### `LocationType`
 
@@ -4606,7 +4673,10 @@ but for the few cases listed after them:
   characters a choice of them is told apart by. A case-insensitive one keeps its `i`:
   `"select"i`.
 - **A class, as written**, where the grammar wrote one: `['+' | '-']`, `['_' | \p{L}]`. Two
-  alternatives that are classes are two items, not one class.
+  alternatives that are classes are two items, not one class. A category is said by its name and
+  never by its characters, and what the class's categories hold already is not said beside them:
+  `[\p{L} | 'a'..'z' | '_']` is `['_' | \p{L}]`, and `[\p{L} | \p{Lu}]` is `[\p{L}]`. A range only
+  part of which they hold stays as written.
 
 Any other rule a refusal could name is said by what can begin it, by the same three: a call of
 `Statement` is the words a statement begins with, `eol` the three line endings, and a line of a
@@ -4633,6 +4703,17 @@ not scan — one that keeps a capture for its value, one too large for a scan, o
 rule's own `on fail`, one spelled in literals alone, or any lexeme of a grammar read from a
 buffer — still says, where it matched, what it would have taken next, in every way of reading
 alike.
+
+**However many things could have stood there, `Error` names at most 100.** Past 100 it names the
+first of them, in the order above, and how many more there were, once each:
+`Expected '.', "::", "COLLATE"i, …, … and 1114 more.` — a T-SQL script
+refused where any statement could have begun, whose list of every word a statement begins with
+was nineteen thousand characters. A list of 100 or fewer is said whole, as above, and "among
+others" still follows where the ties were cut. The sentence a recovery hands the host
+(`parserMessage`, `parserExpected`), a trace's path, and guards that said no where nothing else
+was named (`when @(A()) or when @(B()), … and 3 more said no.`) are bounded by the same 100. Only
+the text is: the position is what it was, building the text costs what was recorded and no more,
+and a trace build's `Path.Expected` still holds every thing wanted.
 
 **A rule's own `on fail` (§4) is what `Error` says, where that rule is the refusal.** The
 rule has to have been entered where the parse stopped and read nothing: a rule that read

@@ -12,6 +12,9 @@
 		     (Directory.Build.targets). -->
 		<DotGramWalksDeep>true</DotGramWalksDeep>
 
+		<!-- The bound on what their refusals quote of the input, compiled in once (Directory.Build.targets). -->
+		<DotGramQuotesInput>true</DotGramQuotesInput>
+
 		<!-- The libraries' own: a public member they leave undocumented is theirs to answer for. -->
 		<NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
 	</PropertyGroup>

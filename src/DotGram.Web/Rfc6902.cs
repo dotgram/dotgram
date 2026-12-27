@@ -4,6 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 
+using DotGram.Grammar;
+
 namespace DotGram.Web;
 
 /// <summary>A JSON Patch document as RFC 6902 defines one: operations applied in order.</summary>
@@ -194,7 +196,7 @@ public sealed record JsonPatch(JsonPatch.Operation[] Operations)
 		{
 			if (Rfc6902.Applied(result, Operations[index], out error) is not { } next)
 			{
-				error = $"Operation {index} ({Operations[index]}): {error}";
+				error = $"Operation {index} ({RefusalText.Quoted(Operations[index].ToString())}): {error}";
 				result = null;
 				return false;
 			}
@@ -387,7 +389,7 @@ static class Rfc6902
 
 		if (name is not ("add" or "remove" or "replace" or "move" or "copy" or "test"))
 		{
-			error = $"'{name}' is no operation (§4).";
+			error = $"'{RefusalText.Quoted(name)}' is no operation (§4).";
 			return null;
 		}
 
@@ -454,7 +456,7 @@ static class Rfc6902
 
 		if (!Rfc6901.TryParsePointer(text, out var pointer))
 		{
-			error = $"'{name}' is no JSON Pointer: '{text}'.";
+			error = $"'{name}' is no JSON Pointer: '{RefusalText.Quoted(text)}'.";
 			return null;
 		}
 
@@ -492,7 +494,7 @@ static class Rfc6902
 			{
 				if (move.From.Resolve(document) is not { } moved)
 				{
-					error = $"'{move.From}' does not exist.";
+					error = $"'{RefusalText.Quoted(move.From.ToString())}' does not exist.";
 					return null;
 				}
 
@@ -504,7 +506,7 @@ static class Rfc6902
 
 				if (IsPrefix(move.From, move.Path))
 				{
-					error = $"'{move.From}' cannot be moved into its own child '{move.Path}' (§4.4).";
+					error = $"'{RefusalText.Quoted(move.From.ToString())}' cannot be moved into its own child '{RefusalText.Quoted(move.Path.ToString())}' (§4.4).";
 					return null;
 				}
 
@@ -517,7 +519,7 @@ static class Rfc6902
 			case JsonPatch.Operation.Copy copy:
 				if (copy.From.Resolve(document) is not { } copied)
 				{
-					error = $"'{copy.From}' does not exist.";
+					error = $"'{RefusalText.Quoted(copy.From.ToString())}' does not exist.";
 					return null;
 				}
 
@@ -526,13 +528,13 @@ static class Rfc6902
 			case JsonPatch.Operation.Test test:
 				if (test.Path.Resolve(document) is not { } actual)
 				{
-					error = $"'{test.Path}' does not exist.";
+					error = $"'{RefusalText.Quoted(test.Path.ToString())}' does not exist.";
 					return null;
 				}
 
 				if (!AreEqual(actual, test.Value))
 				{
-					error = $"'{test.Path}' is {actual}, not {test.Value}.";
+					error = $"'{RefusalText.Quoted(test.Path.ToString())}' is {RefusalText.Quoted(actual.ToString())}, not {RefusalText.Quoted(test.Value.ToString())}.";
 					return null;
 				}
 
@@ -600,7 +602,7 @@ static class Rfc6902
 
 				if (index < 0)
 				{
-					error = $"'{Location(tokens, at + 1)}' does not exist.";
+					error = $"'{RefusalText.Quoted(Location(tokens, at + 1))}' does not exist.";
 					return null;
 				}
 
@@ -630,7 +632,7 @@ static class Rfc6902
 
 				if (index is not { } place || place > count || place == count && !(last && change == Change.Add))
 				{
-					error = $"'{token}' is no element of the array at '{Location(tokens, at)}' that can be {(last ? change.ToString().ToLowerInvariant() + "d" : "reached")}.";
+					error = $"'{RefusalText.Quoted(token)}' is no element of the array at '{RefusalText.Quoted(Location(tokens, at))}' that can be {(last ? change.ToString().ToLowerInvariant() + "d" : "reached")}.";
 					return null;
 				}
 
@@ -667,7 +669,7 @@ static class Rfc6902
 			}
 
 			default:
-				error = $"'{Location(tokens, at)}' is {node}, which has no members or elements.";
+				error = $"'{RefusalText.Quoted(Location(tokens, at))}' is {RefusalText.Quoted(node.ToString())}, which has no members or elements.";
 				return null;
 		}
 	}

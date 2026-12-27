@@ -31,6 +31,12 @@
 	<ItemGroup Condition="'$(DotGramWalksDeep)' == 'true'">
 		<Compile Include="$(MSBuildThisFileDirectory)src/Shared/WalkStack.cs" Link="Shared/WalkStack.cs" />
 	</ItemGroup>
+	<!-- A package that sets DotGramQuotesInput quotes its input in its own refusals, and quotes it as a generated
+	     parser's refusal is bounded: RefusalText, from the generator's one source, internal to each. A project that
+	     compiles the sources of several such packages into one assembly sets it once. -->
+	<ItemGroup Condition="'$(DotGramQuotesInput)' == 'true'">
+		<Compile Include="$(MSBuildThisFileDirectory)src/DotGram/Grammar/RefusalText.cs" Link="Shared/RefusalText.cs" />
+	</ItemGroup>
 	<!-- A page that ships in a package links to the repository as it was when the package was made:
 	     /blob/main/ and /tree/main/ become the version's tag, v$(Version), in the copy that is packed.
 	     The source keeps main, which is right for someone reading the repository; a reader of an

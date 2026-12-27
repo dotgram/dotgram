@@ -19,6 +19,9 @@
 
 		<!-- The package's own walk of deep trees, which its sources call (Directory.Build.targets). -->
 		<DotGramWalksDeep>true</DotGramWalksDeep>
+
+		<!-- What its own refusals quote of their input is bounded, as a generated parser's list is (Directory.Build.targets). -->
+		<DotGramQuotesInput>true</DotGramQuotesInput>
 	</PropertyGroup>
 
 	<ItemGroup>

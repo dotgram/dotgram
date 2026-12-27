@@ -96,7 +96,7 @@ static class SlowShapeLadder
 			times.Add(milliseconds);
 			notes.Add(note);
 
-			if (input.ByTime ? milliseconds > GiveUpMilliseconds : count > GiveUpEntries)
+			if ((input.ByTime ? milliseconds > GiveUpMilliseconds : count > GiveUpEntries) || size >= input.Last)
 				break;
 		}
 

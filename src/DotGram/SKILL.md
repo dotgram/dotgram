@@ -555,6 +555,7 @@ call came from — write nothing in them that assumes it is.
 	Carrier               = GramCarrier.Deferred, // run no construction for a parse that fails (§3.7)
 	ConstructionsMayThrow = true,                 // on Immediate, throw only what Deferred would; ignored by Deferred (§7.5)
 	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; int.MaxValue (the default) is no limit, 0 is none
+	MaxDepth              = 256,                  // how many levels a reading may nest; written, it is counted (int.MaxValue: no limit); left out, nothing is
 	TargetMethodPartSize  = 120,                  // target size of a divided recognizer's parts, in estimated basic blocks; 0 is the measured default
 	DefaultAlias          = "Lex",                // the name an including grammar gets without `Alias`
 	ExportGrammar         = false,                // do not carry the grammar text in the assembly
@@ -563,10 +564,11 @@ call came from — write nothing in them that assumes it is.
 
 `Carrier` left unset (`GramCarrier.Auto`) is `Immediate`: every construction runs where its
 alternative is read, also for readings the parse then gives up and for the prefix of a refused
-input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred, which is slower, and the build says so, `GRAM5024`, information naming what stands in the way — most often a recognizer that keeps a value (`out T value`); one that only moves the position keeps `Immediate`. Where `Deferred`
-would be safer the build warns, `GRAM5016`: constructions share `context` with a `when`, a
-`switch` selector or a recognizer (what is accepted and what is built can differ), or a refused
-input can rebuild a list on every turn given back. `GRAM5012`, information, names the other
+input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred, which is slower, and the build says so, `GRAM5024`, information naming what stands in the way — most often a recognizer that keeps a value (`out T value`); one that only moves the position keeps `Immediate`. Where the carrier
+changes what the grammar answers the build warns, `GRAM5016`: constructions share `context` with a
+`when`, a `switch` selector or a recognizer (what is accepted and what is built differ with the
+carrier, and the message says what each does), or a refused input can rebuild a list on every turn
+given back, for which `Deferred` is the safer. `GRAM5012`, information, names the other
 constructions that can run for text read another way or a second time. Answer either by naming
 the carrier: `Deferred` holds every construction until the parse is accepted (constructions that
 count, log, throw or share `context` with guards want it); `Immediate` says you have checked, and
@@ -576,7 +578,16 @@ division, a lookup) can stay immediate with `ConstructionsMayThrow = true`: what
 held and thrown only where the deferred carrier would have thrown it, so a reading given up or a refused
 parse throws nothing. It costs every construction a little; leave it off where none throws.
 
-`MaxExtraStacks` and `MaxBufferedInputLength` are only where the limits start. Every generated
+`MaxDepth` counts the calls that go back into a rule the reading is still inside — a bracket, a
+parenthesis, a prefix operator — and not a repetition or left recursion; the call past it throws
+`InsufficientExecutionStackException`, as `MaxExtraStacks` does. Only a grammar that writes it counts,
+and its `ParserLimits` then has `MaxDepth` and `WithMaxDepth`. Write it on a grammar that reads a
+stranger's text. The engine does not count (`GRAM5026` says where it reads what nests), and an action
+that reads a positional publication again passes the limits on itself. It bounds how deep the reading
+nests, not the tree: a run of a left-recursive operator builds a tree as deep as it is long, so a walk of
+yours over the value checks its stack, and the text's length is bounded before the parse.
+
+`MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are only where the limits start. Every generated
 class has a static `Limits` holding an immutable `ParserLimits`, which a program facing input it
 did not write sets once, at start-up (`Brackets.Limits = …` from outside the class):
 
@@ -1009,9 +1020,10 @@ runs each shape, refused and rewritten, and this grammar.
 | `GRAM5001` | a publication got no reader overload, and why |
 | `GRAM5002` | a repetition can begin with the same input as what follows it |
 | `GRAM5004` | `Lexical = true` asked for and the grammar cannot be cut in two: it is read over characters, correct and slower; the message names what stood in the way |
-| `GRAM5016` | constructions that share `context` with guards, on the default carrier: `Carrier = GramCarrier.Deferred` |
+| `GRAM5016` | constructions that share `context` with guards, on the default carrier: name the order meant, `Carrier = GramCarrier.Immediate` or `Deferred` |
 | `GRAM5021` | a rule comes back to itself past a hook that may not move: information where it is read safely, an error with the fixes where its cycle is no chain |
 | `GRAM5024` | the default carrier fell back to the slower `Deferred`, and why — often a recognizer with an `out` value: drop the value, or name `Carrier = GramCarrier.Deferred` |
+| `GRAM5026` | `MaxDepth` is written and the engine reads a publication that nests: the limit holds nothing there; read it by methods |
 
 The message names the section of `docs/syntax.md` that settles the question. Read it
 rather than guessing at the notation.

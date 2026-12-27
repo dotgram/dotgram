@@ -116,6 +116,35 @@ static partial class UnicodeCategories
 	}
 
 	/// <summary>
+	/// The categories <paramref name="abbreviation"/> stands for as bits, one a
+	/// <see cref="System.Globalization.UnicodeCategory"/>: <c>L</c> is the five letter categories'
+	/// bits; zero where the abbreviation names none.
+	/// </summary>
+	public static int Mask(string abbreviation)
+	{
+		var mask = 0;
+
+		foreach (var name in Expand(abbreviation))
+			if (Enum.TryParse<System.Globalization.UnicodeCategory>(name, out var category))
+				mask |= 1 << (int)category;
+
+		return mask;
+	}
+
+	/// <summary>
+	/// Whether every code unit from <paramref name="from"/> to <paramref name="to"/> is of a
+	/// category in <paramref name="mask"/> (<see cref="Mask"/>).
+	/// </summary>
+	public static bool Holds(int mask, char from, char to)
+	{
+		for (int c = from; c <= to; c++)
+			if ((1 << (int)Of((char)c) & mask) == 0)
+				return false;
+
+		return true;
+	}
+
+	/// <summary>
 	/// The general category of <paramref name="c"/> in Unicode <see cref="UnicodeVersion"/>: a
 	/// surrogate is <see cref="System.Globalization.UnicodeCategory.Surrogate"/>, a code point not
 	/// assigned there <see cref="System.Globalization.UnicodeCategory.OtherNotAssigned"/>.

@@ -131,9 +131,10 @@ grammar's text travels on its class (`ExportGrammar`, [`syntax.md` §6.7](../../
 
 ## Everything else
 
-`Name`, `TargetMethodPartSize`, `MaxExtraStacks`, `ExportGrammar`, `LocationType`, `UsePerCallLocations`,
+`Name`, `TargetMethodPartSize`, `MaxExtraStacks`, `MaxDepth`, `ExportGrammar`, `LocationType`, `UsePerCallLocations`,
 `Trace` and the attributes for tooling
 (`[GramLanguage]`, `[GramClassify]`, …) say how a parser is generated, traced or shown in an editor, and change
 no answer. They are in [`syntax.md` §6.4–§6.9](../../syntax.md#64-targetmethodpartsize-the-one-thing-a-host-may-tune).
-`MaxExtraStacks` and `MaxBufferedInputLength` are where the class's `Limits` start, which a program may change
-while it runs ([`syntax.md` §6.5](../../syntax.md#limits-at-run-time)).
+`MaxExtraStacks`, `MaxBufferedInputLength` and `MaxDepth` are where the class's `Limits` start, which a program may change
+while it runs ([`syntax.md` §6.5](../../syntax.md#limits-at-run-time)). `MaxDepth` is the one of them that a
+program cannot set where the attribute did not write it: writing it is what asks the reader to count its levels.

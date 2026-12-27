@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 
+using DotGram.Grammar;
 using DotGram.QueryLanguage.Syntax;
 
 namespace DotGram.QueryLanguage;
@@ -47,7 +48,7 @@ sealed partial class Binder
 	public static BoundQuery Bind(QuerySyntax query, IReadOnlyDictionary<string, ModelEntity> entities, LambdaExpression? like, QueryOptions options)
 	{
 		if (!entities.TryGetValue(query.Root.Text, out var entity))
-			throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{query.Root.Text}`.", query.Root.Position);
+			throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{RefusalText.Quoted(query.Root.Text)}`.", query.Root.Position);
 
 		return new Binder(entity, like, options).BindQuery(query);
 	}
@@ -87,12 +88,12 @@ sealed partial class Binder
 		var warnings = _declared
 			.Where(c => !c.Used)
 			.OrderBy(c => c.Position)
-			.Select(c => new QueryWarning(QueryWarningCode.UnusedName, $"`{c.Name}` is never used.", c.Position))
+			.Select(c => new QueryWarning(QueryWarningCode.UnusedName, $"`{RefusalText.Quoted(c.Name)}` is never used.", c.Position))
 			.ToArray();
 
 		foreach (var parameter in _order)
 			if (parameter.Type is null)
-				throw Error(QueryErrorCode.Type, $"The type of `@{parameter.Name}` is not known: compare it with a field.", parameter.Position);
+				throw Error(QueryErrorCode.Type, $"The type of `@{RefusalText.Quoted(parameter.Name)}` is not known: compare it with a field.", parameter.Position);
 
 		return new BoundQuery(_entity, [.. clauses], _shape, output, names, [.. _order], warnings);
 	}
@@ -192,7 +193,7 @@ sealed partial class Binder
 		var name = let.Name.Text;
 
 		if (Find(name) is { } existing)
-			throw Error(QueryErrorCode.Syntax, $"`{existing.Name}` is already a name here: call the `let` something else.", let.Name.Position);
+			throw Error(QueryErrorCode.Syntax, $"`{RefusalText.Quoted(existing.Name)}` is already a name here: call the `let` something else.", let.Name.Position);
 
 		var mark   = _expansion;
 		var value  = BindValue(let.Value, null);
@@ -254,7 +255,7 @@ sealed partial class Binder
 				throw Error(QueryErrorCode.Syntax, $"Name this column: `{Describe(item.Value)} as x`.", Start(item.Value));
 
 			if (!names.Add(name))
-				throw Error(QueryErrorCode.Syntax, $"`{name}` names two columns of this `select`: rename one with `as`.", item.Alias?.Position ?? Start(item.Value));
+				throw Error(QueryErrorCode.Syntax, $"`{RefusalText.Quoted(name)}` names two columns of this `select`: rename one with `as`.", item.Alias?.Position ?? Start(item.Value));
 
 			slots[i] = [new Column(name, item.Alias?.Position ?? Start(item.Value), value) { Expanded = Saturated(item.Value.Size + _expansion - mark) }];
 		}
@@ -352,13 +353,13 @@ sealed partial class Binder
 	/// <summary>The text of a short expression, for a message; a long one is shortened.</summary>
 	static string Describe(ExprSyntax value)
 	{
-		return value switch
+		return RefusalText.Quoted(value switch
 		{
 			NameExpr name                                  => name.Name.Text,
 			MemberExpr { Target: NameExpr target } member  => target.Name.Text + "." + member.Name.Text + (member.Arguments is null ? "" : "(…)"),
 			CallExpr call                                  => call.Name.Text + "(…)",
 			_                                              => "…",
-		};
+		});
 	}
 
 	/// <summary>A row holds at most so many values of one kind: the carriers have that many slots of each.</summary>
@@ -383,7 +384,7 @@ sealed partial class Binder
 					return new BoundLiteral(count, ScalarType.Of(QueryValueType.Int, false), literal.Position);
 
 				if (!Numbers.IsWhole(literal.Text))
-					throw Error(QueryErrorCode.Type, $"`{word}` takes a whole number of rows, and `{literal.Text}` is not one.", literal.Position);
+					throw Error(QueryErrorCode.Type, $"`{word}` takes a whole number of rows, and `{RefusalText.Quoted(literal.Text)}` is not one.", literal.Position);
 
 				throw Error(QueryErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
 			}
@@ -459,7 +460,7 @@ sealed partial class Binder
 		}
 
 		if (_selectAt is { } at)
-			throw Error(QueryErrorCode.UnknownName, $"`{name.Text}` is not in the `select` at {at}.", name.Position);
+			throw Error(QueryErrorCode.UnknownName, $"`{RefusalText.Quoted(name.Text)}` is not in the `select` at {at}.", name.Position);
 
 		if (_entity.Find(name.Text) is { } field)
 		{
@@ -468,7 +469,7 @@ sealed partial class Binder
 		}
 		else if (Names.Comparer.Equals(name.Text, _qualifier))
 		{
-			throw Error(QueryErrorCode.Type, $"`{name.Text}` is the entity: use one of its fields, `{name.Text}.name`.", name.Position);
+			throw Error(QueryErrorCode.Type, $"`{RefusalText.Quoted(name.Text)}` is the entity: use one of its fields, `{RefusalText.Quoted(name.Text)}.name`.", name.Position);
 		}
 
 		throw Unknown(name.Text, name.Position, null);
@@ -496,8 +497,8 @@ sealed partial class Binder
 	QueryException Unknown(string name, int position, string? qualifier)
 	{
 		return qualifier is null
-			? Error(QueryErrorCode.UnknownName, $"Unknown name `{name}`.", position)
-			: Error(QueryErrorCode.UnknownName, $"`{qualifier}` has no field `{name}`.", position);
+			? Error(QueryErrorCode.UnknownName, $"Unknown name `{RefusalText.Quoted(name)}`.", position)
+			: Error(QueryErrorCode.UnknownName, $"`{RefusalText.Quoted(qualifier)}` has no field `{RefusalText.Quoted(name)}`.", position);
 	}
 
 	/// <summary>Checks that every field <paramref name="value"/> reads may be used for <paramref name="right"/>, and marks the columns it reads used.</summary>
@@ -554,7 +555,7 @@ sealed partial class Binder
 		if (parameter.Type is { } known)
 		{
 			if (known.Type != type.Type || known.Core != type.Core || parameter.IsList != list)
-				throw Error(QueryErrorCode.Type, $"`@{syntax.Name}` stands for {Kind(known, parameter.IsList)} and for {Kind(type, list)}.", syntax.Position);
+				throw Error(QueryErrorCode.Type, $"`@{RefusalText.Quoted(syntax.Name)}` stands for {Kind(known, parameter.IsList)} and for {Kind(type, list)}.", syntax.Position);
 		}
 		else
 		{

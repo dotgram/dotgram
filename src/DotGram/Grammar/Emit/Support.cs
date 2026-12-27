@@ -720,22 +720,34 @@ static partial class CSharpEmitter
 	/// (<paramref name="buffered"/>): a reading of a whole string or array has nothing for it to limit,
 	/// and a member that does nothing is one a caller sets and trusts in vain.
 	/// </para>
+	/// <para>
+	/// <c>MaxDepth</c> only where the author asked for the count (<paramref name="depth"/>): a reader
+	/// compiled without it has nothing to hold the member to, and the class of a grammar that did not ask
+	/// is written as it always was.
+	/// </para>
 	/// </remarks>
-	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered)
+	/// <param name="depth">The default of <c>MaxDepth</c> where the readings count it; null where they do not.</param>
+	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered, int? depth)
 	{
 		var text = buffered
 			? LimitsTemplate.Replace("{{b}}", "").Replace("{{/b}}", "").Replace("{{pad}}", "        ")
 			: System.Text.RegularExpressions.Regex.Replace(LimitsTemplate, @"\{\{b\}\}.*?\{\{/b\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline).Replace("{{pad}}", "");
 
+		text = depth is not null
+			? text.Replace("{{d}}", "").Replace("{{/d}}", "").Replace("{{depthPad}}", buffered ? "              " : "      ")
+			: System.Text.RegularExpressions.Regex.Replace(text, @"\{\{d\}\}.*?\{\{/d\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+
 		return text
 			.Replace("{{maxRetained}}", maxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture))
-			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture))
+			.Replace("{{depth}}", (depth ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>
 	/// What <see cref="LimitsSupport"/> fills in: what stands between <c>{{b}}</c> and <c>{{/b}}</c> is
 	/// written only for a buffered reading, and <c>{{pad}}</c> aligns what follows it with the member
-	/// only that one has.
+	/// only that one has; what stands between <c>{{d}}</c> and <c>{{/d}}</c> only where the depth is
+	/// counted, <c>{{depthPad}}</c> aligning it.
 	/// </summary>
 	const string LimitsTemplate = """
 		/// <summary>
@@ -769,12 +781,13 @@ static partial class CSharpEmitter
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}});
+			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}}{{d}}, {{depth}}{{/d}});
 
-			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks)
+			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks{{d}}, int maxDepth{{/d}})
 			{
 				{{b}}MaxBufferedInputLength = maxBufferedInputLength;
-				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;
+				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;{{d}}
+				MaxDepth{{depthPad}} = maxDepth;{{/d}}
 			}
 
 			{{b}}/// <summary>
@@ -789,7 +802,14 @@ static partial class CSharpEmitter
 			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
-			public int MaxExtraStacks { get; }{{b}}
+			public int MaxExtraStacks { get; }{{d}}
+
+			/// <summary>
+			/// How deep one parse may nest: how many calls back into a rule it is still reading may be open at
+			/// once — a bracket, a parenthesis, a prefix operator is one. The call that would be one more throws
+			/// <c>InsufficientExecutionStackException</c> before it is made. <c>int.MaxValue</c> is no limit.
+			/// </summary>
+			public int MaxDepth { get; }{{/d}}{{b}}
 
 			/// <summary>These limits with <see cref="MaxBufferedInputLength"/> changed.</summary>
 			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
@@ -798,7 +818,7 @@ static partial class CSharpEmitter
 				if (value <= 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits(value, MaxExtraStacks);
+				return new ParserLimits(value, MaxExtraStacks{{d}}, MaxDepth{{/d}});
 			}{{/b}}
 
 			/// <summary>These limits with <see cref="MaxExtraStacks"/> changed.</summary>
@@ -808,8 +828,18 @@ static partial class CSharpEmitter
 				if (value < 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value);
-			}
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value{{d}}, MaxDepth{{/d}});
+			}{{d}}
+
+			/// <summary>These limits with <see cref="MaxDepth"/> changed.</summary>
+			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
+			public ParserLimits WithMaxDepth(int value)
+			{
+				if (value <= 0)
+					throw new global::System.ArgumentOutOfRangeException(nameof(value));
+
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}MaxExtraStacks, value);
+			}{{/d}}
 		}
 		""";
 
@@ -1022,14 +1052,7 @@ static partial class CSharpEmitter
 					if (expected.Length == 0)
 						return "Expected many alternatives, among others.";
 
-					var among = cut ? ", among others." : ".";
-
-					if (expected.Length == 1)
-						return "Expected " + expected[0] + among;
-
-					return "Expected " +
-						string.Join(", ", expected, 0, expected.Length - 1) +
-						" or " + expected[expected.Length - 1] + among;
+					return "Expected " + Listed_DotGram(expected, expected.Length) + (cut ? ", among others." : ".");
 				}
 			}
 
@@ -1219,6 +1242,27 @@ static partial class CSharpEmitter
 			return unique;
 		}
 
+		/// <summary>
+		/// The first <paramref name="count"/> items of <paramref name="items"/> as a person reads them,
+		/// <c>'.', Name or Digit</c>; past {{listed}} of them, the first {{listed}} and how many more there were.
+		/// </summary>
+		/// <remarks>
+		/// Every refusal's list is said here, so that its text is bounded whatever the input: where every
+		/// keyword of a language could have stood, a list of them all is pages long and says less than its
+		/// beginning and its count do. What was wanted stays whole where it is kept as data.
+		/// </remarks>
+		static string Listed_DotGram(string[] items, int count)
+		{
+			if (count == 1)
+				return items[0];
+
+			if (count <= {{listed}})
+				return string.Join(", ", items, 0, count - 1) + " or " + items[count - 1];
+
+			return string.Join(", ", items, 0, {{listed}}) + ", \u2026 and " +
+				(count - {{listed}}).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " more";
+		}
+
 		[global::System.ThreadStatic]
 		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
 
@@ -1279,11 +1323,12 @@ static partial class CSharpEmitter
 				if (expected[i].Length > 1 && expected[i][0] == '\u0002' && expected[i][1] == '\u0000')
 					return new[] { expected[i].Substring(1) };
 
+			// Named as a list of things wanted is (Listed_DotGram): the first {{listed}}, and how many more there were.
 			var said = new global::System.Text.StringBuilder("\u0000");
 			var seen = new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
 
 			for (var i = 0; i < expected.Length; i++)
-				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]))
+				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]) && seen.Count <= {{listed}})
 				{
 					if (said.Length > 1)
 						said.Append(" or ");
@@ -1291,9 +1336,12 @@ static partial class CSharpEmitter
 					said.Append(expected[i], 1, expected[i].Length - 1);
 				}
 
+			if (seen.Count > {{listed}})
+				said.Append(", \u2026 and ").Append((seen.Count - {{listed}}).ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
+
 			return new[] { said.Append(" said no.").ToString() };
 		}
-		""");
+		""").Replace("{{listed}}", RefusalText.ListedExpectations.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
 	/// <summary>
 	/// What every recognizer carries so that a failure can be described.
@@ -2213,10 +2261,12 @@ static partial class CSharpEmitter
 			}
 
 			/*CACHE_TRUNCATE*/
+			/*HELD_RUNTIME*/
 			internal void Reset()
 			{
 				Entries.Clear();
 				/*LOCATED_RESET*/
+				/*HELD_RESET*/
 				/*ORIGIN_RESET*/
 				/*ORIGIN_LINES_RESET*/
 				/*EXPECTED_RESET*/
@@ -2654,7 +2704,7 @@ static partial class CSharpEmitter
 	internal static string ParserRuntime(
 		bool powers, bool caches, bool marks, IReadOnlyList<string> valueTypes, bool locating = false,
 		bool explaining = false, bool turns = false, bool origin = false, bool originLines = false,
-		IReadOnlyCollection<string>? engineTypes = null)
+		IReadOnlyCollection<string>? engineTypes = null, bool holds = false)
 	{
 		var fields = new StringBuilder();
 		var resize = new StringBuilder();
@@ -2715,6 +2765,34 @@ static partial class CSharpEmitter
 			"internal void Reopen(int call, ParserArena_DotGram entries)\n{\n\t// A choice resumed inside a call that had returned opens that call again, and every\n\t// call it returned into: a value a guard built for one of them was built for the\n\t// reading being given up. An open call's callers are open too, so the walk stops there.\n\twhile (call >= 0 && entries[call].Kind == ParserEntry.Completed)\n\t{\n\t\tif (call < _built.Length)\n\t\t\t_built[call] = false;\n\n\t\tcall = entries[call].CallIndex;\n\t}\n}\n", caches);
 		runtime = CacheRuntime(runtime, "CACHE_RESET",
 			"global::System.MemoryExtensions.AsSpan(_built, 0, used).Clear();", caches);
+
+		// What a construction the engine built where it was read threw, where the grammar says its constructions
+		// may throw (Machine.BuildsInOrder): held in the value table where its value would be, marked built so
+		// that nothing runs it again, and given back with the reading as a built value is. One at a time: while
+		// one is held nothing more is built where it is read.
+		runtime = CacheRuntime(runtime, "HELD_RUNTIME",
+			"/// <summary>What a construction built where it was read threw, where its value would be.</summary>\n" +
+			"internal sealed class Fault\n{\n" +
+			"\tinternal readonly global::System.Runtime.ExceptionServices.ExceptionDispatchInfo Thrown;\n\n" +
+			"\tinternal Fault(global::System.Exception thrown)\n\t{\n" +
+			"\t\tThrown = global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(thrown);\n\t}\n}\n\n" +
+			"int _heldAt = -1;\n\n" +
+			"/// <summary>\n" +
+			"/// What building the value at <paramref name=\"at\"/> threw, held there and marked built; what the walk had marked\n" +
+			"/// from <paramref name=\"from\"/> on and not reached is unmarked, so that no later walk builds it unasked.\n" +
+			"/// </summary>\n" +
+			"internal void Hold(int at, int from, global::System.Exception thrown, int count)\n{\n" +
+			"\tfor (var i = from; i < count; i++)\n" +
+			"\t\tif (global::System.Object.ReferenceEquals(_values[i], this) && !_built[i])\n" +
+			"\t\t\t_values[i] = null;\n\n" +
+			"\t_values[at] = new Fault(thrown);\n" +
+			"\t_built[at]  = true;\n" +
+			"\t_heldAt     = at;\n}\n\n" +
+			"/// <summary>The fault the reading still stands on, or null: one past the arena, or in a call opened again, went with its reading.</summary>\n" +
+			"internal Fault? Held(int count)\n{\n" +
+			"\tvar at = _heldAt;\n\n" +
+			"\treturn at >= 0 && at < count && at < _valuesUsed && _built[at] && _values[at] is Fault fault ? fault : null;\n}\n", holds);
+		runtime = CacheRuntime(runtime, "HELD_RESET", "_heldAt = -1;", holds);
 
 		// Where the recovered elements of this parse are: counted on from one to the next.
 		runtime = CacheRuntime(runtime, "LOCATED_FIELD", "internal Located_DotGram Located;", locating);
@@ -3465,9 +3543,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			if (kept == 0)
 				return "many alternatives, among others";
 
-			var wanted = kept == 1
-				? unique[0]
-				: string.Join(", ", unique, 0, kept - 1) + " or " + unique[kept - 1];
+			var wanted = Listed_DotGram(unique, kept);
 
 			return cut ? wanted + ", among others" : wanted;
 		}
@@ -3678,8 +3754,8 @@ static partial class CSharpEmitter
 		/// <summary>The ways back still open in a direct parse (Machine.Direct.cs).</summary>
 		/// <remarks>
 		/// Two integers per way: the alternative in force, and the last one there is. A
-		/// way whose two are equal is spent — it stays on the tape so that a replay reads
-		/// the same decisions in the same places, and is never taken again.
+		/// way whose first is not below its second is spent — it stays on the tape so that a
+		/// replay reads the same decisions in the same places, and is never taken again.
 		/// The second of a spent way may instead say, below zero, where a stretch of spent ways that
 		/// ends at it begins (<see cref="Retry"/>).
 		/// </remarks>
@@ -4428,9 +4504,9 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where each way's reading stood, two integers a way beside <see cref="Items"/>: for a run,
 			/// where it ended; for a turn, where it began, and for the first turn of a repetition the
-			/// last way the repetition took — or, where its turns open ways of their own and a replay has
-			/// written them down, the last turn's way (-1 until then), and beside every later turn's place
-			/// the way of the turn before it.
+			/// last way the repetition took — or, where a replay writes the turns down
+			/// (<see cref="Chain"/>), the last turn written down, and beside every such turn's place the
+			/// turn written down before it.
 			/// </summary>
 			/// <remarks>
 			/// <para>
@@ -4443,8 +4519,8 @@ static partial class CSharpEmitter
 			/// </para>
 			/// <para>
 			/// Beside the tape and not in it, because the second integer of a way is how far it reaches,
-			/// and <see cref="Seal"/> writes over it. Only a way opened with its place has the place
-			/// written, and only such a way's place is read.
+			/// and <see cref="Seal"/> writes over it. Only a way whose place was written is asked for it:
+			/// one opened with its place, or one a replay wrote down.
 			/// </para>
 			/// </remarks>
 			internal int[] Places = new int[32];
@@ -4467,28 +4543,244 @@ static partial class CSharpEmitter
 			// <placechain>
 
 			/// <summary>
-			/// Opens a turn's way, writing where the turn begins and, beside it, the way of the turn
-			/// before it: what a replay walks back along to the last turn still on the tape.
+			/// Begins writing down the turns of the repetition whose first turn opened <paramref name="way"/>:
+			/// marks the way as one that keeps them, and empties the chain that begins beside it.
 			/// </summary>
-			internal int Open(int at, int last, int place, int previous)
+			/// <remarks>
+			/// <para>
+			/// The mark is in the way itself: two more in the alternative it is in force at, and two more in
+			/// how far it reaches where it could still be moved, so that a retry moves it as it would have
+			/// and a way that was spent stays spent. Its reader takes the alternative from the lowest bit.
+			/// A way opened again in the same place is written whole (<see cref="Open(int, int)"/>), and so
+			/// says by itself that nothing is written down beside it, which a note beside the way could
+			/// not: the tape is cut where an alternative fails (<see cref="Next(int, int)"/>) with nothing
+			/// said to anyone. So the first reading of a repetition writes nothing down, and a turn that is
+			/// read once costs what it would without any of this.
+			/// </para>
+			/// <para>
+			/// Beside the first turn's way stands the last turn written down, and beside each of those the
+			/// one before it, back to the first turn's way itself. A replay that reads the first turn's way
+			/// walks back from the last to the first of them that is still on the tape, and takes the chain
+			/// up from there: what it passed, a retry cut. Only a replay writes a turn down, as it reads it
+			/// again, so every way in the chain was on the tape when the first turn's way was last read,
+			/// and whatever is cut and opened again above one of them is cut by something that stands
+			/// after it in this very reading of the repetition, or by a retry that begins before the
+			/// repetition and so reads the first turn's way again before anything is opened.
+			/// </para>
+			/// </remarks>
+			internal void Chain(int way)
 			{
-				var way = Open(at, last, place);
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
 
-				Places[way * 2 + 1] = previous;
+				if (Items[way * 2] < 2)
+				{
+					if (Items[way * 2] < Items[way * 2 + 1])
+						Items[way * 2 + 1] += 2;
 
-				return way;
+					Items[way * 2] += 2;
+				}
+
+				Places[way * 2 + 1] = way;
 			}
 
-			/// <summary>The same for a turn's way a replay reads: written down as it is read again.</summary>
-			internal void Place(int way, int place, int previous)
+			/// <summary>
+			/// Writes down a turn a replay reads again, after the turn written down before it in the chain
+			/// that begins at <paramref name="first"/>: where it begins, for the replay that steps to it.
+			/// </summary>
+			internal void Place(int first, int way, int place)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2]       = place;
+				Places[way * 2 + 1]   = Places[first * 2 + 1];
+				Places[first * 2 + 1] = way;
+			}
+
+			/// <summary>
+			/// Takes back that the turns of the repetition whose first turn opened <paramref name="way"/>
+			/// are written down (<see cref="Chain"/>): the reading that calls every one of them again
+			/// writes none down, and the next that finds the way begins the chain anew.
+			/// </summary>
+			/// <remarks>
+			/// The way is left as it would stand had nothing been written down: in force where it was, and
+			/// reaching past that only where it could still be moved. A way a seal spent while it was
+			/// marked reaches no further than where it is in force, and stays spent.
+			/// </remarks>
+			internal void Unchain(int way)
+			{
+				var at = Items[way * 2];
+
+				if (at < 2)
+					return;
+
+				Items[way * 2 + 1] = at < Items[way * 2 + 1] ? 1 : at - 2;
+				Items[way * 2]     = at - 2;
+			}
+			// <ceilings>
+
+			/// <summary>
+			/// Beside the way of each turn a replay wrote down, the ceiling the turn began under, where a
+			/// turn may move it: a replay that steps to the turn takes the ceiling up from here, as the
+			/// turns it stepped over left it.
+			/// </summary>
+			internal int[] Ceilings = new int[16];
+
+			/// <summary>Writes down the ceiling the turn of <paramref name="way"/> began under.</summary>
+			internal void Ceil(int way, int ceiling)
+			{
+				if (Ceilings.Length < Items.Length / 2)
+					global::System.Array.Resize(ref Ceilings, Items.Length / 2);
+
+				Ceilings[way] = ceiling;
+			}
+			// </ceilings>
+			// </placechain>
+			// <turnsteps>
+
+			/// <summary>
+			/// The turns a replay wrote down in a repetition that keeps no way per turn, three integers a
+			/// way beside <see cref="Items"/>: beside the first way a turn opened, where the turn began and
+			/// the first way of the turn written down before it (-1 where there is none); and beside the
+			/// way such a repetition opens for itself, the first way of the last turn written down.
+			/// </summary>
+			/// <remarks>
+			/// <para>
+			/// A repetition nothing after it can ask a turn back from writes nothing on the tape for a
+			/// turn. A turn that came back with ways still open is given back all the same, by whatever
+			/// retries around the repetition, and each give-back read from the start of what retries and
+			/// called every turn before the way that changed: a refusal after n turns cost n²/2 of them.
+			/// Such a repetition opens one way for itself where it first offers a turn, spent as it is
+			/// opened (<see cref="OpenSpent"/>), and a replay finds it where the first reading left it.
+			/// The first reading writes nothing else. A replay writes the turns down as it reads them
+			/// again, and where the repetition ends writes beside its way (<see cref="Places"/>) where it
+			/// ended in the text and on the tape, and into the way that it did (<see cref="Close"/>): a
+			/// way opened again in the same place is written whole, and so says by itself that nothing
+			/// is written down for it.
+			/// </para>
+			/// <para>
+			/// A turn is written down beside the first way it opened, which is a way of that turn and of
+			/// no other turn of any repetition. A turn that opened none has no place on the tape and
+			/// needs none: a replay never has to stand at it, the way that changed being in a turn that
+			/// opened one or past the repetition. Three integers and not the two of <see cref="Places"/>:
+			/// one way may be the first of a turn and the way of a repetition inside that turn.
+			/// </para>
+			/// </remarks>
+			internal int[] Turns = new int[48];
+
+			/// <summary>
+			/// Opens a way that is spent as it is opened: a place on the tape for the repetition that opens
+			/// it, which a replay reads where the first reading left it and nothing ever moves.
+			/// </summary>
+			internal void OpenSpent()
+			{
+				Open(0, 0);
+			}
+
+			/// <summary>
+			/// Forgets the turns written down for the repetition that opened <paramref name="way"/> for
+			/// itself: a replay that calls every one of them writes them down from the first again.
+			/// </summary>
+			internal void Forget(int way)
+			{
+				if (Turns.Length < Items.Length / 2 * 3)
+					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+
+				Turns[way * 3 + 2] = -1;
+			}
+
+			/// <summary>
+			/// Writes a turn down beside <paramref name="turn"/>, the first way it opened, after the turn
+			/// written down before it for the repetition that opened <paramref name="way"/> for itself.
+			/// </summary>
+			internal void Note(int way, int turn, int place)
+			{
+				if (Turns.Length < Items.Length / 2 * 3)
+					global::System.Array.Resize(ref Turns, Items.Length / 2 * 3);
+
+				Turns[turn * 3]     = place;
+				Turns[turn * 3 + 1] = Turns[way * 3 + 2];
+				Turns[way * 3 + 2]  = turn;
+			}
+
+			/// <summary>
+			/// Writes down where the repetition that opened <paramref name="way"/> for itself ended, in the
+			/// text and on the tape, and into the way that its turns are written down.
+			/// </summary>
+			internal void Close(int way, int place)
 			{
 				if (Places.Length < Items.Length)
 					global::System.Array.Resize(ref Places, Items.Length);
 
 				Places[way * 2]     = place;
-				Places[way * 2 + 1] = previous;
+				Places[way * 2 + 1] = Cursor;
+				Items[way * 2]      = 1;
 			}
-			// </placechain>
+
+			/// <summary>
+			/// Takes back that the turns of the repetition that opened <paramref name="way"/> for itself
+			/// are written down (<see cref="Close"/>): the way is as it was opened, spent, whatever
+			/// sealed it since.
+			/// </summary>
+			internal void Unclose(int way)
+			{
+				Items[way * 2]     = 0;
+				Items[way * 2 + 1] = 0;
+			}
+
+			/// <summary>
+			/// Steps a replay over the turns written down for the repetition that opened
+			/// <paramref name="way"/> for itself: to where the repetition ended, where the way that changed
+			/// is past it; or else to the last turn that began at or before that way, which is then read
+			/// again from where it began.
+			/// </summary>
+			/// <returns>
+			/// Where the reading goes on: the place the last turn stepped to began at, which is
+			/// <paramref name="place"/> where none was, or the complement of where the repetition ended,
+			/// below zero, where the reading leaves it.
+			/// </returns>
+			/// <remarks>
+			/// <para>
+			/// The tape ends at the way a retry moved. A turn whose first way is still on it began before
+			/// anything changed, so everything read before that turn stands as it was written down. The
+			/// walk back passes only turns the retry cut, and they leave the chain here: the turn stepped
+			/// to is written down again as it is read, after the one before it, so no turn is walked over
+			/// twice.
+			/// </para>
+			/// <para>
+			/// The place comes back as the answer and not through a reference: a local whose address is
+			/// taken is kept in memory for the whole method, and the reader's place is the local every
+			/// line of it reads. Handed by reference, it was a sixth of what stepping over turns added to the
+			/// first reading of a strict address list of comments, a reading that never takes the step.
+			/// </para>
+			/// </remarks>
+			internal int Step(int way, int place)
+			{
+				if (Places[way * 2 + 1] < Count)
+				{
+					Cursor = Places[way * 2 + 1];
+
+					return ~Places[way * 2];
+				}
+
+				var turn = Turns[way * 3 + 2];
+
+				while (turn >= Count)
+					turn = Turns[turn * 3 + 1];
+
+				if (turn >= 0)
+				{
+					place  = Turns[turn * 3];
+					Cursor = turn;
+					turn   = Turns[turn * 3 + 1];
+				}
+
+				Turns[way * 3 + 2] = turn;
+
+				return place;
+			}
+			// </turnsteps>
 			// </places>
 
 			/// <summary>

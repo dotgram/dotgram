@@ -3,6 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 
+using DotGram.Grammar;
+
 namespace DotGram.ExpressionLanguage;
 
 // What a member is, asked apart from the text that wrote it.
@@ -81,7 +83,7 @@ public static partial class ExpressionParser
 			if (arguments is null)
 				throw new ArgumentNullException(nameof(arguments));
 
-			var missing = $"'{target.Type.Name}' has no method '{name}'";
+			var missing = $"'{target.Type.Name}' has no method '{RefusalText.Quoted(name)}'";
 
 			if (Methods(target.Type, name, instance: true, arguments, Scope) is { Count: > 0 } own)
 				return Chose(own, arguments, missing);
@@ -93,7 +95,7 @@ public static partial class ExpressionParser
 			arguments.CopyTo(extended, 1);
 
 			if (Extensions(name, extended, Scope, _imports, _statics, _defaults) is { Count: > 0 } found)
-				return Chose(found, extended, $"nothing extends '{target.Type.Name}' with '{name}'");
+				return Chose(found, extended, $"nothing extends '{target.Type.Name}' with '{RefusalText.Quoted(name)}'");
 
 			// Neither, which is said in the words the language has always used for a method
 			// that is not there — the empty list is what says there was nothing to choose from.
@@ -121,7 +123,7 @@ public static partial class ExpressionParser
 			foreach (var one in _statics ?? [])
 				found.AddRange(Methods(one, name, instance: false, arguments, Scope));
 
-			return Chose(found, arguments, $"nothing brought in by a `using static` has a method '{name}'");
+			return Chose(found, arguments, $"nothing brought in by a `using static` has a method '{RefusalText.Quoted(name)}'");
 		}
 
 		/// <summary>A call on a type: the static method C# would choose for these arguments.</summary>
@@ -131,7 +133,7 @@ public static partial class ExpressionParser
 				? throw new ArgumentNullException(nameof(type))
 				: Chose(
 					Methods(type, name, instance: false, arguments, Scope), arguments,
-					$"'{type.Name}' has no method '{name}'");
+					$"'{type.Name}' has no method '{RefusalText.Quoted(name)}'");
 		}
 
 		/// <summary>The constructor C# would choose for these arguments.</summary>

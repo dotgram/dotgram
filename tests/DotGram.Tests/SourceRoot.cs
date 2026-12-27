@@ -22,18 +22,29 @@ static class SourceRoot
 	public static string Directory { get; } = Find();
 
 	/// <summary>
-	/// The sources of <c>src/Shared</c> that <c>Directory.Build.targets</c> adds to the compilation of the project in
-	/// that directory (from the repository's root, or a full path), by the switch its project file sets: what a test that
-	/// compiles the project's own sources has to add, or its names bind to the copy internal to another package it
-	/// references. A directory that holds no project adds nothing.
+	/// The sources of the repository's one copy that <c>Directory.Build.targets</c> adds to the compilation of the project
+	/// in that directory (from the repository's root, or a full path), by the switch its project file sets: the walk of
+	/// deep trees (<c>DotGramWalksDeep</c>) and the bound on what a refusal quotes (<c>DotGramQuotesInput</c>). What a
+	/// test that compiles the project's own sources has to add, or its names bind to the copy internal to another package
+	/// it references. A directory that holds no project adds nothing.
 	/// </summary>
 	public static IReadOnlyList<string> AddedByBuild(string project)
 	{
 		var file = System.IO.Directory.EnumerateFiles(Path.Combine(Directory, project), "*.csproj").SingleOrDefault();
 
-		return file is not null && File.ReadAllText(file).Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal)
-			? [Path.Combine(Directory, "src", "Shared", "WalkStack.cs")]
-			: [];
+		if (file is null)
+			return [];
+
+		var text  = File.ReadAllText(file);
+		var added = new List<string>();
+
+		if (text.Contains("<DotGramWalksDeep>true</DotGramWalksDeep>", StringComparison.Ordinal))
+			added.Add(Path.Combine(Directory, "src", "Shared", "WalkStack.cs"));
+
+		if (text.Contains("<DotGramQuotesInput>true</DotGramQuotesInput>", StringComparison.Ordinal))
+			added.Add(Path.Combine(Directory, "src", "DotGram", "Grammar", "RefusalText.cs"));
+
+		return added;
 	}
 
 	static string Find()

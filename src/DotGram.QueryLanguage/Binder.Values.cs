@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Text;
 
+using DotGram.Grammar;
 using DotGram.QueryLanguage.Syntax;
 
 namespace DotGram.QueryLanguage;
@@ -42,16 +43,16 @@ sealed partial class Binder
 				if (_parameters.TryGetValue(parameter.Name, out var known) && known.Type is { } typed2 && !known.IsList)
 					return Parameter(parameter, typed2, nullable);
 
-				throw Error(QueryErrorCode.Type, $"The type of `@{parameter.Name}` is not known here: compare it with a field.", parameter.Position);
+				throw Error(QueryErrorCode.Type, $"The type of `@{RefusalText.Quoted(parameter.Name)}` is not known here: compare it with a field.", parameter.Position);
 
 			case MemberExpr member:
 				return BindMember(member);
 
 			case CallExpr call:
 				if (Aggregates.Is(call.Name.Text))
-					throw Error(QueryErrorCode.Type, $"`{call.Name.Text}` is an aggregate: it stands on its own as a column of `select`.", call.Position);
+					throw Error(QueryErrorCode.Type, $"`{RefusalText.Quoted(call.Name.Text)}` is an aggregate: it stands on its own as a column of `select`.", call.Position);
 
-				throw Error(QueryErrorCode.UnknownName, $"`{call.Name.Text}` is not a function of the language.", call.Position);
+				throw Error(QueryErrorCode.UnknownName, $"`{RefusalText.Quoted(call.Name.Text)}` is not a function of the language.", call.Position);
 
 			case UnaryExpr unary:
 				return BindUnary(unary, expected);
@@ -156,10 +157,10 @@ sealed partial class Binder
 				return new BoundLiteral(adapted, target.WithNullable(false), position);
 
 			if (Numbers.TakesAnyNumber(target.Type))
-				throw Error(QueryErrorCode.Overflow, $"`{text}` is outside the range of a {target.Name}.", position);
+				throw Error(QueryErrorCode.Overflow, $"`{RefusalText.Quoted(text)}` is outside the range of a {target.Name}.", position);
 		}
 
-		var natural = Numbers.Natural(text) ?? throw Error(QueryErrorCode.Overflow, $"`{text}` is too large for a number of the language: an integer past a long, or a double past its range.", position);
+		var natural = Numbers.Natural(text) ?? throw Error(QueryErrorCode.Overflow, $"`{RefusalText.Quoted(text)}` is too large for a number of the language: an integer past a long, or a double past its range.", position);
 
 		return new BoundLiteral(natural, ScalarType.Of(Numbers.TypeOf(natural), false), position);
 	}
@@ -175,7 +176,7 @@ sealed partial class Binder
 		if (Names.Comparer.Equals(typed.Type.Text, "timestamp"))
 		{
 			if (!Coercion.TryTimestamp(text, out var value))
-				throw Error(QueryErrorCode.Type, $"`{text}` is not a timestamp: write `timestamp 'yyyy-MM-dd HH:mm:ss'`, without an offset.", typed.Value.Position);
+				throw Error(QueryErrorCode.Type, $"`{RefusalText.Quoted(text)}` is not a timestamp: write `timestamp 'yyyy-MM-dd HH:mm:ss'`, without an offset.", typed.Value.Position);
 
 			return new BoundLiteral(value, ScalarType.Of(QueryValueType.Timestamp, false), typed.Position);
 		}
@@ -183,12 +184,12 @@ sealed partial class Binder
 		if (Names.Comparer.Equals(typed.Type.Text, "timestamptz"))
 		{
 			if (!Coercion.TryTimestampTz(text, out var value))
-				throw Error(QueryErrorCode.Type, $"`{text}` is not a timestamp with an offset: write `timestamptz 'yyyy-MM-dd HH:mm:ss+02:00'`.", typed.Value.Position);
+				throw Error(QueryErrorCode.Type, $"`{RefusalText.Quoted(text)}` is not a timestamp with an offset: write `timestamptz 'yyyy-MM-dd HH:mm:ss+02:00'`.", typed.Value.Position);
 
 			return new BoundLiteral(value, ScalarType.Of(QueryValueType.TimestampTz, false), typed.Position);
 		}
 
-		throw Error(QueryErrorCode.Type, $"`{typed.Type.Text}` does not type a literal: write `timestamp '…'` or `timestamptz '…'`.", typed.Position);
+		throw Error(QueryErrorCode.Type, $"`{RefusalText.Quoted(typed.Type.Text)}` does not type a literal: write `timestamp '…'` or `timestamptz '…'`.", typed.Position);
 	}
 
 	/// <summary>
@@ -508,14 +509,14 @@ sealed partial class Binder
 	BoundExpr BindMember(MemberExpr member)
 	{
 		if (member.Target is NameExpr alias && _selectAt is { } at && Find(alias.Name.Text) is null && Names.Comparer.Equals(alias.Name.Text, _qualifier))
-			throw Error(QueryErrorCode.UnknownName, $"`{alias.Name.Text}` is not available after the `select` at {at}.", alias.Position);
+			throw Error(QueryErrorCode.UnknownName, $"`{RefusalText.Quoted(alias.Name.Text)}` is not available after the `select` at {at}.", alias.Position);
 
 		if (IsQualifier(member))
 		{
 			var target = (NameExpr)member.Target;
 
 			if (member.Arguments is not null)
-				throw Error(QueryErrorCode.Type, $"`{target.Name.Text}.{member.Name.Text}` is a field, not a call.", member.Name.Position);
+				throw Error(QueryErrorCode.Type, $"`{RefusalText.Quoted(target.Name.Text)}.{RefusalText.Quoted(member.Name.Text)}` is a field, not a call.", member.Name.Position);
 
 			var field = _entity.Find(member.Name.Text) is { } found && Allowed(found, member.Name)
 				? found
@@ -527,7 +528,7 @@ sealed partial class Binder
 		var receiver = BindValue(member.Target, null);
 
 		var entry = Members.Find(receiver.Type.Type, member.Name.Text)
-			?? throw Error(QueryErrorCode.UnknownName, $"`{receiver.Type.Name}` has no member `{member.Name.Text}`.", member.Name.Position);
+			?? throw Error(QueryErrorCode.UnknownName, $"`{receiver.Type.Name}` has no member `{RefusalText.Quoted(member.Name.Text)}`.", member.Name.Position);
 
 		var arguments = member.Arguments;
 

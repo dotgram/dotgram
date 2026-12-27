@@ -53,11 +53,16 @@ enum GeneratorItem
 /// For a row held by its time: the id of the shape whose input of the same name is read at the same sizes beside it, and the row is held to
 /// the exponent of the ratio of the two times, so that what the machine adds per level of depth cancels.
 /// </param>
+/// <param name="Last">
+/// The largest size the ladder may take, where the next doubling would not end: a row whose cost doubles for every unit of its size
+/// reads 2^16 times as much at 32 units as at 16, so a parser made cheaper, whose reading of 16 units falls under the count a ladder
+/// gives up at, would otherwise go on to a reading that does not finish.
+/// </param>
 /// <param name="Linear">
 /// Whether the exponent is held to <see cref="SlowShapeLadder.LinearBound"/>. A shape is flipped to it by setting this, once the
 /// generator work it belongs to has landed, and then <see cref="Today"/> is not needed.
 /// </param>
-sealed record SlowInput(string Name, Func<int, string> Text, bool Accepted, double Today, int First = 2048, bool Linear = false, bool ByTime = false, GeneratorItem? Item = null, string? Control = null);
+sealed record SlowInput(string Name, Func<int, string> Text, bool Accepted, double Today, int First = 2048, bool Linear = false, bool ByTime = false, GeneratorItem? Item = null, string? Control = null, int Last = int.MaxValue);
 
 /// <summary>A grammar kept as it was written before a rewrite made it fast, and the inputs that make it slow.</summary>
 /// <param name="Id">The namespace-safe name, which is also the file under <c>Sources</c> and the type's namespace.</param>
@@ -165,9 +170,9 @@ static class SlowShapes
 			new("a long reference, then a character that is none", n => "A = " + Run('a', n) + " !", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
 			// The size of this input is a number of guards and not of characters. `GuardBody` there reads a C# guard through two alternatives that end in the same place, so a refusal
 			// below k guards reads the rest of the text 2^k times: the one row of the kept shapes that doubles for every unit of its head, which is why it starts at two units and
-			// stops, like the others, at the first reading that costs fifty million entries. The shipped notation has since been rewritten so that its alternatives part at the
+			// stops, like the others, at the first reading that costs fifty million entries, or at sixteen units, past which a doubling does not end. The shipped notation has since been rewritten so that its alternatives part at the
 			// guard (see the series of the same name in RefusalLadders); this copy is the one that is slow.
-			new("C# guards in a sequence, then a bad tail", n => "R = 'a'" + string.Concat(Enumerable.Repeat(" & when @(x)", n)) + " & )", false, 5.3, First: 2),
+			new("C# guards in a sequence, then a bad tail", n => "R = 'a'" + string.Concat(Enumerable.Repeat(" & when @(x)", n)) + " & )", false, 4.7, First: 2, Last: 16),
 		]),
 	];
 }

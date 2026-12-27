@@ -432,6 +432,16 @@ public sealed class BinderTests
 		Assert.Equal("`o` has no field `Salary`.", Refused("from orders o select o.Salary").Message);
 	}
 
+	/// <summary>A name is quoted at most eighty characters long, however long the text wrote it; the position is exact.</summary>
+	[Fact]
+	public void TheErrorQuotesALongNameCut()
+	{
+		var error = Refused("from orders select " + new string('a', 5000));
+
+		Assert.Equal("Unknown name `" + new string('a', 79) + "\u2026`.", error.Message);
+		Assert.Equal((int?)"from orders select ".Length, error.Position);
+	}
+
 	[Theory]
 	[InlineData("from orders where salary > 1 select id")]
 	[InlineData("from orders select id, salary as s where s > 1 select id")]

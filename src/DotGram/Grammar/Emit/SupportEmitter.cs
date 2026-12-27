@@ -157,9 +157,10 @@ static class SupportEmitter
 				/// </summary>
 				/// <remarks>
 				/// <c>GramCarrier.Auto</c> unless set, which is <c>Immediate</c> wherever that
-				/// carrier can carry the grammar; where <c>Deferred</c> would be safer the build says so
-				/// (GRAM5016, GRAM5012). What each carrier gives up is written on it. A part of the
-				/// grammar the carrier cannot carry is compiled deferred.
+				/// carrier can carry the grammar; where the carrier changes what the grammar answers, or
+				/// <c>Deferred</c> would hold constructions back, the build says so (GRAM5016, GRAM5012).
+				/// What each carrier gives up is written on it. A part of the grammar the carrier cannot
+				/// carry is compiled deferred.
 				/// </remarks>
 				public GramCarrier Carrier { get; set; }
 
@@ -218,6 +219,28 @@ static class SupportEmitter
 				/// program may change while it runs.
 				/// </remarks>
 				public int MaxExtraStacks { get; set; } = int.MaxValue;
+
+				/// <summary>
+				/// How deep one reading may nest: how many calls back into a rule it is still reading
+				/// may be open at once.
+				/// </summary>
+				/// <remarks>
+				/// A level is a call that closes a cycle of the grammar: a bracket of JSON, a parenthesis
+				/// of an expression however many rules of a precedence ladder it passes on its way back
+				/// in, a prefix operator, an element of a right-recursive chain. A repetition is no level,
+				/// nor is left recursion, which is read as a loop.
+				///
+				/// Writing it, at any value, is what asks for the count: the parser is then generated
+				/// counting those calls, and the class's <c>Limits</c> gains <c>MaxDepth</c>, which starts
+				/// as what is written here and which a program may change while it runs. Left out,
+				/// nothing is counted and nothing of it is generated.
+				///
+				/// The call that would be one level more than this many fails with
+				/// `InsufficientExecutionStackException`, the exception <c>MaxExtraStacks</c> throws,
+				/// before it is made. One is the least; <c>int.MaxValue</c> counts and sets no limit,
+				/// which is what a library writes so that its callers can set one.
+				/// </remarks>
+				public int MaxDepth { get; set; } = int.MaxValue;
 
 				/// <summary>
 				/// An interface whose implementors are told where they were written.

@@ -3078,39 +3078,69 @@ namespace DotGram.Snapshots
 					return -1;
 				}
 				p += 1;
+				var h0 = -1;
 				while (true)
 				{
-					var o1 = (uint)p < (uint)text.Length;
+					var o2 = (uint)p < (uint)text.Length;
 
-					if (o1)
+					if (o2)
 					{
 						c = text[p];
-						o1 = (c >= '\0' && c <= '\uFFFF');
+						o2 = (c >= '\0' && c <= '\uFFFF');
 					}
 
-					if (!o1 && (failure.Quiet || p < failure.Doors))
+					if (!o2 && (failure.Quiet || p < failure.Doors))
 					{
 						break;
 					}
 
-					int w0;
-					var d0 = 0;
+					int w1;
+					var d1 = 0;
 
 					if (ways.Cursor < ways.Count)
 					{
-						w0 = ways.Cursor;
-						d0 = ways.Items[w0 * 2];
-						ways.Cursor++;
+						w1 = ways.Cursor;
+
+						if (h0 == -1 && unbuilt == 0)
+						{
+							ways.Unchain(w1);
+							h0 = -2;
+						}
+
+						if (h0 == -1)
+						{
+							h0 = w1;
+
+							if (ways.Items[w1 * 2] >= 2)
+							{
+								w1 = ways.Places[h0 * 2 + 1];
+
+								while (w1 >= ways.Count)
+									w1 = ways.Places[w1 * 2 + 1];
+
+								ways.Places[h0 * 2 + 1] = w1;
+
+								if (w1 != h0)
+									p = ways.Places[w1 * 2];
+							}
+							else
+								ways.Chain(h0);
+						}
+						else if (h0 >= 0)
+							ways.Place(h0, w1, p);
+
+						d1 = ways.Items[w1 * 2] & 1;
+						ways.Cursor = w1 + 1;
 					}
 					else
 					{
-						w0 = ways.Open(1);
+						w1 = ways.Open(1);
 					}
 
-					if (d0 == 1)
+					if (d1 == 1)
 						break;
 
-					var s2  = ways.Cursor;
+					var s3  = ways.Cursor;
 					int q1;
 
 					while (true)
@@ -3121,7 +3151,7 @@ namespace DotGram.Snapshots
 							break;
 
 
-						if (ways.Cursor > s2 && ways.Retry(s2))
+						if (ways.Cursor > s3 && ways.Retry(s3))
 							continue;
 
 						break;
@@ -3129,7 +3159,7 @@ namespace DotGram.Snapshots
 
 					if (q1 < 0)
 					{
-						ways.Next(w0, 1);
+						ways.Next(w1, 1, 1);
 
 						break;
 					}
@@ -4067,14 +4097,7 @@ namespace DotGram.Snapshots
 					if (expected.Length == 0)
 						return "Expected many alternatives, among others.";
 
-					var among = cut ? ", among others." : ".";
-
-					if (expected.Length == 1)
-						return "Expected " + expected[0] + among;
-
-					return "Expected " +
-						string.Join(", ", expected, 0, expected.Length - 1) +
-						" or " + expected[expected.Length - 1] + among;
+					return "Expected " + Listed_DotGram(expected, expected.Length) + (cut ? ", among others." : ".");
 				}
 			}
 
@@ -4237,6 +4260,18 @@ namespace DotGram.Snapshots
 			return unique;
 		}
 
+		static string Listed_DotGram(string[] items, int count)
+		{
+			if (count == 1)
+				return items[0];
+
+			if (count <= 100)
+				return string.Join(", ", items, 0, count - 1) + " or " + items[count - 1];
+
+			return string.Join(", ", items, 0, 100) + ", \u2026 and " +
+				(count - 100).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " more";
+		}
+
 		[global::System.ThreadStatic]
 		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
 
@@ -4281,17 +4316,21 @@ namespace DotGram.Snapshots
 				if (expected[i].Length > 1 && expected[i][0] == '\u0002' && expected[i][1] == '\u0000')
 					return new[] { expected[i].Substring(1) };
 
+			// Named as a list of things wanted is (Listed_DotGram): the first 100, and how many more there were.
 			var said = new global::System.Text.StringBuilder("\u0000");
 			var seen = new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
 
 			for (var i = 0; i < expected.Length; i++)
-				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]))
+				if (expected[i].Length > 0 && expected[i][0] == '\u0002' && seen.Add(expected[i]) && seen.Count <= 100)
 				{
 					if (said.Length > 1)
 						said.Append(" or ");
 
 					said.Append(expected[i], 1, expected[i].Length - 1);
 				}
+
+			if (seen.Count > 100)
+				said.Append(", \u2026 and ").Append((seen.Count - 100).ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(" more");
 
 			return new[] { said.Append(" said no.").ToString() };
 		}
@@ -4825,6 +4864,43 @@ namespace DotGram.Snapshots
 				Places[way * 2] = place;
 
 				return way;
+			}
+
+			internal void Chain(int way)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				if (Items[way * 2] < 2)
+				{
+					if (Items[way * 2] < Items[way * 2 + 1])
+						Items[way * 2 + 1] += 2;
+
+					Items[way * 2] += 2;
+				}
+
+				Places[way * 2 + 1] = way;
+			}
+
+			internal void Place(int first, int way, int place)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2]       = place;
+				Places[way * 2 + 1]   = Places[first * 2 + 1];
+				Places[first * 2 + 1] = way;
+			}
+
+			internal void Unchain(int way)
+			{
+				var at = Items[way * 2];
+
+				if (at < 2)
+					return;
+
+				Items[way * 2 + 1] = at < Items[way * 2 + 1] ? 1 : at - 2;
+				Items[way * 2]     = at - 2;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

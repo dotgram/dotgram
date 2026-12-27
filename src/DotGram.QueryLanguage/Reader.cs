@@ -16,7 +16,19 @@ static class Reader
 		if (text.Length > options.MaxTextLength)
 			throw new QueryException(QueryErrorCode.Limit, $"The query is longer than {options.MaxTextLength} characters.", options.MaxTextLength);
 
-		var match = QlGrammar.TryParseQuery(text);
+		// The nesting is bounded after the text is read (Check), and while it is read as well, far enough past
+		// that bound that no text within it is ever stopped: a text nested far past it is refused without being
+		// read whole, which on a host that raised the length of a text took the time of the whole text.
+		QlGrammar.Match<QuerySyntax> match;
+
+		try
+		{
+			match = QlGrammar.LimitedTry_DotGram_ParseQuery(QlGrammar.Limits.WithMaxDepth(ReadingDepth(options)), text);
+		}
+		catch (InsufficientExecutionStackException)
+		{
+			throw new QueryException(QueryErrorCode.Limit, $"The query nests deeper than {options.MaxSyntaxDepth}.", null);
+		}
 
 		if (!match.IsSuccess)
 		{
@@ -30,6 +42,16 @@ static class Reader
 		Check(query, options);
 
 		return query;
+	}
+
+	/// <summary>
+	/// How deep the reading may nest (<c>ParserLimits.MaxDepth</c>) for a text held to
+	/// <see cref="QueryOptions.MaxSyntaxDepth"/>: four levels of the grammar to one of the syntax, which is more
+	/// than any construct of the language takes, and a few for the clauses around the expression.
+	/// </summary>
+	static int ReadingDepth(QueryOptions options)
+	{
+		return (int)Math.Min(int.MaxValue, 4L * options.MaxSyntaxDepth + 8);
 	}
 
 	/// <summary>The parser's message, or a better one where the text says what was meant.</summary>

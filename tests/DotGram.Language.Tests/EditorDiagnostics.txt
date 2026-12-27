@@ -18,6 +18,7 @@
 --- GRAM0007 Roslyn shell: needs the [GramParserVariant("...")] attribute argument
 --- GRAM0008 Roslyn shell: needs two included grammars (Alias / DefaultAlias) from a host compilation
 --- GRAM0009 Roslyn shell: needs the [Gram(MaxBufferedInputLength/InitialBufferSize)] attribute options
+--- GRAM5026 Roslyn shell: needs the [Gram(MaxDepth)] attribute option, which the editor's analysis does not take
 --- GRAM0010 Roslyn shell: needs the project's C# LangVersion
 --- GRAM0011 Roslyn shell: needs the LocationType's symbol from a host compilation
 --- GRAM0012 Roslyn shell: about the C# of an attribute, not the grammar's text

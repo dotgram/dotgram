@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Xml;
 
+using DotGram.Grammar;
+
 namespace DotGram.Finance.Fix;
 
 /// <summary>
@@ -293,7 +295,7 @@ public sealed class FixDictionary
 			var component = new FixDictionaryComponent(Required(reader, "name"));
 
 			if (read.Components.Contains(component.Name))
-				throw Bad(reader, $"The component '{component.Name}' is declared twice.");
+				throw Bad(reader, $"The component '{RefusalText.Quoted(component.Name)}' is declared twice.");
 
 			Members(reader, component.Members);
 			read.Components.Add(component);
@@ -322,7 +324,7 @@ public sealed class FixDictionary
 			var name   = Required(reader, "name");
 
 			if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var tag) || tag <= 0)
-				throw Bad(reader, $"The field '{name}' has number '{number}', which is not a tag.");
+				throw Bad(reader, $"The field '{RefusalText.Quoted(name)}' has number '{RefusalText.Quoted(number)}', which is not a tag.");
 
 			var field  = new FixDictionaryField(tag, name, reader.GetAttribute("type"));
 
@@ -336,7 +338,7 @@ public sealed class FixDictionary
 			// whichever of the two came last; a dictionary edited into that state is refused where
 			// it is applied.
 			if (names.TryGetValue(name, out var already))
-				throw Bad(reader, $"The name '{name}' is given to tags {already} and {tag}.");
+				throw Bad(reader, $"The name '{RefusalText.Quoted(name)}' is given to tags {already} and {tag}.");
 
 			names.Add(name, tag);
 			read.Fields.Add(tag, field);

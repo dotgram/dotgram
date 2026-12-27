@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using DotGram.ExpressionLanguage;
+using DotGram.Grammar;
 
 namespace DotGram.Finance.Fix;
 
@@ -173,7 +174,7 @@ abstract partial class FixValidator
 			emitting?.Write(_job++, slot, text);
 
 			var property = checks.GetProperty(slot, BindingFlags.Public | BindingFlags.Instance)
-				?? throw new FormatException($"The dictionary describes '{slot}', which this package has no slot for." + Environment.NewLine + text);
+				?? throw new FormatException($"The dictionary describes '{RefusalText.Quoted(slot)}', which this package has no slot for." + Environment.NewLine + text);
 
 			Written.Add((property, text));
 		}
@@ -192,7 +193,7 @@ abstract partial class FixValidator
 			foreach (var field in dictionary.Fields)
 			{
 				if (Tags.TryGetValue(field.Value.Name, out var already))
-					throw new FormatException($"The name '{field.Value.Name}' is given to tags {Math.Min(already, field.Key)} and {Math.Max(already, field.Key)}.");
+					throw new FormatException($"The name '{RefusalText.Quoted(field.Value.Name)}' is given to tags {Math.Min(already, field.Key)} and {Math.Max(already, field.Key)}.");
 
 				Tags.Add(field.Value.Name, field.Key);
 			}
@@ -330,7 +331,7 @@ abstract partial class FixValidator
 					// FIX 5.0 SP2 writes most of its groups as components, MsgTypeGrp and the rest, and
 					// the version reads each as the group it is, in the carrier: so is its check.
 					if (!source.Dictionary.Components.Contains(member.Name))
-						throw new FormatException($"The component '{member.Name}' is used and not described.");
+						throw new FormatException($"The component '{RefusalText.Quoted(member.Name)}' is used and not described.");
 
 					body.Append(Members(writing, subject, type, slot, source.Dictionary.Components[member.Name].Members, source, opener));
 
@@ -340,7 +341,7 @@ abstract partial class FixValidator
 				case FixDictionaryMemberKind.Component:
 				{
 					if (carrier is not null && !typeof(FixDictionary).Assembly.GetType(GetType().Namespace + ".I" + member.Name)!.IsAssignableFrom(carrier))
-						throw new FormatException($"The dictionary places the component '{member.Name}' in '{type}', which does not carry it.");
+						throw new FormatException($"The dictionary places the component '{RefusalText.Quoted(member.Name)}' in '{RefusalText.Quoted(type)}', which does not carry it.");
 
 					var cast = "((I" + member.Name + ")" + subject + ")";
 
@@ -363,7 +364,7 @@ abstract partial class FixValidator
 					Holds(carrier, type, counter, "group");
 
 					if (carrier is not null && Model(entry) is null)
-						throw new FormatException($"The dictionary places the group '{counter}' in '{type}', which does not carry it.");
+						throw new FormatException($"The dictionary places the group '{RefusalText.Quoted(counter)}' in '{RefusalText.Quoted(type)}', which does not carry it.");
 
 					Field(body, subject, counter, member.Required, source, opener);
 
@@ -424,7 +425,7 @@ abstract partial class FixValidator
 			typeof(FixTag).GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue() is int standard && (tag = standard) > 0)
 			return tag.ToString(CultureInfo.InvariantCulture);
 
-		throw new FormatException($"The field '{name}' is used and not described.");
+		throw new FormatException($"The field '{RefusalText.Quoted(name)}' is used and not described.");
 	}
 
 	// The first field of a member: the field itself, a group's counter, or a component's first field
@@ -436,7 +437,7 @@ abstract partial class FixValidator
 			return member.Name;
 
 		if (!source.Dictionary.Components.Contains(member.Name) || source.Dictionary.Components[member.Name].Members.Count == 0)
-			throw new FormatException($"The component '{member.Name}' is used and not described.");
+			throw new FormatException($"The component '{RefusalText.Quoted(member.Name)}' is used and not described.");
 
 		return First(source.Dictionary.Components[member.Name].Members[0], source);
 	}
@@ -467,7 +468,7 @@ abstract partial class FixValidator
 				if (extended.GetProperty(name, Found) is not null)
 					return;
 
-		throw new FormatException($"The dictionary places the {what} '{name}' in '{type}', which has no member of that name.");
+		throw new FormatException($"The dictionary places the {what} '{RefusalText.Quoted(name)}' in '{RefusalText.Quoted(type)}', which has no member of that name.");
 	}
 
 	/// <summary>Whether the version carries a component of this name as the thing it is, an interface of its own.</summary>
@@ -526,7 +527,7 @@ abstract partial class FixValidator
 			         : value == typeof(string) || value == typeof(string[]);
 
 			if (!fits)
-				throw new FormatException($"The field '{name}' lists '{code}', which is not a value of its type, {value.Name}.");
+				throw new FormatException($"The field '{RefusalText.Quoted(name)}' lists '{RefusalText.Quoted(code)}', which is not a value of its type, {value.Name}.");
 		}
 
 		body.Append("if (!field.IsValid) FixValidator.Invalid(check, field);\n");

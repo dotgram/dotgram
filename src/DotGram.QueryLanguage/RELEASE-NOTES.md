@@ -1,8 +1,12 @@
 ﻿Not released yet. The first version is published with the milestone that brings associations between entities; until then the package is built and tested with every change.
 
+Changed: a refusal quotes at most 80 characters of a name, a literal or a parameter the text wrote, the last an ellipsis where it is cut, so that a query of one name eight thousand characters long is refused in a message of a hundred; QueryError.Position is exact as before. A message that quoted more changes text.
+
 Changed: the public types are named Query… where they were Ql…, the abbreviation spelled out as the package's own name spells it: QlModelBuilder<TContext> is QueryModelBuilder<TContext>, QlEntityBuilder<TContext, T> is QueryEntityBuilder<TContext, T>, QlModel<TContext> is QueryModel<TContext>, QlOptions is QueryOptions, QlQueryInfo is QueryInfo, QlColumnInfo is QueryColumnInfo, QlParameterInfo is QueryParameterInfo, QlError is QueryError, QlErrorCode is QueryErrorCode, QlException is QueryException, QlWarning is QueryWarning, QlWarningCode is QueryWarningCode, QlUse is QueryUse, QlJsonFormat is QueryJsonFormat, and QlType is QueryValueType, the type of a value in a query (Int, String, TimestampTz and the rest keep their names). Nothing else about them changes.
 
 Fixed: a host that raises QueryOptions' bounds on nesting (MaxSyntaxDepth, MaxTreeDepth, MaxNodes, MaxTextLength) far past their defaults no longer has a deep query end the process with a stack overflow: the checks, the binding and the translation of a query go on on a stack of their own where the one they run on runs low, as the parser does. With the defaults a query never got near it.
+
+Fixed: a text nested far past QueryOptions.MaxSyntaxDepth, on a host that raised MaxTextLength, is refused while it is read, as soon as it nests past four times the bound, instead of being read whole and refused after: a million parentheses took 12.6 billion instructions to refuse and take 0.5 billion. A text within the bound, or just past it, reads and is refused exactly as before, with the position of the deepest node; one refused while it is read has no position.
 
 Added: the head of a query may be written `from o in orders` as well as `from orders o` and `from orders as o`, and `orderby`, `ascending` and `descending` are read as `order by`, `asc` and `desc`. An alias written without `as` can no longer be `in`, `join`, `left`, `on` or `orderby`.
 
