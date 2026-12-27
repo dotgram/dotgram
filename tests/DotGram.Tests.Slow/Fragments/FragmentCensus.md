@@ -47,4 +47,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: b0b42906ab62e93f
+Verdicts: fe226700a245e143
