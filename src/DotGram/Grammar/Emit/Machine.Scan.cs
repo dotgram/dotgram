@@ -770,8 +770,12 @@ sealed partial class Machine
 		if (only is null)
 			RenderScalarScanners(file);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var pair in _scanners)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (pair.Value is not { } name || !_scanned.Contains(pair.Key) || only is not null && !only.Contains(pair.Key))
 				continue;
 

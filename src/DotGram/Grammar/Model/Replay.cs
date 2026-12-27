@@ -135,12 +135,18 @@ static class Replay
 		foreach (var rule in graph.Rules)
 			found[rule] = Because.Stands;
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var rule in graph.Rules)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (graph.Bodies.TryGetValue(rule, out var body))
 				Walk(
 					body, Because.Stands, elsewhere: false,
 					follow.TryGetValue(rule, out var after) ? after : FollowSets.Continuation.All,
 					FollowSets.SeamOf(rule, graph), graph, found, new Where(rule, places, null));
+		}
 
 		Spread(graph, found);
 

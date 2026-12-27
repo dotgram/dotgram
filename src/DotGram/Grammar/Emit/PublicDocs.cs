@@ -85,17 +85,20 @@ static class PublicDocs
 	/// <summary><paramref name="text"/> without the documentation of members no other assembly sees.</summary>
 	public static string Keep(string text)
 	{
-		var output = new StringBuilder(text.Length);
-		var blocks = new List<Block>();
-		var docs   = new List<string>();
-		var user   = false;
-		var at     = 0;
+		var output       = new StringBuilder(text.Length);
+		var blocks       = new List<Block>();
+		var docs         = new List<string>();
+		var user         = false;
+		var at           = 0;
+		var cancellation = Ambient.Current.Cancellation;
 
 		// A type declared, waiting for the brace that opens it.
 		Block? declared = null;
 
 		while (at < text.Length)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var end  = text.IndexOf('\n', at);
 			var next = end < 0 ? text.Length : end + 1;
 			var line = text.Substring(at, next - at);

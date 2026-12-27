@@ -136,8 +136,12 @@ sealed class ExpectedSets
 		var plain = new Written(count);
 		var runs  = new Written(count);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		for (var id = 0; id < count; id++)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (!Used.Contains(Call(id)))
 			{
 				plain.Starts[id] = -1;

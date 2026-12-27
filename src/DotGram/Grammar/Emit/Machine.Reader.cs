@@ -619,8 +619,12 @@ sealed partial class Machine
 		// The flagged alternatives the readers count around (Machine.Memo.cs), known before they are rendered.
 		ChoosePending(rules);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var rule in rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			_seam       = FollowSets.SeamOf(rule, _graph);
 			_readerPart = 0;
 
@@ -783,11 +787,14 @@ sealed partial class Machine
 		// and its parts immediately so completed method strings need not all stay alive.
 		var entries = new Writer(0);
 		var entryPoints = new List<(RuleSymbol Rule, bool Ends)>();
+		var cancellation = Ambient.Current.Cancellation;
 
 		using (file.Indent())
 		{
 			foreach (var rule in rules)
 			{
+				cancellation.ThrowIfCancellationRequested();
+
 				_seam       = FollowSets.SeamOf(rule, _graph);
 				_readerPart = 0;
 
