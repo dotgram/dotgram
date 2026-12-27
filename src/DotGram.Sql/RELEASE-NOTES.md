@@ -33,6 +33,7 @@ NEW
 
 CHANGED
 
+- SampleClause.MethodOmitted, a flag since 0.4.0, follows the rule of the new flags: beside a Method other than System a writer writes the method, TABLESAMPLE BERNOULLI where the standard's and PostgreSQL's writers read it, where it refused the tree; the T-SQL writer refuses BERNOULLI as before, since T-SQL reads SYSTEM alone.
 - A parser's limits go into each of its readings, so a limit set on one parser changes no other and nothing process-wide is read.
 - Batch, which every dialect's Script hands back, is in the common tree's file (SqlAst.cs) and no longer among T-SQL's own; its namespace is unchanged.
 

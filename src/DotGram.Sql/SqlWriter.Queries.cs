@@ -229,13 +229,12 @@ public static partial class SqlWriter
 
 			// FETCH FIRST ROW ONLY, its count left out: the parser set the number 1, which the page says a FETCH with none returns.
 			// Beside another count the count is written, as the other implied defaults are.
-			if (limit.CountOmitted)
+			if (limit.CountOmitted && count is LiteralValue.Numeric { Text: "1", Kind: NumericLiteralKind.DecimalInteger })
 			{
 				if (limited)
 					throw Misplaced(limit, "CountOmitted", "with LIMIT, which writes its count");
 
-				if (count is LiteralValue.Numeric { Text: "1", Kind: NumericLiteralKind.DecimalInteger })
-					count = null;
+				count = null;
 			}
 
 			var fetched = count is not null || limit.FetchRowWord is not null || limited;
@@ -1597,18 +1596,16 @@ public static partial class SqlWriter
 			// A sample clause follows a table primary and all it was given.
 			if (source.Sample is { } sample)
 			{
+				// SYSTEM left out; beside another method the method is written, as the other implied defaults are.
+				var methodOmitted = Implied(sample.MethodOmitted, sample.Method, SampleMethod.System);
+
 				// T-SQL: FROM clause plus JOIN, APPLY, PIVOT (T-SQL). What T-SQL adds to a sample, which it reads
 				// after a table's name only.
-				if ((sample.MethodOmitted || sample.Unit is not null) && table is null)
+				if ((methodOmitted || sample.Unit is not null) && table is null)
 					throw Misplaced(sample, "MethodOmitted or Unit", "on the sample of a source other than a table's name");
 
-				if (sample.MethodOmitted)
-				{
-					if (sample.Method != SampleMethod.System)
-						throw Misplaced(sample, "MethodOmitted", "on a sample whose method is not SYSTEM");
-
+				if (methodOmitted)
 					Word("TABLESAMPLE");
-				}
 				else if (transactSql && sample.Method != SampleMethod.System)
 					throw Misplaced(sample, "Method", "other than SYSTEM, which is the only one T-SQL reads");
 				else

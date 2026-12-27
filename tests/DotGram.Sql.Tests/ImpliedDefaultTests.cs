@@ -211,6 +211,29 @@ public sealed class ImpliedDefaultTests
 		Assert.False((bool)Property(row.Node, row.Property + "Omitted").GetValue(back)!, name + ": the value written reads back as left out");
 	}
 
+	/// <summary>
+	/// Two flags no row of the table edits the way a rewrite would: T-SQL's TABLESAMPLE with its SYSTEM left out, given
+	/// another method and written by a writer that reads it, and the count of a LIMIT flagged as left out. Each writes
+	/// what the tree writes with the flag cleared.
+	/// </summary>
+	[Theory]
+	[InlineData("T-SQL", "SELECT a FROM t TABLESAMPLE (10 PERCENT)", "SampleClause", "Method", "Bernoulli", "SQL:2023")]
+	[InlineData("T-SQL", "SELECT a FROM t TABLESAMPLE (10 PERCENT)", "SampleClause", "Method", "Bernoulli", "PostgreSQL")]
+	[InlineData("PostgreSQL", "SELECT a FROM t LIMIT 5", "Limit", "Count", null, "PostgreSQL")]
+	public void A_flag_beside_another_value_is_passed_over(string dialect, string text, string node, string property, string? other, string writer)
+	{
+		var type   = typeof(SqlComparer).Assembly.GetTypes().Single(one => one.Name == node && one.Namespace == "DotGram.Sql.Ast");
+		var tree   = Parse(dialect, text);
+		var value  = Property(type, property);
+		var edited = other is null ? tree : Spellings.With(tree, value, Enum.Parse(Nullable.GetUnderlyingType(value.PropertyType) ?? value.PropertyType, other), out _);
+		var flag   = Property(type, property + "Omitted");
+		var kept   = Spellings.With(edited, flag, true, out var found);
+		var plain  = Spellings.With(edited, flag, false, out _);
+
+		Assert.True(found, text + ": no " + node + " in the tree");
+		Assert.Equal(Write(writer, plain), Write(writer, kept));
+	}
+
 	/// <summary>The test helper that clears the implied defaults keeps every clause: the tree it gives is written as the text was.</summary>
 	[Theory]
 	[InlineData("SQL:2023", "CREATE VIEW v AS SELECT a FROM t WITH CHECK OPTION")]

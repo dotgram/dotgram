@@ -2362,7 +2362,6 @@ public sealed class SqlWriterCoverageTests
 	[InlineData("a BULK ORDER option with a value")]
 	[InlineData("OPENXML with a schema and a schema table")]
 	[InlineData("T-SQL's sample flags on a source not a table's name")]
-	[InlineData("SYSTEM left out of a BERNOULLI sample")]
 	[InlineData("an empty schema")]
 	[InlineData("a schema column without a type")]
 	[InlineData("a schema column with a path and an ordinal")]
@@ -2450,7 +2449,6 @@ public sealed class SqlWriterCoverageTests
 			"a BULK ORDER option with a value"                   => Joined(new TableSource.OpenRowsetBulk(A, [new Option(new Identifier("ORDER"), A, []) { Order = new RowOrder([new SortItem(A)], false) }], null)),
 			"OPENXML with a schema and a schema table"           => Joined(new TableSource.OpenXml(A, B, null, [Column()], T)),
 			"T-SQL's sample flags on a source not a table's name" => Joined(new TableSource.Function(new Expression.Invocation(T, [])) { Sample = new SampleClause(SampleMethod.System, A) { Unit = SampleUnit.Rows } }),
-			"SYSTEM left out of a BERNOULLI sample"              => Joined(named with { Sample = new SampleClause(SampleMethod.Bernoulli, A) { MethodOmitted = true } }),
 			"CHANGETABLE VERSION with no key column"             => Joined(new TableSource.ChangeTableVersion(T, [], [A], false)),
 			"CHANGETABLE VERSION with no key value"              => Joined(new TableSource.ChangeTableVersion(T, [new Identifier("k")], [], false)),
 			"CONTAINSTABLE with no column"                       => Joined(new TableSource.ContainsTable(T, [], A, null, null) { ColumnsBracketed = true }),
