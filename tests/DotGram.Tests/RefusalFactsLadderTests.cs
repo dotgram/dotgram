@@ -74,6 +74,29 @@ public sealed class RefusalFactsLadderTests
 	}
 
 	/// <summary>
+	/// A chain of rules that each can begin empty only because the one before can, and one sequence of every rule of the
+	/// chain, written in the order of the chain: whether a rule can begin empty, worked out from the rules the way they
+	/// are reached, would learn the chain a rule at a time and walk the sequence again each time, up to the rule learnt.
+	/// </summary>
+	[Fact]
+	public void What_begins_empty_is_worked_out_in_steps_linear_in_a_sequence_of_a_chain()
+	{
+		Climb("begin-empty", Doubling(250, 4000), static length =>
+		{
+			var text = new StringBuilder("A1 = 'z'?\n");
+
+			for (var i = 2; i <= length; i++)
+				text.Append($"A{i} = A{i - 1} | \"q{i}\"\n");
+
+			text.Append($"P0 = A{length} & 'p'\n");
+			text.Append("R = ").Append(string.Join(" & ", Enumerable.Range(1, length).Select(static i => $"A{i}"))).Append(" & 'x'\n");
+			text.Append("parse P0\nparse R\n");
+
+			return Places(text.ToString()).Steps.Turns;
+		});
+	}
+
+	/// <summary>
 	/// An expression's chain of precedence: <paramref name="length"/> rules, each the next one and a repetition of an
 	/// operator and the next, down to a choice of <paramref name="bottom"/> alternatives that each begin with a literal.
 	/// </summary>

@@ -514,17 +514,20 @@ sealed partial class Machine
 		/// </summary>
 		/// <remarks>
 		/// Whether a rule can begin empty depends on the rules it begins by entering, recursion among them included: worked
-		/// out to a fixed point, from none, again only for the callers of a rule that was found to — and not by entering
-		/// each rule once and taking whatever a rule entered again says, which depends on where the walk came in.
+		/// out to a fixed point, from none and the callees first, again only for the callers of a rule that was found to —
+		/// and not by entering each rule once and taking whatever a rule entered again says, which depends on where the walk
+		/// came in.
 		/// </remarks>
 		void Empties()
 		{
 			var callers = new Dictionary<RuleSymbol, List<RuleSymbol>>();
+			var callees = new Dictionary<RuleSymbol, List<RuleSymbol>>();
 
 			foreach (var rule in _order)
 			{
 				_empty[rule] = false;
 				callers[rule] = [];
+				callees[rule] = [];
 			}
 
 			foreach (var rule in _order)
@@ -533,11 +536,19 @@ sealed partial class Machine
 					_steps.Turns++;
 
 					if (node is Node.Call(var called, _) && callers.TryGetValue(called, out var calling))
+					{
 						calling.Add(rule);
+						callees[rule].Add(called);
+					}
 				}
 
-			var pending = new Queue<RuleSymbol>(_order);
-			var queued  = new HashSet<RuleSymbol>(_order);
+			// The callees first: a rule found empty late would otherwise send its callers round again, each a walk of
+			// its body up to the rule — as many walks as a sequence has rules found empty one after another.
+			var pending = new Queue<RuleSymbol>(CalleesFirst(callees, out var walked));
+			var queued  = new HashSet<RuleSymbol>(pending);
+
+			_steps.Turns += walked;
+
 			var scratch = new List<Begun>();
 
 			while (pending.Count > 0)
@@ -865,8 +876,10 @@ sealed partial class Machine
 					}
 				}
 
-			var pending = new Queue<RuleSymbol>(CalleesFirst(callees));
+			var pending = new Queue<RuleSymbol>(CalleesFirst(callees, out var walked));
 			var queued  = new HashSet<RuleSymbol>(pending);
+
+			_steps.BeginNothing += walked;
 
 			while (pending.Count > 0)
 			{
@@ -899,14 +912,19 @@ sealed partial class Machine
 			return [.. leaves.Where(static one => (one.Value[1] | one.Value[2]) == 0).Select(static one => one.Key)];
 		}
 
-		/// <summary>Every rule, each after the rules it calls but where they call it back: a depth-first walk's post-order.</summary>
-		List<RuleSymbol> CalleesFirst(Dictionary<RuleSymbol, List<RuleSymbol>> callees)
+		/// <summary>
+		/// Every rule of <paramref name="callees"/>, each after the rules it calls but where they call it back: a depth-first
+		/// walk's post-order, which takes <paramref name="steps"/>.
+		/// </summary>
+		static List<RuleSymbol> CalleesFirst(Dictionary<RuleSymbol, List<RuleSymbol>> callees, out long steps)
 		{
 			var order   = new List<RuleSymbol>();
 			var visited = new HashSet<RuleSymbol>();
 			var walk    = new Stack<(RuleSymbol Rule, int Next)>();
 
-			foreach (var root in _graph.Bodies.Keys)
+			steps = 0;
+
+			foreach (var root in callees.Keys)
 			{
 				if (!visited.Add(root))
 					continue;
@@ -917,7 +935,7 @@ sealed partial class Machine
 				{
 					DeepStack.Poll();
 
-					_steps.BeginNothing++;
+					steps++;
 
 					var (rule, next) = walk.Pop();
 
