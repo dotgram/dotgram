@@ -41,6 +41,13 @@ public sealed class RefusalFactsTests
 	/// begins with, are the places a walk of every attempt finds, entering each rule where it first comes to it — the
 	/// facts work them out once a part of the rules that call each other where they begin.
 	/// </summary>
+	/// <remarks>
+	/// The walk is no oracle for every grammar: a rule it enters again it takes to match nothing where the rule can, as
+	/// a look at it says, and not where the rule's first entry found it can begin empty, so its answer depends on which
+	/// entry came first. Where a rule's looks can match nothing but it begins with nothing that does, it is wrong for
+	/// one order of the entries (<see cref="A_rule_entered_again_begins_as_it_did_the_first_time"/>); no grammar of the
+	/// repository has that shape.
+	/// </remarks>
 	[Fact]
 	public void What_a_rule_begins_with_is_what_a_walk_of_every_attempt_finds()
 	{
@@ -104,6 +111,23 @@ public sealed class RefusalFactsTests
 				? null
 				: $"the facts leave out [{string.Join(", ", missing.Select(static one => one.Node))}] and add [{string.Join(", ", extra.Select(static one => one.Node))}]";
 		}
+	}
+
+	/// <summary>
+	/// A rule entered a second time, from another alternative, begins with what it did the first time, whichever of the
+	/// two comes first: <c>B</c> is two looks that never hold together, so <c>Z</c> begins only with <c>'z'</c>, and so does
+	/// <c>W</c>, which begins with it. The walk of every attempt above answers <c>'z'</c> and <c>'k'</c> for the first
+	/// order, since it takes <c>Z</c> entered again to match nothing where a look at it says it can.
+	/// </summary>
+	[Theory]
+	[InlineData("S = (Z | W)* & 'e'\nW = Z & 'k'\nZ = B | 'z'\nB = ?!any & ?=any\nparse S\n")]
+	[InlineData("S = (W | Z)* & 'e'\nW = Z & 'k'\nZ = B | 'z'\nB = ?!any & ?=any\nparse S\n")]
+	public void A_rule_entered_again_begins_as_it_did_the_first_time(string text)
+	{
+		var places = Places(RefusalRecorderTests.Graph(text));
+		var turn   = Assert.Single(places.NextTurns);
+
+		Assert.Equal("z", Assert.IsType<Node.Literal>(Assert.Single(turn.Value).Node).Text);
 	}
 
 	/// <summary>The rules a walk of every publication reaches, its trivia included.</summary>
