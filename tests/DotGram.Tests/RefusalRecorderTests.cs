@@ -297,13 +297,13 @@ public sealed class RefusalRecorderTests
 			return null;
 
 		var position = Math.Max(recorder.Furthest, 0);
-		var outcome  = recorder.Starved ? DiagnosticModel.Said.Starved : DiagnosticModel.Said.NoMatch;
+		var outcome  = recorder.Starved ? DiagnosticModel.Said.Incomplete : DiagnosticModel.Said.NoMatch;
 		var message  = recorder.Message(DiagnosticModel.Name(rule), wording.Items, wording.Kinds, wording.Numbers(rule));
 
 		if (position == model.Position && outcome == model.Outcome && message == model.Message)
 			return null;
 
-		return $"\"{RefusalParity.Escape(input)}\": the model {model}, the recorder {(outcome == DiagnosticModel.Said.Starved ? "starved" : "no")}@{position} {message}";
+		return $"\"{RefusalParity.Escape(input)}\": the model {model}, the recorder {(outcome == DiagnosticModel.Said.Incomplete ? "starved" : "no")}@{position} {message}";
 	}
 
 	public static TheoryData<string> RowNames()
