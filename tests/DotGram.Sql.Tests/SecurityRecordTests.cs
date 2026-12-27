@@ -276,7 +276,7 @@ public sealed class SecurityRecordTests
 			12 => made is Ast.Statement.AlterSymmetricKey { Change: Ast.SymmetricKeyChange.DropEncryption { By: [Ast.KeyEncryptor.Password] } },
 			13 => made is Ast.Statement.CreateCertificate { Source: null, EncryptedBy: not null, Options: [{ Name.Text: "SUBJECT" }], ActiveForBeginDialog: true },
 			14 => made is Ast.Statement.CreateCertificate { EncryptedBy: null, ActiveForBeginDialog: false },
-			15 => made is Ast.Statement.CreateCertificate { ActiveForBeginDialog: null },
+			15 => made is Ast.Statement.CreateCertificate { ActiveForBeginDialog: true, ActiveForBeginDialogOmitted: true },
 			16 => made is Ast.Statement.CreateCertificate { Source: Ast.CertificateSource.Assembly },
 			17 => made is Ast.Statement.CreateCertificate { Source: Ast.CertificateSource.File { Executable: false, Format: null, PrivateKey: [] } },
 			18 => made is Ast.Statement.CreateCertificate { Source: Ast.CertificateSource.File { Executable: true, Format: not null, PrivateKey: [{ Name.Text: "FILE" }] } },

@@ -312,7 +312,9 @@ partial class HandSqlStandard
 			return false;
 		}
 
-		statement = new Statement.DeclareLocalTemporaryTable { Name = name, Elements = elements, OnCommit = OnCommit(ref cursor) };
+		var commit = OnCommit(ref cursor);
+
+		statement = new Statement.DeclareLocalTemporaryTable { Name = name, Elements = elements, OnCommit = commit ?? TableCommitAction.Delete, OnCommitOmitted = commit is null };
 
 		return true;
 	}
@@ -604,12 +606,13 @@ partial class HandSqlStandard
 			{
 				Query = new Query.Select
 				{
-					Quantifier = quantifier,
-					Columns    = items,
-					Into       = new IntoClause(targets),
-					From       = table.From,
-					Where      = table.Where,
-					GroupBy    = table.GroupBy,
+					Quantifier        = quantifier ?? Ast.SetQuantifier.All,
+					QuantifierOmitted = quantifier is null,
+					Columns           = items,
+					Into              = new IntoClause(targets),
+					From              = table.From,
+					Where             = table.Where,
+					GroupBy           = table.GroupBy,
 					Having     = table.Having,
 					Window     = table.Window,
 				},

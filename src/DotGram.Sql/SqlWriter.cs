@@ -809,7 +809,7 @@ public static partial class SqlWriter
 							throw Misplaced(datetime, "Abbreviated", "which only PostgreSQL reads: the others take `timestamptz` for a user's type");
 
 						if (datetime.Kind == DateTimeTypeKind.Date || datetime.TimeZone != TimeZoneMode.With)
-							throw Misplaced(datetime, "Abbreviated", "on a date, or without WITH TIME ZONE, which the one-word spellings always say");
+							throw Misplaced(datetime, "Abbreviated", "on a date, or without WITH TIME ZONE written, which the one-word spellings always say");
 
 						Word(datetime.Kind == DateTimeTypeKind.Time ? "TIMETZ" : "TIMESTAMPTZ");
 
@@ -832,7 +832,7 @@ public static partial class SqlWriter
 						Close();
 					}
 
-					if (datetime.TimeZone is { } zone)
+					if (!Implied(datetime.TimeZoneOmitted, datetime.TimeZone, TimeZoneMode.Without) && datetime.TimeZone is { } zone)
 						Word(zone switch { TimeZoneMode.With => "WITH TIME ZONE", TimeZoneMode.Without => "WITHOUT TIME ZONE", _ => throw NoText(zone) });
 
 					break;
@@ -1944,7 +1944,7 @@ public static partial class SqlWriter
 					Word("TRIM");
 					Call();
 
-					if (trim.Specification is { } specification)
+					if (!Implied(trim.SpecificationOmitted, trim.Specification, TrimSpecification.Both) && trim.Specification is { } specification)
 						Word(specification switch { TrimSpecification.Leading => "LEADING", TrimSpecification.Trailing => "TRAILING", TrimSpecification.Both => "BOTH", _ => throw NoText(specification) });
 
 					if (trim.Character is { } character)
@@ -2420,7 +2420,7 @@ public static partial class SqlWriter
 					Word("JSON_OBJECT");
 					Call();
 					Each(jsonObject.Members, PutMember);
-					PutNullHandling(jsonObject.Nulls);
+					PutNullHandling(jsonObject.Nulls, jsonObject.NullsOmitted, JsonNullHandling.NullOnNull);
 					PutUniqueness(jsonObject, jsonObject.Uniqueness, jsonObject.UniquenessSpelling);
 					PutOutput(jsonObject.Output);
 					Close();
@@ -2430,7 +2430,7 @@ public static partial class SqlWriter
 					Word("JSON_ARRAY");
 					Call();
 					Each(jsonArray.Elements, PutElement);
-					PutNullHandling(jsonArray.Nulls);
+					PutNullHandling(jsonArray.Nulls, jsonArray.NullsOmitted, JsonNullHandling.AbsentOnNull);
 					PutOutput(jsonArray.Output);
 					Close();
 					break;
@@ -2453,7 +2453,7 @@ public static partial class SqlWriter
 					Word("JSON_OBJECTAGG");
 					Call();
 					PutMember(objectAggregate.Pair);
-					PutNullHandling(objectAggregate.Nulls);
+					PutNullHandling(objectAggregate.Nulls, objectAggregate.NullsOmitted, JsonNullHandling.NullOnNull);
 					PutUniqueness(objectAggregate, objectAggregate.Uniqueness, objectAggregate.UniquenessSpelling);
 					PutOutput(objectAggregate.Output);
 					Close();
@@ -2472,7 +2472,7 @@ public static partial class SqlWriter
 						PutSorts(order);
 					}
 
-					PutNullHandling(arrayAggregate.Nulls);
+					PutNullHandling(arrayAggregate.Nulls, arrayAggregate.NullsOmitted, JsonNullHandling.AbsentOnNull);
 					PutOutput(arrayAggregate.Output);
 					Close();
 					PutFilterAndOver(arrayAggregate.Filter, arrayAggregate.Over);
@@ -2615,6 +2615,15 @@ public static partial class SqlWriter
 			return new ArgumentException(
 				$"{node.GetType().Name} has {what} {where}; there is no text for it there.",
 				nameof(node));
+		}
+
+		// A value a parser set to the default the dialect's reference names, where no word for it was written: the flag
+		// says to print nothing, which is right only beside that default. Beside any other value the value wins and is
+		// written, as if the flag were not set: a parsed tree whose value was changed by hand (`with { Direction = Desc }`)
+		// then prints what it now holds, and the flag never leaves out a word that means anything but the default.
+		static bool Implied<T>(bool omitted, T value, T implied)
+		{
+			return omitted && EqualityComparer<T>.Default.Equals(value, implied);
 		}
 
 		// And where a node stands for one of several things, a node that is none of them has no text either.
@@ -3237,6 +3246,13 @@ public static partial class SqlWriter
 
 			if (element.Format is { } format)
 				PutInput(format);
+		}
+
+		/// <summary>A JSON constructor's null clause, left out where the parser set the function's default for a call written with none.</summary>
+		void PutNullHandling(JsonNullHandling? nulls, bool omitted, JsonNullHandling implied)
+		{
+			if (!Implied(omitted, nulls, implied))
+				PutNullHandling(nulls);
 		}
 
 		void PutNullHandling(JsonNullHandling? nulls)

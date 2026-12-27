@@ -554,7 +554,7 @@ public static partial class SqlWriter
 					if (query.Columns.Count > 0)
 						throw Misplaced(query, "Columns", "on an external table made of a query, whose columns the query says");
 
-					if (query.Data is not null)
+					if (WrittenData(query) is not null)
 						throw Misplaced(query, "Data", "on an external table made of a query, which writes no WITH [NO] DATA");
 
 					PutExternalWith(table, table.Options, ExternalTableSettings, "CREATE EXTERNAL TABLE AS SELECT", always: true);

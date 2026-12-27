@@ -633,9 +633,10 @@ public sealed class TransactSqlWriterTests
 		return copy;
 	}
 
+	/// <summary>The text read back as a tree built by hand would hold it: a default the text leaves out is null.</summary>
 	static ISqlNode Read(string text)
 	{
-		return TransactSqlParser.Located.ParseStatement(text);
+		return Spellings.WithoutImpliedDefaults(TransactSqlParser.Located.ParseStatement(text));
 	}
 
 	/// <summary>

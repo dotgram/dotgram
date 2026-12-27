@@ -119,7 +119,7 @@ public static partial class SqlWriter
 				case DataType.Interval { Qualifier: not null } or DataType.Interval { Precision: null }:
 					throw Misplaced(typed, "Type", "that is an interval with a qualifier or no precision, which reads back as LiteralValue.Interval");
 
-				case DataType.DateTime { Precision: null, TimeZone: null }:
+				case DataType.DateTime { Precision: null, TimeZone: null } or DataType.DateTime { Precision: null, TimeZoneOmitted: true }:
 					throw Misplaced(typed, "Type", "that is a date, a time or a timestamp with no precision and no zone, which reads back as LiteralValue.DateTime");
 
 				// A type by the plain name of one of those: `date 'x'` is the date literal, whatever node named the type.

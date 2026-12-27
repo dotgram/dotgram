@@ -234,8 +234,19 @@ public abstract partial record Statement
 		/// <summary>PostgreSQL: TRUNCATE. The tables after the first, <c>TRUNCATE a, b, ONLY c *</c>; empty where one was written.</summary>
 		public SqlList<TableSource> Others { get; init; } = [];
 
-		/// <summary>PostgreSQL: TRUNCATE. <c>CASCADE</c> or <c>RESTRICT</c>; null where neither was written.</summary>
+		/// <summary>PostgreSQL: TRUNCATE. <c>CASCADE</c> or <c>RESTRICT</c>; RESTRICT where neither was written (<see cref="BehaviorOmitted"/>).</summary>
 		public DropBehavior? Behavior { get; init; }
+
+		/// <summary>PostgreSQL: TRUNCATE. Written with neither CASCADE nor RESTRICT: <see cref="Behavior"/> is RESTRICT, which the page names the default.</summary>
+		[Spelling] public bool BehaviorOmitted { get => _behaviorOmitted.Value; init => _behaviorOmitted = new(value); }
+		SqlSpelling<bool> _behaviorOmitted;
+
+		/// <summary>
+		/// PostgreSQL: TRUNCATE. Written with neither CONTINUE IDENTITY nor RESTART IDENTITY: <see cref="Identity"/> is
+		/// <see cref="IdentityRestart.Continue"/>, which the page names the default.
+		/// </summary>
+		[Spelling] public bool IdentityOmitted { get => _identityOmitted.Value; init => _identityOmitted = new(value); }
+		SqlSpelling<bool> _identityOmitted;
 
 		/// <summary>PostgreSQL: TRUNCATE. Written <c>TRUNCATE t</c>, without the word TABLE.</summary>
 		[Spelling] public bool TableOmitted { get => _tableOmitted.Value; init => _tableOmitted = new(value); }
@@ -337,6 +348,13 @@ public abstract partial record DataType
 		/// <summary>PostgreSQL: Date/Time Types. Written <c>timestamptz</c> or <c>timetz</c>, the type with time zone in one word.</summary>
 		[Spelling] public bool Abbreviated { get => _abbreviated.Value; init => _abbreviated = new(value); }
 		SqlSpelling<bool> _abbreviated;
+
+		/// <summary>
+		/// PostgreSQL: Date/Time Types. <c>time</c> or <c>timestamp</c> written with neither WITH TIME ZONE nor WITHOUT TIME
+		/// ZONE, which the page calls the same as writing WITHOUT: <see cref="TimeZone"/> is <see cref="TimeZoneMode.Without"/>.
+		/// </summary>
+		[Spelling] public bool TimeZoneOmitted { get => _timeZoneOmitted.Value; init => _timeZoneOmitted = new(value); }
+		SqlSpelling<bool> _timeZoneOmitted;
 	}
 
 	public sealed partial record Boolean

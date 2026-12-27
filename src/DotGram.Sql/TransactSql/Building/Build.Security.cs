@@ -1072,6 +1072,11 @@ static partial class Build
 				reader.ExpectPunctuation("=");
 				made = made with { ActiveForBeginDialog = reader.OnOff() };
 			}
+			else
+			{
+				// ON is the default, the page says.
+				made = made with { ActiveForBeginDialog = true, ActiveForBeginDialogOmitted = true };
+			}
 
 			reader.Finish();
 

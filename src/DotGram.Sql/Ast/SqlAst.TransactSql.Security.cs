@@ -175,8 +175,15 @@ public abstract partial record Statement
 		/// <summary>T-SQL: CREATE CERTIFICATE (Transact-SQL). <c>ENCRYPTION BY PASSWORD = 'p'</c>, before the settings of a certificate made here.</summary>
 		public KeyEncryptor.Password? EncryptedBy { get; init; }
 
-		/// <summary>T-SQL: CREATE CERTIFICATE (Transact-SQL). <c>ACTIVE FOR BEGIN_DIALOG = ON</c> (true) or <c>OFF</c> (false); null where it is not written.</summary>
+		/// <summary>T-SQL: CREATE CERTIFICATE (Transact-SQL). <c>ACTIVE FOR BEGIN_DIALOG = ON</c> (true) or <c>OFF</c> (false); true where it is not written (<see cref="ActiveForBeginDialogOmitted"/>).</summary>
 		public bool? ActiveForBeginDialog { get; init; }
+
+		/// <summary>
+		/// T-SQL: CREATE CERTIFICATE (Transact-SQL). Written with no ACTIVE FOR BEGIN_DIALOG: <see cref="ActiveForBeginDialog"/> is
+		/// true, which the page names the default.
+		/// </summary>
+		[Spelling] public bool ActiveForBeginDialogOmitted { get => _activeForBeginDialogOmitted.Value; init => _activeForBeginDialogOmitted = new(value); }
+		SqlSpelling<bool> _activeForBeginDialogOmitted;
 	}
 
 	/// <summary>

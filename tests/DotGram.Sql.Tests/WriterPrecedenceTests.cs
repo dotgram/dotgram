@@ -265,7 +265,7 @@ public sealed class WriterPrecedenceTests
 		{
 			var read = SqlStandardParser.TryParseExpression(text);
 
-			return read.IsSuccess ? read.Value : null;
+			return read.IsSuccess ? Spellings.WithoutImpliedDefaults(read.Value!) : null;
 		});
 
 	/// <summary>
@@ -288,7 +288,7 @@ public sealed class WriterPrecedenceTests
 			if (!read.IsSuccess)
 				return null;
 
-			var query = (Query.Select)((Statement.Select)read.Value!).Query;
+			var query = (Query.Select)((Statement.Select)Spellings.WithoutImpliedDefaults(read.Value!)).Query;
 
 			return condition ? query.Where : ((SelectColumn.ExpressionItem)query.Columns[0]).Expression;
 		});
@@ -742,7 +742,7 @@ public sealed class WriterPrecedenceTests
 
 			var read = (Statement.Select)TransactSqlParser.Located.ParseStatement(text);
 
-			Assert.Equal(structure, read.Query);
+			Assert.Equal(structure, Spellings.WithoutImpliedDefaults(read.Query));
 			Assert.Equal(text, TransactSqlWriter.Write(read));
 		}
 	}

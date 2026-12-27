@@ -196,9 +196,10 @@ Where the reference gives two spellings one meaning — `!=` and `<>`, `PROC` an
 `E'a'` — the node keeps which was written in a property of its own, and the writer prints it. The
 two trees are unequal, as their text is; `SqlComparer.Semantic`, an `IEqualityComparer<ISqlNode>`,
 leaves those properties out, so under it they are equal and hash alike, and
-`new HashSet<Statement>(SqlComparer.Semantic)` holds them once. Identifier quoting and a default
-written against left out (`ORDER BY a ASC`) are not such properties, and make different trees under
-either comparison.
+`new HashSet<Statement>(SqlComparer.Semantic)` holds them once. A default the dialect's reference
+names, left out (`ORDER BY a` for `ORDER BY a ASC`), is held the same way: the default, and a flag
+that it was not written. Identifier quoting, and a default the reference does not name, are not such
+properties, and make different trees under either comparison.
 
 The tree they build is laid out in [`SqlAst.cs`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlAst.cs) and the files
 beside it, each record with the production of the standard or the page of Microsoft's reference it comes from.
