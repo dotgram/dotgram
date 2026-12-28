@@ -62,9 +62,10 @@ static partial class GramLexer
 	/// bound to <c>$pragma</c> (<c>'a'{#pragma}</c>), and a count may stand at the start of a line. A
 	/// line is a directive where a word follows <c>#pragma</c> on it, which no count has: at the start of
 	/// the line any word, so that a misspelt directive is told so; elsewhere <c>warning</c> alone, and
-	/// <see cref="ReadPragma"/> says the directive does not begin its line.
+	/// <see cref="ReadPragma"/> says the directive does not begin its line. An editor asks it too, of the
+	/// line being typed, so that the line is told a directive as the lexer will tell it.
 	/// </remarks>
-	static bool OpensPragma(string text, int position)
+	public static bool OpensPragma(string text, int position)
 	{
 		var after = position + 1 + PragmaWord.Length;
 

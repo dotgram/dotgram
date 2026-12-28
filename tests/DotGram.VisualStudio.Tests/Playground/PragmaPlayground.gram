@@ -1,0 +1,24 @@
+// Manual check of a grammar's own `#pragma warning` lines (docs/syntax.md §1.1), kept apart from
+// the other playground files so that what the lines silence is all there is to see. Open it in the
+// experimental instance (RootSuffix DotGram) after a build of this project.
+//
+// Each `#pragma warning` line takes the directive's colour, its words one span and each identifier
+// another, and Quick Info on an identifier gives its title from docs/diagnostics.md. Completion
+// does not open on such a line once a word follows `#pragma`: it names diagnostics, not rules.
+
+Start = Letters
+parse Start as PragmaReading
+
+Letters = ['a'..'z']+
+
+// A disable … restore pair. Nothing reaches Unused (GRAM4018), and the line above it silences
+// that: no squiggle, and no entry in the Error List, neither the editor's nor the build's. Delete
+// the line, and both come back; the build then fails, since warnings are errors here.
+#pragma warning disable GRAM4018 // kept to show what a pair covers
+Unused = 'u'
+#pragma warning restore GRAM4018
+
+// `once` covers the rule after it alone: write another unreachable rule after Spare, and that one
+// is reported.
+#pragma warning disable once GRAM4018 // a spare rule, on purpose
+Spare = 's'

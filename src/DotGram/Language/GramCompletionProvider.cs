@@ -56,8 +56,8 @@ abstract class GramCompletionProvider
 		if (!IsApplicable(position))
 			return null;
 
-		// A comment or a literal of the grammar names nothing: no list there, not even on asking.
-		if (InCommentOrLiteral(length, at, position))
+		// A comment, a literal or a #pragma line of the grammar names no rule: no list there, not even on asking.
+		if (NamesNothing(length, at, position))
 			return null;
 
 		return WordSpan(length, at, position);
@@ -72,8 +72,8 @@ abstract class GramCompletionProvider
 		return IsApplicable(position);
 	}
 
-	/// <summary>Whether the position is in a comment or a literal of the grammar it stands in.</summary>
-	protected abstract bool InCommentOrLiteral(int length, Func<int, char> at, int position);
+	/// <summary>Whether the position is in a comment, a literal or a <c>#pragma</c> line of the grammar it stands in.</summary>
+	protected abstract bool NamesNothing(int length, Func<int, char> at, int position);
 
 	/// <summary>
 	/// The characters other than a name's whose typing opens completion: the dot after which
@@ -343,13 +343,14 @@ sealed class StandaloneGramCompletionProvider(GramDocument document) : GramCompl
 	/// Read from the current text, from a place found in it; where the text cannot tell, from where the
 	/// last analysis says a line starts outside every comment and literal.
 	/// </summary>
-	protected override bool InCommentOrLiteral(int length, Func<int, char> at, int position)
+	protected override bool NamesNothing(int length, Func<int, char> at, int position)
 	{
 		return GramVocabulary.InCommentOrLiteral(
 			length,
 			at,
 			position,
-			GramVocabulary.ReadFrom(length, at, position, (lineStart, opener) => Classified(length, at, lineStart, opener)));
+			GramVocabulary.ReadFrom(length, at, position, (lineStart, opener) => Classified(length, at, lineStart, opener))) ||
+			GramVocabulary.OnPragmaLine(length, at, position);
 	}
 
 	/// <summary>
@@ -483,11 +484,12 @@ sealed class EmbeddedGramCompletionProvider(EmbeddedGrammarView view) : GramComp
 	/// Read in the grammar's own text, the C# string it stands in decoded, from its start: a block
 	/// comment over lines is seen whatever the analysis knows. Only that string is copied.
 	/// </summary>
-	protected override bool InCommentOrLiteral(int length, Func<int, char> at, int position)
+	protected override bool NamesNothing(int length, Func<int, char> at, int position)
 	{
 		return view.Current &&
 			GrammarPosition.Embedded(at, position, view.Classifications) is { } grammar &&
-			GramVocabulary.InCommentOrLiteral(grammar.Text.Length, index => grammar.Text[index], grammar.Position);
+			(GramVocabulary.InCommentOrLiteral(grammar.Text.Length, index => grammar.Text[index], grammar.Position) ||
+				GramVocabulary.OnPragmaLine(grammar.Text.Length, index => grammar.Text[index], grammar.Position));
 	}
 
 	protected override IReadOnlyList<DslLiteralCompletion> DslCompletions(int position)

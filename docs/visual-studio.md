@@ -81,6 +81,19 @@ lists the uses in the included grammars beside those in the open file. Rename is
 a rule an included grammar declares or uses, since the edit would have to reach a file the
 buffer does not own.
 
+## A grammar's own `#pragma warning`
+
+A `#pragma warning` line of a grammar (docs/syntax.md §1.1), in a `.gram` file or inside a
+`[Gram("…")]` string, is read by the generator's own lexer, so the editor takes the lines the
+build takes and refuses those it refuses (`GRAM2030`). What a line covers is shown nowhere: no
+squiggle and no entry in the Error List, whatever the project makes of the warning. A line that
+can do nothing is warned of (`GRAM4076`). The directive's words are coloured as a keyword, each
+identifier has Quick Info with its title from docs/diagnostics.md, or says it is none the
+generator reports, and completion does not open on the line once a word follows `#pragma`: it
+names diagnostics, not rules. Until then `#pragma` may still be a count over a binding named
+`$pragma`, and completion treats it as one.
+`tests/DotGram.VisualStudio.Tests/Playground/PragmaPlayground.gram` is the manual check.
+
 ## The standard library and the words of the notation
 
 The standard library (`Std`, docs/syntax.md §5.2) is no file of the project, yet a grammar names
@@ -177,10 +190,12 @@ and every `.gram` file showed no icon until the extension was installed again.
 Open the files in `tests/DotGram.VisualStudio.Tests/Playground/`:
 `VisualStudioToolingPlayground.cs`, with grammars embedded in attributes and the
 `StringSyntax` checks; `VisualStudioToolingPlayground.gram`, a standalone grammar, and
-`VisualStudioToolingPlayground.gram.cs`, the class it is attached to; and `ToolingQuery.gram`,
-the DSL those `StringSyntax` checks are written in. They are compiled by that project, so
-the editor has a real compilation behind them, which is half of what is being checked. The
-comments beside each grammar rule describe the manual checks and their expected results.
+`VisualStudioToolingPlayground.gram.cs`, the class it is attached to; `ToolingQuery.gram`, the
+DSL those `StringSyntax` checks are written in; and `PragmaPlayground.gram` with its host
+`PragmaPlayground.gram.cs`, a grammar's `#pragma warning` lines in a file and in an attribute.
+They are compiled by that project, so the editor has a real compilation behind them, which is
+half of what is being checked. The comments beside each grammar rule describe the manual checks
+and their expected results.
 
 ## When the generator disappears from the editor
 
