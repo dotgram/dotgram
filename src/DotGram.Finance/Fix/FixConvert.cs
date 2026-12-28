@@ -40,7 +40,8 @@ public static class FixConvert
 		return result;
 	}
 
-	/// <inheritdoc cref="ToTag(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToTag(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToTag(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="value">The digits as the wire had them, one octet a character.</param>
 	public static int ToTag(ReadOnlySpan<byte> value)
 	{
@@ -71,7 +72,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, long Value) ToInteger(ReadOnlySpan<byte> raw)
 	{
@@ -88,7 +90,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, decimal Value) ToDecimal(ReadOnlySpan<byte> raw)
 	{
@@ -105,7 +108,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, bool Value) ToBoolean(ReadOnlySpan<byte> raw)
 	{
@@ -122,7 +126,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, char Value) ToCharacter(ReadOnlySpan<byte> raw)
 	{
@@ -139,7 +144,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToData(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToData(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToData(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, ReadOnlyMemory<byte> Value) ToData(ReadOnlySpan<byte> raw)
 	{
@@ -156,7 +162,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, DateTimeOffset Value) ToTimestamp(ReadOnlySpan<byte> raw)
 	{
@@ -173,7 +180,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToTime(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToTime(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToTime(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, TimeOnly Value) ToTime(ReadOnlySpan<byte> raw)
 	{
@@ -190,7 +198,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, DateTimeOffset Value) ToZonedTimestamp(ReadOnlySpan<byte> raw)
 	{
@@ -207,7 +216,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, (TimeOnly Time, TimeSpan Offset) Value) ToZonedTime(ReadOnlySpan<byte> raw)
 	{
@@ -224,7 +234,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToDate(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToDate(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToDate(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, DateOnly Value) ToDate(ReadOnlySpan<byte> raw)
 	{
@@ -241,7 +252,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, string Value) ToMonthYear(ReadOnlySpan<byte> raw)
 	{
@@ -258,7 +270,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, string[] Value) ToMultiple(ReadOnlySpan<byte> raw)
 	{
@@ -275,7 +288,8 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char})" path="/summary"/>
+	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	public static (bool Valid, string[] Value) ToMultipleString(ReadOnlySpan<byte> raw)
 	{
@@ -283,7 +297,7 @@ public static class FixConvert
 		return (valid, value);
 	}
 
-	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -340,7 +354,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char}, out long)"/>
+	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char}, out long)" path="/summary"/>
+	/// <inheritdoc cref="ToInteger(ReadOnlySpan{char}, out long)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToInteger(ReadOnlySpan<byte> raw, out long value)
@@ -393,7 +408,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -453,7 +468,8 @@ public static class FixConvert
 		return ExactDecimal(ref value, dot < 0 ? 0 : Math.Max(0, lastNonzero - dot));
 	}
 
-	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char}, out decimal)"/>
+	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char}, out decimal)" path="/summary"/>
+	/// <inheritdoc cref="ToDecimal(ReadOnlySpan{char}, out decimal)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToDecimal(ReadOnlySpan<byte> raw, out decimal value)
@@ -569,7 +585,7 @@ public static class FixConvert
 #endif
 	}
 
-	/// <inheritdoc cref="ToData(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToData(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -607,7 +623,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToData(ReadOnlySpan{char}, out ReadOnlyMemory{byte})"/>
+	/// <inheritdoc cref="ToData(ReadOnlySpan{char}, out ReadOnlyMemory{byte})" path="/summary"/>
+	/// <inheritdoc cref="ToData(ReadOnlySpan{char}, out ReadOnlyMemory{byte})" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToData(ReadOnlySpan<byte> raw, out ReadOnlyMemory<byte> value)
@@ -621,7 +638,7 @@ public static class FixConvert
 		return month == 2 ? (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28) : month is 4 or 6 or 9 or 11 ? 30 : 31;
 	}
 
-	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -631,7 +648,7 @@ public static class FixConvert
 		return raw.Length == 1 && (raw[0] == 'Y' || raw[0] == 'N');
 	}
 
-	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -641,7 +658,7 @@ public static class FixConvert
 		return raw.Length == 1;
 	}
 
-	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -658,7 +675,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -684,7 +701,7 @@ public static class FixConvert
 	// to the tick, a hundred nanoseconds; the versions write at most milliseconds. A zoned value,
 	// FIX 5.0's TZTimestamp and TZTimeOnly, carries its offset from UTC and is held with it.
 
-	/// <inheritdoc cref="ToDate(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToDate(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -700,7 +717,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToTime(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToTime(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -716,7 +733,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -732,7 +749,7 @@ public static class FixConvert
 		return Composed(year, month, day, ticks, leap, out value);
 	}
 
-	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -756,7 +773,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -856,7 +873,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char})"/>
+	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -954,7 +971,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char}, out bool)"/>
+	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char}, out bool)" path="/summary"/>
+	/// <inheritdoc cref="ToBoolean(ReadOnlySpan{char}, out bool)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToBoolean(ReadOnlySpan<byte> raw, out bool value)
@@ -963,7 +981,8 @@ public static class FixConvert
 		return raw.Length == 1 && (raw[0] == 'Y' || raw[0] == 'N');
 	}
 
-	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char}, out char)"/>
+	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char}, out char)" path="/summary"/>
+	/// <inheritdoc cref="ToCharacter(ReadOnlySpan{char}, out char)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToCharacter(ReadOnlySpan<byte> raw, out char value)
@@ -972,7 +991,8 @@ public static class FixConvert
 		return raw.Length == 1;
 	}
 
-	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char}, out string[])"/>
+	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char}, out string[])" path="/summary"/>
+	/// <inheritdoc cref="ToMultiple(ReadOnlySpan{char}, out string[])" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToMultiple(ReadOnlySpan<byte> raw, out string[] value)
@@ -988,7 +1008,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char}, out string[])"/>
+	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char}, out string[])" path="/summary"/>
+	/// <inheritdoc cref="ToMultipleString(ReadOnlySpan{char}, out string[])" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToMultipleString(ReadOnlySpan<byte> raw, out string[] value)
@@ -1002,7 +1023,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToDate(ReadOnlySpan{char}, out DateOnly)"/>
+	/// <inheritdoc cref="ToDate(ReadOnlySpan{char}, out DateOnly)" path="/summary"/>
+	/// <inheritdoc cref="ToDate(ReadOnlySpan{char}, out DateOnly)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToDate(ReadOnlySpan<byte> raw, out DateOnly value)
@@ -1017,7 +1039,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToTime(ReadOnlySpan{char}, out TimeOnly)"/>
+	/// <inheritdoc cref="ToTime(ReadOnlySpan{char}, out TimeOnly)" path="/summary"/>
+	/// <inheritdoc cref="ToTime(ReadOnlySpan{char}, out TimeOnly)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToTime(ReadOnlySpan<byte> raw, out TimeOnly value)
@@ -1032,7 +1055,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char}, out DateTimeOffset)"/>
+	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char}, out DateTimeOffset)" path="/summary"/>
+	/// <inheritdoc cref="ToTimestamp(ReadOnlySpan{char}, out DateTimeOffset)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToTimestamp(ReadOnlySpan<byte> raw, out DateTimeOffset value)
@@ -1047,7 +1071,7 @@ public static class FixConvert
 		return Composed(year, month, day, ticks, leap, out value);
 	}
 
-	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{byte})"/>
+	/// <inheritdoc cref="ToZonedTimestamp(ReadOnlySpan{byte})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -1071,7 +1095,7 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{byte})"/>
+	/// <inheritdoc cref="ToZonedTime(ReadOnlySpan{byte})" path="/summary"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	/// <returns>Whether it is valid.</returns>
@@ -1171,7 +1195,8 @@ public static class FixConvert
 		return true;
 	}
 
-	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char}, out string)"/>
+	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char}, out string)" path="/summary"/>
+	/// <inheritdoc cref="ToMonthYear(ReadOnlySpan{char}, out string)" path="/returns"/>
 	/// <param name="raw">The value as the wire had it, one octet a character.</param>
 	/// <param name="value">The value, assigned whether or not it is valid.</param>
 	public static bool ToMonthYear(ReadOnlySpan<byte> raw, out string value)
