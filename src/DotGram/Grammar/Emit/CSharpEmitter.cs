@@ -3960,12 +3960,13 @@ static partial class CSharpEmitter
 		file.Write(LexerEmitter.Emit(lexical.Inventory.Machine!, utf8: utf8Literals));
 		file.Line();
 
-		// And the same machine without the terminals that bind text, answering in the first
-		// machine's kinds: read where one of them was begun and its rule refused, so that the
-		// position is lexed as if the terminal were not there.
+		// And the same machine without the terminals the lexer begins and something else measures,
+		// answering in the first machine's kinds: read where one of them was begun and what
+		// measures it refused, so that the position is lexed as if the terminal were not there.
+		// Nothing asks it whether the text ends inside a token, so it has no RunsOut.
 		if (lexical.Inventory.Masked is { } masked)
 		{
-			file.Write(LexerEmitter.Emit(masked, "_Unbound", utf8: utf8Literals, kinds: lexical.Inventory.MaskedKinds));
+			file.Write(LexerEmitter.Emit(masked, "_Unbound", utf8: utf8Literals, kinds: lexical.Inventory.MaskedKinds, runsOut: false));
 			file.Line();
 		}
 

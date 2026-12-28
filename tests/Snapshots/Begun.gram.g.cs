@@ -1893,34 +1893,6 @@ namespace DotGram.Snapshots
 			return end;
 		}
 
-		static bool Lex_DotGram_Unbound_RunsOut(global::System.ReadOnlySpan<char> text, int pos)
-		{
-			var state = 0;
-
-			for (var p = pos; p < text.Length; p++)
-			{
-				var c    = text[p];
-				var row  = Lex_DotGram_Unbound_States[state];
-				var at   = c - (int)(row >> 32);
-				int next;
-
-				if ((uint)at < 128u)
-					next = Lex_DotGram_Unbound_Cells[(int)row + at];
-				else
-				{
-					next =
-						Lex_DotGram_Unbound_Part0(state, c);
-				}
-
-				if (next < 0)
-					return false;
-
-				state = next;
-			}
-
-			return true;
-		}
-
 		static int Lex_DotGram_Unbound_Part0(int state, char c)
 		{
 			switch (state)

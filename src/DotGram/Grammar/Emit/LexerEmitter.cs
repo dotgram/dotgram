@@ -68,7 +68,11 @@ static class LexerEmitter
 	/// plus one, as the first machine's are. A second machine over fewer patterns answers in the
 	/// first one's kinds.
 	/// </param>
-	public static string Emit(LexicalAutomaton machine, string tag = "", bool utf8 = false, IReadOnlyList<int>? kinds = null)
+	/// <param name="runsOut">
+	/// Whether to write <c>RunsOut</c> as well, for the machine the tokenizer asks whether the text ends inside a token;
+	/// a second machine is never asked, and would carry a method nothing calls.
+	/// </param>
+	public static string Emit(LexicalAutomaton machine, string tag = "", bool utf8 = false, IReadOnlyList<int>? kinds = null, bool runsOut = true)
 	{
 		if (machine is null)
 			throw new ArgumentNullException(nameof(machine));
@@ -106,7 +110,7 @@ static class LexerEmitter
 
 		var body = new Writer();
 
-		Scanner(body, machine, tag, lows);
+		Scanner(body, machine, tag, lows, runsOut);
 
 		// Known only now: which sets past ASCII the scanner asked for, each eight kilobytes of bits.
 		Spelt = utf8 && (machine.Next.Count >= SpeltStates || Bounds.Count > 0);
@@ -1245,7 +1249,7 @@ static class LexerEmitter
 	/// </remarks>
 	const int Budget = 1500;
 
-	static void Scanner(Writer text, LexicalAutomaton machine, string tag, IReadOnlyList<int> lows)
+	static void Scanner(Writer text, LexicalAutomaton machine, string tag, IReadOnlyList<int> lows, bool runsOut)
 	{
 		// Before anything is written, because the dispatch names the cuts and the parts are
 		// the cuts: what a part costs is what its bodies come to, and the bodies are made
@@ -1464,39 +1468,42 @@ static class LexerEmitter
 
 		// Asked only where Scan found nothing, so the loop above is not touched: what it costs is
 		// paid once, at the end of a text that ends inside a token, and never per character.
-		text.Line();
-		text.Line("/// <summary>");
-		text.Line("/// Whether the text ends inside a token: the machine, run from <paramref name=\"pos\"/>,");
-		text.Line("/// is still on its way to one where the characters run out.");
-		text.Line("/// </summary>");
-		text.Line("/// <remarks>");
-		text.Line("/// Asked where <c>Scan</c> found no token, to tell a character no token begins with from");
-		text.Line("/// one whose token is cut short by the end of the text or the window: an unclosed string");
-		text.Line("/// or a half-written operator, which more input could still complete. Every state the");
-		text.Line("/// machine reaches leads on to an accepting one, so being in one at the end is enough.");
-		text.Line("/// </remarks>");
-
-		using (text.Braces($"static bool Lex_DotGram{tag}_RunsOut(global::System.ReadOnlySpan<char> text, int pos)"))
+		if (runsOut)
 		{
-			text.Line("var state = 0;");
 			text.Line();
+			text.Line("/// <summary>");
+			text.Line("/// Whether the text ends inside a token: the machine, run from <paramref name=\"pos\"/>,");
+			text.Line("/// is still on its way to one where the characters run out.");
+			text.Line("/// </summary>");
+			text.Line("/// <remarks>");
+			text.Line("/// Asked where <c>Scan</c> found no token, to tell a character no token begins with from");
+			text.Line("/// one whose token is cut short by the end of the text or the window: an unclosed string");
+			text.Line("/// or a half-written operator, which more input could still complete. Every state the");
+			text.Line("/// machine reaches leads on to an accepting one, so being in one at the end is enough.");
+			text.Line("/// </remarks>");
 
-			using (text.Braces("for (var p = pos; p < text.Length; p++)", ""))
+			using (text.Braces($"static bool Lex_DotGram{tag}_RunsOut(global::System.ReadOnlySpan<char> text, int pos)"))
 			{
-				Step();
+				text.Line("var state = 0;");
+				text.Line();
+
+				using (text.Braces("for (var p = pos; p < text.Length; p++)", ""))
+				{
+					Step();
+
+					text.Line();
+					text.Line("if (next < 0)");
+
+					using (text.Indent())
+						text.Line("return false;");
+
+					text.Line();
+					text.Line("state = next;");
+				}
 
 				text.Line();
-				text.Line("if (next < 0)");
-
-				using (text.Indent())
-					text.Line("return false;");
-
-				text.Line();
-				text.Line("state = next;");
+				text.Line("return true;");
 			}
-
-			text.Line();
-			text.Line("return true;");
 		}
 
 		// One transition: where `state` goes on `text[p]`, into `next`.
