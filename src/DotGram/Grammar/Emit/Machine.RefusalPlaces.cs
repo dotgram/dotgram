@@ -218,8 +218,8 @@ sealed partial class Machine
 
 			// A publication reads its rule through a call of it the reader makes for the entry, which is no node of the
 			// grammar: where the rule has words of its own, that call says them as any call of it would, at a place of
-			// its own, one for every publication of the rule. After the places a walk reaches, so that it moves none of
-			// theirs; no publication numbers it.
+			// its own, one place per rule, shared by all its publications. After the places a walk reaches, so that it
+			// moves none of theirs; no publication numbers it.
 			var tops = new Dictionary<RuleSymbol, RefusalPlace>();
 
 			foreach (var publication in publications)

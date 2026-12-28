@@ -89,8 +89,9 @@ sealed class RefusalPlaces
 	static readonly AsyncLocal<bool> _checkedAcrossMachines = new();
 
 	/// <summary>
-	/// Every place some publication reaches, by identity: the place with identity <c>i</c> stands at <c>i</c>, and 0 is
-	/// the end of the input wanted after a published rule.
+	/// The places, by identity: the place with identity <c>i</c> stands at <c>i</c>, and 0 is the end of the input
+	/// wanted after a published rule. Publications' walks reach them, except <see cref="Nameless"/> and those of
+	/// <see cref="Tops"/>, which no walk reaches and no publication numbers.
 	/// </summary>
 
 	public IReadOnlyList<RefusalPlace> Places { get; }
