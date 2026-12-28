@@ -288,6 +288,9 @@ static partial class GramCompiler
 
 		var lexical = options.Lexical && !HasErrors(diagnostics) ? Cut(graph, diagnostics, language) : null;
 
+		if (trial is null && !HasErrors(diagnostics))
+			Model.RtCensus.Run(graph, lexical, options, settle);
+
 		cancellation.ThrowIfCancellationRequested();
 
 		// A rule that can come back to itself through a recognizer that does not move, said of the graph
