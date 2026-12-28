@@ -3643,15 +3643,23 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	/// What the element's rule is said by where it read nothing, as the collection's parse says a call of it
 	/// (<c>CSharpEmitter.ElementNamed</c>); null where it is said by what it wanted.
 	/// </param>
+	/// <param name="said">
+	/// Where the reader says refusals by the rule, the C# of what its recorder holds at the furthest place, which is said
+	/// in place of the sets of old; null where it records those.
+	/// </param>
 	internal static void ThrowElementRefusal(
-		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink, string? named = null)
+		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink, string? named = null, string? said = null)
 	{
+		// Where the reader says refusals by the rule, what was expected is what its recorder holds at the furthest place,
+		// with nothing tied beside it.
+		var expected = said ?? "failure.Expected";
+
 		file.Line($"var starved = {starved};");
-		file.Line($"var tied    = {(ties is null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
+		file.Line($"var tied    = {(ties is null || said is not null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
 
 		if (named is not null)
 		{
-			file.Line($"var wanted  = failure.Position == start ? {named} : failure.Expected;");
+			file.Line($"var wanted  = failure.Position == start ? {named} : {expected};");
 			file.Line();
 			file.Line("if (failure.Position == start)");
 			file.Then("tied = null;");
@@ -3673,7 +3681,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 		file.Line();
 		file.Line(
 			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Incomplete : {OutcomeType}.NoMatch, " +
-			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, {(named is null ? "failure.Expected" : "wanted")}, tied).Error!;");
+			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, {(named is null ? expected : "wanted")}, tied).Error!;");
 		file.Line();
 
 		if (sink is not null)

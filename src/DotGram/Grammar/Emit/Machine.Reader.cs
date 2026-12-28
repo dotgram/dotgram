@@ -47,6 +47,29 @@ sealed partial class Machine
 	/// <summary>The refusal recorder the emitted readers call.</summary>
 	const string Refusing = "Refuse_DotGram";
 
+	/// <summary>What a reader that says refusals by the rule calls to record one at a place (<see cref="SaysByRule"/>).</summary>
+	internal const string RefuseAt = "RefuseAt_DotGram";
+
+	/// <summary><see cref="RefuseAt"/> where the quiet reading writes down how far it got (<see cref="KeepsDoors"/>).</summary>
+	internal const string RefusedAt = "RefusedAt_DotGram";
+
+	/// <summary>
+	/// What a place of a reader records where it refuses: the set of old a reader that records sets names, and the code
+	/// the recorder of a reader that says refusals by the rule is told (<see cref="SaidTables.Code"/>), as C#: a constant,
+	/// or what a walk worked out; -1 where it names no place and only says how far the reading got.
+	/// </summary>
+	internal readonly record struct Wanted(string Set, string Code)
+	{
+		/// <summary>A refusal that names nothing.</summary>
+		public static readonly Wanted None = new("null", "-1");
+
+		/// <summary>A refusal of a place, or of a set of them, by its code.</summary>
+		public static Wanted Of(int code)
+		{
+			return new Wanted("null", code.ToString(CultureInfo.InvariantCulture));
+		}
+	}
+
 	/// <summary>The seams of the grammar and every rule they reach: read, by the engine, without recording what they refuse.</summary>
 	internal HashSet<RuleSymbol> SeamReached => _seamReached ??= ReachedFromSeams();
 
@@ -2935,7 +2958,7 @@ sealed partial class Machine
 				{
 					var end = Expected(body, 0, () => new EndSite { Items = [EndOfInputSaid] });
 
-					machine._expectedUsed.Add(end);
+					machine._expectedUsed.Add(end.Set);
 					code.Line(Refusal(end));
 					code.Line(Fails());
 				}
@@ -3479,7 +3502,7 @@ sealed partial class Machine
 						{
 							using (code.Block($"if (failure.Quiet && ({machine.RawPast("p")} || {CSharpEmitter.Differs(machine.ReadAt("p"), token[0], false)}))"))
 							{
-								code.Line(Refusal("null"));
+								code.Line(Refusal(Wanted.None));
 								code.Line(Fails());
 							}
 						}
@@ -3510,7 +3533,7 @@ sealed partial class Machine
 
 								using (code.Block($"if (!{door})"))
 								{
-									code.Line(Refusal("null"));
+									code.Line(Refusal(Wanted.None));
 									code.Line(Fails());
 								}
 							}
@@ -3603,7 +3626,7 @@ sealed partial class Machine
 				case Node.Reading(var readings):
 					using (code.Block($"if (((0x{readings:X}UL >> parserReading) & 1UL) == 0UL)"))
 					{
-						code.Line(Refusal("null"));
+						code.Line(Refusal(Wanted.None));
 						code.Line(Fails());
 					}
 
@@ -3614,7 +3637,7 @@ sealed partial class Machine
 				case Node.External external:
 					using (code.Block($"if (!{machine.ExternalCall(external, "p")})"))
 					{
-						code.Line(Refusal("null"));
+						code.Line(Refusal(Wanted.None));
 						code.Line(Fails());
 					}
 
@@ -3755,6 +3778,8 @@ sealed partial class Machine
 			if (analyzing && !settled)
 				machine.OpeningCount(owner, counted);
 
+			_stopping = counted;
+
 			if (machine.RunTest(body) is { } test)
 			{
 				Site(counted, 0, () => new DoorSite { Begins = FirstSets.Of(body, _graph).Ranges, PastFewest = true, Scanned = true });
@@ -3762,6 +3787,8 @@ sealed partial class Machine
 			}
 			else
 				EmitTurns(code, body, null, least, most, inside, settled);
+
+			_stopping = null;
 		}
 
 		/// <summary>
@@ -4209,15 +4236,38 @@ sealed partial class Machine
 
 			var narrowed = $"narrowed{_calls++}";
 
-			machine._expectedUsed.Add(all);
+			// Where the reader says refusals by the rule, the walk narrows the code of the places still agreeing, each
+			// literal's place standing for its text.
+			if (machine.SaysByRule)
+			{
+				var facts  = machine.RefusalPlaces();
+				var places = run.Count == texts.Count
+					? run.Select(node => facts.Of(machine._graph, node)?.ID ?? -1).ToList()
+					: null;
 
-			code.Line($"string[]? {narrowed} = {all};");
+				code.Line($"var {narrowed} = {all.Code};");
+
+				if (machine.Quiets)
+					code.Line("if (!failure.Quiet)");
+
+				code.Then(places is null || places.Contains(-1)
+					? $"p = {machine.Sharpening(texts, displays, [])}(text, p);"
+					: $"p = {machine.Sharpening(texts, displays, places)}(text, p, ref {narrowed});");
+				code.Line(Refusal(all with { Code = narrowed }));
+				code.Line(Fails());
+
+				return;
+			}
+
+			machine._expectedUsed.Add(all.Set);
+
+			code.Line($"string[]? {narrowed} = {all.Set};");
 
 			if (machine.Quiets)
 				code.Line("if (!failure.Quiet)");
 
 			code.Then($"p = {machine.Sharpening(texts, displays)}(text, p, ref {narrowed});");
-			code.Line(Refusal(narrowed));
+			code.Line(Refusal(all with { Set = narrowed }));
 			code.Line(Fails());
 		}
 
@@ -4314,9 +4364,10 @@ sealed partial class Machine
 			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
 				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
 					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
-					: null;
+					: (Wanted?)null;
 
-			if (lexeme is null)
+			// A reader that says refusals by the rule names the call where it leaves it (Entered).
+			if (lexeme is null || machine.SaysByRule)
 				return null;
 
 			var stood = $"n{result}";
@@ -4329,12 +4380,95 @@ sealed partial class Machine
 
 			return (before, () =>
 			{
-				machine._expectedUsed.Add(lexeme);
+				machine._expectedUsed.Add(lexeme.Value.Set);
 				code.Line(
 					$"if ({result} < 0 && failure.Position == p{(machine.Quiets ? " && !failure.Quiet" : "")}) " +
-					$"{Refusing}_Named{(machine.OverKinds ? "Kinds" : "")}(ref failure, p, {lexeme}, {stood}, " +
+					$"{Refusing}_Named{(machine.OverKinds ? "Kinds" : "")}(ref failure, p, {lexeme.Value.Set}, {stood}, " +
 					$"{(machine.SpeaksWithin(called) ? "true" : "false")});");
 			});
+		}
+
+		/// <summary>
+		/// What a reader that says refusals by the rule tells the recorder around a call (<see cref="SaysByRule"/>), as
+		/// the lines written before and after it, given the call's result; null where it tells nothing.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A call of a rule that reads one lexeme, with no lexeme around it, opens the lexeme's scope: where the lexeme
+		/// matched and ended, what it recorded at its end and before it is not said; where it refused, its scope closes. A
+		/// call inside a lexeme opens none, and a call the trivia makes is no lexeme's (<see cref="RefusalPlaces.Scopes"/>).
+		/// </para>
+		/// <para>
+		/// A call of a lexeme, or of a rule with words of its own, that refused having read nothing, where its insides
+		/// recorded nothing further than where it began, is named instead of them: by the lexeme's name, or by the rule's
+		/// words, which stand back for words its insides said there. The entry's own call of a rule with words says them
+		/// at a place of its own (<see cref="RefusalPlaces.Tops"/>); any other call of the entry's opens and names nothing.
+		/// </para>
+		/// <para>
+		/// A call of a rule that can begin nothing records what it refused, which places the refusal, and names none of it.
+		/// </para>
+		/// </remarks>
+		(Func<string, string> Before, Func<string, string> After)? Around(Node call, RuleSymbol called, bool own)
+		{
+			if (!machine.SaysByRule || call is not Node.Call { Arguments.Count: 0 } || Seamed is not null)
+				return null;
+
+			var facts = machine.RefusalPlaces();
+			var node  = machine._graph.Original(call);
+			var opens = !own && facts.Scopes.TryGetValue(node, out var scope) && scope is LexemeScope.Opens or LexemeScope.Both;
+			var quiet = facts.BeginNothing.Contains(called);
+			var name  = Wanted.None;
+
+			if (machine.SaysOf(called) is { } spoken)
+				name = Expected(call, 0, () => new MessageSite { Items = Said([Spoken(spoken)]) });
+			else if (!own && machine.ReadsOneLexeme(called) && facts.Of(machine._graph, call) is { Kind: RefusalPlaceKind.Lexeme } &&
+				!(facts.Scopes.TryGetValue(node, out var told) && told == LexemeScope.None))
+				name = Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) });
+
+			if (!opens && !quiet && name.Code == "-1")
+				return null;
+
+			if (name.Code != "-1")
+				machine.SaidPlaces.Used = true;
+
+			var opened = opens ? "true" : "false";
+
+			return (
+				result => $"var m{result} = Enter_DotGram(ref failure, {opened}, {(quiet ? "true" : "false")}, out var o{result});",
+				result => $"Left_DotGram(ref failure, o{result}, m{result}, p, {result}, {name.Code}, {(quiet ? "true" : "false")});");
+		}
+
+		/// <summary>
+		/// <see cref="Around"/> as one expression, for a call written where a statement cannot stand (a part that is one
+		/// call, <see cref="Called"/>): the recorder is told the call begins, the call is made, and the recorder is told how
+		/// it answered, which the expression answers.
+		/// </summary>
+		string Bracketed(Node.Call call, string expression)
+		{
+			if (Around(call, call.Rule, own: false) is not { } around)
+				return expression;
+
+			var result = $"b{_calls++}";
+			var before = around.Before(result);
+			var after  = around.After(result);
+
+			// `var mX = Enter_DotGram(ref failure, opens, quiet, out var oX);` and `Left_DotGram(ref failure, oX, mX, p, X, place, quiet);`
+			// become one call whose arguments are read in order: the mark and the scope first, then the call.
+			var enter = before.Substring(before.IndexOf("Enter_DotGram(", StringComparison.Ordinal)).TrimEnd(';');
+			var left  = after.Substring("Left_DotGram(ref failure, ".Length).TrimEnd(';', ')');
+			var parts = left.Split([", "], StringSplitOptions.None);
+
+			// parts: oX, mX, p, X, place, quiet
+			return $"Called_DotGram(ref failure, {enter}, o{result}, p, {expression}, {parts[4]}, {parts[5]})";
+		}
+
+		/// <summary>What a guard that said no records: the guard, named as the weakest item.</summary>
+		Wanted GuardWanted(Node.Guard guard)
+		{
+			if (!machine.SaysByRule)
+				return new Wanted(machine.GuardRefusal(guard), "-1");
+
+			return machine.RefusalPlaces().Of(machine._graph, guard) is { } place ? Wanted.Of(place.ID) : Wanted.None;
 		}
 
 		void EmitCall(Writer code, Node call, RuleSymbol called)
@@ -4369,7 +4503,7 @@ sealed partial class Machine
 			var first   = machine.ScansFirst(called) && Seamed is null && !own;
 			var reached = first ? $"r{result}" : null;
 			var scan    = around is null && strength.Length == 0 && call is Node.Call { Arguments.Count: 0 } && !own &&
-				Seamed is null && (first || machine.Quiets)
+				Seamed is null && (first || machine.Quiets) && !(machine.SaysByRule && !machine.Quiets)
 					? machine.ScanFirst(called, reached)
 					: null;
 
@@ -4378,7 +4512,11 @@ sealed partial class Machine
 
 			// A scan that matched short of where it read to is taken by the quiet reading, whose only record is how
 			// far it got, and not by the reading that records, which says what the method wanted further in.
-			var readPast = reached is not null && scan is not null && scan.Contains($"out var {reached}", StringComparison.Ordinal)
+			// Where the reader says refusals by the rule, the reading that records reads the method wherever it is: what the
+			// method recorded on its way, where it stopped, is said, and a scan that matched names nothing.
+			var readPast = machine.SaysByRule && scan is not null && first
+				? " || !failure.Quiet"
+				: reached is not null && scan is not null && scan.Contains($"out var {reached}", StringComparison.Ordinal)
 				? $" || {reached} > {result}{(machine.Quiets ? " && !failure.Quiet" : "")}"
 				: "";
 			var scanned = scan is null ? null : code.Block($"if ({result} < 0{readPast})");
@@ -4386,7 +4524,7 @@ sealed partial class Machine
 			// What was recorded here before the call, for a refusal said over the call's own
 			// (Refuse_DotGram_Over): nothing where the furthest refusal stood short of here, and
 			// otherwise how many sets had tied here, those after them being the call's.
-			var stood = _refuseWith is { } refusing && _refuseOver is { } over && over != refusing ? $"f{result}" : null;
+			var stood = _refuseWith is { } refusing && _refuseOver is { } over && over.Set != refusing.Set ? $"f{result}" : null;
 
 			if (stood is not null)
 				code.Line($"var {stood} = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;");
@@ -4414,6 +4552,14 @@ sealed partial class Machine
 			if (kept is not null)
 				Site(call, 0, static () => new GaveSite());
 
+			// A reader that says refusals by the rule gives back nothing a matched call recorded: the scope the call opens,
+			// where it is a lexeme's outermost, drops what it recorded at its end and before it (Entered).
+			if (machine.SaysByRule)
+				kept = null;
+
+			// What a reader that says refusals by the rule tells the recorder around the call, and how it names it.
+			var entered = Around(call, called, own);
+
 			// The quiet reading gives nothing back. It is the reading every input pays for, and what it would give
 			// back moves only how far it got, which only a refused input's recording reading reads (Failure.Doors);
 			// that reading is read once more as a guard, where the quiet one did get further (CSharpEmitter, Again). The
@@ -4433,6 +4579,9 @@ sealed partial class Machine
 
 			if (level)
 				code.Line("if (this.depthLeft-- == 0) TooDeep_DotGram();");
+
+			if (entered is { } entering)
+				code.Line(entering.Before(result));
 
 			if (given)
 			{
@@ -4463,6 +4612,9 @@ sealed partial class Machine
 			if (level)
 				code.Line("this.depthLeft++;");
 
+			if (entered is { } leaving)
+				code.Line(leaving.After(result));
+
 			lexeme?.After();
 
 			if (around is { } after)
@@ -4472,9 +4624,9 @@ sealed partial class Machine
 			// the rule's own: it was entered here and read nothing, which is what the furthest
 			// position not having passed this call says. A rule that got further in failed at
 			// something it wanted, and what it wanted there is the better answer.
-			if (machine.SaysOf(called) is { } spoken)
+			if (machine.SaysOf(called) is { } spoken && !machine.SaysByRule)
 			{
-				var said = Expected(call, 0, () => new MessageSite { Items = Said([Spoken(spoken)]) });
+				var said = Expected(call, 0, () => new MessageSite { Items = Said([Spoken(spoken)]) }).Set;
 
 				machine._expectedUsed.Add(said);
 
@@ -4494,21 +4646,21 @@ sealed partial class Machine
 
 				using (code.Block($"if ({result} < 0)"))
 				{
-					if (_refuseOver is { } covered && covered != expected)
+					if (_refuseOver is { } covered && covered.Set != expected.Set)
 					{
-						machine._expectedUsed.Add(expected);
-						machine._expectedUsed.Add(covered);
+						machine._expectedUsed.Add(expected.Set);
+						machine._expectedUsed.Add(covered.Set);
 
 						if (_refuseUnless is var (guard, without))
 						{
 							_refuseUnless = null;
 
-							RefusedUnless(code, expected, guard, without, (covered, stood!));
+							RefusedUnless(code, expected, guard, without, (covered.Set, stood!));
 						}
 						else
 						{
 							// Inside the trivia, recorded only where the input ran out (Seamed), as Refusal records.
-							var covering = $"{Refusing}_Over(ref failure, p, {expected}, {covered}, {stood});";
+							var covering = $"{Refusing}_Over(ref failure, p, {expected.Set}, {covered.Set}, {stood});";
 
 							code.Line(Recording is { } recording ? $"if ({recording}) {covering}" : covering);
 							code.Line(Fails());
@@ -4707,8 +4859,10 @@ sealed partial class Machine
 							// And where the call refused right there, what it said is the widest
 							// group's own first set, which the choice's set holds: said once, in
 							// the choice's words, as the engine says it.
+							// A reader that says refusals by the rule lets the call name what it names, and the choice adds
+							// what the others begin with: nothing is said over the call.
 							_refuseWith = name;
-							_refuseOver = Expected(alternatives[0], alternatives.Count, () => new OverSite
+							_refuseOver = machine.SaysByRule ? null : Expected(alternatives[0], alternatives.Count, () => new OverSite
 							{
 								Items = Said(machine.ReaderPredicted(groups[widest].Members)),
 							}, named: groups[widest].Members);
@@ -4820,7 +4974,7 @@ sealed partial class Machine
 		/// without it. Asked on the way out only; with more such groups, each would want its own
 		/// set, and all are named.
 		/// </summary>
-		(Node.Guard Guard, string Without)? Asked(
+		(Node.Guard Guard, Wanted Without)? Asked(
 			IReadOnlyList<Node> alternatives, List<(FirstSets.First Set, List<Node> Members)> groups)
 		{
 			var guarded = groups.Where(one => one.Members.Count == 1 && LeadingGuard(one.Members[0]) is not null).ToList();
@@ -4834,7 +4988,7 @@ sealed partial class Machine
 		}
 
 		/// <summary>The refusal of a dispatched choice, asking its guarded group's guard where there is one (<see cref="Asked"/>).</summary>
-		void RefusedAsking(Writer code, string name, (Node.Guard Guard, string Without)? asked)
+		void RefusedAsking(Writer code, Wanted name, (Node.Guard Guard, Wanted Without)? asked)
 		{
 			if (asked is { } one)
 				RefusedUnless(code, name, one.Guard, one.Without);
@@ -4847,14 +5001,14 @@ sealed partial class Machine
 		/// groups, which tried in order would have said what they wanted. Null where no member
 		/// begins with a guard.
 		/// </summary>
-		string? GuardRefuses(IReadOnlyList<Node> alternatives, List<Node> members)
+		Wanted? GuardRefuses(IReadOnlyList<Node> alternatives, List<Node> members)
 		{
 			return members.Any(LeadsWithGuard)
 				? Expected(members[0], members.Count, () => new GuardedGroupSite
 				{
 					Items = Said(machine.ReaderPredicted(alternatives.Where(one => !members.Contains(one)).ToList())),
 				}, named: [.. alternatives.Where(one => !members.Contains(one))])
-				: null;
+				: (Wanted?)null;
 		}
 
 		/// <summary>
@@ -4945,7 +5099,7 @@ sealed partial class Machine
 				Members = Grouped(alternatives, chain.Select(static one => (IReadOnlyList<Node>)[one.Node])),
 				Called  = Leads(chain[^1].Node) is { } leading && machine.Decidable(leading) is { Ends: false } ? chain.Count - 1 : -1,
 			}, named: alternatives);
-			var name = machine.DeclareExpected(site.Items);
+			var name = Wanting(site);
 
 			_character = true;
 
@@ -5087,10 +5241,10 @@ sealed partial class Machine
 			_sealsLead = true;
 		}
 
-		string? _refuseWith;
+		Wanted? _refuseWith;
 
 		/// <summary>The call's own first set beside <see cref="_refuseWith"/>, which that one holds.</summary>
-		string? _refuseOver;
+		Wanted? _refuseOver;
 
 		/// <summary>A repetition about to be written, the one character after it, and what follows that.</summary>
 		(Node.Repeat Repeat, char Stop, FollowSets.Continuation Beyond)? _stopAfter;
@@ -5741,8 +5895,9 @@ sealed partial class Machine
 				_calledBare = bare;
 				_calledLive = machine.Leaves(part);
 
+				// Where the reader says refusals by the rule, the recorder is told around the call (Bracketed).
 				return (
-					Framed(bare, machine.ReaderOf(bare.Rule), machine.DirectStrengthOf(bare, bare.Rule)),
+					Bracketed(bare, Framed(bare, machine.ReaderOf(bare.Rule), machine.DirectStrengthOf(bare, bare.Rule))),
 					"",
 					machine.Opens(part),
 					!machine.Carrier.CallsGiveBackGathered);
@@ -6189,7 +6344,9 @@ sealed partial class Machine
 				else if (machine.RunTest(body) is { } test)
 				{
 					Site(repeat, 0, () => new DoorSite { Begins = FirstSets.Of(body, _graph).Ranges, PastFewest = true, Scanned = true });
+					_stopping = repeat;
 					EmitRun(code, body, test, min, max, settled);
+					_stopping = null;
 				}
 				else
 					EmitTurns(code, repeat, inside, settled, ends: Determinism.NeverFails(following.Taught.Plain));
@@ -6282,10 +6439,13 @@ sealed partial class Machine
 						? new DoorSite { Begins = Doorway([body])!.Ranges, Items = Said(machine.ReaderPredicted([body])), Noted = true }
 						: new DoorSite { Begins = Doorway([body])!.Ranges });
 					var said = owed
-						? $"if ({turns} < {min}) " + Noted(machine.DeclareExpected(shut.Items))
+						? $"if ({turns} < {min}) " + Noted(Wanting(shut))
 						: null;
 
-					if (said is null)
+					// Where the reader says refusals by the rule, the turn not tried is told the recorder.
+					var stopped = Stopped(repeat);
+
+					if (said is null && stopped is null)
 					{
 						code.Line($"if ({machine.RawPast("p")})");
 						code.Then("break;");
@@ -6294,7 +6454,12 @@ sealed partial class Machine
 					{
 						using (code.Block($"if ({machine.RawPast("p")})"))
 						{
-							code.Line(said);
+							if (said is not null)
+								code.Line(said);
+
+							if (stopped is not null)
+								code.Line(stopped);
+
 							code.Line("break;");
 						}
 					}
@@ -6307,6 +6472,9 @@ sealed partial class Machine
 					{
 						if (said is not null)
 							code.Line(said);
+
+						if (stopped is not null)
+							code.Line(stopped);
 
 						// A fold's loop ending is the operator ladder saying that what stands
 						// here continues nothing — which is what a reader is owed where the
@@ -6635,6 +6803,9 @@ sealed partial class Machine
 			var name = Expected(body, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(body)) });
 			var mark = $"m{_marks++}";
 
+			// Where the reader says refusals by the rule, where the run stops below its most is told the recorder.
+			var stopped = _stopping is { } stopping ? Stopped(stopping) : null;
+
 			// Where the run has no ceiling, no floor and nothing to give back, nobody ever
 			// asks where it started, and writing it down is a local the consumer's compiler
 			// would rightly warn about.
@@ -6668,7 +6839,16 @@ sealed partial class Machine
 			if (remembered is not null)
 			{
 				code.Line($"if ({from} != 0 && p >= {from} - 1 && p <= {to})");
-				code.Then($"p = {to};");
+
+				if (stopped is null)
+					code.Then($"p = {to};");
+				else
+					using (code.Block(""))
+					{
+						code.Line($"p = {to};");
+						code.Line(stopped);
+					}
+
 				code.Line("else");
 			}
 
@@ -6686,7 +6866,16 @@ sealed partial class Machine
 				}
 
 				code.Line($"if ({machine.RawPast("p")})");
-				code.Then("break;");
+
+				if (stopped is null)
+					code.Then("break;");
+				else
+					using (code.Block(""))
+					{
+						code.Line(stopped);
+						code.Line("break;");
+					}
+
 				code.Line();
 				code.Line($"c = {machine.ReadAt("p")};");
 				code.Line();
@@ -6694,7 +6883,16 @@ sealed partial class Machine
 				if (!string.Equals(test, "true", StringComparison.Ordinal))
 				{
 					code.Line($"if (!({test}))");
-					code.Then("break;");
+
+					if (stopped is null)
+						code.Then("break;");
+					else
+						using (code.Block(""))
+						{
+							code.Line(stopped);
+							code.Line("break;");
+						}
+
 					code.Line();
 				}
 
@@ -7300,6 +7498,9 @@ sealed partial class Machine
 			Writer code, Node body, Node.Repeat? repeat, string? min, string? max, FollowSets.Continuation inside, bool settled,
 			bool ends = false)
 		{
+			// The repetition or count the turns are written for, taken before the turn's body is written, which may write others.
+			var stoppedNode = repeat ?? _stopping;
+
 			var turn     = min is not null || max is not null ? $"t{_turns++}" : null;
 
 			// A turn that ends where it began ends the loop. Where only a recognizer of the host can
@@ -7597,7 +7798,7 @@ sealed partial class Machine
 						if (owed)
 						{
 							using (code.Block($"if ({turn} < {min})"))
-								Refused(code, machine.DeclareExpected(closed.Items), furthest: !quietly);
+								Refused(code, Wanting(closed), furthest: !quietly);
 
 							code.Line();
 						}
@@ -7607,6 +7808,11 @@ sealed partial class Machine
 						// note would then have put the furthest past what was recorded).
 						if (repeat is not null)
 							NoteTails(code, repeat, body, furthest: !quietly);
+
+						// Where the reader says refusals by the rule and the reading that records shuts the door too, the turn
+						// not tried is told the recorder.
+						if (!quietly && stoppedNode is not null && Stopped(stoppedNode) is { } stopped)
+							code.Line(stopped);
 
 						turning.Shut = code.Length;
 						code.Line("break;");
@@ -7935,7 +8141,7 @@ sealed partial class Machine
 						{
 							using (code.Block($"if ({turn} < {min})"))
 							{
-								code.Line(Refusal("null"));
+								code.Line(Refusal(Wanted.None));
 								code.Line(Fails());
 							}
 						}
@@ -8238,10 +8444,21 @@ sealed partial class Machine
 		/// <summary>
 		/// The set a place of this reader names where it refuses (<see cref="Site"/>), declared.
 		/// </summary>
-		string Expected<T>(Node at, int count, Func<T> site, IReadOnlyList<Node>? named = null)
+		Wanted Expected<T>(Node at, int count, Func<T> site, IReadOnlyList<Node>? named = null)
 			where T : RecordSite
 		{
-			return machine.DeclareExpected(Site(at, count, site, named).Items);
+			return Wanting(Site(at, count, site, named));
+		}
+
+		/// <summary>
+		/// What a place said by the first pass records where it refuses: its set of old, declared, or its code, where the
+		/// reader says refusals by the rule and declares no set.
+		/// </summary>
+		Wanted Wanting(RecordSite site)
+		{
+			return machine.SaysByRule
+				? Wanted.Of(machine.SaidPlaces.Code(site.Places))
+				: new Wanted(machine.DeclareExpected(site.Items), "-1");
 		}
 
 		/// <summary>
@@ -8609,7 +8826,7 @@ sealed partial class Machine
 				code.Line("default:");
 				using (code.Indent())
 				{
-					code.Line(Refusal("null"));
+					code.Line(Refusal(Wanted.None));
 					code.Line(Fails());
 				}
 			}
@@ -8682,7 +8899,7 @@ sealed partial class Machine
 			return kinds <= 4;
 		}
 
-		void EmitGuard(Writer code, Node.Guard guard, string? expected = null)
+		void EmitGuard(Writer code, Node.Guard guard, Wanted? expected = null)
 		{
 			var call = EmitGuardCall(code, guard);
 
@@ -8692,24 +8909,24 @@ sealed partial class Machine
 
 			using (code.Block($"if (!{call})"))
 			{
-				if (expected is not null)
-					machine._expectedUsed.Add(expected);
+				if (expected is { } named)
+					machine._expectedUsed.Add(named.Set);
 
 				// Named, so that where nothing else is named here the refusal says this guard said
 				// no (Machine.Guarded); a dispatched group's names what the other groups begin with.
-				code.Line(Refusal(expected ?? machine.GuardRefusal(guard)));
+				code.Line(Refusal(expected ?? GuardWanted(guard)));
 				code.Line(Fails());
 			}
 		}
 
 		/// <summary>What a guard that begins a dispatched group refuses with: the other groups' first tokens.</summary>
-		string? _guardRefuses;
+		Wanted? _guardRefuses;
 
 		/// <summary>
 		/// The guard a dispatched choice asks before naming the group it leads, for the refusal
 		/// the widest group's call makes (<see cref="_refuseWith"/>).
 		/// </summary>
-		(Node.Guard Guard, string Without)? _refuseUnless;
+		(Node.Guard Guard, Wanted Without)? _refuseUnless;
 
 		/// <summary>
 		/// A refusal that names <paramref name="expected"/> where the guard would let its group
@@ -8718,10 +8935,10 @@ sealed partial class Machine
 		/// trivia it is recorded only where the input ran out (<see cref="Seamed"/>), as
 		/// <see cref="Refusal"/> records.
 		/// </summary>
-		void RefusedUnless(Writer code, string expected, Node.Guard guard, string without, (string Set, string Stood)? covered = null)
+		void RefusedUnless(Writer code, Wanted expected, Node.Guard guard, Wanted without, (string Set, string Stood)? covered = null)
 		{
-			machine._expectedUsed.Add(expected);
-			machine._expectedUsed.Add(without);
+			machine._expectedUsed.Add(expected.Set);
+			machine._expectedUsed.Add(without.Set);
 
 			// A text the guard reads is kept for the construction where the guard is asked on the
 			// way in; asked again here, it must not take that place.
@@ -8729,12 +8946,21 @@ sealed partial class Machine
 
 			using (code.Block(Recording is { } recording ? $"if ({recording})" : ""))
 			{
-				var call  = EmitGuardCall(code, guard);
-				var named = ExpectedEither(call, expected, without);
+				var call = EmitGuardCall(code, guard);
 
-				code.Line(covered is not { } over
-					? $"{Refusing}(ref failure, p, {named});"
-					: $"{Refusing}_Over(ref failure, p, {named}, {over.Set}, {over.Stood});");
+				if (machine.SaysByRule)
+				{
+					machine.SaidPlaces.Used = true;
+					code.Line($"{RefuseAt}(ref failure, p, {call} ? {expected.Code} : {without.Code});");
+				}
+				else
+				{
+					var named = ExpectedEither(call, expected.Set, without.Set);
+
+					code.Line(covered is not { } over
+						? $"{Refusing}(ref failure, p, {named});"
+						: $"{Refusing}_Over(ref failure, p, {named}, {over.Set}, {over.Stood});");
+				}
 			}
 
 			_guardTexts.Clear();
@@ -8916,6 +9142,12 @@ sealed partial class Machine
 				code.Line($"var rl{mark} = failure.Looked;");
 			if (positive)
 				code.Line("failure.Looked = 0;");
+
+			// What the look records inside it the recorder keeps where it began, until it is known whether the look saw what
+			// it looked for; a negative look records nothing.
+			if (machine.SaysByRule)
+				code.Line($"var lr{mark} = Look_DotGram(ref failure, p, {(positive ? "true" : "false")});");
+
 			code.Line("failure.Looking++;");
 			machine._looks = true;
 			machine.ReadsPositiveLooks |= past;
@@ -8956,14 +9188,24 @@ sealed partial class Machine
 					code.Line("break;");
 				}
 			}
+			else if (machine.SaysByRule && positive && !machine.Quiets)
+			{
+				// Where the reader says refusals by the rule, what a positive look's subject refuses is recorded where the
+				// look began, and every reading records: no door.
+				code.Line($"var {seen} = {call};");
+			}
 			else if (LookDoor(inside, loaded) is { } admits)
 			{
 				// Asked only where the token in hand can begin the subject: elsewhere the subject
 				// refuses at its first item, and inside a look a refusal is recorded nowhere. At the
-				// end of the input it is asked as before, for what running out there says.
+				// end of the input it is asked as before, for what running out there says. Where the
+				// reader says refusals by the rule, a positive look's subject is asked by the reading
+				// that records wherever it stands, for what it refuses.
+				var records = machine.SaysByRule && positive ? " || !failure.Quiet" : "";
+
 				if (loaded)
 				{
-					code.Line($"var {seen} = ({admits}) ? {call} : -1;");
+					code.Line($"var {seen} = ({admits}){records} ? {call} : -1;");
 				}
 				else
 				{
@@ -8971,7 +9213,7 @@ sealed partial class Machine
 
 					code.Line($"var {open} = {machine.RawWithin("p")};");
 					code.Line($"if ({open}) c = {machine.ReadAt("p")};");
-					code.Line($"var {seen} = !{open} || ({admits}) ? {call} : -1;");
+					code.Line($"var {seen} = !{open} || ({admits}){records} ? {call} : -1;");
 				}
 			}
 			else
@@ -8983,6 +9225,10 @@ sealed partial class Machine
 				code.Line(line);
 
 			code.Line("failure.Looking--;");
+
+			if (machine.SaysByRule)
+				code.Line($"Looked_DotGram(ref failure, lr{mark}, {(positive ? "true" : "false")}, {seen} >= 0);");
+
 			if (positive)
 				code.Line($"if ({seen} < 0 && (failure.OutOfInput > p || failure.Looked > 0 && {machine.RawPast("(failure.Looked - 1)")}) && p + 1 > ro{mark}) ro{mark} = p + 1;");
 			if (negates || positive)
@@ -9050,9 +9296,9 @@ sealed partial class Machine
 				using (code.Block($"if ({seen} {(positive ? "<" : ">=")} 0)"))
 				{
 					if (machine.Shared.Contains(owner))
-						code.Line($"if (failure.Seaming == 0{(positive ? $" || {RanOut}" : "")}) {Record("null")}");
+						code.Line($"if (failure.Seaming == 0{(positive ? $" || {RanOut}" : "")}) {Record(Wanted.None)}");
 					else if (positive)
-						code.Line($"if ({RanOut}) {Record("null")}");
+						code.Line($"if ({RanOut}) {Record(Wanted.None)}");
 
 					code.Line(Fails());
 				}
@@ -9070,14 +9316,13 @@ sealed partial class Machine
 				return;
 			}
 
-			if (!named)
-				Site(node, 0, static () => new SilentSite());
+			var silent = named ? null : Site(node, 0, static () => new SilentSite());
 
 			if (!named && positive)
 			{
 				using (code.Block($"if ({seen} < 0)"))
 				{
-					code.Line(Refusal("null"));
+					code.Line(Refusal(Wanted.None));
 					code.Line(Fails());
 				}
 
@@ -9086,10 +9331,16 @@ sealed partial class Machine
 
 			// A negative look refused says nothing it expected either, as the engine's on the arena
 			// says nothing: what is said there is left to what else is read that far.
-			var said = named ? Expected(node, 0, () => new NamedSite { Items = Said([owner.Name]) }) : "null";
+			var said = named ? Expected(node, 0, () => new NamedSite { Items = Said([owner.Name]) }) : Wanted.None;
+
+			// Where the reader says refusals by the rule, a negative look refused on input that was there records its
+			// place, which names nothing; and a rule that is only a look names nothing where it is refused, what the look
+			// wanted being recorded inside it, where it began.
+			if (machine.SaysByRule)
+				said = silent is null ? Wanted.None : Wanting(silent);
 
 			if (named)
-				machine._expectedUsed.Add(said);
+				machine._expectedUsed.Add(said.Set);
 
 			using (code.Block($"if ({seen} {(positive ? "<" : ">=")} 0)"))
 			{
@@ -9141,9 +9392,9 @@ sealed partial class Machine
 		}
 
 		/// <summary>A refusal recorded and not acted on: what was wanted here, for the message.</summary>
-		string Noted(string expected, bool furthest = true)
+		string Noted(Wanted expected, bool furthest = true)
 		{
-			machine._expectedUsed.Add(expected);
+			machine._expectedUsed.Add(expected.Set);
 
 			// Braced where it asks first: a note stands between an `if` and its `else`, and an
 			// `if` of its own there would take the `else` for itself.
@@ -9157,12 +9408,12 @@ sealed partial class Machine
 		/// on a path only the quiet reading takes, where the reading that records says nothing of
 		/// its own: the furthest it writes must be somewhere the reading that records gets to.
 		/// </param>
-		void Refused(Writer code, string expected, bool furthest = true)
+		void Refused(Writer code, Wanted expected, bool furthest = true)
 		{
 			// Declaring the array is not asking for it: what is written out is what
 			// something wrote a reference to, and until the reader said so the only thing
 			// that ever did was the rendering beside it.
-			machine._expectedUsed.Add(expected);
+			machine._expectedUsed.Add(expected.Set);
 
 			code.Line(Refusal(expected, furthest));
 			code.Line(Fails());
@@ -9173,7 +9424,7 @@ sealed partial class Machine
 		/// through Refused_DotGram where the quiet reading writes down how far it got (KeepsDoors).
 		/// </summary>
 		/// <param name="at">Where the refusal stands: the position the reading is at, unless told otherwise.</param>
-		internal string Refusal(string expected, bool furthest = true, string at = "p")
+		internal string Refusal(Wanted expected, bool furthest = true, string at = "p")
 		{
 			var record = Record(expected, furthest, at);
 
@@ -9186,8 +9437,26 @@ sealed partial class Machine
 		}
 
 		/// <summary>The statement that records a refusal here, whatever stands around it (<see cref="Refusal"/>).</summary>
-		string Record(string expected, bool furthest = true, string at = "p")
+		string Record(Wanted wanted, bool furthest = true, string at = "p")
 		{
+			// By the place that made it, where the reader says refusals by the rule: the recorder the reading carries is
+			// told the place, and the failure how far the reading got, as it is told with a set.
+			if (machine.SaysByRule)
+			{
+				var said = wanted.Code;
+
+				if (said != "-1")
+					machine.SaidPlaces.Used = true;
+
+				return machine.KeepsDoors && furthest
+					? $"{RefusedAt}(ref failure, {at}, {said});"
+					: machine.Quiets
+					? $"if (!failure.Quiet) {RefuseAt}(ref failure, {at}, {said});"
+					: $"{RefuseAt}(ref failure, {at}, {said});";
+			}
+
+			var expected = wanted.Set;
+
 			// A numbered set is passed as its number, and built only where the refusal is recorded
 			// (ExpectedSets.CallsRefused): most refusals stand behind the furthest one, inside a
 			// look or in a quiet reading, and a parse that succeeds records few of them, so the
@@ -9216,6 +9485,39 @@ sealed partial class Machine
 				: machine.Quiets
 				? $"if (!failure.Quiet) {Refusing}(ref failure, {at}, {expected});"
 				: $"{Refusing}(ref failure, {at}, {expected});";
+		}
+
+		/// <summary>
+		/// Where the reader says refusals by the rule, the line that tells the recorder a repetition stopped where it stands
+		/// without trying a next turn: the places the turn would have recorded there (<see cref="RefusalPlaces.NextTurns"/>),
+		/// inside the trivia only where the input ran out. Nothing where the reader records the sets of old, or the turn would
+		/// record nothing.
+		/// </summary>
+		/// <summary>The repetition or count a run or a loop of turns is written for, where its emitter is not handed it.</summary>
+		Node? _stopping;
+
+		string? Stopped(Node repetition)
+		{
+			if (!machine.SaysByRule)
+				return null;
+
+			var said  = machine.SaidPlaces;
+			var facts = said.Facts!;
+
+			if (!facts.NextTurns.TryGetValue(_graph.Original(repetition), out var places) || places.Count == 0)
+				return null;
+
+			var all = said.Code(places.Select(static one => one.ID).ToList());
+
+			if (all < 0)
+				return null;
+
+			said.Used = true;
+
+			// Inside the trivia, only where the input ran out, as any refusal there (Seamed).
+			return Seamed is { } seamed
+				? $"if ({seamed}) Stop_DotGram(ref failure, p, {Number(all)});"
+				: $"Stop_DotGram(ref failure, p, {Number(all)});";
 		}
 
 		/// <summary>Whether the input ran out where the reading stands: at the end of the text, or inside a literal that marked it (<see cref="Refusal"/>).</summary>

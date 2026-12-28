@@ -571,6 +571,13 @@ static partial class CSharpEmitter
 		var tracedArgument = tracing is null ? "" : ", Tracing_DotGram.Value";
 		var machineKind    = compiled.Direct ? "methods" : "engine";
 
+		// Where the reader says refusals by the rule (Machine.SaysByRule), a reading that records carries a recorder,
+		// and a refusal says what it holds at the furthest place.
+		var said     = compiled.Direct && machine.SaysByRule
+			? $"Said_DotGram(failure.Refusals, failure.Position, {machine.SaidPlaces.IndexOf(publication)})"
+			: null;
+		var recorder = $"Refusals = {SaidTables.Tables}.Recorder()";
+
 		IDisposable Lazily(string returns)
 		{
 			var iterator = Named("Iterate", method);
@@ -635,6 +642,9 @@ static partial class CSharpEmitter
 			if (quiet && machine.Quiets)
 				return $"new {FailureType} {{ Quiet = true{(probes ? ", " : "")}{limits} }}";
 
+			if (said is not null)
+				return $"new {FailureType} {{ {(probes ? limits + ", " : "")}{recorder} }}";
+
 			return probes ? $"new {FailureType} {{ {limits} }}" : $"new {FailureType}()";
 		}
 
@@ -681,6 +691,9 @@ static partial class CSharpEmitter
 
 							fields.Add("Doors = failure.Position");
 
+							if (said is not null)
+								fields.Add(recorder);
+
 							file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
 							file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
 						}
@@ -699,7 +712,7 @@ static partial class CSharpEmitter
 							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
 							publication.YieldMinimum > 0 ? "start > 0" : null,
 							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: tracing is null ? null : "trace",
-							ElementNamed(machine, publication));
+							ElementNamed(machine, publication), said is null ? null : $"{said}?.Invoke()");
 
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
 					file.Line("start = end;");
@@ -772,7 +785,9 @@ static partial class CSharpEmitter
 					// Named, as the string form names it: the two forms of one publication answer
 					// alike or the difference is one we have said out loud (BufferedInputTests).
 					$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", " +
-					$"failure.Position, failure.Expected, {(tracing is null ? "Handed_DotGram" : "Tied_DotGram")}(failure.ExpectedMore))";
+					(said is null
+						? $"failure.Position, failure.Expected, {(tracing is null ? "Handed_DotGram" : "Tied_DotGram")}(failure.ExpectedMore))"
+						: $"failure.Position, {said})");
 
 				file.Line(tracing is null ? $"return {failed};" : $"return Rejected_DotGram({failed});");
 			}

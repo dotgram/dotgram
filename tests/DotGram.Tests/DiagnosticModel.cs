@@ -32,7 +32,8 @@ namespace DotGram.Tests;
 /// or before it are dropped; what it read past <c>e</c> and gave back stands, and so does everything
 /// recorded outside it.</item>
 /// <item>A call of a lexeme, at any depth, that has no reading and whose furthest record stands where
-/// it began is named instead of its insides.</item>
+/// it began is named instead of its insides. A call of a rule with words of its own is said by them so,
+/// unless words were said inside it at that place: the innermost words stand.</item>
 /// <item>Records are only ever added, but for the drops above; the place and the outcome are counted
 /// from every record, dropped or not, apart from a look that held. Each item is said once, placed by
 /// the place that recorded it: every place that can record (<see cref="IsPlace"/>) is numbered in a
@@ -639,9 +640,13 @@ static class DiagnosticModel
 					break;
 				}
 
+				// A look behind refused records a place that names nothing, as any refusal with no items places it: what was
+				// read before it is no item that could stand here.
 				case Node.Behind(var boundary):
 					if (at == 0 || !Admits(boundary, at - 1))
 						yield return (at, bound);
+					else
+						Record(context, at, "", node, silent: true);
 
 					break;
 
@@ -866,7 +871,7 @@ static class DiagnosticModel
 			trace?.Unread(since, at, call);
 
 			// A lexeme that read nothing, refused where it began, is named for its insides; a rule's own words are said
-			// for them where it is the refusal (rule 4).
+			// for them where it is the refusal (rule 4), unless words were said inside it there: the innermost words stand.
 			var start = context.Look >= 0 ? context.Look : at;
 			var made  = _records.Skip(mark).Where(static one => one.Fate is not (Fate.LookHeld or Fate.Never or Fate.Unnamed)).ToList();
 
@@ -875,7 +880,7 @@ static class DiagnosticModel
 
 			var alive = made.Where(static one => one.Fate == Fate.Alive).ToList();
 
-			if (alive.Count == 0)
+			if (alive.Count == 0 || says is not null && alive.Exists(static one => one.Spoken))
 				yield break;
 
 			foreach (var one in alive)
