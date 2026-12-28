@@ -615,6 +615,24 @@ static class RtCensus
 			{
 				family.Valid = false;
 				family.Why   = $"net depth not unique in {bad.Key.Name}{(bad.Value.Opaque is { } why ? " (" + why + ")" : "")}";
+
+				// Which first: a rule whose own parts have unique nets but join to a conflict.
+				foreach (var rule in _graph.Rules)
+				{
+					if (!_graph.Bodies.TryGetValue(rule, out var body) || _sums[rule].Net[0] != Sum.Conflict)
+						continue;
+
+					var parts = body is Node.Choice choice ? choice.Nodes : [body];
+					var nets  = parts.Select(one => Of(one).Net[0]).ToList();
+
+					if (nets.All(one => one != Sum.Conflict))
+					{
+						family.Why += $"; first: {rule.Name} alternatives nets {string.Join(",", nets.Select(Show))}: " +
+							string.Join(" | ", parts.Select((one, i) => $"[{Show(nets[i])}] {Short(one, 90)}").Where(one => !one.StartsWith("[0]")).Take(3));
+
+						break;
+					}
+				}
 			}
 			else
 			{
@@ -852,7 +870,12 @@ static class RtCensus
 			{
 				var at = pair850.Key + shift;
 
-				if (at < -Sum.Range || at > Sum.Range)
+				// Above the range is never depth 0 again in a prefix whose depth does not go below 0, which
+				// the check asks of every prefix it passes; below it is.
+				if (at > Sum.Range)
+					continue;
+
+				if (at < -Sum.Range)
 				{
 					sum.Clamped = true;
 					continue;
@@ -1100,6 +1123,13 @@ static class RtCensus
 
 					if (exact.Count == 1 && ends.All(one => one.Kind is EndKind.Exact or EndKind.Nothing))
 						return ends.First(one => one.Kind == EndKind.Exact) with { Kind = EndKind.OrNothing };
+
+					var keyed = ends.Where(one => one.Key.Length > 0).ToList();
+
+					if (keyed.Count > 0 && keyed.Select(one => one.Key).Distinct().Count() == 1 &&
+						ends.All(one => one.Key.Length > 0 || one.Kind is EndKind.Look or EndKind.Nothing))
+						return new End(EndKind.Mixed, keyed[0].Key, keyed[0].Name,
+							"forms " + string.Join(" | ", ends.Select(one => one.Kind.ToString())) + ";");
 
 					return End.Of(EndKind.Mixed, "choice ends differ");
 				}
@@ -1432,7 +1462,7 @@ static class RtCensus
 
 			foreach (var pair1430 in candidates.OrderByDescending(one => one.Value[0]))
 				output.Append($"CAND\t{key}\t{names[pair1430.Key]}\t" +
-					string.Join("\t", Enum.GetNames(typeof(EndKind)).Take(7).Select((kind, i) => $"{kind}={pair1430.Value[i]}")) + "\n");
+					string.Join("\t", Enum.GetNames(typeof(EndKind)).Select((kind, i) => $"{kind}={pair1430.Value[i]}")) + "\n");
 		}
 
 		readonly record struct Frame(Node Node, int Index);
@@ -1472,12 +1502,12 @@ static class RtCensus
 
 			foreach (var end in ends)
 			{
-				if (end.Key.Length == 0 || (int)end.Kind > 6)
+				if (end.Key.Length == 0)
 					continue;
 
 				if (!candidates.TryGetValue(end.Key, out var counts))
 				{
-					candidates[end.Key] = counts = new int[7];
+					candidates[end.Key] = counts = new int[11];
 					names[end.Key]      = end.Name;
 				}
 
