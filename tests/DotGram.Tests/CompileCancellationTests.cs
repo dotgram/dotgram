@@ -58,6 +58,43 @@ public sealed class CompileCancellationTests
 	}
 
 	/// <summary>
+	/// Cancels a compile after a delay, from a thread of its own that waits the delay out. Not
+	/// <see cref="CancellationTokenSource.CancelAfter(TimeSpan)"/>: its timer's callback is run by the thread
+	/// pool, and in a full run, with tens of items queued before it, the pool ran it only after the compile
+	/// had ended, sixteen compiles in a row, so that no cancel came while the parser was being written.
+	/// </summary>
+	internal sealed class Canceller : IDisposable
+	{
+		readonly ManualResetEventSlim _ended = new();
+		readonly Thread               _thread;
+
+		public Canceller(CancellationTokenSource cancellation, TimeSpan delay)
+		{
+			_thread = new Thread(() =>
+			{
+				if (!_ended.Wait(delay))
+					cancellation.Cancel();
+			})
+			{
+				IsBackground = true,
+			};
+
+			_thread.Start();
+		}
+
+		/// <summary>
+		/// Stands the thread down if it is still waiting, and waits for it if it is cancelling, so that what
+		/// the token's callbacks took is taken by the time this returns.
+		/// </summary>
+		public void Dispose()
+		{
+			_ended.Set();
+			_thread.Join();
+			_ended.Dispose();
+		}
+	}
+
+	/// <summary>
 	/// A statement list of that many statements, each its own keyword, in groups of forty, over values
 	/// that end in a word nobody else spells, so that no compile kept from another test can answer for
 	/// it. Every statement is a rule of its own, emitted as code of its own, so the compile is long for
@@ -103,12 +140,13 @@ public sealed class CompileCancellationTests
 		var read    = ReadAndBind(grammar);
 		var told    = OwnClock.Start();
 
-		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
-
 		var registration = cancellation.Token.Register(() => told = OwnClock.Start());
-		var thrown       = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, new GramCompilerOptions { CancellationToken = cancellation.Token }));
+		var thrown       = default(OperationCanceledException);
 
-		// Waits for the timer's thread to have taken the mark, if it is still at it.
+		// Once the compile has ended, waits for the canceller to have taken the mark, if it is still at it.
+		using (new Canceller(cancellation, TimeSpan.FromMilliseconds(500)))
+			thrown = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, new GramCompilerOptions { CancellationToken = cancellation.Token }));
+
 		registration.Dispose();
 
 		var stopped = OwnClock.Since(told);
@@ -293,6 +331,7 @@ public sealed class CompileCancellationTests
 	/// analyses, at a share of the shortest emission seen so far on the same grammar. A compile that ends
 	/// before it is told says how long its own emission took, and the next is told at a share of that: a
 	/// machine whose pace changes while the test runs (a suite running beside it) moves the cancel with it.
+	/// The cancel comes from a <see cref="Canceller"/>, for the reason it gives.
 	/// Two compiles must be stopped by the emitter. Read by methods, as the grammar is by default, and by the
 	/// engine, whose states are laid out and printed after the rules are compiled, which is most of its
 	/// emission: three hundred statements are enough for that.
@@ -329,6 +368,7 @@ public sealed class CompileCancellationTests
 			var read      = default(OwnClock.Spent);
 			var told      = begun;
 			var scheduled = TimeSpan.Zero;
+			var canceller = default(Canceller);
 			var options   = new GramCompilerOptions
 			{
 				CancellationToken = cancellation.Token,
@@ -338,10 +378,10 @@ public sealed class CompileCancellationTests
 				// The first end of the analyses: a compile that settles copies may run them twice.
 				SharedRecursionSearched = _ =>
 				{
-					if (scheduled == TimeSpan.Zero)
+					if (canceller is null)
 					{
 						scheduled = since.Elapsed;
-						cancellation.CancelAfter(TimeSpan.FromTicks((long)(emission.Ticks * share)));
+						canceller = new Canceller(cancellation, TimeSpan.FromTicks((long)(emission.Ticks * share)));
 					}
 				},
 			};
@@ -358,8 +398,12 @@ public sealed class CompileCancellationTests
 			{
 				thrown = exception;
 			}
+			finally
+			{
+				// Waits for the canceller to have taken the mark, if it is still at it.
+				canceller?.Dispose();
+			}
 
-			// Waits for the timer's thread to have taken the mark, if it is still at it.
 			registration.Dispose();
 
 			var after = OwnClock.Since(told);

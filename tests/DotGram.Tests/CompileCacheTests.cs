@@ -228,15 +228,13 @@ public sealed class CompileCacheTests
 
 		using var cancellation = new CancellationTokenSource();
 
-		var told = OwnClock.Start();
-
-		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
-
+		var told         = OwnClock.Start();
 		var registration = cancellation.Token.Register(() => told = OwnClock.Start());
 
-		Assert.ThrowsAny<OperationCanceledException>(() => Run(source, [], cancellation.Token));
+		// Once the compile has ended, waits for the canceller to have taken the mark, if it is still at it.
+		using (new CompileCancellationTests.Canceller(cancellation, TimeSpan.FromMilliseconds(500)))
+			Assert.ThrowsAny<OperationCanceledException>(() => Run(source, [], cancellation.Token));
 
-		// Waits for the timer's thread to have taken the mark, if it is still at it.
 		registration.Dispose();
 
 		CompileCancellationTests.AssertStoppedWithinBound(OwnClock.Since(told), read);
