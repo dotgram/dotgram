@@ -1908,23 +1908,54 @@ sealed class TerminalInventory
 
 			(Node Prefix, Node Tail, NestedPair.Delimiters? Counted, bool FromStart)? found = null;
 
+			// In braces too, where the beginning holds what only the rule can read (below): the beginning
+			// and the rest are split as they are without braces, and the rule reads the token from its start.
+			var split  = body is Node.Atomic(var group) ? group : body;
+			var braced = !ReferenceEquals(split, body);
+
+			while (true)
+			{
+				if (split is Node.Construct(var held, _))
+					split = held;
+				else if (split is Node.Marked(var noted, _))
+					split = noted;
+				else
+					break;
+			}
+
 			// Std.Nested, last or alone: its `open` is a beginning like any other, and the rest
 			// is read by a counter (NestedPair) rather than by the rule's machine over
 			// characters. The tail is the call, which is what the rest is a reading of.
-			var last = body is Node.Sequence({ Count: >= 1 } run) ? run[run.Count - 1] : body;
+			var last = split is Node.Sequence({ Count: >= 1 } run) ? run[run.Count - 1] : split;
 
 			if ((last is Node.Capture(_, var captured) ? captured : last) is Node.Call(var nested, _) &&
 				NestedPair.Is(nested) && NestedPair.Of(nested, graph) is { } pair)
 			{
 				var open = new Node.Literal(pair.Open) { IgnoreCase = pair.OpenFolds };
 
-				found = (Before(body is Node.Sequence({ Count: >= 2 } before) ? before.Take(before.Count - 1) : [], open), last, pair, false);
+				found = (Before(split is Node.Sequence({ Count: >= 2 } before) ? before.Take(before.Count - 1) : [], open), last, pair, false);
 			}
-			else if (body is Node.Sequence(var parts) && parts.Count >= 2 &&
-				(parts[parts.Count - 1] is Node.Capture(_, var held) ? held : parts[parts.Count - 1]) is var tail &&
+			else if (split is Node.Sequence(var parts) && parts.Count >= 2 &&
+				(parts[parts.Count - 1] is Node.Capture(_, var kept) ? kept : parts[parts.Count - 1]) is var tail &&
 				Unread(tail))
 			{
 				found = (parts.Count == 2 ? parts[0] : new Node.Sequence([.. parts.Take(parts.Count - 1)]), tail, null, false);
+			}
+
+			// A beginning the automaton reads wider than the rule does — a guard in it, which the automaton
+			// takes as an empty match — begins a token the rule may refuse: `{ Verb & ' ' & Body }` with
+			// `Verb = Name & when …`. Measured from where the beginning ended, the guard was never asked,
+			// and a token it refused was cut anyway and refused again only when its value was read. So the
+			// terminal is measured by its own rule from the token's start, and where the rule refuses the
+			// position is lexed again without it; outside braces that is refused (Bound), as for a regular
+			// terminal with a guard. One in braces whose beginning the automaton reads as written was never
+			// split, and is not split now.
+			if (found is (var begins, _, _, false))
+			{
+				if (!ReadsAsWritten(begins))
+					found = (begins, new Node.Call(rule, []), null, true);
+				else if (braced)
+					found = null;
 			}
 
 			// A terminal the automaton reads whole but wider than its rule — a guard it takes as an
@@ -3257,7 +3288,10 @@ sealed class TerminalInventory
 
 			if (!graph.Bodies.TryGetValue(pattern.Rule, out var body) || !IsAtomic(body))
 			{
-				Refuse($"'{name}' binds text, so write `{{ }}` around its body to read it as one token; this part is read over characters");
+				Refuse(graph.ReachesBoundText(pattern.Rule)
+					? $"'{name}' binds text, so write `{{ }}` around its body to read it as one token; this part is read over characters"
+					: $"'{name}' is read by its own rule, which the lexer's automaton reads wider (a guard in it, say), so write `{{ }}` " +
+						"around its body to read it as one token; this part is read over characters");
 
 				return null;
 			}

@@ -4153,6 +4153,13 @@ the whole token. Where the rule or the host refuses the rest, the position is le
 as if the terminal were not there, and a shorter token that reads there stands, as it would
 in the place of a regular terminal that did not match.
 
+A beginning the automaton reads wider than the rule does — one that holds a guard, which the
+automaton takes as an empty match — begins a token the rule may refuse. Such a terminal is
+measured by its own rule from the token's start, as the terminals below are: its length is
+that reading, and where the rule refuses — the guard included — the position is lexed again
+without it. It has to be written in braces, for the reason given below; outside them it is
+read over characters, with a `GRAM5004` that says to write them.
+
 A terminal that binds text (§3.5.1) is begun the same way without being written as one,
 and its rest is read differently: the binding stands in the beginning, so a rest measured
 from where the beginning ended would have no text to compare with. The automaton reads the
