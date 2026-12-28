@@ -184,6 +184,12 @@ static partial class GramCompiler
 			options.NarrowBehindWords, commitClimbs: options.CommitClimbCalls && !options.Lexical,
 			seamStops: options.NarrowSeamStops);
 
+		if (trial is null)
+			Model.GrammarNormalizer.DCensusRun(
+				graph,
+				$"{options.GetType().GetProperty("Namespace")?.GetValue(options)}.{options.GetType().GetProperty("ClassName")?.GetValue(options)}|{(settle ? "settled" : "plain")}",
+				options.Lexical);
+
 		cancellation.ThrowIfCancellationRequested();
 
 		// What the publications ask for alone says that some machine will not be a reader over a string.
