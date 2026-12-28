@@ -177,10 +177,10 @@ sealed class TerminalInventory
 	public LexicalAutomaton? Machine { get; private init; }
 
 	/// <summary>
-	/// The same machine without the terminals that bind text, for the position where one of
-	/// them was begun and its rule refused: read again as if the terminal were not there, which
-	/// is the answer an ordinary token in its place would have given. Null where no terminal
-	/// binds text.
+	/// The same machine without the terminals the lexer begins and something else measures, for
+	/// the position where one of them was begun and what measures it refused: read again as if
+	/// the terminal were not there, which is the answer an ordinary token in its place would have
+	/// given. Null where there is no such terminal, or no shorter token to find in its place.
 	/// </summary>
 	/// <remarks>
 	/// Its accepting states are numbered by <see cref="MaskedKinds"/> into the kinds of
@@ -1320,14 +1320,16 @@ sealed class TerminalInventory
 				continued[i] = continued[i] with { Extended = unions };
 			}
 
-			// And the machine without the terminals that bind text, for the position where one
-			// was begun and its rule refused. Its sets are the first machine's kinds, less the
-			// bound terminal; a set the first machine never accepted on its own — the string was
-			// always the terminal's beginning as well — is a kind appended here.
+			// And the machine without the terminals the lexer begins and something else measures, for
+			// the position where one was begun and what measures it refused: its own rule, the rule or
+			// the host that reads its rest. Not Std.Nested's counter, which refuses only where the text
+			// ends inside the pair, and cuts the token short there. Its sets are the first machine's
+			// kinds, less the begun terminal; a set the first machine never accepted on its own — the
+			// string was always the terminal's beginning as well — is a kind appended here.
 			LexicalAutomaton? masked      = null;
 			var                maskedKinds = new List<int>();
 
-			var hidden = new HashSet<int>(continued.Where(static one => one.FromStart).Select(static one => one.Pattern.Index));
+			var hidden = new HashSet<int>(continued.Where(static one => one.Counted is null).Select(static one => one.Pattern.Index));
 
 			// Only where it could find something: a failed reading began with a beginning string,
 			// and what the second machine could find at that place is a token matching a prefix

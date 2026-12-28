@@ -4149,7 +4149,9 @@ lexer learns nothing about nesting or quoting. A kind of it is simply measured e
 one: its `open` is the beginning, and the rest is read by its counter, so a pair the text
 ends inside of is cut short as the rule over characters would say.
 A terminal written this way may build a value like any other, and its value is read over
-the whole token.
+the whole token. Where the rule or the host refuses the rest, the position is lexed again
+as if the terminal were not there, and a shorter token that reads there stands, as it would
+in the place of a regular terminal that did not match.
 
 A terminal that binds text (§3.5.1) is begun the same way without being written as one,
 and its rest is read differently: the binding stands in the beginning, so a rest measured

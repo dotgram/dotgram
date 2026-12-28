@@ -4695,16 +4695,27 @@ file.Line("return spare;");
 									// The quiet measuring writes down no position, so where it refused it is
 									// asked again, recording, whether it ran out of text: a string the text
 									// ends inside of is cut short rather than refused (-1, below). Paid only
-									// where the token did not close.
+									// where the token did not close. Where a shorter token can stand in its
+									// place, the position is read again without such terminals first, and
+									// that token stands, as an ordinary token in its place would have.
 									using (file.Block("if (measured < 0)"))
 									{
-										file.Line($"var again = new {FailureType}();");
-										file.Line();
-										file.Line(
-											$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
-											$"{measuring});");
-										file.Line();
-										file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
+										if (relexes)
+										{
+											file.Line("end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);");
+											file.Line();
+										}
+
+										using (relexes ? file.Block("if (kind == 0)") : null)
+										{
+											file.Line($"var again = new {FailureType}();");
+											file.Line();
+											file.Line(
+												$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
+												$"{measuring});");
+											file.Line();
+											file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
+										}
 									}
 
 									file.Line("else");
@@ -4714,12 +4725,13 @@ file.Line("return spare;");
 						}
 						else
 						{
+							// Refused by the host, the position is read again as for a rule that refused.
 							file.Line("var measured = end;");
 							file.Line();
 							file.Line($"if ({HostMeasure(lexical, continuation.Tail, "end")})");
 							file.Then("end = measured;");
 							file.Line("else");
-							file.Then("kind = 0;");
+							file.Then(relexes ? "end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);" : "kind = 0;");
 						}
 					}
 
