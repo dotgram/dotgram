@@ -29,6 +29,14 @@ sealed partial class GrammarNormalizer
 	/// said what a word is.
 	/// </para>
 	/// <para>
+	/// Nor the rules a grammar built on another brought with it, included or inherited (§6.7). That
+	/// grammar is a library the including one calls into: what it publishes and what reaches what in
+	/// it is its own, and its own compilation, which has its own publications, says what nothing there
+	/// reaches. Asked from here, every rule the includer happens not to call was told of, at the
+	/// included grammar's text, in every grammar that included it — rules its own parses read
+	/// among them — and the one way to quiet it there quieted its own compilation too.
+	/// </para>
+	/// <para>
 	/// A warning and not a refusal. An unreached rule is dead grammar — a rule renamed
 	/// in one place and not the other, a publication deleted, an alternative rewritten
 	/// past its last operand — and it is also what a grammar under construction looks
@@ -46,11 +54,13 @@ sealed partial class GrammarNormalizer
 		var reached = Reached(_model.Publications, rebindings: true);
 
 		// Nor about the standard library, whose whole text comes along for one rule of it
-		// and whose unused remainder is the expected case rather than a remark.
+		// and whose unused remainder is the expected case rather than a remark; nor about a
+		// grammar included or inherited, which is a library in the same way and answers for
+		// its own rules where it is compiled itself.
 		foreach (var rule in _rules)
 			if (rule.Declaration is { } declared && !reached.Contains(rule) &&
 				Array.IndexOf(GrammarBinder.BuiltIn, rule.Name) < 0 &&
-				!IsStandardLibrary(rule))
+				!IsSpliced(rule))
 			{
 				Remark(
 					UnusedRule,

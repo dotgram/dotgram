@@ -145,6 +145,73 @@ public sealed class TransitiveIncludeReachTests
 		Assert.DoesNotContain(reported, static one => one.Id == "GRAM4056");
 	}
 
+	/// <summary>
+	/// A grammar that includes another for a few of its rules — a <c>find</c> moved out of a grammar into one
+	/// of its own, beside it, so that the grammar it came from is read by methods alone — compiles both: the
+	/// rules of the included grammar the includer does not reach are not told of there, since the included
+	/// grammar answers for its own where it is compiled itself, and a rule of the includer's own that
+	/// nothing reaches still is.
+	/// </summary>
+	[Fact]
+	public void A_find_moved_into_a_grammar_that_includes_the_rest_leaves_the_rest_unreported()
+	{
+		const string source = """
+			namespace Moved
+			{
+				[DotGram.Gram("Host.gram")]
+				public static partial class Host
+				{
+					[DotGram.GramInclude(typeof(Host))]
+					[DotGram.Gram("Words.gram")]
+					internal static partial class Words { }
+				}
+			}
+			""";
+
+		const string host = """
+			trivia = { [' ']* }
+
+			Start = Let* & eof
+			Let   = '!' & Lex.Name & ':' & Lex.Segment & "in" & Lex.Segment & ';'
+
+			namespace Lex
+			{
+				trivia = none
+
+				Name     = ?!Reserved & ['a'..'z'] & ['a'..'z']*
+				Reserved = "in" & ?!['a'..'z']
+				Segment  = Name | ".."
+			}
+
+			parse Start
+			""";
+
+		const string words = "Word = Host.Lex.Segment | ';'\nSpare = 'x'\ninternal find Word as FindWords";
+
+		var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+		var compilation  = CSharpCompilation.Create(
+			"Moved",
+			[CSharpSyntaxTree.ParseText(source, parseOptions, "Moved.cs", cancellationToken: TestContext.Current.CancellationToken)],
+			((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+				.Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path)),
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+		CSharpGeneratorDriver
+			.Create(
+				[new GramGenerator().AsSourceGenerator()],
+				additionalTexts: [new InMemoryFile("Host.gram", host), new InMemoryFile("Words.gram", words)],
+				parseOptions: parseOptions)
+			.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var reported, TestContext.Current.CancellationToken);
+
+		Assert.Empty(reported.Where(static one => one.Severity == DiagnosticSeverity.Error));
+		Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity == DiagnosticSeverity.Error));
+
+		var unreached = Assert.Single(reported, static one => one.Id == "GRAM4018");
+
+		Assert.Contains("'Spare'", unreached.GetMessage(), StringComparison.Ordinal);
+		Assert.Equal("Words.gram", unreached.Location.GetLineSpan().Path);
+	}
+
 	/// <summary>No copy of Lexemes nothing reaches: Number unreported, Unused told of at most once.</summary>
 	static void AssertOneCopy(IEnumerable<Diagnostic> reported)
 	{

@@ -38,11 +38,19 @@ sealed partial class Machine
 	/// </para>
 	/// <para>
 	/// The question is the grammar's and not the reading's: every way of reading a grammar asks it of
-	/// the same rules, so that a refusal says the same thing however the parser was written.
+	/// the same rules, so that a refusal says the same thing however the parser was written. A settled
+	/// copy is asked as the rule it was made from, where that rule is still read: the calls of a rule are
+	/// shared out between the rule and its copy by what follows each, so that a rule called between two
+	/// seams may have all those calls go to the copy and keep only calls from inside other lexemes, and
+	/// asked apart, the copy read one lexeme and the rule did not. A choice that calls the one in the
+	/// rule's body and the other in its copy's then said two things at one place.
 	/// </para>
 	/// </remarks>
 	internal bool ReadsOneLexeme(RuleSymbol rule)
 	{
+		if (_graph.Counted(rule) is var original && _graph.Bodies.ContainsKey(original))
+			rule = original;
+
 		if (_lexemes.TryGetValue(rule, out var known))
 			return known;
 
@@ -300,7 +308,10 @@ sealed partial class Machine
 			}
 	}
 
-	/// <summary>The rules a rule with a seam woven into its body calls with no arguments.</summary>
+	/// <summary>
+	/// The rules a rule with a seam woven into its body calls with no arguments; a call of a settled copy counts
+	/// for the rule it was made from as well (<see cref="ReadsOneLexeme"/>).
+	/// </summary>
 	HashSet<RuleSymbol> CalledAcrossSeams => _calledAcrossSeams ??= AcrossSeams();
 
 	HashSet<RuleSymbol>? _calledAcrossSeams;
@@ -319,7 +330,10 @@ sealed partial class Machine
 				if (Seam(node))
 					seamed = true;
 				else if (node is Node.Call(var rule, { Count: 0 }))
+				{
 					calls.Add(rule);
+					calls.Add(_graph.Counted(rule));
+				}
 			}
 
 			if (seamed)
