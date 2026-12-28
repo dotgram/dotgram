@@ -1041,8 +1041,13 @@ sealed partial class Machine
 		var bit  = LookedSlot(look);
 		var word = slot / 64 == bit / 64 ? "word" : $"memo[{MemoIndex(bit)}]";
 
-		using (file.Block($"if (({word} & {MemoBit(bit)}) != 0 && failure.Looking > 0)"))
+		// A reading that records tells its recorder what a look refused (Refusals_DotGram.Look): the answer tells it again
+		// what the failure it answers with recorded there.
+		using (file.Block($"if (({word} & {MemoBit(bit)}) != 0 && failure.Looking > 0{(SaysByRule ? $" && (failure.Refusals == null || failure.Refusals.HoldsLooked({~look}, pos))" : "")})"))
 		{
+			if (SaysByRule)
+				file.Line($"failure.Refusals?.ReplayLooked({~look}, pos);");
+
 			if (CountsRules)
 			{
 				file.Line("#if DOTGRAM_COUNTS");
@@ -1149,6 +1154,10 @@ sealed partial class Machine
 			var bit    = LookedSlot(look);
 			var marks  = marked ? $", {MarksOf(rule)}, {MarksOwn()}" : "";
 			var failed = $"LookFailed(pos, {bit / 64}, {MemoBit(bit)}{marks});";
+
+			// A reading that records keeps what the failure recorded inside the look, for the answer to record again.
+			if (SaysByRule)
+				failed = $"{{ {failed} failure.Refusals?.KeepLooked({~look}, pos, keptMade); }}";
 
 			using (file.Block("if (failure.Looking > 0)"))
 			{
@@ -1375,8 +1384,12 @@ sealed partial class Machine
 			// complemented: it answers inside a look, and a reading outside one reads the rule again.
 			// Where the reading could not tell its own marks from those it found (KeptLeft), the cell
 			// holds what it found, complemented, and answers only where the marks stand at least as far.
+			// A reading that records tells its recorder what it refused inside a look (Refusals_DotGram.Look): an answer
+			// there tells it again what the success it answers with recorded there, and a success read outside a look,
+			// whose refusals went elsewhere, is read again.
 			var recorded = looked
 				? " && (kept[keptAt] >= 0 || failure.Looking > 0)" +
+				  (SaysByRule ? $" && (failure.Looking == 0 || failure.Refusals == null || kept[keptAt] < 0 && failure.Refusals.HoldsLooked({cell}, pos))" : "") +
 				  (marks is { } run
 					? $" && (kept[{run} * keptRun + (pos - memoAt) * 2] >= 0 || failure.OutOfInput >= ~kept[{run} * keptRun + (pos - memoAt) * 2])" +
 					  $" && (kept[{run} * keptRun + (pos - memoAt) * 2 + 1] >= 0 || failure.Looked >= ~kept[{run} * keptRun + (pos - memoAt) * 2 + 1])"
@@ -1399,6 +1412,9 @@ sealed partial class Machine
 				// What the reading left marked, left again: a look refused around this one is starved by it.
 				if (marks is not null)
 					MarksLeft(file, rule);
+
+				if (looked && SaysByRule)
+					file.Line($"if (failure.Looking > 0) failure.Refusals?.ReplayLooked({cell}, pos);");
 
 				file.Line(looked ? "return kept[keptAt] >= 0 ? kept[keptAt] : ~kept[keptAt];" : "return kept[keptAt];");
 			}
@@ -1426,6 +1442,13 @@ sealed partial class Machine
 	/// </remarks>
 	internal void KeptBegun(Writer file, RuleSymbol rule, string body)
 	{
+		// What the recorder had made when the reading began: a success stored inside a look keeps what it recorded since.
+		if (SaysByRule && KeptInsideLooks(rule))
+		{
+			file.Line("var keptMade = failure.Refusals?.MadeSoFar ?? 0;");
+			file.Line();
+		}
+
 		if (!MarksTaken(rule, body))
 			return;
 
@@ -1502,6 +1525,10 @@ sealed partial class Machine
 				using (file.Block(when.Count > 0 ? $"if ({string.Join(" && ", when)})" : ""))
 				{
 					file.Line(store);
+
+					if (SaysByRule)
+						file.Line($"if (failure.Looking > 0) failure.Refusals?.KeepLooked({at}, pos, keptMade);");
+
 					file.Line(
 						$"KeptMarks(pos, {marks}, failure.Looking > 0 || failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
 						$"failure.Looking > 0 || failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0);");
@@ -1564,6 +1591,9 @@ sealed partial class Machine
 			using (when.Count > 0 ? code.Block($"if ({All(when)})") : null)
 			{
 				code.Line($"Kept(pos, {KeptSlot(at) / 64}, {MemoBit(KeptSlot(at))}, {at}, {end}, {value});");
+
+				if (SaysByRule && end == "~p")
+					code.Line($"failure.Refusals?.KeepLooked({at}, pos, keptMade);");
 
 				if (marks is not null)
 					code.Line($"KeptMarks(pos, {marks}, {left});");
