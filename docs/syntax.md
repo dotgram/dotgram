@@ -3912,10 +3912,13 @@ paths and elements — is a `long`, as `Match.Position` is (§6.3).
   explained by the rules that refused there, a guard by its C#, the end of input by the rules it
   ended inside, a character no token begins with by the rules that were reading where the tokens
   before it ran out — where the reading got that far, the reading writes into no context (§7.7), and
-  the grammar has no construction in C#, no constructor or initializer of a type, no guard and no
-  recovery factory: the tokens are read once more to say it, and neither a context nor the host's
-  code is to see a reading the caller did not ask for, which happens only with a sink. Elsewhere the
-  stop is said alone. A rule remembered as failing (above) shows
+  the grammar has no guard and no recovery factory: the tokens are read once more to say it, and
+  neither a context nor the host's code is to see a reading the caller did not ask for, which happens
+  only with a sink. That reading builds nothing, so a construction in C#, a constructor or an
+  initializer of a type does not keep it from being made, where the grammar declares no context and
+  marks no repetition `recover`; a grammar that does either is read once more only where it has none
+  of them. Read so, a trace over tokens tells the rules that read the words before the stop, as one
+  over characters does for a refused text. Elsewhere the stop is said alone. A rule remembered as failing (above) shows
   the path through its first caller, not through a second. A repetition marked `recover` is explained
   element by element in `Elements`, then the refusal itself if the reading still failed. It explains
   the parser's own answer: a host that rewrites a refusal after the parse answers in words of its own.

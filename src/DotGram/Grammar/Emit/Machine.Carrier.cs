@@ -562,6 +562,20 @@ sealed partial class Machine
 	/// </summary>
 	internal bool ReplaysUnasked => UnaskedEntries.Count > 0;
 
+	/// <summary>
+	/// Whether a published parse read with nothing asked of its value (<c>Failure.Unasked</c>)
+	/// builds nothing even where the reading stands: in a trace build over tokens, which reads the
+	/// tokens before a lexer stop once more for its sink alone (<c>CSharpEmitter.ExplainUnlexed</c>),
+	/// and that reading may read them whole. The second reading of a refused input never stands,
+	/// so nowhere else does an entry need to ask.
+	/// </summary>
+	/// <remarks>
+	/// The carrier that builds as it reads builds nothing for such a reading already; the tape,
+	/// the engine and a flat method build once the reading stands, and in this build they ask the
+	/// failure first.
+	/// </remarks>
+	internal bool StandsUnbuilt => Tracing is not null && OverKinds && ReplaysUnasked;
+
 	/// <summary>Why the carrier asked for was not the one used, or null.</summary>
 	public string? CarrierRefusal { get; private set; }
 

@@ -668,6 +668,19 @@ sealed partial class Machine
 
 			TraceFlatLeft(file, rule, "p");
 
+			// A reading nothing asks the value of may stand in a trace build over tokens
+			// (StandsUnbuilt), and runs none of the constructions below.
+			if (StandsUnbuilt && whole)
+			{
+				using (file.Block("if (failure.Unasked)"))
+				{
+					file.Line("value = default!;");
+					file.Line("return p;");
+				}
+
+				file.Line();
+			}
+
 			// The constructions, deferred to here: the parse is decided, and only now
 			// does anything the author wrote run. Inner sites first — a child's id is
 			// always above its parent's, so reverse order is dependency order.

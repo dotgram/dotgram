@@ -2427,17 +2427,20 @@ static partial class CSharpEmitter
 	const string PerCallClass = "static partial class " + ReadingClass + "<TLocating> where TLocating : struct";
 
 	/// <summary>
-	/// Whether no reading of the grammar can run code its author wrote: no construction in C#, no
-	/// constructor or initializer of a type, no guard and no recovery factory — only the values the
-	/// generator builds itself, a sequence or an operand handed on.
+	/// Whether no reading of the grammar can run code its author wrote: no guard and no recovery
+	/// factory, and — where the reading builds (<paramref name="building"/>) — no construction in C#
+	/// and no constructor or initializer of a type: only the values the generator builds itself, a
+	/// sequence or an operand handed on.
 	/// </summary>
 	/// <remarks>
 	/// What a trace build may read for its sink alone and nobody asked for (the tokens before a
 	/// lexer stop, read once more) is read only where this holds: a construction or a guard run by
-	/// that reading is one the host would see run with a sink and not without. Every rule is looked
-	/// at, reached or not, which errs on the side of reading nothing.
+	/// that reading is one the host would see run with a sink and not without. A reading that
+	/// builds nothing runs no construction, and is asked with <paramref name="building"/> false;
+	/// a guard it asks all the same. Every rule is looked at, reached or not, which errs on the side
+	/// of reading nothing.
 	/// </remarks>
-	static bool RunsNothingOfTheAuthors(RecognitionGraph graph)
+	static bool RunsNothingOfTheAuthors(RecognitionGraph graph, bool building)
 	{
 		if (graph.Recoveries.Values.Any(static one => one.Factory is not null))
 			return false;
@@ -2447,7 +2450,7 @@ static partial class CSharpEmitter
 			if (node is Node.Guard)
 				return false;
 
-			if (node is Node.Construct { How: not (Construction.Sequence or Construction.Operand or Construction.Join) })
+			if (building && node is Node.Construct { How: not (Construction.Sequence or Construction.Operand or Construction.Join) })
 				return false;
 		}
 
@@ -2798,7 +2801,12 @@ static partial class CSharpEmitter
 		var leads       = graph.Trivia.ContainsKey(publication.Rule) && !overKinds;
 		var bare        = lexical is not null && lexical.Bare.Contains(publication.Rule);
 		var machine     = compiled.Direct ? "methods" : compiled.Flat ? "flat" : "engine";
-		var inert       = tracing is not null && RunsNothingOfTheAuthors(graph);
+		// Whether the tokens before a lexer stop may be read once more for a sink: where that
+		// reading runs nothing of the author's. It builds nothing where it says nothing asks
+		// its value and the machine holds to that even where the reading stands
+		// (Machine.StandsUnbuilt); then the grammar's constructions are not run by it.
+		var unbuilt     = tracing is not null && compiled.Machine.StandsUnbuilt;
+		var inert       = tracing is not null && RunsNothingOfTheAuthors(graph, building: !unbuilt);
 		// A refused input read again for its message is read with nothing asked of its
 		// value, which a reader that builds as it reads acts on (Machine.ReplaysUnasked).
 		var unasked     = compiled.Machine.ReplaysUnasked;
@@ -2904,13 +2912,16 @@ static partial class CSharpEmitter
 		// tokens ran out. Not where the reading writes into a context, which a reading the caller
 		// did not ask for must not touch, and not where it could run anything the grammar's author
 		// wrote (`inert`): a trace build must not change what the host's code sees, and without a
-		// sink nothing is read at all. What it throws is the sink's to have seen and nobody's to
-		// catch: the call answers with the lexer's refusal all the same.
+		// sink nothing is read at all. It says that nothing asks its value where the machine then
+		// builds nothing (`unbuilt`), so that a grammar's constructions do not keep it from being
+		// read: an editor colouring from the trace has the words before the stop either way. What
+		// it throws is the sink's to have seen and nobody's to catch: the call answers with the
+		// lexer's refusal all the same.
 		void ExplainUnlexed(string halt, string reading)
 		{
 			using (file.Block("if (Tracing_DotGram.Value != null)"))
 			{
-				file.Line($"var unlexed = {Fresh(false)};");
+				file.Line($"var unlexed = {Fresh(false, unbuilt)};");
 				file.Line("var prefix  = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);");
 
 				if (probes)

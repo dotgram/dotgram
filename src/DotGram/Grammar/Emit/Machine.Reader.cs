@@ -2493,7 +2493,10 @@ sealed partial class Machine
 
 				if (valued)
 				{
-					using (file.Block("if (end < 0)"))
+					// A reading nothing asks the value of may stand in a trace build over tokens
+					// (StandsUnbuilt), and the tape is not walked for it: the walk is what runs the
+					// constructions.
+					using (file.Block(StandsUnbuilt && !CarriesImmediately ? "if (end < 0 || failure.Unasked)" : "if (end < 0)"))
 					{
 						file.Line("value = default!;");
 						file.Line();

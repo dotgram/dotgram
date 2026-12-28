@@ -186,7 +186,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 	static Assembly Traced(
 		string grammar, string? members = null, bool lexical = false, CarrierKind carrier = CarrierKind.Auto, bool buffered = false,
-		int? partSize = null)
+		int? partSize = null, bool direct = true)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -194,6 +194,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 			CSharpScanner = RoslynCSharpScanner.Instance,
 			Lexical       = lexical,
 			Carrier       = carrier,
+			Direct        = direct,
 			BufferedInput = buffered,
 			PartSize      = partSize,
 			Trace         = true,
@@ -668,8 +669,9 @@ public sealed class TraceTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// A grammar over tokens that builds values, and runs nothing else of its author's: a name, a
-	/// keyword before a name, and a list of them. Each construction counts itself.
+	/// A grammar over tokens that builds values, and runs nothing else of its author's: a list of
+	/// items, each a name or a keyword before a name, ended by a semicolon. Each construction counts
+	/// itself.
 	/// </summary>
 	const string Building = """
 		wordboundary = ['a'..'z']
@@ -686,8 +688,26 @@ public sealed class TraceTests(ITestOutputHelper output)
 		Script : @string = items: Item* & eof => @(Built(string.Join(",", items)))
 
 		Item : @string
-			= "show" & name: Word.Name => @(Built("show " + name))
-			| name: Word.Name          => @(Built(name))
+			= "show" & name: Word.Name & ';' => @(Built("show " + name))
+			| name: Word.Name & ';'          => @(Built(name))
+
+		parse Script
+		""";
+
+	/// <summary>The same words read as one flat method: a name, the keyword, a name and a semicolon.</summary>
+	const string BuildingFlat = """
+		wordboundary = ['a'..'z']
+
+		trivia = { ' '* }
+
+		namespace Word
+		{
+			trivia = none
+
+			Name = ['a'..'z']+
+		}
+
+		Script : @string = first: Word.Name & "show" & second: Word.Name & ';' & eof => @(Built(first + " " + second))
 
 		parse Script
 		""";
@@ -707,15 +727,23 @@ public sealed class TraceTests(ITestOutputHelper output)
 	/// Where the lexer stops, a sink is told which rules were reading the tokens before the stop in a
 	/// grammar that builds values too, as it is in one that builds none: the prefix is read once
 	/// more for the sink, building nothing, so that an editor has the words before the stop to
-	/// colour. Whatever the carrier, a construction runs as often with a sink as without one.
+	/// colour. On every machine and carrier, and whether the tokens before the stop are refused or
+	/// read whole, a construction runs as often with a sink as without one.
 	/// </summary>
 	[Theory]
-	[InlineData(CarrierKind.Immediate)]
-	[InlineData(CarrierKind.Deferred)]
-	public void A_lexer_stop_is_traced_over_the_tokens_before_it_in_a_grammar_that_builds(CarrierKind carrier)
+	[InlineData(Building,     CarrierKind.Immediate, true,  "methods", "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
+	[InlineData(Building,     CarrierKind.Deferred,  true,  "methods", "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
+	[InlineData(Building,     CarrierKind.Deferred,  false, "engine",  "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
+	[InlineData(Building,     CarrierKind.Immediate, true,  "methods", "alpha; show beta; $", "exit Script 0 5",  null)]
+	[InlineData(Building,     CarrierKind.Deferred,  true,  "methods", "alpha; show beta; $", "exit Script 0 5",  null)]
+	[InlineData(Building,     CarrierKind.Deferred,  false, "engine",  "alpha; show beta; $", "exit Script 0 5",  null)]
+	[InlineData(BuildingFlat, CarrierKind.Auto,      true,  "flat",    "alpha show $beta;",   "exit Script 0 -1", "in Script 1:1")]
+	[InlineData(BuildingFlat, CarrierKind.Auto,      true,  "flat",    "alpha show beta; $",  "exit Script 0 4",  null)]
+	public void A_lexer_stop_is_traced_over_the_tokens_before_it_in_a_grammar_that_builds(
+		string grammar, CarrierKind carrier, bool direct, string machine, string input, string left, string? reading)
 	{
-		var assembly      = Traced(Building, Counted, lexical: true, carrier: carrier);
-		var input         = "alpha show $beta";
+		var assembly      = Traced(grammar, Counted, lexical: true, carrier: carrier, direct: direct);
+		var stop          = input.IndexOf('$', StringComparison.Ordinal);
 		var constructions = assembly.GetType("Grammar")!.GetField("Constructions")!;
 
 		int Counting(Action read)
@@ -734,16 +762,18 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 		output.WriteLine(stopped);
 
-		Assert.Equal("unlexed 11", lines[0]);
-		Assert.Contains("begin recording Script methods at 0", lines);
-		Assert.Contains("enter Item 0", lines);
-		Assert.Contains("exit Item 0 1", lines);
-		Assert.Contains("enter Item 1", lines);
-		Assert.Equal("rejected 11 Unexpected character '$'.", lines[^1]);
+		Assert.Equal($"unlexed {stop}", lines[0]);
+		Assert.Equal($"begin recording Script {machine} at 0", lines[1]);
+		Assert.Contains("enter Script 0", lines);
+		Assert.Contains(left, lines);
+		Assert.Equal($"rejected {stop} Unexpected character '$'.", lines[^1]);
 		Balanced(lines);
 
-		Assert.StartsWith("Unexpected character '$' at 1:12.", stopped, StringComparison.Ordinal);
-		Assert.Contains("in Script 1:1 > Item 1:7", stopped, StringComparison.Ordinal);
+		Assert.StartsWith($"Unexpected character '$' at 1:{stop + 1}.", stopped, StringComparison.Ordinal);
+
+		// Where the tokens before the stop are refused, the explanation names the rules reading there.
+		if (reading is not null)
+			Assert.Contains(reading, stopped, StringComparison.Ordinal);
 
 		Assert.Equal(alone, traced);
 	}

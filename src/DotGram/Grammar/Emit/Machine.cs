@@ -2797,9 +2797,14 @@ sealed partial class Machine
 				}
 			}
 
+			// A reading nothing asks the value of may stand in a trace build over tokens (StandsUnbuilt),
+			// and is not materialized: materializing is what runs the constructions.
+			var unasked = materialize && StandsUnbuilt && whole && type is not null && !IsExtent(root);
+			var builds  = unasked ? "!failure.Unasked" : materialize ? "true" : "false";
+
 			file.Line(
 				$"var end = {engine}(text, {(lead is null ? "pos" : "began")}, {entry}, {ValueRule(root)}{enginePower}, " +
-				$"{(whole ? "true" : "false")}, {(materialize ? "true" : "false")}{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, ref failure, out {recognized});");
+				$"{(whole ? "true" : "false")}, {builds}{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, ref failure, out {recognized});");
 
 			// An extent root needs nothing that came back: the wrapper handed the position in
 			// and was told the position reached, which is the whole of the answer.
@@ -2809,7 +2814,7 @@ sealed partial class Machine
 			else if (IsExtent(root))
 				file.Line($"value = end < 0 ? default : {Span(lead is null ? "pos" : "began", lead is null ? "end - pos" : "end - began")};");
 			else if (type is not null)
-				file.Line(materialize ? $"value = end < 0 ? default! : ({type})recognized!;" : "value = default!;");
+				file.Line(materialize ? $"value = end < 0{(unasked ? " || failure.Unasked" : "")} ? default! : ({type})recognized!;" : "value = default!;");
 
 			file.Line("return end;");
 		}
