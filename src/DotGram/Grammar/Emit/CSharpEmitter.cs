@@ -4695,26 +4695,31 @@ file.Line("return spare;");
 								{
 									// The quiet measuring writes down no position, so where it refused it is
 									// asked again, recording, whether it ran out of text: a string the text
-									// ends inside of is cut short rather than refused (-1, below). Paid only
-									// where the token did not close. Where a shorter token can stand in its
-									// place, the position is read again without such terminals first, and
-									// that token stands, as an ordinary token in its place would have.
+									// ends inside of is cut short rather than refused (-1, below), as the
+									// reading over characters says of an unfinished token. Paid only where
+									// the token did not close. Refused with text left, the position is read
+									// again without such terminals where a shorter token can stand in its
+									// place, and that token stands, as an ordinary token in its place would
+									// have; asked of the place where the beginning ended, before `end` is
+									// moved.
 									using (file.Block("if (measured < 0)"))
 									{
+										file.Line($"var again = new {FailureType}();");
+										file.Line();
+										file.Line(
+											$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
+											$"{measuring});");
+										file.Line();
+
 										if (relexes)
 										{
-											file.Line("end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);");
-											file.Line();
+											file.Line("if (again.OutOfInput == again.Position + 1 || again.Position >= text.Length)");
+											file.Then("kind = -1;");
+											file.Line("else");
+											file.Then("end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);");
 										}
-
-										using (relexes ? file.Block("if (kind == 0)") : null)
+										else
 										{
-											file.Line($"var again = new {FailureType}();");
-											file.Line();
-											file.Line(
-												$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
-												$"{measuring});");
-											file.Line();
 											file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
 										}
 									}

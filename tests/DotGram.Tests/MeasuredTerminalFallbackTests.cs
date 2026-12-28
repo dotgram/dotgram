@@ -124,18 +124,18 @@ public sealed class MeasuredTerminalFallbackTests
 		}
 		""";
 
-	static Assembly Build(string grammar, CarrierKind carrier, string? members = null)
+	static Assembly Build(string grammar, CarrierKind carrier, string? members = null, bool lexical = true)
 	{
 		var compiled = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
-			ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance, Lexical = true, Carrier = carrier,
+			ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance, Lexical = lexical, Carrier = carrier,
 		});
 
 		EmittedCode.Quiet(compiled.Diagnostics);
 
 		var source = compiled.Sources[0].Text;
 
-		Assert.Contains("Tokenize_DotGram(", source, StringComparison.Ordinal);
+		Assert.Equal(lexical, source.Contains("Tokenize_DotGram(", StringComparison.Ordinal));
 
 		return EmittedCode.Compile(
 			source,
@@ -192,6 +192,28 @@ public sealed class MeasuredTerminalFallbackTests
 	}
 
 	/// <summary>
+	/// Where the text ends inside a rest a rule measures, the token is unfinished rather than refused, and the reading
+	/// wants more input, as it does over characters — no shorter token is looked for in its place.
+	/// </summary>
+	[Theory]
+	[InlineData(CarrierKind.Deferred)]
+	[InlineData(CarrierKind.Immediate)]
+	public void Where_the_text_ends_inside_the_rest_the_token_is_cut_short(CarrierKind carrier)
+	{
+		var kinds = Build(RuleRest, carrier);
+		var chars = Build(RuleRest, carrier, lexical: false);
+
+		foreach (var parser in new[] { chars, kinds })
+		{
+			var blocks = EmittedCode.Match(parser, "Grammar", "TryParseBlocks", "do {x");
+
+			Assert.False(blocks.IsSuccess);
+			Assert.Equal(5, blocks.Position);
+			Assert.Equal("Incomplete", EmittedCode.Outcome(parser, "Grammar", "TryParseBlocks", "do {x"));
+		}
+	}
+
+	/// <summary>
 	/// A word the guard refuses before a whole block: no block stands, the name does, and the brace after it is
 	/// refused — an answer, and never an exception.
 	/// </summary>
@@ -236,5 +258,31 @@ public sealed class MeasuredTerminalFallbackTests
 		Assert.True(EmittedCode.Match(parser, "Grammar", "TryParseBlocks", "go {x} a").IsSuccess);
 		Assert.True(EmittedCode.Match(parser, "Grammar", "TryParseWords", "lex x").IsSuccess);
 		Assert.False(EmittedCode.Match(parser, "Grammar", "TryParseBlocks", "lex {x} a").IsSuccess);
+	}
+
+	/// <summary>
+	/// A terminal written without braces whose value is built: it was cut into tokens and threw when a token the guard
+	/// refused was read again for its value. Now the grammar is read over characters, with the <c>GRAM5004</c>, and a
+	/// refusal is an answer.
+	/// </summary>
+	[Fact]
+	public void A_guarded_terminal_outside_braces_that_builds_a_value_does_not_throw()
+	{
+		var grammar = Guarded
+			.Replace("{ Verb & ' ' & Braced }", "Verb & ' ' & Braced")
+			.Replace("{ Verb & ':' & Braced }", "Verb & ':' & Braced");
+
+		var compiled = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance, Lexical = true,
+		});
+
+		Assert.Contains(compiled.Diagnostics, static one => one.Id == "GRAM5004" && one.Message.Contains("'Sized' is read by its own rule", StringComparison.Ordinal));
+		Assert.DoesNotContain("Tokenize_DotGram(", compiled.Sources[0].Text, StringComparison.Ordinal);
+
+		var parser = EmittedCode.Compile(compiled.Sources[0].Text, sourceParts: compiled.Sources.Skip(1).Select(static one => one.Text));
+
+		Assert.False(EmittedCode.Match(parser, "Grammar", "TryParseSizes", "lex:{x} a").IsSuccess);
+		Assert.Equal(6, EmittedCode.Match(parser, "Grammar", "TryParseSizes", "go:{x} a").Value);
 	}
 }

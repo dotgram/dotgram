@@ -11446,12 +11446,16 @@ sealed partial class Machine
 	/// there and leave the token to what follows; that differs only where what follows can read the same token after
 	/// a space, which a `~` written to keep the two together is seldom followed by.
 	/// </para>
+	/// <para>
+	/// An item that looks at the text without reading it — a lookahead, a look behind, the host — sees the trivia
+	/// over characters, so of such an item every token apart is asked, as before.
+	/// </para>
 	/// </remarks>
 	internal string? Unglued(Node? glued)
 	{
 		const string Apart = "p > 0 && p < text.Length && parserStarts[p - 1] + parserLengths[p - 1] != parserStarts[p]";
 
-		if (glued is null || !FirstSets.Nullable(glued, _graph))
+		if (glued is null || !FirstSets.Nullable(glued, _graph) || Looks(glued, []))
 			return Apart;
 
 		var first = FirstSets.Of(glued, _graph);
@@ -11467,6 +11471,31 @@ sealed partial class Machine
 			: $"(text[p] >= {CSharpEmitter.Char(range.From)} && text[p] <= {CSharpEmitter.Char(range.To)})");
 
 		return $"{Apart} && ({string.Join(" || ", begins)})";
+	}
+
+	/// <summary>Whether a node, or a rule it calls, looks at the text without reading it (<see cref="Unglued"/>).</summary>
+	bool Looks(Node node, HashSet<RuleSymbol> inside)
+	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(static state => state.Machine.Looks(state.Node, state.Inside), (Machine: this, Node: node, Inside: inside));
+
+		if (node is Node.Lookahead or Node.Behind or Node.External)
+			return true;
+
+		if (node is Node.Call(var called, _) && inside.Add(called) && _graph.Bodies.TryGetValue(called, out var body) &&
+			Looks(body, inside))
+		{
+			return true;
+		}
+
+		foreach (var child in node.Children)
+		{
+			if (Looks(child, inside))
+				return true;
+		}
+
+		return false;
 	}
 
 	/// <summary>Whether a reading counts how many readings of the trivia it is inside: only where a rule is shared (<see cref="Shared"/>).</summary>

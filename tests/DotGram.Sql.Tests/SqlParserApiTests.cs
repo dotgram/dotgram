@@ -121,6 +121,29 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Equal(outcome, match.Outcome.ToString());
 	}
 
+	/// <summary>
+	/// A string literal of the standard's the text ends inside of — plain, national, binary, Unicode, or after a
+	/// character set's introducer — is unfinished: the statement wants more input, at the end of the text (§7.5).
+	/// One whose rest is refused with text left is read again as the shorter tokens over characters would give — the
+	/// <c>X</c> a name — and the statement is refused at the string after it.
+	/// </summary>
+	[Theory]
+	[InlineData("SELECT 'abc",         "Incomplete", 11)]
+	[InlineData("SELECT N'abc",        "Incomplete", 12)]
+	[InlineData("SELECT X'ab",         "Incomplete", 11)]
+	[InlineData("SELECT U&'abc",       "Incomplete", 13)]
+	[InlineData("SELECT _latin1'abc",  "Incomplete", 18)]
+	[InlineData("SELECT N'abc' FROM t", "Success",   0)]
+	[InlineData("SELECT X'ab' FROM t",  "Success",   0)]
+	[InlineData("SELECT X'zz' FROM t",  "NoMatch",   8)]
+	public void A_standard_string_the_text_ends_inside_of_is_unfinished(string text, string outcome, long position)
+	{
+		var answer = Box(SqlStandardParser.TryParseStatement(text));
+
+		Assert.Equal(outcome, answer.Outcome);
+		Assert.Equal(position, answer.Position);
+	}
+
 	// ── Errors ───────────────────────────────────────────────────────────────
 
 	/// <summary>

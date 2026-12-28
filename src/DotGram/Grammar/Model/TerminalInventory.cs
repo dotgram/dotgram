@@ -3291,7 +3291,7 @@ sealed class TerminalInventory
 				Refuse(graph.ReachesBoundText(pattern.Rule)
 					? $"'{name}' binds text, so write `{{ }}` around its body to read it as one token; this part is read over characters"
 					: $"'{name}' is read by its own rule, which the lexer's automaton reads wider (a guard in it, say), so write `{{ }}` " +
-						"around its body to read it as one token; this part is read over characters");
+						"around its body to read it as one token; until then the grammar is read over characters");
 
 				return null;
 			}

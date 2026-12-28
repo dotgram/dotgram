@@ -154,4 +154,37 @@ public sealed class SplitTriviaAndAdjacencyTests
 			Assert.Equal(expected, EmittedCode.Match(parser, "Grammar", "TryParseRuns", input).IsSuccess);
 		}
 	}
+
+	/// <summary>
+	/// A lookahead reads nothing but looks at the text, and over characters right after a `~` it sees the trivia: so
+	/// over kinds it is asked of every token apart, and <c>1 a</c> is refused in both halves.
+	/// </summary>
+	[Theory]
+	[InlineData("1a",  true)]
+	[InlineData("1 a", false)]
+	public void Adjacency_before_a_lookahead_is_still_asked(string input, bool expected)
+	{
+		const string Ahead =
+			"""
+			trivia = { ' '* }
+
+			namespace Lexical
+			{
+				trivia = none
+
+				Name   = ['a'..'z']+
+				Digits = ['0'..'9']+
+			}
+
+			Looked = Lexical.Digits ~ ?=Lexical.Name & Lexical.Name
+			parse Looked
+			""";
+
+		foreach (var lexical in new[] { false, true })
+		{
+			var parser = Build(Ahead, lexical);
+
+			Assert.Equal(expected, EmittedCode.Match(parser, "Grammar", "TryParseLooked", input).IsSuccess);
+		}
+	}
 }

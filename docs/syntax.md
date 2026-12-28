@@ -2029,7 +2029,11 @@ long it is. The same grammar reads the same language either way, which is the po
 Where what follows the `~` can read nothing, the question is asked only of a token it could
 begin with: over characters such an item meets the trivia, reads nothing, and leaves what
 stands after the space to what follows, so `Std.Digits ~ ('.' ~ Std.Digits)?` before `';'`
-reads `1 ;` in both halves.
+reads `1 ;` in both halves. One case still differs: a token apart that the item could begin
+with is refused over tokens, where over characters the item reads nothing and leaves it to
+what follows — `Point = { Std.Digits ~ ('.' ~ Std.Digits)? }` followed by `'.' & Std.Digits`
+reads `1 .7` over characters only. An item that looks at the text without reading it, a
+lookahead say, sees the trivia over characters, and is asked of every token apart.
 
 **Inside a lexical namespace it says nothing**, and is allowed for that reason rather than
 refused: `trivia = none` there means there was never a seam to withhold.
@@ -4153,16 +4157,18 @@ lexer learns nothing about nesting or quoting. A kind of it is simply measured e
 one: its `open` is the beginning, and the rest is read by its counter, so a pair the text
 ends inside of is cut short as the rule over characters would say.
 A terminal written this way may build a value like any other, and its value is read over
-the whole token. Where the rule or the host refuses the rest, the position is lexed again
-as if the terminal were not there, and a shorter token that reads there stands, as it would
-in the place of a regular terminal that did not match.
+the whole token. Where the rule or the host refuses the rest with text left, the position
+is lexed again as if the terminal were not there, and a shorter token that reads there
+stands, as it would in the place of a regular terminal that did not match. Where the text
+ends inside the rest, the token is cut short, as an unfinished token is (§7.5).
 
 A beginning the automaton reads wider than the rule does — one that holds a guard, which the
 automaton takes as an empty match — begins a token the rule may refuse. Such a terminal is
 measured by its own rule from the token's start, as the terminals below are: its length is
 that reading, and where the rule refuses — the guard included — the position is lexed again
-without it. It has to be written in braces, for the reason given below; outside them it is
-read over characters, with a `GRAM5004` that says to write them.
+without it — at the end of the text too, as for a terminal that binds text. It has to be
+written in braces, for the reason given below; outside them the grammar is not cut into
+tokens at all but read over characters, with a `GRAM5004` that says to write them.
 
 A terminal that binds text (§3.5.1) is begun the same way without being written as one,
 and its rest is read differently: the binding stands in the beginning, so a rest measured
