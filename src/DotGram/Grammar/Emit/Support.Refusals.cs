@@ -132,7 +132,20 @@ static partial class CSharpEmitter
 			}
 
 			/// <summary>A refusal of the place <paramref name="place"/>, or of a set numbered after the places, at <paramref name="at"/>.</summary>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Record(long at, int place, bool starved = false)
+			{
+				// A record behind the furthest place is never said: outside a look it costs a compare and no call. Inside one
+				// the look's end places what was recorded.
+				if (at >= Furthest
+					// <looked>
+					|| _looks > 0
+					// </looked>
+					)
+					Recorded(at, place, starved);
+			}
+
+			private void Recorded(long at, int place, bool starved)
 			{
 				if (Negative > 0)
 					return;
@@ -421,7 +434,11 @@ static partial class CSharpEmitter
 			/// </summary>
 			public void Unread(long mark, long at, int place)
 			{
+				// Nothing recorded since the call began: nothing to name.
+				if (_made == mark)
+					return;
 				// <looked>
+
 				if (_looks > 0)
 					Name(ref _looked, ref _lookedCount, mark, place);
 				else
@@ -434,19 +451,28 @@ static partial class CSharpEmitter
 			// <used Name>
 			private void Name(ref Record_DotGram[]? records, ref int count, long mark, int place)
 			{
+				// Records stand in the order they were made, so the call's own are the last.
+				var first = count;
+
+				while (first > 0 && records![first - 1].Made > mark)
+					first--;
+
+				if (first == count)
+					return;
+
 				var words = _kinds != null && (_kinds[place] & Words) != 0;
 
 				if (words)
-					for (var i = 0; i < count; i++)
-						if (records![i].Made > mark && !records[i].Quiet && Speaks(records[i].Place))
+					for (var i = first; i < count; i++)
+						if (!records![i].Quiet && Speaks(records[i].Place))
 							return;
 
-				var kept    = 0;
+				var kept    = first;
 				var named   = false;
 				var starved = false;
 
-				for (var i = 0; i < count; i++)
-					if (records![i].Made > mark && !records[i].Quiet)
+				for (var i = first; i < count; i++)
+					if (!records![i].Quiet)
 					{
 						named    = true;
 						starved |= records[i].Starved;
@@ -1418,7 +1444,7 @@ static partial class CSharpEmitter
 
 	/// <summary>
 	/// The match of a reader that says refusals by the rule: it keeps what said the refusal, built where the message is
-	/// asked for, beside the sets of old a reader of another machine of the class hands it.
+	/// asked for, in the field of the sets of old, which a reader of another machine of the class hands it instead.
 	/// </summary>
 	static string MatchStructSaid(string match)
 	{
@@ -1445,14 +1471,18 @@ static partial class CSharpEmitter
 		var ending = match.Contains("\r\n") ? "\r\n" : "\n";
 		var text   = match.Replace("\r\n", "\n");
 
+		// What says the refusal by the rule is kept in the field of the sets of old, which holds one or the other: a match
+		// is returned, and boxed where it is kept as an object, so it stays the size it was.
 		text = Patched(text,
-			"\t\t_otherwise = otherwise;\n",
-			"\t\t_otherwise = otherwise;\n\t\t_said      = null;\n");
+			"\t/// <summary>What would have fit at the furthest position, or null.</summary>\n\tprivate readonly string[]? _expected;\n",
+			"\t/// <summary>\n" +
+			"\t/// What would have fit at the furthest position, or null; where the reader said the refusal by the rule, what says it\n" +
+			"\t/// (a <c>Func&lt;string[]&gt;</c>), built where <c>Error</c> asks.\n" +
+			"\t/// </summary>\n" +
+			"\tprivate readonly object? _expected;\n");
 		text = Patched(text,
 			"\tprivate readonly string? _otherwise;\n",
 			"\tprivate readonly string? _otherwise;\n\n" +
-			"\t/// <summary>What says the refusal, where the reader said it by the rule: built where <c>Error</c> asks.</summary>\n" +
-			"\tprivate readonly global::System.Func<string[]>? _said;\n\n" +
 			"\tprivate Match(Outcome outcome, long position, string otherwise, global::System.Func<string[]>? said)\n" +
 			"\t{\n" +
 			"\t\tthis       = default(Match<T>);\n" +
@@ -1460,19 +1490,16 @@ static partial class CSharpEmitter
 			"\t\tValue      = default!;\n" +
 			"\t\tPosition   = position;\n" +
 			"\t\t_otherwise = otherwise;\n" +
-			"\t\t_said      = said;\n" +
+			"\t\t_expected  = said;\n" +
 			"\t}\n");
 		text = Patched(text,
 			"\t\t\tvar expected = _expected;\n",
-			"\t\t\tvar expected = _said != null ? _said() : _expected;\n");
+			"\t\t\tvar expected = _expected is global::System.Func<string[]> said ? said() : (string[]?)_expected;\n");
 		text = Patched(text,
-			"\tinternal Match<TOther> Refusal<TOther>(long position, string otherwise)\n\t{\n",
-			"\tinternal Match<TOther> Refusal<TOther>(long position, string otherwise)\n\t{\n" +
-			"\t\tif (_said != null)\n" +
-			"\t\t\treturn Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _said);\n\n");
-		text = Patched(text,
-			"\t\treturn new Refusal_DotGram(_otherwise!, _expected, _tied);\n",
-			"\t\treturn new Refusal_DotGram(_otherwise!, _expected, _tied, _said);\n");
+			"\t\treturn Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);\n",
+			"\t\tif (_expected is global::System.Func<string[]> said)\n" +
+			"\t\t\treturn Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, said);\n\n" +
+			"\t\treturn Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, (string[]?)_expected, _tied);\n");
 		text = Patched(text,
 			"\tinternal static Match<T> Failed(\n",
 			"\tinternal static Match<T> Failed(Outcome outcome, string otherwise, long position, global::System.Func<string[]>? said)\n" +
@@ -1481,15 +1508,18 @@ static partial class CSharpEmitter
 			"\t}\n\n" +
 			"\tinternal static Match<T> Failed(\n");
 		text = Patched(text,
-			"\tprivate readonly string[][]? _tied;\n\n\tinternal Refusal_DotGram(string said, string[]? expected, string[][]? tied)\n\t{\n",
-			"\tprivate readonly string[][]? _tied;\n\n\tprivate readonly global::System.Func<string[]>? _said;\n\n" +
-			"\tinternal Refusal_DotGram(string said, string[]? expected, string[][]? tied, global::System.Func<string[]>? spoken)\n\t{\n" +
-			"\t\t_said     = spoken;\n");
+			"\tprivate readonly string _otherwise;\n\n\tprivate readonly string[]? _expected;\n",
+			"\tprivate readonly string _otherwise;\n\n" +
+			"\t/// <summary>What would have fit, or what says the refusal by the rule: what the match held in its field of the same name.</summary>\n" +
+			"\tprivate readonly object? _expected;\n");
+		text = Patched(text,
+			"\tinternal Refusal_DotGram(string said, string[]? expected, string[][]? tied)\n",
+			"\tinternal Refusal_DotGram(string said, object? expected, string[][]? tied)\n");
 		text = Patched(text,
 			"\t\t\treturn Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;\n",
-			"\t\t\treturn _said != null\n" +
-			"\t\t\t\t? Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _said).Error!\n" +
-			"\t\t\t\t: Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;\n");
+			"\t\t\treturn _expected is global::System.Func<string[]> said\n" +
+			"\t\t\t\t? Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, said).Error!\n" +
+			"\t\t\t\t: Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, (string[]?)_expected, _tied).Error!;\n");
 
 		return text.Replace("\n", ending);
 
