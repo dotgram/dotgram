@@ -14,35 +14,35 @@ static partial class CSharpEmitter
 	/// <remarks>
 	/// <para>
 	/// A record holds the identity of the place that made it (<see cref="Plan.RefusalPlace.ID"/>), a constant of the
-	/// grammar, and the scope of the lexeme it was made in. One generated body of a rule serves every publication of its
-	/// grammar, so no record holds a publication's number for its place: the renderer is handed the publication's numbers
-	/// (<see cref="Plan.RefusalPlaces.Numbers"/>) and asks them. The furthest place a refusal counted at and whether the
-	/// input ran out there are kept apart from what is said, and nothing that drops a record moves them.
+	/// grammar, or of a set of such places recorded as one (numbered after the places), and the scope of the lexeme it was made in. One
+	/// generated body of a rule serves every publication of its grammar, so no record holds a publication's number for its
+	/// place: the renderer is handed the publication's numbers (<see cref="Plan.RefusalPlaces.Numbers"/>) and asks them.
+	/// The furthest place a refusal counted at and whether the input ran out there are kept apart from what is said, and
+	/// nothing that drops a record moves them.
 	/// </para>
 	/// <para>
 	/// Only the records at the furthest place are kept: a record behind it can never be said, since the place a refusal
 	/// is said at only moves forward. The records of an open positive look are kept aside, at the place the look began,
 	/// until it is known whether the look held: a look that held wants nothing of the input, and what it recorded neither
-	/// places the refusal nor is said.
+	/// places the refusal nor is said. At most <c>Cap</c> records are kept at one place; past it a record is dropped and
+	/// the message says there were others. A record equal to the one made just before it, with no call or look begun
+	/// between them, is not kept again: nothing could tell the two apart.
 	/// </para>
 	/// <para>
 	/// The rule, in the recorder's terms: a lexeme's outermost call opens a scope (<c>Open</c>); where the lexeme matched
 	/// and ended, the scope's records at its end or before it are dropped (<c>Matched</c>), and where a reading goes back
 	/// into it the scope is open again (<c>Reopen</c>); a lexeme, or a rule with its own words, that read nothing and whose
-	/// insides recorded nothing past where it began is named instead of them (<c>Unread</c>). Inside a rule that can begin
-	/// nothing a record places the refusal and names nothing (<c>Quiet</c>); inside a negative look nothing is recorded
-	/// (<c>Negative</c>); inside the trivia only where the input ran out (<c>Trivia</c>). An item is said once, placed by
-	/// the smallest number among the places that named it; spacing after all others, the end of the input last.
+	/// insides recorded nothing past where it began is named instead of them (<c>Unread</c>), except that a rule's words
+	/// leave the words its insides said at that place standing. Inside a rule that can begin nothing a record places the
+	/// refusal and names nothing (<c>Quiet</c>); inside a negative look nothing is recorded (<c>Negative</c>). An item is said once, placed by the smallest number among the
+	/// places that named it; spacing after all others, the end of the input last.
 	/// </para>
-	/// <para>
-	/// Nothing writes it into a parser yet: each machine takes it up in its own change, with what that costs measured
-	/// there. Written to C# 8, the floor every generated parser compiles at.
-	/// </para>
+	/// <para>Written to C# 8, the floor every generated parser compiles at.</para>
 	/// </remarks>
 	internal const string RefusalsSupport = """
 		/// <summary>
 		/// The refusals of one reading: where the furthest stands, whether the input ran out there, and what was recorded
-		/// there, each record by its place and the scope of the lexeme it was made in.
+		/// there, each record by its place, or set of places, and the scope of the lexeme it was made in.
 		/// </summary>
 		internal sealed class Refusals_DotGram
 		{
@@ -57,6 +57,16 @@ static partial class CSharpEmitter
 
 			/// <summary>The end of the input: said last.</summary>
 			internal const byte End = 8;
+
+			/// <summary>
+			/// How many records are kept at one place. A grammar that reaches one place by as many ways as it has of
+			/// splitting its input records there once for each, and a record kept for each was gigabytes on forty
+			/// characters; past this many the message names what the first ones named and says there were others.
+			/// </summary>
+			internal const int Cap = 16384;
+
+			/// <summary>Whether a record equal to the one before it, with nothing begun between, is kept once.</summary>
+			private const bool Collapsing = true;
 
 			private struct Record_DotGram
 			{
@@ -79,54 +89,105 @@ static partial class CSharpEmitter
 			/// <summary>Inside a negative look, how deep: nothing is recorded.</summary>
 			public int Negative;
 
-			/// <summary>Inside the trivia, how deep: a refusal is recorded only where the input ran out.</summary>
-			public int Trivia;
+			/// <summary>Whether a record at the furthest place was dropped past the cap.</summary>
+			public bool Cut;
 
-			private Record_DotGram[] _records = new Record_DotGram[8];
+			/// <summary>What each place is (<c>Words</c> above all), by place; null where the reading's places are not told.</summary>
+			private readonly byte[]? _kinds;
+
+			/// <summary>The places of each set a record may stand for, by set; null where none is.</summary>
+			private readonly int[][]? _sets;
+
+			private Record_DotGram[]? _records;
 			private int _count;
 
-			private Record_DotGram[] _looked = new Record_DotGram[4];
+			private Record_DotGram[]? _looked;
 			private int _lookedCount;
 			private int _looks;
 			private long _lookAt;
 
 			private long _made;
+			private long _marked;
 			private int _scope;
 			private int _opened;
 
-			/// <summary>A refusal of the place <paramref name="place"/> at <paramref name="at"/>.</summary>
-			public void Record(long at, int place, bool starved)
+			/// <summary>A recorder that knows nothing of the places it is told of.</summary>
+			public Refusals_DotGram()
 			{
-				if (Negative > 0 || Trivia > 0 && !starved)
-					return;
-
-				var record = new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = Quiet > 0, Starved = starved };
-
-				if (_looks > 0)
-					Add(ref _looked, ref _lookedCount, record);
-				else
-					Stand(at, record);
 			}
 
-			private void Stand(long at, Record_DotGram record)
+			/// <summary>A recorder told what each place is and the places of each set (<c>Unread</c> asks which name words).</summary>
+			public Refusals_DotGram(byte[] kinds, int[][]? sets)
 			{
+				_kinds = kinds;
+				_sets  = sets;
+			}
+
+			/// <summary>A refusal of the place <paramref name="place"/>, or of a set numbered after the places, at <paramref name="at"/>.</summary>
+			public void Record(long at, int place, bool starved = false)
+			{
+				if (Negative > 0)
+					return;
+
+				var quiet = Quiet > 0;
+
+				if (_looks > 0)
+				{
+					if (!Again(_looked, _lookedCount, place, quiet))
+						Add(ref _looked, ref _lookedCount, new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = starved });
+
+					return;
+				}
+
 				if (at > Furthest)
 				{
 					Furthest = at;
-					Starved  = record.Starved;
+					Starved  = starved;
+					Cut      = false;
 					_count   = 0;
 				}
 				else if (at < Furthest)
 					return;
 				else
-					Starved |= record.Starved;
+				{
+					Starved |= starved;
+
+					if (Again(_records, _count, place, quiet))
+						return;
+				}
+
+				Stand(new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = starved });
+			}
+
+			/// <summary>Whether the last record says what one of <paramref name="place"/> would, with nothing begun since it.</summary>
+			private bool Again(Record_DotGram[]? records, int count, int place, bool quiet)
+			{
+				if (!Collapsing || count == 0)
+					return false;
+
+				var last = records![count - 1];
+
+				return last.Made > _marked && last.Place == place && last.Scope == _scope && last.Quiet == quiet;
+			}
+
+			/// <summary>A record at the furthest place, kept while there is room.</summary>
+			private void Stand(Record_DotGram record)
+			{
+				if (_count >= Cap)
+				{
+					Cut = true;
+
+					return;
+				}
 
 				Add(ref _records, ref _count, record);
 			}
 
-			private static void Add(ref Record_DotGram[] records, ref int count, Record_DotGram record)
+			private static void Add(ref Record_DotGram[]? records, ref int count, Record_DotGram record)
 			{
-				if (count == records.Length)
+				if (records == null)
+					records = new Record_DotGram[8];
+				else if (count == records.Length)
 					global::System.Array.Resize(ref records, count * 2);
 
 				records[count++] = record;
@@ -139,7 +200,7 @@ static partial class CSharpEmitter
 				if (_looks++ == 0)
 					_lookAt = at;
 
-				return _made;
+				return _marked = _made;
 			}
 
 			/// <summary>A positive look ended: where it held, what it recorded is gone; where the outermost ended, what stands is recorded.</summary>
@@ -150,7 +211,7 @@ static partial class CSharpEmitter
 					var kept = 0;
 
 					for (var i = 0; i < _lookedCount; i++)
-						if (_looked[i].Made <= mark)
+						if (_looked![i].Made <= mark)
 							_looked[kept++] = _looked[i];
 
 					_lookedCount = kept;
@@ -160,9 +221,26 @@ static partial class CSharpEmitter
 					return;
 
 				for (var i = 0; i < _lookedCount; i++)
-					Stand(_lookAt, _looked[i]);
+				{
+					var record = _looked![i];
+
+					if (_lookAt > Furthest)
+					{
+						Furthest = _lookAt;
+						Starved  = record.Starved;
+						Cut      = false;
+						_count   = 0;
+					}
+					else if (_lookAt < Furthest)
+						continue;
+					else
+						Starved |= record.Starved;
+
+					Stand(record);
+				}
 
 				_lookedCount = 0;
+				_marked      = _made;
 			}
 
 			/// <summary>A call of a lexeme: the outermost opens its scope.</summary>
@@ -192,29 +270,36 @@ static partial class CSharpEmitter
 				if (_looks > 0 && _lookAt <= end)
 					Drop(_looked, ref _lookedCount, scope);
 
-				_scope = 0;
+				_scope  = 0;
+				_marked = _made;
 			}
 
 			/// <summary>A reading gone back into the lexeme of <paramref name="scope"/>, which records in its scope again.</summary>
 			public void Reopen(int scope)
 			{
 				if (scope != 0)
-					_scope = scope;
+				{
+					_scope  = scope;
+					_marked = _made;
+				}
 			}
 
 			/// <summary>The lexeme of <paramref name="scope"/> refused: its scope is closed.</summary>
 			public void Refused(int scope)
 			{
 				if (scope != 0)
-					_scope = 0;
+				{
+					_scope  = 0;
+					_marked = _made;
+				}
 			}
 
-			private static void Drop(Record_DotGram[] records, ref int count, int scope)
+			private static void Drop(Record_DotGram[]? records, ref int count, int scope)
 			{
 				var kept = 0;
 
 				for (var i = 0; i < count; i++)
-					if (records[i].Scope != scope || records[i].Quiet)
+					if (records![i].Scope != scope || records[i].Quiet)
 						records[kept++] = records[i];
 
 				count = kept;
@@ -223,13 +308,14 @@ static partial class CSharpEmitter
 			/// <summary>Where a call begins: what <c>Unread</c> tells its own records by.</summary>
 			public long Mark()
 			{
-				return _made;
+				return _marked = _made;
 			}
 
 			/// <summary>
 			/// A call of a lexeme, or of a rule with its own words, that read nothing, at <paramref name="at"/>: where its records
 			/// since <paramref name="mark"/> stand where it began and none further, they are replaced by its place,
-			/// <paramref name="place"/>, which names it.
+			/// <paramref name="place"/>, which names it. A rule's words name nothing where the call's records name words of
+			/// their own: the innermost words said at a place are said.
 			/// </summary>
 			public void Unread(long mark, long at, int place)
 			{
@@ -239,14 +325,21 @@ static partial class CSharpEmitter
 					Name(ref _records, ref _count, mark, place);
 			}
 
-			private void Name(ref Record_DotGram[] records, ref int count, long mark, int place)
+			private void Name(ref Record_DotGram[]? records, ref int count, long mark, int place)
 			{
+				var words = _kinds != null && (_kinds[place] & Words) != 0;
+
+				if (words)
+					for (var i = 0; i < count; i++)
+						if (records![i].Made > mark && !records[i].Quiet && Speaks(records[i].Place))
+							return;
+
 				var kept    = 0;
 				var named   = false;
 				var starved = false;
 
 				for (var i = 0; i < count; i++)
-					if (records[i].Made > mark && !records[i].Quiet)
+					if (records![i].Made > mark && !records[i].Quiet)
 					{
 						named    = true;
 						starved |= records[i].Starved;
@@ -260,6 +353,58 @@ static partial class CSharpEmitter
 				count = kept;
 
 				Add(ref records, ref count, new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = Quiet > 0, Starved = starved });
+
+				_marked = _made;
+			}
+
+			/// <summary>Whether a record's place, or one of its set, says a rule's own words.</summary>
+			private bool Speaks(int place)
+			{
+				if (place < _kinds!.Length)
+					return (_kinds[place] & Words) != 0;
+
+				foreach (var one in _sets![place - _kinds.Length])
+					if ((_kinds![one] & Words) != 0)
+						return true;
+
+				return false;
+			}
+
+			/// <summary>
+			/// The places said at the furthest place, each once, sets as they were recorded: what a refusal keeps to be said
+			/// later (<c>Said</c>); null where nothing was recorded there.
+			/// </summary>
+			public int[]? Places()
+			{
+				if (_count == 0)
+					return null;
+
+				var places = new int[_count];
+				var kept   = 0;
+
+				for (var i = 0; i < _count; i++)
+				{
+					if (_records![i].Quiet)
+						continue;
+
+					var place = _records[i].Place;
+					var seen  = false;
+
+					// Records repeat places only where the reading came back to one by another way: short lists are searched.
+					for (var j = 0; j < kept && kept <= 16 && !seen; j++)
+						seen = places[j] == place;
+
+					if (!seen)
+						places[kept++] = place;
+				}
+
+				if (kept == 0)
+					return null;
+
+				if (kept < places.Length)
+					global::System.Array.Resize(ref places, kept);
+
+				return places;
 			}
 
 			/// <summary>
@@ -272,26 +417,43 @@ static partial class CSharpEmitter
 			/// <param name="guards">Whether every item is a guard that said no.</param>
 			public string[] Expected(string[][] items, byte[] kinds, int[] numbers, out bool whole, out bool guards)
 			{
+				return Ordered(Places() ?? new int[0], items, kinds, numbers, _sets, out whole, out guards);
+			}
+
+			// <counted>
+
+			#if DOTGRAM_COUNTS
+
+			/// <summary>
+			/// The items the renderer looked at, summed over every refusal said, for a test that gates its work by counting.
+			/// <b>Compiled only under <c>DOTGRAM_COUNTS</c>, which no project defines; it is not a supported setting.</b>
+			/// </summary>
+			internal static long Rendered_DotGram = 0;
+
+			#endif
+			// </counted>
+
+			/// <summary>
+			/// What the places <paramref name="places"/> say, in the order a message says it (<c>Expected</c>): each item once,
+			/// in one pass over the items however many there are.
+			/// </summary>
+			internal static string[] Ordered(int[] places, string[][] items, byte[] kinds, int[] numbers, int[][]? sets, out bool whole, out bool guards)
+			{
 				whole  = false;
 				guards = false;
 
 				var words  = -1;
 				var others = false;
 
-				for (var i = 0; i < _count; i++)
+				for (var i = 0; i < places.Length; i++)
 				{
-					var place = _records[i].Place;
+					var place = places[i];
 
-					if (_records[i].Quiet || items[place].Length == 0)
-						continue;
-
-					if ((kinds[place] & Words) != 0)
-					{
-						if (words < 0 || numbers[place] < numbers[words])
-							words = place;
-					}
-					else if ((kinds[place] & Guard) == 0)
-						others = true;
+					if (place < kinds.Length)
+						Weigh(place, items, kinds, numbers, ref words, ref others);
+					else
+						foreach (var one in sets![place - kinds.Length])
+							Weigh(one, items, kinds, numbers, ref words, ref others);
 				}
 
 				if (words >= 0)
@@ -306,33 +468,17 @@ static partial class CSharpEmitter
 				var said  = new global::System.Collections.Generic.List<string>();
 				var keys  = new global::System.Collections.Generic.List<long>();
 				var space = new global::System.Collections.Generic.List<bool>();
+				var at    = (global::System.Collections.Generic.Dictionary<string, int>?)null;
 
-				for (var i = 0; i < _count; i++)
+				for (var i = 0; i < places.Length; i++)
 				{
-					var place = _records[i].Place;
+					var place = places[i];
 
-					if (_records[i].Quiet || ((kinds[place] & Guard) != 0) == others)
-						continue;
-
-					foreach (var item in items[place])
-					{
-						var at = said.IndexOf(item);
-
-						if (at < 0)
-						{
-							said.Add(item);
-							keys.Add(numbers[place]);
-							space.Add((kinds[place] & Spacing) != 0);
-						}
-						else
-						{
-							keys[at]   = global::System.Math.Min(keys[at], numbers[place]);
-							space[at] &= (kinds[place] & Spacing) != 0;
-						}
-
-						if ((kinds[place] & End) != 0)
-							keys[said.IndexOf(item)] = long.MaxValue;
-					}
+					if (place < kinds.Length)
+						Gather(place, items, kinds, numbers, others, said, keys, space, ref at);
+					else
+						foreach (var one in sets![place - kinds.Length])
+							Gather(one, items, kinds, numbers, others, said, keys, space, ref at);
 				}
 
 				// Guards are said in the order they said no; anything else by its place, spacing after, the end last.
@@ -357,6 +503,80 @@ static partial class CSharpEmitter
 					ordered[i] = said[order[i]];
 
 				return ordered;
+			}
+
+			/// <summary>Notes a place's words, kept where they stand first, or that it names something other than a guard.</summary>
+			private static void Weigh(int place, string[][] items, byte[] kinds, int[] numbers, ref int words, ref bool others)
+			{
+				if (items[place].Length == 0)
+					return;
+
+				if ((kinds[place] & Words) != 0)
+				{
+					if (words < 0 || (uint)numbers[place] < (uint)numbers[words])
+						words = place;
+				}
+				else if ((kinds[place] & Guard) == 0)
+					others = true;
+			}
+
+			/// <summary>Adds what a place names, each item once, keyed by the smallest number that named it.</summary>
+			private static void Gather(
+				int place, string[][] items, byte[] kinds, int[] numbers, bool others,
+				global::System.Collections.Generic.List<string> said, global::System.Collections.Generic.List<long> keys,
+				global::System.Collections.Generic.List<bool> space, ref global::System.Collections.Generic.Dictionary<string, int>? at)
+			{
+				if (((kinds[place] & Guard) != 0) == others)
+					return;
+
+				var number = (kinds[place] & End) != 0 ? long.MaxValue : (long)(uint)numbers[place];
+
+				foreach (var item in items[place])
+				{
+					// <counted>
+					#if DOTGRAM_COUNTS
+					Rendered_DotGram++;
+					#endif
+					// </counted>
+
+					var found = -1;
+
+					if (at != null)
+					{
+						if (!at.TryGetValue(item, out found))
+							found = -1;
+					}
+					else
+					{
+						for (var i = 0; i < said.Count && found < 0; i++)
+							if (string.Equals(said[i], item, global::System.StringComparison.Ordinal))
+								found = i;
+					}
+
+					if (found < 0)
+					{
+						if (at != null)
+							at[item] = said.Count;
+
+						said.Add(item);
+						keys.Add(number);
+						space.Add((kinds[place] & Spacing) != 0);
+
+						// Past a few items a search of them costs more than a set of them.
+						if (at == null && said.Count > 16)
+						{
+							at = new global::System.Collections.Generic.Dictionary<string, int>(global::System.StringComparer.Ordinal);
+
+							for (var i = 0; i < said.Count; i++)
+								at[said[i]] = i;
+						}
+					}
+					else
+					{
+						keys[found]   = global::System.Math.Min(keys[found], number);
+						space[found] &= (kinds[place] & Spacing) != 0;
+					}
+				}
 			}
 
 			/// <summary>
@@ -385,4 +605,620 @@ static partial class CSharpEmitter
 			}
 		}
 		""";
+	/// <summary>
+	/// The places of one grammar as a parser keeps them for its refusals (<see cref="RefusalTables"/>): what each names,
+	/// what it is, the sets recorded as one, and the walk of every rule's body that numbers them for each publication,
+	/// written as literals and read the first time a refusal is recorded or said.
+	/// </summary>
+	internal const string RefusalTablesSupport = """
+		/// <summary>
+		/// The places of the grammar a refusal is recorded at, by identity: what each names, what it is, the sets of places
+		/// recorded as one, and each publication's number for each place, worked out of a walk of the rules' bodies the
+		/// first time a refusal of the publication is said, and kept.
+		/// </summary>
+		/// <remarks>
+		/// Written as literals, each number in a few characters of its own alphabet: the tables are read only where some
+		/// reading is refused, and decoded then, once.
+		/// </remarks>
+		internal sealed class RefusalTables_DotGram
+		{
+			private readonly global::System.Func<string[]> _pool;
+			private readonly string _items;
+			private readonly string _kinds;
+			private readonly string _sets;
+			private readonly string _walks;
+			private readonly string _publications;
+
+			private string[][]? _decodedItems;
+			private byte[]? _decodedKinds;
+			private int[][]? _decodedSets;
+			private bool _setsDecoded;
+			private int[][]? _numbers;
+
+			internal RefusalTables_DotGram(global::System.Func<string[]> pool, string items, string kinds, string sets, string walks, string publications)
+			{
+				_pool         = pool;
+				_items        = items;
+				_kinds        = kinds;
+				_sets         = sets;
+				_walks        = walks;
+				_publications = publications;
+			}
+
+			/// <summary>One number of a table, read where <paramref name="at"/> stands, which it moves past.</summary>
+			private static int Read(string table, ref int at)
+			{
+				var value = 0;
+				var shift = 0;
+
+				while (true)
+				{
+					var c = table[at++];
+					var digit = c <= '-' ? 62 : c <= '9' ? c - '0' : c <= 'Z' ? c - 'A' + 10 : c == '_' ? 63 : c - 'a' + 36;
+
+					value |= (digit & 31) << shift;
+
+					if ((digit & 32) == 0)
+						return value;
+
+					shift += 5;
+				}
+			}
+
+			/// <summary>A difference read back from a number that keeps its sign in its lowest bit.</summary>
+			private static int Signed(int value)
+			{
+				return (value >> 1) ^ -(value & 1);
+			}
+
+			/// <summary>What each place names, by place.</summary>
+			internal string[][] Items
+			{
+				get
+				{
+					var items = global::System.Threading.Volatile.Read(ref _decodedItems);
+
+					if (items != null)
+						return items;
+
+					var pool = _pool();
+					var at   = 0;
+					var made = new string[_kinds.Length][];
+
+					for (var place = 0; place < made.Length; place++)
+					{
+						var count = Read(_items, ref at);
+						var named = count == 0 ? Empty : new string[count];
+
+						for (var i = 0; i < count; i++)
+							named[i] = pool[Read(_items, ref at)];
+
+						made[place] = named;
+					}
+
+					return global::System.Threading.Interlocked.CompareExchange(ref _decodedItems, made, null) ?? made;
+				}
+			}
+
+			private static readonly string[] Empty = new string[0];
+
+			/// <summary>What each place is (<c>Refusals_DotGram.Words</c> and the rest), by place.</summary>
+			internal byte[] Kinds
+			{
+				get
+				{
+					var kinds = global::System.Threading.Volatile.Read(ref _decodedKinds);
+
+					if (kinds != null)
+						return kinds;
+
+					var made = new byte[_kinds.Length];
+
+					for (var place = 0; place < made.Length; place++)
+					{
+						var at = place;
+
+						made[place] = (byte)Read(_kinds, ref at);
+					}
+
+					return global::System.Threading.Interlocked.CompareExchange(ref _decodedKinds, made, null) ?? made;
+				}
+			}
+
+			/// <summary>The places of each set recorded as one, by set; null where the grammar records none.</summary>
+			internal int[][]? Sets
+			{
+				get
+				{
+					if (global::System.Threading.Volatile.Read(ref _setsDecoded))
+						return _decodedSets;
+
+					var made = (int[][]?)null;
+
+					if (_sets.Length > 0)
+					{
+						var list = new global::System.Collections.Generic.List<int[]>();
+						var at   = 0;
+
+						while (at < _sets.Length)
+						{
+							var count  = Read(_sets, ref at);
+							var places = new int[count];
+							var last   = 0;
+
+							for (var i = 0; i < count; i++)
+								places[i] = last += Signed(Read(_sets, ref at));
+
+							list.Add(places);
+						}
+
+						made = list.ToArray();
+					}
+
+					global::System.Threading.Interlocked.CompareExchange(ref _decodedSets, made, null);
+					global::System.Threading.Volatile.Write(ref _setsDecoded, true);
+
+					return _decodedSets;
+				}
+			}
+
+			/// <summary>A recorder for one reading, told what each place is.</summary>
+			internal Refusals_DotGram Recorder()
+			{
+				return new Refusals_DotGram(Kinds, Sets);
+			}
+
+			/// <summary>
+			/// The number of each place in the walk of the publication <paramref name="publication"/>, by place, -1 for a
+			/// place it does not reach: its trivia, then its rule's body as written, a called rule's body where the walk first
+			/// reaches it; the end of the input wanted after the rule next, and the place of the entry's call of the rule
+			/// after every other.
+			/// </summary>
+			internal int[] Numbers(int publication)
+			{
+				var all = global::System.Threading.Volatile.Read(ref _numbers);
+
+				if (all == null)
+				{
+					var count = 0;
+
+					for (var at = 0; at < _publications.Length; count++)
+					{
+						Read(_publications, ref at);
+						Read(_publications, ref at);
+						Read(_publications, ref at);
+					}
+
+					all = global::System.Threading.Interlocked.CompareExchange(ref _numbers, new int[count][], null) ?? _numbers!;
+				}
+
+				var known = global::System.Threading.Volatile.Read(ref all[publication]);
+
+				if (known != null)
+					return known;
+
+				var made = Walk(publication);
+
+				return global::System.Threading.Interlocked.CompareExchange(ref all[publication], made, null) ?? made;
+			}
+
+			/// <summary>The walk that numbers one publication's places, kept on a stack of its own: a walk as deep as the grammar nests.</summary>
+			private int[] Walk(int publication)
+			{
+				var at = 0;
+
+				for (var i = 0; i < publication; i++)
+				{
+					Read(_publications, ref at);
+					Read(_publications, ref at);
+					Read(_publications, ref at);
+				}
+
+				var trivia = Read(_publications, ref at) - 1;
+				var rule   = Read(_publications, ref at);
+				var top    = Read(_publications, ref at) - 1;
+
+				// Where each body's walk begins in the table.
+				var starts = new global::System.Collections.Generic.List<int>();
+
+				for (var from = 0; from < _walks.Length;)
+				{
+					starts.Add(from);
+
+					var tokens = Read(_walks, ref from);
+
+					for (var i = 0; i < tokens; i++)
+						if ((Read(_walks, ref from) & 1) != 0)
+							Read(_walks, ref from);
+				}
+
+				var numbers = new int[_kinds.Length];
+
+				for (var i = 0; i < numbers.Length; i++)
+					numbers[i] = -1;
+
+				var visited = new bool[starts.Count];
+				var stack   = new global::System.Collections.Generic.Stack<int[]>();
+				var number  = 0;
+
+				visited[rule] = true;
+
+				if (trivia >= 0)
+					Walked(trivia);
+
+				Walked(rule);
+
+				numbers[0] = number;
+
+				if (top >= 0)
+					numbers[top] = number + 1;
+
+				return numbers;
+
+				void Walked(int body)
+				{
+					var from = starts[body];
+					var left = Read(_walks, ref from);
+					var last = 0;
+
+					while (true)
+					{
+						if (left == 0)
+						{
+							if (stack.Count == 0)
+								return;
+
+							var resumed = stack.Pop();
+
+							from = resumed[0];
+							left = resumed[1];
+							last = resumed[2];
+
+							continue;
+						}
+
+						left--;
+
+						var token = Read(_walks, ref from);
+						var place = last += Signed(token >> 1);
+
+						if (numbers[place] < 0)
+							numbers[place] = number++;
+
+						if ((token & 1) == 0)
+							continue;
+
+						var called = Read(_walks, ref from) - 1;
+
+						if (called < 0 || visited[called])
+							continue;
+
+						visited[called] = true;
+						stack.Push(new[] { from, left, last });
+
+						from = starts[called];
+						left = Read(_walks, ref from);
+						last = 0;
+					}
+				}
+			}
+		}
+
+		/// <summary>
+		/// What a refusal keeps to be said later: the places recorded at the furthest place, each once, and the publication
+		/// whose numbers order them. What it says is built where it is asked for (<c>Items</c>).
+		/// </summary>
+		internal sealed class RefusalSaid_DotGram
+		{
+			private readonly int[] _places;
+			private readonly bool _cut;
+			private readonly RefusalTables_DotGram _tables;
+			private readonly int _publication;
+
+			internal RefusalSaid_DotGram(int[] places, bool cut, RefusalTables_DotGram tables, int publication)
+			{
+				_places      = places;
+				_cut         = cut;
+				_tables      = tables;
+				_publication = publication;
+			}
+
+			/// <summary>
+			/// What was wanted, in the order a message says it, marked as the match's sets are: a rule's own words alone,
+			/// guards marked, and the mark of a cut list last where records were dropped past the cap.
+			/// </summary>
+			internal string[] Items()
+			{
+				bool whole, guards;
+
+				var said = Refusals_DotGram.Ordered(_places, _tables.Items, _tables.Kinds, _tables.Numbers(_publication), _tables.Sets, out whole, out guards);
+
+				if (!_cut || whole)
+					return said;
+
+				var cut = new string[said.Length + 1];
+
+				said.CopyTo(cut, 0);
+				cut[said.Length] = "\u0001";
+
+				return cut;
+			}
+
+			/// <summary>What a reading's recorder keeps to be said, or null where nothing stands at the furthest place it reached.</summary>
+			internal static RefusalSaid_DotGram? Of(Refusals_DotGram? refusals, long furthest, RefusalTables_DotGram tables, int publication)
+			{
+				if (refusals == null || refusals.Furthest != furthest)
+					return null;
+
+				var places = refusals.Places();
+
+				return places == null ? null : new RefusalSaid_DotGram(places, refusals.Cut, tables, publication);
+			}
+		}
+		""";
+	/// <summary>
+	/// What a reader that says refusals by the rule calls (<see cref="Machine.SaysByRule"/>): a refusal of a place told the
+	/// recorder the reading carries and how far it got told the failure, as a set's refusal is; what a call of a lexeme,
+	/// of a rule with words or of a rule that begins nothing tells it around the call; and what a look tells it.
+	/// </summary>
+	internal const string RefusalCallsSupport = """
+		/// <summary>
+		/// A refusal at <paramref name="at"/> of the place, or set of places, <paramref name="said"/> (-1 for none): the
+		/// furthest the reading got moves as a set's refusal moves it, and the recorder of a reading that records is told
+		/// the place. Inside a look the recorder is told it, and the failure only how far the look got.
+		/// </summary>
+		static void RefuseAt_DotGram(ref Failure failure, int at, int said)
+		{
+			if (failure.Looking > 0)
+			{
+				// <looked>
+				if (at >= failure.Looked)
+					failure.Looked = at + 1;
+				// </looked>
+			}
+			else if (at > failure.Position)
+				failure.Position = at;
+
+			if (said >= 0 && failure.Refusals != null)
+				failure.Refusals.Record(at, said);
+		}
+		// <furthest>
+
+		/// <summary>
+		/// <c>RefuseAt_DotGram</c> as the reading sees it: where it is quiet, only how far it got, for the reading that
+		/// records after it to try the turns behind shut doors from (<c>Failure.Doors</c>).
+		/// </summary>
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static void RefusedAt_DotGram(ref Failure failure, int at, int said)
+		{
+			if (!failure.Quiet)
+				RefuseAt_DotGram(ref failure, at, said);
+			else if (failure.Looking == 0 && at > failure.Position)
+				failure.Position = at;
+		}
+		// </furthest>
+
+		/// <summary>
+		/// Where a repetition stopped below its most turns without trying the next, because what stands at
+		/// <paramref name="at"/> cannot begin one: the recorder is told what the turn would have recorded there,
+		/// <paramref name="said"/>. How far the reading got is not moved: what follows the repetition is tried there.
+		/// </summary>
+		static void Stop_DotGram(ref Failure failure, int at, int said)
+		{
+			if (said >= 0 && failure.Refusals != null)
+				failure.Refusals.Record(at, said);
+		}
+
+		/// <summary>
+		/// Where a call is made that the recorder is told of: a lexeme's outermost call opens its scope
+		/// (<paramref name="opens"/>), and a call of a rule that can begin nothing makes what it records name nothing
+		/// (<paramref name="quiet"/>). Answers where the call began among the records, for <c>Left_DotGram</c>.
+		/// </summary>
+		static long Enter_DotGram(ref Failure failure, bool opens, bool quiet, out int scope)
+		{
+			var refusals = failure.Refusals;
+
+			if (refusals == null)
+			{
+				scope = 0;
+
+				return 0;
+			}
+
+			scope = opens ? refusals.Open() : 0;
+
+			if (quiet)
+				refusals.Quiet++;
+
+			return refusals.Mark();
+		}
+
+		/// <summary>
+		/// Where the call <c>Enter_DotGram</c> was told of answered <paramref name="end"/>: a lexeme that matched drops
+		/// what it recorded at its end and before it; one that refused closes its scope; and a call that read nothing, its
+		/// insides having recorded nothing further than <paramref name="at"/>, is named by <paramref name="place"/>
+		/// instead of them (-1 where it is not named).
+		/// </summary>
+		static void Left_DotGram(ref Failure failure, int scope, long mark, int at, int end, int place, bool quiet)
+		{
+			var refusals = failure.Refusals;
+
+			if (refusals == null)
+				return;
+
+			if (quiet)
+				refusals.Quiet--;
+
+			if (end >= 0)
+			{
+				refusals.Matched(scope, end);
+
+				return;
+			}
+
+			refusals.Refused(scope);
+
+			if (place >= 0)
+				refusals.Unread(mark, at, place);
+		}
+
+		/// <summary>
+		/// <c>Enter_DotGram</c> and <c>Left_DotGram</c> around a call written as one expression: <paramref name="mark"/> and
+		/// <paramref name="scope"/> are what the first answered, read before the call, whose answer <paramref name="end"/> is.
+		/// </summary>
+		static int Called_DotGram(ref Failure failure, long mark, int scope, int at, int end, int place, bool quiet)
+		{
+			Left_DotGram(ref failure, scope, mark, at, end, place, quiet);
+
+			return end;
+		}
+
+		/// <summary>A look begun at <paramref name="at"/>: what a positive one records is said where it began, and a negative one records nothing.</summary>
+		static long Look_DotGram(ref Failure failure, int at, bool positive)
+		{
+			var refusals = failure.Refusals;
+
+			if (refusals == null)
+				return 0;
+
+			if (positive)
+				return refusals.Look(at);
+
+			refusals.Negative++;
+
+			return 0;
+		}
+
+		/// <summary>The look <c>Look_DotGram</c> was told of ended, and saw what it looked for where <paramref name="seen"/> is set.</summary>
+		static void Looked_DotGram(ref Failure failure, long mark, bool positive, bool seen)
+		{
+			var refusals = failure.Refusals;
+
+			if (refusals == null)
+				return;
+
+			if (positive)
+				refusals.Looked(mark, seen);
+			else
+				refusals.Negative--;
+		}
+
+		/// <summary>
+		/// What a refusal of the publication numbered <paramref name="publication"/> keeps to be said: what the recorder
+		/// holds at the furthest place, said where the message is asked for; null where it holds nothing there.
+		/// </summary>
+		static global::System.Func<string[]>? Said_DotGram(Refusals_DotGram? refusals, int furthest, int publication)
+		{
+			var said = RefusalSaid_DotGram.Of(refusals, furthest, RefusalPlaces_DotGram.Tables, publication);
+
+			return said == null ? null : new global::System.Func<string[]>(said.Items);
+		}
+		""";
+
+	/// <summary>The field of the failure a reader that says refusals by the rule carries its recorder in.</summary>
+	const string RefusalsField = """
+			/// <summary>What the reading that records has recorded, by place; null in a quiet reading.</summary>
+			public Refusals_DotGram? Refusals;
+
+		""";
+
+	/// <summary>The failure, with the recorder's field where a reader of the class says refusals by the rule.</summary>
+	static string Recorded(bool byRule, string failure)
+	{
+		if (!byRule)
+			return failure;
+
+		var ending = failure.Contains("\r\n") ? "\r\n" : "\n";
+		var at     = failure.IndexOf("\tpublic int Position;" + ending, StringComparison.Ordinal);
+
+		if (at < 0)
+			throw new InvalidOperationException("The failure has no position to put the recorder beside.");
+
+		at += ("\tpublic int Position;" + ending).Length;
+
+		return failure.Substring(0, at) + ending + Lines.Normalize(RefusalsField).Replace("\n", ending).TrimEnd() + ending + failure.Substring(at);
+	}
+
+	/// <summary>
+	/// The match of a reader that says refusals by the rule: it keeps what said the refusal, built where the message is
+	/// asked for, beside the sets of old a reader of another machine of the class hands it.
+	/// </summary>
+	static string MatchStructSaid(string match)
+	{
+		var ending = match.Contains("\r\n") ? "\r\n" : "\n";
+		var text   = match.Replace("\r\n", "\n");
+
+		text = Patched(text,
+			"\t\t_otherwise = otherwise;\n",
+			"\t\t_otherwise = otherwise;\n\t\t_said      = null;\n");
+		text = Patched(text,
+			"\tprivate readonly string? _otherwise;\n",
+			"\tprivate readonly string? _otherwise;\n\n" +
+			"\t/// <summary>What says the refusal, where the reader said it by the rule: built where <c>Error</c> asks.</summary>\n" +
+			"\tprivate readonly global::System.Func<string[]>? _said;\n\n" +
+			"\tprivate Match(Outcome outcome, long position, string otherwise, global::System.Func<string[]>? said)\n" +
+			"\t{\n" +
+			"\t\tthis       = default(Match<T>);\n" +
+			"\t\tOutcome    = outcome;\n" +
+			"\t\tValue      = default!;\n" +
+			"\t\tPosition   = position;\n" +
+			"\t\t_otherwise = otherwise;\n" +
+			"\t\t_said      = said;\n" +
+			"\t}\n");
+		text = Patched(text,
+			"\t\t\tvar expected = _expected;\n",
+			"\t\t\tvar expected = _said != null ? _said() : _expected;\n");
+		text = Patched(text,
+			"\tinternal Match<TOther> Refusal<TOther>(long position, string otherwise)\n\t{\n",
+			"\tinternal Match<TOther> Refusal<TOther>(long position, string otherwise)\n\t{\n" +
+			"\t\tif (_said != null)\n" +
+			"\t\t\treturn Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _said);\n\n");
+		text = Patched(text,
+			"\t\treturn new Refusal_DotGram(_otherwise!, _expected, _tied);\n",
+			"\t\treturn new Refusal_DotGram(_otherwise!, _expected, _tied, _said);\n");
+		text = Patched(text,
+			"\tinternal static Match<T> Failed(\n",
+			"\tinternal static Match<T> Failed(Outcome outcome, string otherwise, long position, global::System.Func<string[]>? said)\n" +
+			"\t{\n" +
+			"\t\treturn new Match<T>(outcome, position, otherwise, said);\n" +
+			"\t}\n\n" +
+			"\tinternal static Match<T> Failed(\n");
+		text = Patched(text,
+			"\tprivate readonly string[][]? _tied;\n\n\tinternal Refusal_DotGram(string said, string[]? expected, string[][]? tied)\n\t{\n",
+			"\tprivate readonly string[][]? _tied;\n\n\tprivate readonly global::System.Func<string[]>? _said;\n\n" +
+			"\tinternal Refusal_DotGram(string said, string[]? expected, string[][]? tied, global::System.Func<string[]>? spoken)\n\t{\n" +
+			"\t\t_said     = spoken;\n");
+		text = Patched(text,
+			"\t\t\treturn Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;\n",
+			"\t\t\treturn _said != null\n" +
+			"\t\t\t\t? Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _said).Error!\n" +
+			"\t\t\t\t: Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;\n");
+
+		return text.Replace("\n", ending);
+
+		static string Patched(string text, string from, string to)
+		{
+			var at = text.IndexOf(from, StringComparison.Ordinal);
+
+			if (at < 0 || text.IndexOf(from, at + 1, StringComparison.Ordinal) >= 0)
+				throw new InvalidOperationException($"The match is not written as its refusals by the rule expect: {from.Trim()}");
+
+			return text.Substring(0, at) + to + text.Substring(at + from.Length);
+		}
+	}
+
+	/// <summary>
+	/// The recorder, the tables and what a reader calls, for a class whose readers say refusals by the rule, with the
+	/// places of its grammar (<paramref name="said"/>) and how an item is said (<paramref name="item"/>).
+	/// </summary>
+	/// <param name="looked">Whether some reader reads a positive look, and so keeps how far one got (<c>Failure.Looked</c>).</param>
+	/// <param name="furthest">Whether some reader reads quietly first and keeps how far it got (<c>RefusedAt_DotGram</c>).</param>
+	static string RefusalsOf(SaidTables said, Func<string, string> item, bool looked, bool furthest)
+	{
+		return
+			Lines.Normalize(RefusalsSupport) + Lines.Ending + Lines.Ending +
+			Lines.Normalize(RefusalTablesSupport) + Lines.Ending + Lines.Ending +
+			Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest) + Lines.Ending + Lines.Ending +
+			said.Render(item);
+	}
 }
