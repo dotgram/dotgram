@@ -124,11 +124,6 @@ static partial class CSharpEmitter
 			private int _opened;
 			// </used>
 
-			/// <summary>A recorder that knows nothing of the places it is told of.</summary>
-			public Refusals_DotGram()
-			{
-			}
-
 			/// <summary>A recorder told what each place is and the places of each set (<c>Unread</c> asks which name words).</summary>
 			public Refusals_DotGram(byte[] kinds, int[][]? sets)
 			{
@@ -691,7 +686,8 @@ static partial class CSharpEmitter
 			private byte[]? _decodedKinds;
 			private int[][]? _decodedSets;
 			private bool _setsDecoded;
-			private int[][]? _numbers;
+			// A slot for each publication and more: each is three numbers of a character or more in its table.
+			private readonly int[]?[] _numbers;
 
 			internal RefusalTables_DotGram(global::System.Func<string[]> pool, string items, string kinds, string sets, string walks, string publications)
 			{
@@ -701,6 +697,7 @@ static partial class CSharpEmitter
 				_sets         = sets;
 				_walks        = walks;
 				_publications = publications;
+				_numbers      = new int[publications.Length / 3][];
 			}
 
 			/// <summary>One number of a table, read where <paramref name="at"/> stands, which it moves past.</summary>
@@ -948,30 +945,14 @@ static partial class CSharpEmitter
 			/// </summary>
 			internal int[] Numbers(int publication)
 			{
-				var all = global::System.Threading.Volatile.Read(ref _numbers);
-
-				if (all == null)
-				{
-					var count = 0;
-
-					for (var at = 0; at < _publications.Length; count++)
-					{
-						Read(_publications, ref at);
-						Read(_publications, ref at);
-						Read(_publications, ref at);
-					}
-
-					all = global::System.Threading.Interlocked.CompareExchange(ref _numbers, new int[count][], null) ?? _numbers!;
-				}
-
-				var known = global::System.Threading.Volatile.Read(ref all[publication]);
+				var known = global::System.Threading.Volatile.Read(ref _numbers[publication]);
 
 				if (known != null)
 					return known;
 
 				var made = Walk(publication);
 
-				return global::System.Threading.Interlocked.CompareExchange(ref all[publication], made, null) ?? made;
+				return global::System.Threading.Interlocked.CompareExchange(ref _numbers[publication], made, null) ?? made;
 			}
 
 			/// <summary>The walk that numbers one publication's places, kept on a stack of its own: a walk as deep as the grammar nests.</summary>
@@ -993,15 +974,15 @@ static partial class CSharpEmitter
 				// Where each body's walk begins in the table.
 				var starts = new global::System.Collections.Generic.List<int>();
 
-				for (var from = 0; from < _walks.Length;)
+				for (var begins = 0; begins < _walks.Length;)
 				{
-					starts.Add(from);
+					starts.Add(begins);
 
-					var tokens = Read(_walks, ref from);
+					var tokens = Read(_walks, ref begins);
 
 					for (var i = 0; i < tokens; i++)
-						if ((Read(_walks, ref from) & 1) != 0)
-							Read(_walks, ref from);
+						if ((Read(_walks, ref begins) & 1) != 0)
+							Read(_walks, ref begins);
 				}
 
 				var numbers = new int[_kinds.Length];
@@ -1010,15 +991,67 @@ static partial class CSharpEmitter
 					numbers[i] = -1;
 
 				var visited = new bool[starts.Count];
-				var stack   = new global::System.Collections.Generic.Stack<int[]>();
+				var stack   = new global::System.Collections.Generic.Stack<int>();
 				var number  = 0;
 
 				visited[rule] = true;
 
-				if (trivia >= 0)
-					Walked(trivia);
+				// The rule's body is walked once the trivia's is, with all it reaches: it waits on the stack below it, as the
+				// rest of a body waits while the body of a rule it calls is walked. Three numbers a body that waits: where
+				// it goes on in the table, how many of its tokens are left, and the place its last token named.
+				var from = starts[rule];
+				var left = Read(_walks, ref from);
+				var last = 0;
 
-				Walked(rule);
+				if (trivia >= 0)
+				{
+					stack.Push(from);
+					stack.Push(left);
+					stack.Push(0);
+
+					from = starts[trivia];
+					left = Read(_walks, ref from);
+				}
+
+				while (true)
+				{
+					if (left == 0)
+					{
+						if (stack.Count == 0)
+							break;
+
+						last = stack.Pop();
+						left = stack.Pop();
+						from = stack.Pop();
+
+						continue;
+					}
+
+					left--;
+
+					var token = Read(_walks, ref from);
+					var place = last += Signed(token >> 1);
+
+					if (numbers[place] < 0)
+						numbers[place] = number++;
+
+					if ((token & 1) == 0)
+						continue;
+
+					var called = Read(_walks, ref from) - 1;
+
+					if (called < 0 || visited[called])
+						continue;
+
+					visited[called] = true;
+					stack.Push(from);
+					stack.Push(left);
+					stack.Push(last);
+
+					from = starts[called];
+					left = Read(_walks, ref from);
+					last = 0;
+				}
 
 				numbers[0] = number;
 
@@ -1026,53 +1059,6 @@ static partial class CSharpEmitter
 					numbers[top] = number + 1;
 
 				return numbers;
-
-				void Walked(int body)
-				{
-					var from = starts[body];
-					var left = Read(_walks, ref from);
-					var last = 0;
-
-					while (true)
-					{
-						if (left == 0)
-						{
-							if (stack.Count == 0)
-								return;
-
-							var resumed = stack.Pop();
-
-							from = resumed[0];
-							left = resumed[1];
-							last = resumed[2];
-
-							continue;
-						}
-
-						left--;
-
-						var token = Read(_walks, ref from);
-						var place = last += Signed(token >> 1);
-
-						if (numbers[place] < 0)
-							numbers[place] = number++;
-
-						if ((token & 1) == 0)
-							continue;
-
-						var called = Read(_walks, ref from) - 1;
-
-						if (called < 0 || visited[called])
-							continue;
-
-						visited[called] = true;
-						stack.Push(new[] { from, left, last });
-
-						from = starts[called];
-						left = Read(_walks, ref from);
-						last = 0;
-					}
-				}
 			}
 		}
 
@@ -1165,6 +1151,7 @@ static partial class CSharpEmitter
 		}
 		// <furthest>
 
+		// <used RefusedAt_DotGram>
 		/// <summary>
 		/// <c>RefuseAt_DotGram</c> as the reading sees it: where it is quiet, only how far it got, for the reading that
 		/// records after it to try the turns behind shut doors from (<c>Failure.Doors</c>).
@@ -1177,6 +1164,7 @@ static partial class CSharpEmitter
 			else if (failure.Looking == 0 && at > failure.Position)
 				failure.Position = at;
 		}
+		// </used>
 		// </furthest>
 
 		// <used Stop_DotGram>
@@ -1369,6 +1357,26 @@ static partial class CSharpEmitter
 	/// </summary>
 	static string MatchStructSaid(string match)
 	{
+		// The match is one of a few texts, written for every host: the patched one is kept beside the last asked.
+		var last = System.Threading.Volatile.Read(ref MatchSaid);
+
+		if (last is not null && string.Equals(last.Match, match, StringComparison.Ordinal))
+			return last.Said;
+
+		var said = MatchStructPatched(match);
+
+		System.Threading.Volatile.Write(ref MatchSaid, new PatchedMatch(match, said));
+
+		return said;
+	}
+
+	/// <summary>A match as written and as patched (<see cref="MatchStructSaid"/>).</summary>
+	sealed record PatchedMatch(string Match, string Said);
+
+	static PatchedMatch? MatchSaid;
+
+	static string MatchStructPatched(string match)
+	{
 		var ending = match.Contains("\r\n") ? "\r\n" : "\n";
 		var text   = match.Replace("\r\n", "\n");
 
@@ -1438,12 +1446,26 @@ static partial class CSharpEmitter
 	/// <param name="looked">Whether some reader reads a positive look, and so keeps how far one got (<c>Failure.Looked</c>).</param>
 	/// <param name="furthest">Whether some reader reads quietly first and keeps how far it got (<c>RefusedAt_DotGram</c>).</param>
 	/// <param name="traced">Whether the build traces, and so tells its sink what each place refused.</param>
-	static string RefusalsOf(SaidTables said, Func<string, string> item, bool looked, bool furthest, bool traced)
+	/// <param name="counted">Whether the build counts the renderer's work for a test (<c>DOTGRAM_COUNTS</c>).</param>
+	static string RefusalsOf(SaidTables said, Func<string, string> item, bool looked, bool furthest, bool traced, bool counted)
 	{
-		return
-			Region(Lines.Normalize(RefusalsSupport), "looked", looked) + Lines.Ending + Lines.Ending +
-			Lines.Normalize(RefusalTablesSupport) + Lines.Ending + Lines.Ending +
-			Region(Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest), "traced", traced) + Lines.Ending + Lines.Ending +
-			said.Render(item);
+		var kind    = (looked ? 1 : 0) | (furthest ? 2 : 0) | (traced ? 4 : 0) | (counted ? 8 : 0);
+		var support = System.Threading.Volatile.Read(ref RefusalsWritten[kind]);
+
+		// The support is the same text for the same switches, and a build writes it for every host of the class.
+		if (support is null)
+		{
+			support =
+				Region(Region(Lines.Normalize(RefusalsSupport), "looked", looked), "counted", counted) + Lines.Ending + Lines.Ending +
+				Region(Lines.Normalize(RefusalTablesSupport), "counted", counted) + Lines.Ending + Lines.Ending +
+				Region(Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest), "traced", traced) + Lines.Ending + Lines.Ending;
+
+			System.Threading.Volatile.Write(ref RefusalsWritten[kind], support);
+		}
+
+		return support + said.Render(item);
 	}
+
+	/// <summary>The support <see cref="RefusalsOf"/> writes, by its switches, once each.</summary>
+	static readonly string?[] RefusalsWritten = new string?[16];
 }
