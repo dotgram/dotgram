@@ -1373,7 +1373,12 @@ static partial class CSharpEmitter
 	/// Read <see cref="Assigned"/> for why this is observed and not derived. Called once the
 	/// whole file is written, which is the earliest the answer exists.
 	/// </remarks>
-	internal static string Suppressed(string text)
+	/// <param name="text">The file.</param>
+	/// <param name="removed">
+	/// Whole lines to leave out, in the order they stand (<c>CSharpEmitter.Unused</c>): left out in the same copy, and
+	/// what they assign is not an assignment the file keeps.
+	/// </param>
+	internal static string Suppressed(string text, IReadOnlyList<(int Begins, int Ends)> removed)
 	{
 		// One pass over the lines for every statement, and one copy of the text for every mark:
 		// the file is megabytes, and a split into lines and a rebuild per mark were seconds of
@@ -1403,9 +1408,26 @@ static partial class CSharpEmitter
 		// direction this change must never take. That version failed thirteen tests here first.
 		// A comment is not an assignment, and the generator writes comments naming these very
 		// fields right beside them.
+		var skip = 0;
+
 		for (var at = 0; at < text.Length;)
 		{
 			cancellation.ThrowIfCancellationRequested();
+
+			// A line left out assigns nothing: the spans are whole lines, so a line begins where one does.
+			if (skip < removed.Count && at >= removed[skip].Begins)
+			{
+				if (at < removed[skip].Ends)
+				{
+					at = removed[skip].Ends;
+
+					continue;
+				}
+
+				skip++;
+
+				continue;
+			}
 
 			var end  = text.IndexOf(ending, at, StringComparison.Ordinal);
 			var from = at;
@@ -1451,13 +1473,14 @@ static partial class CSharpEmitter
 				marks.Add((closeAt, assigned[i] ? null : "#pragma warning restore 0649"));
 		}
 
-		if (marks.Count == 0)
+		if (marks.Count == 0 && removed.Count == 0)
 			return text;
 
 		marks.Sort(static (a, b) => a.At.CompareTo(b.At));
 
 		var built  = new StringBuilder(text.Length);
 		var copied = 0;
+		var next   = 0;
 
 		foreach (var (at, answer) in marks)
 		{
@@ -1465,6 +1488,14 @@ static partial class CSharpEmitter
 			var begins = opened < 0 ? 0 : opened + ending.Length;
 			var closed = text.IndexOf(ending, at, StringComparison.Ordinal);
 			var ends   = closed < 0 ? text.Length : closed + ending.Length;
+
+			// The lines left out before this one; a mark inside them goes with them.
+			for (; next < removed.Count && removed[next].Begins <= begins; next++)
+				if (removed[next].Begins >= copied)
+				{
+					built.Append(text, copied, removed[next].Begins - copied);
+					copied = removed[next].Ends;
+				}
 
 			// A second mark on a line already taken went with it.
 			if (begins < copied)
@@ -1481,6 +1512,13 @@ static partial class CSharpEmitter
 
 			copied = ends;
 		}
+
+		for (; next < removed.Count; next++)
+			if (removed[next].Begins >= copied)
+			{
+				built.Append(text, copied, removed[next].Begins - copied);
+				copied = removed[next].Ends;
+			}
 
 		built.Append(text, copied, text.Length - copied);
 

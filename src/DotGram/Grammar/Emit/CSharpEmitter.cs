@@ -1788,11 +1788,11 @@ static partial class CSharpEmitter
 		if (saidTables is { Used: true })
 		{
 			file.Line();
-			// What a quiet reading calls, where some reader reads quietly first and keeps how far it got (Machine.KeepsDoors).
-			var furthest = file.ToString().Contains("RefusedAt_DotGram(", StringComparison.Ordinal)
-				|| separated.Exists(static part => part.Contains("RefusedAt_DotGram(", StringComparison.Ordinal));
+			// What a quiet reading calls, where some reader reads quietly first and keeps how far it got (Machine.KeepsDoors):
+			// as the old support's own form of it is written.
+			var furthest = (quiets || machines.Exists(static compiled => compiled.Machine.Quiets)) && tracing is null;
 
-			file.Write(RefusalsOf(saidTables, Machine.SaidItem, looked, furthest, tracing is not null));
+			file.Write(RefusalsOf(saidTables, Machine.SaidItem, looked, furthest, tracing is not null, options.CountRules));
 		}
 
 		while (scope.Count > 0)
@@ -1810,14 +1810,14 @@ static partial class CSharpEmitter
 
 		// The support a reader that says refusals by the rule no longer calls: what only the old sets of what was wanted
 		// needed, where every reader of the file records into the recorder instead, and the recorder's own parts that
-		// no reading of this grammar reaches.
-		written = Unused(written, separated, saidTables is { Used: true });
+		// no reading of this grammar reaches. Left out with the suppressions below, in the one copy they make.
+		var unused = Unused(written, separated, saidTables is { Used: true });
 
 		// And the suppressions, which could not be decided where the fields were written: a
 		// field is emitted where the capability is present, and its suppression is needed only
 		// where no assignment site was emitted. Observed rather than derived (Assigned), and
 		// answered here because this is the earliest the answer exists.
-		written = Suppressed(written);
+		written = Suppressed(written, unused);
 
 		// A mark stands for a state whose final name was not known when it was written, and
 		// `Settle` puts the name in. One that reaches here would be a control character in
@@ -7608,22 +7608,25 @@ file.Line("return spare;");
 	}
 
 	/// <summary>
-	/// <paramref name="text"/> with its support marked <c>// &lt;used Name&gt;</c> … <c>// &lt;/used&gt;</c> written where
-	/// <c>Name</c> is named outside the marks of that name, in the text or in the <paramref name="parts"/> written apart
-	/// from it, and left out where it is not, followed out: what only a part left out named goes with it. Where
-	/// <paramref name="drop"/> is not set every part is kept, and only the marks go.
+	/// The lines of <paramref name="text"/> to leave out of its support marked <c>// &lt;used Name&gt;</c> …
+	/// <c>// &lt;/used&gt;</c>: the marks, and a part whose <c>Name</c> is named nowhere outside the marks of that name, in
+	/// the text or in the <paramref name="parts"/> written apart from it, followed out: what only a part left out named
+	/// goes with it. Where <paramref name="drop"/> is not set every part is kept, and only the marks go. Each span is whole
+	/// lines, in the order they stand, and none overlaps another.
 	/// </summary>
 	/// <remarks>
 	/// A file of a grammar that recovers keeps all of its support, as it was written before the recorder: it says
 	/// refusals as it did, and its text is held to what it was.
 	/// </remarks>
-	static string Unused(string text, IReadOnlyList<string> parts, bool drop)
+	static List<(int Begins, int Ends)> Unused(string text, IReadOnlyList<string> parts, bool drop)
 	{
 		const string opened = "// <used ";
 		const string closed = "// </used>";
 
+		var spans = new List<(int Begins, int Ends)>();
+
 		if (text.IndexOf(opened, StringComparison.Ordinal) < 0)
-			return text;
+			return spans;
 
 		// Each marked part as whole lines: where its mark's line begins, where its body begins and ends, and where the
 		// line after its closing mark begins.
@@ -7683,20 +7686,20 @@ file.Line("return spare;");
 			}
 		}
 
-		var written = new StringBuilder(text.Length);
-		var at      = 0;
-
 		foreach (var one in marked)
 		{
-			written.Append(text, at, one.Begins - at);
+			if (dropped.Contains(one.Name))
+			{
+				spans.Add((one.Begins, one.Ends));
 
-			if (!dropped.Contains(one.Name))
-				written.Append(text, one.Body, one.Foot - one.Body);
+				continue;
+			}
 
-			at = one.Ends;
+			spans.Add((one.Begins, one.Body));
+			spans.Add((one.Foot, one.Ends));
 		}
 
-		return written.Append(text, at, text.Length - at).ToString();
+		return spans;
 
 		// How often the name stands as a whole identifier between the two offsets, on a line that is not a comment: the
 		// support's comments name what they work with, and are not kept past the end (PublicDocs).
