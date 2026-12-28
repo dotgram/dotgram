@@ -19,22 +19,42 @@ namespace DotGram.Tests;
 public sealed class CompileCancellationTests
 {
 	/// <summary>
-	/// How long a compile of the grammar may go on after it was told to stop: a few times what the same
-	/// machine takes, at this moment, to read and bind that grammar and stop there. Not a figure of seconds:
-	/// the checkpoints are a fraction of a second of work apart, and what that is in time depends on how
-	/// loaded the machine is (a compile took five seconds to stop at a load of a hundred and thirty and a
-	/// third of a second on an idle one), so the bound is held to the machine's own pace as the test runs.
+	/// What the machine takes, at this moment, to read and bind the grammar and stop there: a compile of it
+	/// may go on for twelve times that after it was told to stop (<see cref="AssertStoppedWithinBound"/>).
+	/// Not a figure of seconds: the checkpoints are a fraction of a second of work apart, and what that is in
+	/// time depends on how loaded the machine is (a compile took five seconds to stop at a load of a hundred
+	/// and thirty and a third of a second on an idle one), so the bound is held to the machine's own pace as
+	/// the test runs.
 	/// </summary>
-	internal static TimeSpan Bound(string grammar)
+	internal static OwnClock.Spent ReadAndBind(string grammar)
 	{
 		using var cancellation = new CancellationTokenSource();
 
-		var read    = Stopwatch.StartNew();
 		var options = new GramCompilerOptions { CancellationToken = cancellation.Token, Bound = _ => cancellation.Cancel() };
+		var read    = OwnClock.Start();
 
 		Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, options));
 
-		return read.Elapsed * 12;
+		return OwnClock.Since(read);
+	}
+
+	/// <summary>
+	/// Holds what a compile took after it was told to stop to twelve times <paramref name="read"/>, both less the
+	/// process's pauses for collections. Every collection stands the compiling thread still with the rest, and in
+	/// a full run beside other test classes the pauses after the cancel came to seconds, once to all but a second
+	/// of a 26 s span, while the compile itself had asked for the token within a fifth of a second: on the wall
+	/// clock the test read the collector, not the compile.
+	/// </summary>
+	internal static void AssertStoppedWithinBound(OwnClock.Spent stopped, OwnClock.Spent read, string seen = "")
+	{
+		var bound = read.Unpaused * 12;
+
+		Assert.True(
+			stopped.Unpaused < bound,
+			$"The compile went on for {stopped.Unpaused.TotalSeconds:F2} s after it was told to stop{seen} " +
+			$"({stopped.Wall.TotalSeconds:F2} s on the wall, {stopped.Paused.TotalSeconds:F2} s paused for collections); " +
+			$"the bound was {bound.TotalSeconds:F2} s, twelve times a read-and-bind of {read.Unpaused.TotalSeconds:F3} s " +
+			$"({read.Wall.TotalSeconds:F3} s on the wall, {read.Paused.TotalSeconds:F3} s paused).");
 	}
 
 	/// <summary>
@@ -80,18 +100,22 @@ public sealed class CompileCancellationTests
 		using var cancellation = new CancellationTokenSource();
 
 		var grammar = Statements(3000);
-		var bound   = Bound(grammar);
-		var stopped = Stopwatch.StartNew();
+		var read    = ReadAndBind(grammar);
+		var told    = OwnClock.Start();
 
 		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
 
-		using var registration = cancellation.Token.Register(stopped.Restart);
+		var registration = cancellation.Token.Register(() => told = OwnClock.Start());
+		var thrown       = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, new GramCompilerOptions { CancellationToken = cancellation.Token }));
 
-		var thrown = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, new GramCompilerOptions { CancellationToken = cancellation.Token }));
+		// Waits for the timer's thread to have taken the mark, if it is still at it.
+		registration.Dispose();
+
+		var stopped = OwnClock.Since(told);
 
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
 		Assert.True(cancellation.IsCancellationRequested);
-		Assert.True(stopped.Elapsed < bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop; the bound was {bound.TotalSeconds:F1} s.");
+		AssertStoppedWithinBound(stopped, read);
 
 		// Wherever it stopped, in an analysis or in the emitter, nothing of the file being written or of
 		// the compile's token is left on the thread.
@@ -212,8 +236,8 @@ public sealed class CompileCancellationTests
 		var grammar = Ladder(kind);
 		// The machine's pace read off the long statement list: a ladder is a few lines, read and bound in
 		// a moment that says nothing of how far apart the checkpoints of its walks are.
-		var bound   = Bound(Statements(3000));
-		var stopped = new Stopwatch();
+		var read    = ReadAndBind(Statements(3000));
+		var told    = default(OwnClock.Mark);
 		var reads   = 0;
 
 		// Far enough in to be past reading the grammar, and a moment before a ladder's walk runs away.
@@ -223,14 +247,16 @@ public sealed class CompileCancellationTests
 		{
 			if (++reads == CancelAt)
 			{
-				stopped.Start();
+				told = OwnClock.Start();
 				cancellation.Cancel();
 			}
 		});
 
+		var stopped = OwnClock.Since(told);
+
 		Assert.Equal(CancelAt, reads);
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
-		Assert.True(stopped.Elapsed < bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop, and saw it {Thrower(thrown)}; the bound was {bound.TotalSeconds:F1} s.");
+		AssertStoppedWithinBound(stopped, read, $", and saw it {Thrower(thrown)}");
 		Assert.StartsWith("at DotGram.Grammar.", Thrower(thrown), StringComparison.Ordinal);
 		Assert.Null(Ambient.Current.Emission);
 		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
@@ -299,13 +325,15 @@ public sealed class CompileCancellationTests
 			using var cancellation = new CancellationTokenSource();
 
 			var since     = Stopwatch.StartNew();
-			var read      = TimeSpan.Zero;
+			var begun     = OwnClock.Start();
+			var read      = default(OwnClock.Spent);
+			var told      = begun;
 			var scheduled = TimeSpan.Zero;
 			var options   = new GramCompilerOptions
 			{
 				CancellationToken = cancellation.Token,
 				Direct            = direct,
-				Bound             = _ => read = since.Elapsed,
+				Bound             = _ => read = OwnClock.Since(begun),
 
 				// The first end of the analyses: a compile that settles copies may run them twice.
 				SharedRecursionSearched = _ =>
@@ -318,7 +346,7 @@ public sealed class CompileCancellationTests
 				},
 			};
 
-			using var registration = cancellation.Token.Register(since.Restart);
+			var registration = cancellation.Token.Register(() => told = OwnClock.Start());
 
 			OperationCanceledException? thrown = null;
 
@@ -330,6 +358,11 @@ public sealed class CompileCancellationTests
 			{
 				thrown = exception;
 			}
+
+			// Waits for the timer's thread to have taken the mark, if it is still at it.
+			registration.Dispose();
+
+			var after = OwnClock.Since(told);
 
 			// Ended before it was told: this emission was shorter than the one the cancel was timed by.
 			if (!cancellation.IsCancellationRequested)
@@ -346,13 +379,17 @@ public sealed class CompileCancellationTests
 
 			// A fifth of a second, or what the machine took, in this very compile, to read and bind the grammar
 			// six times over, which on an idle one is less: the bound follows the machine's pace, for the reason
-			// Bound gives.
-			var bound = TimeSpan.FromTicks(Math.Max(TimeSpan.FromMilliseconds(200).Ticks, read.Ticks * 6));
+			// ReadAndBind gives. Both sides less the pauses for collections, for the reason AssertStoppedWithinBound
+			// gives.
+			var bound = TimeSpan.FromTicks(Math.Max(TimeSpan.FromMilliseconds(200).Ticks, read.Unpaused.Ticks * 6));
 
 			Assert.True(
-				since.Elapsed < bound,
-				$"The compile went on for {since.Elapsed.TotalMilliseconds:F0} ms after it was told to stop, at {share:P0} of " +
-				$"an emission of {emission.TotalMilliseconds:F0} ms; the bound was {bound.TotalMilliseconds:F0} ms.");
+				after.Unpaused < bound,
+				$"The compile went on for {after.Unpaused.TotalMilliseconds:F0} ms after it was told to stop " +
+				$"({after.Wall.TotalMilliseconds:F0} ms on the wall, {after.Paused.TotalMilliseconds:F0} ms paused for collections), " +
+				$"at {share:P0} of an emission of {emission.TotalMilliseconds:F0} ms; the bound was {bound.TotalMilliseconds:F0} ms, " +
+				$"six times a read-and-bind of {read.Unpaused.TotalMilliseconds:F0} ms ({read.Wall.TotalMilliseconds:F0} ms on the wall, " +
+				$"{read.Paused.TotalMilliseconds:F0} ms paused).");
 
 			// Ended within the bound of its own accord: told after the emitter had written the file.
 			if (thrown is null)

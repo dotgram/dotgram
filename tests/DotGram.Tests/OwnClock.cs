@@ -92,6 +92,13 @@ static class OwnClock
 		/// <summary>The time the thread stood ready to run without a processor in the span; zero where it is not known.</summary>
 		public TimeSpan Queued { get; }
 
+		/// <summary>
+		/// <see cref="Wall"/> less <see cref="Paused"/>: the span with the process running, the waits for a processor
+		/// left in. For a span that starts on one thread and ends on another, and for a bound taken in the same
+		/// figure, which scales with the machine's load and so covers those waits.
+		/// </summary>
+		public TimeSpan Unpaused => Wall - Paused;
+
 		/// <summary><see cref="Wall"/> less <see cref="Paused"/> and <see cref="Queued"/>, and never less than <see cref="Ran"/>.</summary>
 		public TimeSpan Own
 		{

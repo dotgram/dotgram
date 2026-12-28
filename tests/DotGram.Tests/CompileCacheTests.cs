@@ -222,22 +222,24 @@ public sealed class CompileCacheTests
 	{
 		var name    = Unique();
 		var text    = CompileCancellationTests.Statements(3000);
-		var bound   = CompileCancellationTests.Bound(text);
+		var read    = CompileCancellationTests.ReadAndBind(text);
 		var grammar = text.Replace("\n", "\\n", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
 		var source  = $"[DotGram.Gram(\"{grammar}\")] public partial class {name};";
 
 		using var cancellation = new CancellationTokenSource();
 
-		var stopped = System.Diagnostics.Stopwatch.StartNew();
+		var told = OwnClock.Start();
 
 		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
 
-		using var registration = cancellation.Token.Register(stopped.Restart);
+		var registration = cancellation.Token.Register(() => told = OwnClock.Start());
 
 		Assert.ThrowsAny<OperationCanceledException>(() => Run(source, [], cancellation.Token));
-		Assert.True(
-			stopped.Elapsed < bound,
-			$"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop; the bound was {bound.TotalSeconds:F1} s.");
+
+		// Waits for the timer's thread to have taken the mark, if it is still at it.
+		registration.Dispose();
+
+		CompileCancellationTests.AssertStoppedWithinBound(OwnClock.Since(told), read);
 		Assert.DoesNotContain(name, Kept());
 	}
 
