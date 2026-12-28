@@ -6857,7 +6857,18 @@ sealed partial class Machine
 					using (code.Block(""))
 					{
 						code.Line($"p = {to};");
-						code.Line(stopped);
+
+						// A replay of a run that gives back stops where the tape says, short of the end it knows, and
+						// what stopped the run there is told only by the reading that scanned to it.
+						if (replays)
+						{
+							code.Line("if (ways.Cursor >= ways.Count)");
+							code.Then(stopped);
+						}
+						else
+						{
+							code.Line(stopped);
+						}
 					}
 
 				code.Line("else");
