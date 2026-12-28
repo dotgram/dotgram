@@ -201,20 +201,21 @@ public sealed class LanguageServiceSpliceTests
 	}
 
 	/// <summary>
-	/// <c>Own</c> is passed to the compile: past it, a <c>parse</c> is the included grammar's,
-	/// which publishes it itself, so the rule it names is not reached from here.
+	/// <c>Own</c> is passed to the compile: past it is the included grammar, whose rules are its own
+	/// to be told about in its own build, so a repetition there that reads its input two ways is told
+	/// of where the whole text is the author's and not where it is joined on.
 	/// </summary>
 	[Fact]
 	public void The_own_length_reaches_the_compile()
 	{
-		const string own = "Start = 'a'\nparse Start\n";
-		var text = Joined(own, "Word = ['a'..'z']+\nparse Word\n");
+		const string own = "Start = Sql92.Word\nparse Start\n";
+		var text = Joined(own, "Word = ('a'+)* & 'b'\n");
 
 		var whole = GramLanguageService.Analyze(text);
 		var split = GramLanguageService.Analyze(text, new GramAnalysisOptions { Own = own.Length });
 
-		Assert.DoesNotContain(whole.Diagnostics, diagnostic => diagnostic.Position >= own.Length);
-		Assert.Contains(split.Diagnostics, diagnostic =>
-			diagnostic.Position == Declared(text, "Word") && diagnostic.Message.Contains("'Word'"));
+		Assert.Contains(whole.Diagnostics, diagnostic =>
+			diagnostic.Id == "GRAM4052" && diagnostic.Position >= Declared(text, "Word") && diagnostic.Message.Contains("'Word'"));
+		Assert.DoesNotContain(split.Diagnostics, diagnostic => diagnostic.Position >= own.Length);
 	}
 }
