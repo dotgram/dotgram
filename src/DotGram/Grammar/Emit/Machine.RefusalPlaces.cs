@@ -48,9 +48,10 @@ sealed partial class Machine
 	/// identity; null where the reader's place stands at a node the facts know no place of.
 	/// </summary>
 	/// <param name="site">What the reader's place records.</param>
+	/// <param name="owner">The rule whose reader the place is in, a settled copy as the rule it was copied from.</param>
 	/// <param name="node">The node it stands at, as the rule's own body holds it (<see cref="RecognitionGraph.Original"/>).</param>
 	/// <param name="named">The nodes whose beginnings a merged place names; null for any other place.</param>
-	internal IReadOnlyList<int>? PlacesOf(RecordSite site, Node node, IReadOnlyList<Node>? named)
+	internal IReadOnlyList<int>? PlacesOf(RecordSite site, RuleSymbol owner, Node node, IReadOnlyList<Node>? named)
 	{
 		var facts = RefusalPlaces();
 
@@ -96,8 +97,11 @@ sealed partial class Machine
 		if (facts.Of(_graph, node) is { } place)
 			return [place.ID];
 
-		// The call of a published rule the entry makes, which no rule's body holds, where the rule has words of its own.
-		if (site is MessageSite && node is Node.Call { Rule: var published } && facts.Tops.TryGetValue(published, out var top))
+		// The call of a published rule the entry makes, which no rule's body holds, where the rule has words of its own: the
+		// one call read in the rule's own reader that is the rule itself and no node of a body. Any other call no body holds
+		// is a node the facts were not told of, and stays none, so that a test finds it.
+		if (site is MessageSite && node is Node.Call { Rule: var published } && published.Equals(owner) &&
+			facts.Tops.TryGetValue(published, out var top))
 			return [top.ID];
 
 		// A choice of classes read as one test of a character names what its alternatives begin with.
