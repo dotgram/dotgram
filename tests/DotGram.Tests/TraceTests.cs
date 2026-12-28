@@ -668,6 +668,87 @@ public sealed class TraceTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
+	/// A grammar over tokens that builds values, and runs nothing else of its author's: a name, a
+	/// keyword before a name, and a list of them. Each construction counts itself.
+	/// </summary>
+	const string Building = """
+		wordboundary = ['a'..'z']
+
+		trivia = { ' '* }
+
+		namespace Word
+		{
+			trivia = none
+
+			Name = ['a'..'z']+
+		}
+
+		Script : @string = items: Item* & eof => @(Built(string.Join(",", items)))
+
+		Item : @string
+			= "show" & name: Word.Name => @(Built("show " + name))
+			| name: Word.Name          => @(Built(name))
+
+		parse Script
+		""";
+
+	const string Counted = """
+		public static int Constructions;
+
+		static string Built(string value)
+		{
+			Constructions++;
+
+			return value;
+		}
+		""";
+
+	/// <summary>
+	/// Where the lexer stops, a sink is told which rules were reading the tokens before the stop in a
+	/// grammar that builds values too, as it is in one that builds none: the prefix is read once
+	/// more for the sink, building nothing, so that an editor has the words before the stop to
+	/// colour. Whatever the carrier, a construction runs as often with a sink as without one.
+	/// </summary>
+	[Theory]
+	[InlineData(CarrierKind.Immediate)]
+	[InlineData(CarrierKind.Deferred)]
+	public void A_lexer_stop_is_traced_over_the_tokens_before_it_in_a_grammar_that_builds(CarrierKind carrier)
+	{
+		var assembly      = Traced(Building, Counted, lexical: true, carrier: carrier);
+		var input         = "alpha show $beta";
+		var constructions = assembly.GetType("Grammar")!.GetField("Constructions")!;
+
+		int Counting(Action read)
+		{
+			constructions.SetValue(null, 0);
+			read();
+
+			return (int)constructions.GetValue(null)!;
+		}
+
+		var lines   = Array.Empty<string>();
+		var alone   = Counting(() => Read(assembly, "TryParseScript", input));
+		var traced  = Counting(() => lines = Probe<string[]>(assembly, "Recorded", () => Read(assembly, "TryParseScript", input)));
+		var stopped = Probe<string>(assembly, "Explained", () => Read(assembly, "TryParseScript", input));
+
+		output.WriteLine(string.Join(Environment.NewLine, lines));
+		output.WriteLine(stopped);
+
+		Assert.Equal("unlexed 11", lines[0]);
+		Assert.Contains("begin recording Script methods at 0", lines);
+		Assert.Contains("enter Item 0", lines);
+		Assert.Contains("exit Item 0 1", lines);
+		Assert.Contains("enter Item 1", lines);
+		Assert.Equal("rejected 11 Unexpected character '$'.", lines[^1]);
+		Balanced(lines);
+
+		Assert.StartsWith("Unexpected character '$' at 1:12.", stopped, StringComparison.Ordinal);
+		Assert.Contains("in Script 1:1 > Item 1:7", stopped, StringComparison.Ordinal);
+
+		Assert.Equal(alone, traced);
+	}
+
+	/// <summary>
 	/// A reading on the engine reports the rules it calls as methods do, and the explanation names
 	/// the rules reading where it refused.
 	/// </summary>
