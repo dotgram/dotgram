@@ -68,13 +68,48 @@ static partial class CSharpEmitter
 			/// <summary>Whether a record equal to the one before it, with nothing begun between, is kept once.</summary>
 			private const bool Collapsing = true;
 
+			/// <summary>
+			/// One record, in 16 bytes: the place, with whether it was quiet and whether the input ran out in its two high bits;
+			/// the scope; and when it was made, which stays 64-bit, as a long input would wrap a smaller count.
+			/// </summary>
 			private struct Record_DotGram
 			{
-				public int  Place;
+				private const int QuietBit   = 1 << 30;
+				private const int StarvedBit = 1 << 31;
+
+				private int _place;
+
 				public int  Scope;
 				public long Made;
-				public bool Quiet;
-				public bool Starved;
+
+				public Record_DotGram(int place, int scope, long made, bool quiet, bool starved)
+				{
+					_place = place | (quiet ? QuietBit : 0) | (starved ? StarvedBit : 0);
+					Scope  = scope;
+					Made   = made;
+				}
+
+				public int Place
+				{
+					get { return _place & ~(QuietBit | StarvedBit); }
+				}
+
+				public bool Quiet
+				{
+					get { return (_place & QuietBit) != 0; }
+				}
+
+				public bool Starved
+				{
+					get { return (_place & StarvedBit) != 0; }
+				}
+
+				/// <summary>The input ran out where the record was said again, too.</summary>
+				public void Starve(bool starved)
+				{
+					if (starved)
+						_place |= StarvedBit;
+				}
 			}
 
 			/// <summary>The furthest place a refusal counted at, or -1 where none did.</summary>
@@ -160,9 +195,9 @@ static partial class CSharpEmitter
 				if (_looks > 0)
 				{
 					if (Again(_looked, _lookedCount, place, quiet))
-						_looked![_lookedCount - 1].Starved |= starved;
+						_looked![_lookedCount - 1].Starve(starved);
 					else
-						Add(ref _looked, ref _lookedCount, new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = starved });
+						Add(ref _looked, ref _lookedCount, new Record_DotGram(place, _scope, ++_made, quiet, starved));
 
 					return;
 				}
@@ -184,13 +219,13 @@ static partial class CSharpEmitter
 					// The record said again keeps that the input ran out, for a call that names what it recorded.
 					if (Again(_records, _count, place, quiet))
 					{
-						_records![_count - 1].Starved |= starved;
+						_records![_count - 1].Starve(starved);
 
 						return;
 					}
 				}
 
-				Stand(new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = starved });
+				Stand(new Record_DotGram(place, _scope, ++_made, quiet, starved));
 			}
 
 			/// <summary>
@@ -339,9 +374,9 @@ static partial class CSharpEmitter
 					var quiet = record.Quiet || Quiet > 0;
 
 					if (Again(_looked, _lookedCount, record.Place, quiet))
-						_looked![_lookedCount - 1].Starved |= record.Starved;
+						_looked![_lookedCount - 1].Starve(record.Starved);
 					else
-						Add(ref _looked, ref _lookedCount, new Record_DotGram { Place = record.Place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = record.Starved });
+						Add(ref _looked, ref _lookedCount, new Record_DotGram(record.Place, _scope, ++_made, quiet, record.Starved));
 				}
 			}
 			// </used>
@@ -471,6 +506,15 @@ static partial class CSharpEmitter
 						if (!records![i].Quiet && Speaks(records[i].Place))
 							return;
 
+				// The call's one record, named where it stands: what the loop below makes of it, without moving anything.
+				if (first == count - 1 && !records![first].Quiet)
+				{
+					records[first] = new Record_DotGram(place, _scope, ++_made, Quiet > 0, records[first].Starved);
+					_marked        = _made;
+
+					return;
+				}
+
 				var kept    = first;
 				var named   = false;
 				var starved = false;
@@ -489,7 +533,7 @@ static partial class CSharpEmitter
 
 				count = kept;
 
-				Add(ref records, ref count, new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = Quiet > 0, Starved = starved });
+				Add(ref records, ref count, new Record_DotGram(place, _scope, ++_made, Quiet > 0, starved));
 
 				_marked = _made;
 			}
