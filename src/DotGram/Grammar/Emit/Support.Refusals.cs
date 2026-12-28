@@ -398,20 +398,21 @@ static partial class CSharpEmitter
 
 			// <used Matched>
 			/// <summary>
-			/// The lexeme of <paramref name="scope"/> matched and ended at <paramref name="end"/>: what it recorded at its end or
-			/// before is not said; what it read past its end and gave back stands. Its scope is closed until it is reopened.
+			/// The lexeme of <paramref name="scope"/>, whose call began at <paramref name="mark"/>, matched and ended at
+			/// <paramref name="end"/>: what it recorded at its end or before is not said; what it read past its end and gave back
+			/// stands. Its scope is closed until it is reopened.
 			/// </summary>
-			public void Matched(int scope, long end)
+			public void Matched(int scope, long end, long mark)
 			{
 				if (scope == 0)
 					return;
 
 				if (Furthest <= end)
-					Drop(_records, ref _count, scope);
+					Drop(_records, ref _count, scope, mark);
 				// <looked>
 
 				if (_looks > 0 && _lookAt <= end)
-					Drop(_looked, ref _lookedCount, scope);
+					Drop(_looked, ref _lookedCount, scope, mark);
 				// </looked>
 
 				_scope  = 0;
@@ -444,11 +445,15 @@ static partial class CSharpEmitter
 			// </used>
 
 			// <used Drop>
-			private static void Drop(Record_DotGram[]? records, ref int count, int scope)
+			private static void Drop(Record_DotGram[]? records, ref int count, int scope, long mark)
 			{
-				var kept = 0;
+				// The scope was opened where its call began, so its records are among the last, made since.
+				var kept = count;
 
-				for (var i = 0; i < count; i++)
+				while (kept > 0 && records![kept - 1].Made > mark)
+					kept--;
+
+				for (var i = kept; i < count; i++)
 					if (records![i].Scope != scope || records[i].Quiet)
 						records[kept++] = records[i];
 
@@ -471,6 +476,7 @@ static partial class CSharpEmitter
 			/// <paramref name="place"/>, which names it. A rule's words name nothing where the call's records name words of
 			/// their own: the innermost words said at a place are said.
 			/// </summary>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Unread(long mark, long at, int place)
 			{
 				// Nothing recorded since the call began: nothing to name.
@@ -1394,14 +1400,17 @@ static partial class CSharpEmitter
 			if (quiet)
 				refusals.Quiet--;
 
+			// A call that opened no scope has none to close: where the call site says so, nothing is called.
 			if (end >= 0)
 			{
-				refusals.Matched(scope, end);
+				if (scope != 0)
+					refusals.Matched(scope, end, mark);
 
 				return;
 			}
 
-			refusals.Refused(scope);
+			if (scope != 0)
+				refusals.Refused(scope);
 
 			if (place >= 0)
 				refusals.Unread(mark, at, place);

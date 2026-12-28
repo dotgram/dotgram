@@ -196,7 +196,7 @@ static class DiagnosticModel
 		/// <summary>A call of a lexeme: the scope it opened, or 0.</summary>
 		int Open();
 
-		void Matched(int scope, long end);
+		void Matched(int scope, long end, long mark);
 
 		void Reopen(int scope);
 
@@ -856,7 +856,7 @@ static class DiagnosticModel
 					mine.RemoveAll(static one => one.Fate != Fate.Alive);
 				}
 
-				trace?.Matched(told, end);
+				trace?.Matched(told, end, since);
 
 				yield return (end, bound);
 
