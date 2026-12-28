@@ -261,6 +261,38 @@ public sealed class SettledRunTailTests
 		""";
 
 	/// <summary>
+	/// A name read between two seams only where nothing can take what its run gives back, so that every
+	/// call of it across a seam reads its copy, and read where something can only inside a segment, a
+	/// lexeme with no seam inside it, which is read both ways too: the copy is called across seams and
+	/// the rule is not. Asked of each apart, whether the name is one lexeme had two answers, and the
+	/// segment's choice, read in the segment and in its copy, named the name at one place and its
+	/// letters at the same place of the other.
+	/// </summary>
+	const string Lexemes = """
+		trivia = { [' ']* }
+
+		Start = Let* & eof
+		Let   = '!' & Lex.Name & ':' & Lex.Segment & "in" & Lex.Segment & ';'
+
+		namespace Lex
+		{
+			trivia = none
+
+			Name     = ?!Reserved & ['a'..'z'] & ['a'..'z']*
+			Reserved = "in" & ?!['a'..'z']
+			Segment  = Name | ".."
+		}
+
+		parse Start
+		""";
+
+	static readonly string[] LexemesInputs =
+	[
+		"!a:b in c;", "! ab : .. in ..;", "!a:b in c;!d:e in f;", "!a:in in b;", "!a:b inc;", "!a:bin c;", "!a:binin c;",
+		"!:b in c;", "!a:b in ;", "!a:b in c", "!a:b  in  c ;", "!a:. in b;", "!in:b in c;", "", "!",
+	];
+
+	/// <summary>
 	/// A name built from a word and a path that ends in a name or in itself, each read once before
 	/// <c>'='</c> and once where a second name may take what it gives back.
 	/// </summary>
@@ -297,7 +329,7 @@ public sealed class SettledRunTailTests
 
 	public static TheoryData<string> Grammars()
 	{
-		return new TheoryData<string>("Xml", "Chained", "Standing", "Overlapping", "Guarded", "Recovering", "Url", "Gram", "SharedStart", "Records", "RecordsPruned");
+		return new TheoryData<string>("Xml", "Chained", "Standing", "Overlapping", "Guarded", "Recovering", "Url", "Gram", "SharedStart", "Records", "RecordsPruned", "Lexemes");
 	}
 
 	/// <summary>How a parser is read: by methods or by the engine, with a trace build of each, or from a reader of text.</summary>
@@ -388,6 +420,7 @@ public sealed class SettledRunTailTests
 	[InlineData("Overlapping", false)]
 	[InlineData("Guarded",     true)]
 	[InlineData("Recovering",  false)]
+	[InlineData("Lexemes",     true)]
 	public void A_copy_is_made_where_the_call_settles_the_run_and_nowhere_else(string name, bool copied)
 	{
 		var grammar = Of(name).Grammar;
@@ -939,6 +972,7 @@ public sealed class SettledRunTailTests
 			"SharedStart" => new(SharedStart, null, ["abc=", "abc!", "ab!"], "abc=! ", 2000, 10, "TryParseStart", Four),
 			"Records"     => new(Records, null, RecordInputs, "()=x125", 3000, 12, "TryParseStart", Four),
 			"RecordsPruned" => new(RecordsPruned, null, RecordsPrunedInputs, "(xab15", 3000, 12, "TryParseStart", Four),
+			"Lexemes"     => new(Lexemes, null, LexemesInputs, "!abin:.; ", 2000, 16, "TryParseStart", Four),
 			_             => throw new ArgumentOutOfRangeException(nameof(name)),
 		};
 	}

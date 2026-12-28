@@ -79,8 +79,9 @@ public sealed class ReferencedGrammarTests
 	[Fact]
 	public void A_warning_in_a_carried_grammar_lands_on_the_including_attribute()
 	{
-		// `Other` is published by the library and reached by nothing in the consumer.
-		var library = Emit("GrammarLibrary", Library, ("Lexemes.gram", Lexemes + "\nOther = 'x' & Number\nparse Other"));
+		// The consumer finds sums, which the engine reads, so `Number`, which ends in a run, is read without the
+		// copy that gives nothing back before the '+'; that is said at `Number`, in the carried text.
+		var library = Emit("GrammarLibrary", Library, ("Lexemes.gram", Lexemes));
 
 		const string consumer = """
 			// Lines above, so that an offset into the carried text
@@ -88,7 +89,7 @@ public sealed class ReferencedGrammarTests
 			using GrammarLibrary;
 
 			[DotGram.GramInclude(typeof(Lexemes), Alias = "L")]
-			[DotGram.Gram("using L;\nSum : @int = a: L.Number & '+' & b: L.Number => @(a + b)\nparse Sum")]
+			[DotGram.Gram("using L;\nSum : @int = a: L.Number & '+' & b: L.Number => @(a + b)\nfind Sum")]
 			public partial class ImportedGrammar { }
 			""";
 
@@ -105,11 +106,11 @@ public sealed class ReferencedGrammarTests
 			.Create([new GramGenerator().AsSourceGenerator()], parseOptions: parseOptions)
 			.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
-		var unreached = Assert.Single(diagnostics, static one => one.Id == "GRAM4018");
+		var unsettled = Assert.Single(diagnostics, static one => one.Id == "GRAM5022");
 
-		Assert.Contains("Other", unreached.GetMessage(), StringComparison.Ordinal);
-		Assert.Equal("GrammarConsumer.cs", unreached.Location.SourceTree?.FilePath);
-		Assert.Equal(consumer.IndexOf("DotGram.Gram(", StringComparison.Ordinal), unreached.Location.SourceSpan.Start);
+		Assert.Contains("'Number'", unsettled.GetMessage(), StringComparison.Ordinal);
+		Assert.Equal("GrammarConsumer.cs", unsettled.Location.SourceTree?.FilePath);
+		Assert.Equal(consumer.IndexOf("DotGram.Gram(", StringComparison.Ordinal), unsettled.Location.SourceSpan.Start);
 	}
 
 	/// <summary>

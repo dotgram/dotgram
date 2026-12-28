@@ -163,9 +163,8 @@ public sealed class IncludeSelectionTests
 
 			told[rule] = [.. diagnostics.Select(static diagnostic => diagnostic.Id).Where(static id => id.StartsWith("GRAM", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal)];
 
-			// Less the warning every case has: the included grammar's rules the consumer does not reach.
 			if (rule == "B." + (test.Reached ?? "FromLibrary"))
-				Assert.Equal(test.Diagnostics, told[rule].Where(static id => id != "GRAM4018"));
+				Assert.Equal(test.Diagnostics, told[rule]);
 		}
 
 		// The editors: the projects of one solution, the consumer's grammar a file and one in C#.
@@ -234,10 +233,9 @@ public sealed class IncludeSelectionTests
 				.Order(StringComparer.Ordinal);
 
 			// What only the build says: the host's file not found (GRAM0003), found twice (GRAM0004), or
-			// a local file that is not the grammar a referenced assembly carries (GRAM0017); and the
-			// carried rules the consumer leaves unreached (GRAM4018), told of the build's whole grammar.
+			// a local file that is not the grammar a referenced assembly carries (GRAM0017).
 			Assert.True(
-				told[rule].Where(static id => id is not ("GRAM0003" or "GRAM0004" or "GRAM0017" or "GRAM4018")).SequenceEqual(shown),
+				told[rule].Where(static id => id is not ("GRAM0003" or "GRAM0004" or "GRAM0017")).SequenceEqual(shown),
 				$"For {rule} the generator tells [{string.Join(", ", told[rule])}] and the editor [{string.Join(", ", shown)}].");
 		}
 
