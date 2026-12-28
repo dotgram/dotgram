@@ -186,18 +186,19 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 	static Assembly Traced(
 		string grammar, string? members = null, bool lexical = false, CarrierKind carrier = CarrierKind.Auto, bool buffered = false,
-		int? partSize = null, bool direct = true)
+		int? partSize = null, bool direct = true, bool mayThrow = false)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
-			ClassName     = "Grammar",
-			CSharpScanner = RoslynCSharpScanner.Instance,
-			Lexical       = lexical,
-			Carrier       = carrier,
-			Direct        = direct,
-			BufferedInput = buffered,
-			PartSize      = partSize,
-			Trace         = true,
+			ClassName             = "Grammar",
+			CSharpScanner         = RoslynCSharpScanner.Instance,
+			Lexical               = lexical,
+			Carrier               = carrier,
+			Direct                = direct,
+			ConstructionsMayThrow = mayThrow,
+			BufferedInput         = buffered,
+			PartSize              = partSize,
+			Trace                 = true,
 		});
 
 		// A warning is the grammar's business, and some of these grammars are written to have one.
@@ -734,9 +735,13 @@ public sealed class TraceTests(ITestOutputHelper output)
 	[InlineData(Building,     CarrierKind.Immediate, true,  "methods", "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
 	[InlineData(Building,     CarrierKind.Deferred,  true,  "methods", "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
 	[InlineData(Building,     CarrierKind.Deferred,  false, "engine",  "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
+	[InlineData(Building,     CarrierKind.Immediate, false, "engine",  "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
+	[InlineData(Building,     CarrierKind.Auto,      true,  "methods", "alpha; show $beta;",  "exit Item 0 2",    "in Script 1:1 > Item 1:8")]
 	[InlineData(Building,     CarrierKind.Immediate, true,  "methods", "alpha; show beta; $", "exit Script 0 5",  null)]
 	[InlineData(Building,     CarrierKind.Deferred,  true,  "methods", "alpha; show beta; $", "exit Script 0 5",  null)]
 	[InlineData(Building,     CarrierKind.Deferred,  false, "engine",  "alpha; show beta; $", "exit Script 0 5",  null)]
+	[InlineData(Building,     CarrierKind.Immediate, false, "engine",  "alpha; show beta; $", "exit Script 0 5",  null)]
+	[InlineData(Building,     CarrierKind.Auto,      false, "engine",  "alpha; show beta; $", "exit Script 0 5",  null)]
 	[InlineData(BuildingFlat, CarrierKind.Auto,      true,  "flat",    "alpha show $beta;",   "exit Script 0 -1", "in Script 1:1")]
 	[InlineData(BuildingFlat, CarrierKind.Auto,      true,  "flat",    "alpha show beta; $",  "exit Script 0 4",  null)]
 	public void A_lexer_stop_is_traced_over_the_tokens_before_it_in_a_grammar_that_builds(
@@ -776,6 +781,67 @@ public sealed class TraceTests(ITestOutputHelper output)
 			Assert.Contains(reading, stopped, StringComparison.Ordinal);
 
 		Assert.Equal(alone, traced);
+	}
+
+	/// <summary>The constructions of <see cref="Building"/>, each of which counts itself and throws.</summary>
+	const string Throwing = """
+		public static int Constructions;
+
+		static string Built(string value)
+		{
+			Constructions++;
+
+			throw new global::System.InvalidOperationException("A construction ran.");
+		}
+		""";
+
+	/// <summary>
+	/// The tokens before a lexer stop are read for a sink without running a construction, however the
+	/// grammar holds what one throws: a construction that always throws neither runs nor escapes,
+	/// whether the tokens before the stop are refused or read whole.
+	/// </summary>
+	[Theory]
+	[InlineData(CarrierKind.Immediate, true,  false)]
+	[InlineData(CarrierKind.Immediate, true,  true)]
+	[InlineData(CarrierKind.Immediate, false, true)]
+	[InlineData(CarrierKind.Deferred,  true,  false)]
+	[InlineData(CarrierKind.Deferred,  false, false)]
+	public void A_lexer_stop_is_traced_without_running_a_construction_that_throws(CarrierKind carrier, bool direct, bool mayThrow)
+	{
+		var assembly      = Traced(Building, Throwing, lexical: true, carrier: carrier, direct: direct, mayThrow: mayThrow);
+		var constructions = assembly.GetType("Grammar")!.GetField("Constructions")!;
+
+		foreach (var input in new[] { "alpha; show $beta;", "alpha; show beta; $" })
+		{
+			constructions.SetValue(null, 0);
+
+			var lines = Probe<string[]>(assembly, "Recorded", () => Read(assembly, "TryParseScript", input));
+
+			output.WriteLine(string.Join(Environment.NewLine, lines));
+
+			Assert.Contains("enter Script 0", lines);
+			Assert.Equal(0, (int)constructions.GetValue(null)!);
+		}
+	}
+
+	/// <summary>
+	/// A grammar that builds and asks a guard is not read again at a lexer stop: the guard is the
+	/// author's code, and a reading that builds nothing still asks it.
+	/// </summary>
+	[Fact]
+	public void A_lexer_stop_is_not_read_again_where_a_guard_would_be_asked()
+	{
+		var guarded = Building.Replace(
+			"| name: Word.Name & ';'          =>", "| name: Word.Name & when @(name.Length > 0) & ';' =>", StringComparison.Ordinal);
+
+		Assert.Contains("when @(name.Length > 0)", guarded, StringComparison.Ordinal);
+
+		var assembly = Traced(guarded, Counted, lexical: true, carrier: CarrierKind.Immediate);
+		var lines    = Probe<string[]>(assembly, "Recorded", () => Read(assembly, "TryParseScript", "alpha; $"));
+
+		output.WriteLine(string.Join(Environment.NewLine, lines));
+
+		Assert.Equal(["unlexed 7", "rejected 7 Unexpected character '$'."], lines);
 	}
 
 	/// <summary>

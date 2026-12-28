@@ -2450,7 +2450,8 @@ static partial class CSharpEmitter
 			if (node is Node.Guard)
 				return false;
 
-			if (building && node is Node.Construct { How: not (Construction.Sequence or Construction.Operand or Construction.Join) })
+			if (building &&
+				node is Node.Construct { How: not (Construction.Sequence or Construction.Operand or Construction.Join) })
 				return false;
 		}
 

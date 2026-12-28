@@ -2814,7 +2814,9 @@ sealed partial class Machine
 			else if (IsExtent(root))
 				file.Line($"value = end < 0 ? default : {Span(lead is null ? "pos" : "began", lead is null ? "end - pos" : "end - began")};");
 			else if (type is not null)
-				file.Line(materialize ? $"value = end < 0{(unasked ? " || failure.Unasked" : "")} ? default! : ({type})recognized!;" : "value = default!;");
+				file.Line(materialize
+					? $"value = end < 0{(unasked ? " || failure.Unasked" : "")} ? default! : ({type})recognized!;"
+					: "value = default!;");
 
 			file.Line("return end;");
 		}

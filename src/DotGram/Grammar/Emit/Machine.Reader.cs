@@ -2496,7 +2496,9 @@ sealed partial class Machine
 					// A reading nothing asks the value of may stand in a trace build over tokens
 					// (StandsUnbuilt), and the tape is not walked for it: the walk is what runs the
 					// constructions.
-					using (file.Block(StandsUnbuilt && !CarriesImmediately ? "if (end < 0 || failure.Unasked)" : "if (end < 0)"))
+					var refused = StandsUnbuilt && !CarriesImmediately ? "if (end < 0 || failure.Unasked)" : "if (end < 0)";
+
+					using (file.Block(refused))
 					{
 						file.Line("value = default!;");
 						file.Line();
