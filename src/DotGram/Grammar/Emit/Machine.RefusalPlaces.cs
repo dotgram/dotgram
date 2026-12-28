@@ -179,6 +179,9 @@ sealed partial class Machine
 		/// <summary>What an attempt of each part records where it begins, the places of every part it enters included.</summary>
 		readonly Dictionary<int, IReadOnlyList<RefusalPlace>> _closed = [];
 
+		/// <summary>The parts whose places are being worked out, which a call of a rule with words of its own in them does not enter again.</summary>
+		readonly HashSet<int> _closing = [];
+
 		readonly object _asking = new();
 
 		HashSet<RuleSymbol> _beginNothing = [];
@@ -186,8 +189,11 @@ sealed partial class Machine
 		/// <summary>Whether every place is made: a place asked for after that is a node the walk of the publications did not reach.</summary>
 		bool _minted;
 
-		/// <summary>One step of what <see cref="Begin"/> records: a place, or a rule entered where it begins.</summary>
-		readonly record struct Begun(RefusalPlace? Place, RuleSymbol? Rule);
+		/// <summary>
+		/// One step of what <see cref="Begin"/> records: a place, or a rule entered where it begins; for the call of a rule
+		/// with words of its own, the rule it calls, whose insides may say words of their own instead (<see cref="Said"/>).
+		/// </summary>
+		readonly record struct Begun(RefusalPlace? Place, RuleSymbol? Rule, RuleSymbol? Words = null);
 
 		public RefusalPlaces Places()
 		{
@@ -552,8 +558,9 @@ sealed partial class Machine
 
 			foreach (var one in begun)
 			{
-				if (one.Place is { } place)
-					Add(place);
+				if (one.Place is not null)
+					foreach (var place in Said(one))
+						Add(place);
 				else if (_part.TryGetValue(one.Rule!, out var part))
 					foreach (var inside in Closure(part))
 						Add(inside);
@@ -573,6 +580,25 @@ sealed partial class Machine
 			}
 		}
 
+		/// <summary>
+		/// The places a step records: its own, or, for the call of a rule with words of its own whose insides say words of
+		/// their own where it begins, what its insides record there, as the reading that enters it finds (docs/syntax.md
+		/// §7.5: the innermost words said at a place are said, and a call that read nothing is named by its words only where
+		/// nothing it reached spoke). A call met again while its rule's places are being worked out says its own words.
+		/// </summary>
+		IReadOnlyList<RefusalPlace> Said(Begun one)
+		{
+			if (one.Words is { } rule && _part.TryGetValue(rule, out var part) && !_closing.Contains(part))
+			{
+				var inside = Closure(part);
+
+				if (inside.Any(static place => place.Kind == RefusalPlaceKind.Words))
+					return inside;
+			}
+
+			return [one.Place!];
+		}
+
 		/// <summary>What an attempt of a part records where it begins: its members' own places and every part they enter.</summary>
 		IReadOnlyList<RefusalPlace> Closure(int part)
 		{
@@ -586,16 +612,20 @@ sealed partial class Machine
 			var places = new List<RefusalPlace>();
 			var seen   = new HashSet<RefusalPlace>();
 
+			_closing.Add(part);
+
 			foreach (var member in _members[part])
 				foreach (var one in _begins[member])
 				{
-					if (one.Place is { } place)
-						Add(place);
+					if (one.Place is not null)
+						foreach (var place in Said(one))
+							Add(place);
 					else if (_part[one.Rule!] != part)
 						foreach (var inside in Closure(_part[one.Rule!]))
 							Add(inside);
 				}
 
+			_closing.Remove(part);
 			_closed[part] = places;
 
 			return places;
@@ -858,7 +888,7 @@ sealed partial class Machine
 					// The trivia is no lexeme's: what it reads records, where the input ran out, as the places inside it.
 					if (!Woven(call) && Place(call) is { Kind: RefusalPlaceKind.Lexeme or RefusalPlaceKind.Words } place)
 					{
-						begun.Add(new Begun(place, null));
+						begun.Add(new Begun(place, null, place.Kind == RefusalPlaceKind.Words ? called : null));
 
 						return FirstSets.Nullable(call, _graph);
 					}

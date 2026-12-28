@@ -1424,7 +1424,7 @@ static partial class CSharpEmitter
 
 			if (tracing is not null)
 			{
-				var traced = TraceSupport(tracing, quietField, moreField, lexical is not null);
+				var traced = TraceSupport(tracing, quietField, moreField, lexical is not null, saidTables is { Used: true });
 
 				// A trace says where it is as a line and a column, which over segments are a segment
 				// and an offset in it (SegmentEmitter).
@@ -1780,7 +1780,8 @@ static partial class CSharpEmitter
 		if (expectedSets.Render(utf8) is { Length: > 0 } sets)
 		{
 			file.Line();
-			file.Write(sets);
+			// Kept where a set is still asked for by its number (Unused).
+			file.Write(sets.EndsWith("\n", StringComparison.Ordinal) ? $"\t\t// <used {ExpectedSets.Accessor}>{Lines.Ending}{sets}\t\t// </used>{Lines.Ending}" : sets);
 		}
 
 		// And the recorder the readers that say refusals by the rule record into, with the places of the grammar.
@@ -1791,7 +1792,7 @@ static partial class CSharpEmitter
 			var furthest = file.ToString().Contains("RefusedAt_DotGram(", StringComparison.Ordinal)
 				|| separated.Exists(static part => part.Contains("RefusedAt_DotGram(", StringComparison.Ordinal));
 
-			file.Write(RefusalsOf(saidTables, Machine.SaidItem, looked, furthest));
+			file.Write(RefusalsOf(saidTables, Machine.SaidItem, looked, furthest, tracing is not null));
 		}
 
 		while (scope.Count > 0)
@@ -1806,6 +1807,11 @@ static partial class CSharpEmitter
 		// read only by its scanners, keeps what the compile it did not use asked for. Before the
 		// suppressions, which are decided by what assigns a field.
 		written = Unwalked(written, separated);
+
+		// The support a reader that says refusals by the rule no longer calls: what only the old sets of what was wanted
+		// needed, where every reader of the file records into the recorder instead, and the recorder's own parts that
+		// no reading of this grammar reaches.
+		written = Unused(written, separated, saidTables is { Used: true });
 
 		// And the suppressions, which could not be decided where the fields were written: a
 		// field is emitted where the capability is present, and its suppression is needed only
@@ -2884,7 +2890,7 @@ static partial class CSharpEmitter
 		// A reading that records, given the recorder it records into where the reader says refusals by the rule.
 		string Recording(string fresh)
 		{
-			var recorder = $"Refusals = {SaidTables.Tables}.Recorder()";
+			var recorder = $"Refusals = {SaidTables.Tables}.Recorder({compiled.Machine.SaidPlaces.IndexOf(publication)})";
 
 			return fresh.EndsWith("()", StringComparison.Ordinal)
 				? fresh.Substring(0, fresh.Length - 2) + " { " + recorder + " }"
@@ -2917,7 +2923,9 @@ static partial class CSharpEmitter
 			if (!probes)
 				return Fresh(false, unasked);
 
-			return $"new {FailureType} {{ Limits = failure.Limits{(unasked ? ", Unasked = true" : "")} }}";
+			var kept = $"new {FailureType} {{ Limits = failure.Limits{(unasked ? ", Unasked = true" : "")} }}";
+
+			return byRule ? Recording(kept) : kept;
 		}
 
 		// A refusal the call answers with, told to the sink on its way out in a trace build.
@@ -7596,6 +7604,132 @@ file.Line("return spare;");
 		static string Name(RuleSymbol rule)
 		{
 			return rule.Declaration?.Name ?? rule.Name;
+		}
+	}
+
+	/// <summary>
+	/// <paramref name="text"/> with its support marked <c>// &lt;used Name&gt;</c> … <c>// &lt;/used&gt;</c> written where
+	/// <c>Name</c> is named outside the marks of that name, in the text or in the <paramref name="parts"/> written apart
+	/// from it, and left out where it is not, followed out: what only a part left out named goes with it. Where
+	/// <paramref name="drop"/> is not set every part is kept, and only the marks go.
+	/// </summary>
+	/// <remarks>
+	/// A file of a grammar that recovers keeps all of its support, as it was written before the recorder: it says
+	/// refusals as it did, and its text is held to what it was.
+	/// </remarks>
+	static string Unused(string text, IReadOnlyList<string> parts, bool drop)
+	{
+		const string opened = "// <used ";
+		const string closed = "// </used>";
+
+		if (text.IndexOf(opened, StringComparison.Ordinal) < 0)
+			return text;
+
+		// Each marked part as whole lines: where its mark's line begins, where its body begins and ends, and where the
+		// line after its closing mark begins.
+		var marked = new List<(string Name, int Begins, int Body, int Foot, int Ends)>();
+
+		for (var from = text.IndexOf(opened, StringComparison.Ordinal); from >= 0; from = text.IndexOf(opened, from + 1, StringComparison.Ordinal))
+		{
+			var begins = text.LastIndexOf('\n', from) + 1;
+			var named  = from + opened.Length;
+			var name   = text.Substring(named, text.IndexOf('>', named) - named);
+			var body   = text.IndexOf('\n', from) + 1;
+			var to     = text.IndexOf(closed, body, StringComparison.Ordinal);
+
+			// The constant is ours, so an unclosed mark is a mistake in it and not an input.
+			if (to < 0)
+				throw new InvalidOperationException($"the support's mark of {name} is not closed.");
+
+			var foot = text.LastIndexOf('\n', to) + 1;
+			var ends = text.IndexOf('\n', to);
+
+			marked.Add((name, begins, body, foot, ends < 0 ? text.Length : ends + 1));
+		}
+
+		var dropped = new HashSet<string>(StringComparer.Ordinal);
+
+		if (drop)
+		{
+			var names = marked.Select(static one => one.Name).Distinct(StringComparer.Ordinal).ToList();
+			var whole = names.ToDictionary(static name => name, name => Mentions(text, name, 0, text.Length), StringComparer.Ordinal);
+
+			foreach (var part in parts)
+				foreach (var name in names)
+					whole[name] += Mentions(part, name, 0, part.Length);
+
+			// Until nothing more goes: a name is used where it is named outside its own parts and outside the parts gone.
+			for (var changed = true; changed;)
+			{
+				changed = false;
+
+				foreach (var name in names)
+				{
+					if (dropped.Contains(name))
+						continue;
+
+					var inside = 0;
+
+					foreach (var one in marked)
+						if (one.Name == name || dropped.Contains(one.Name))
+							inside += Mentions(text, name, one.Begins, one.Ends);
+
+					if (whole[name] - inside > 0)
+						continue;
+
+					dropped.Add(name);
+					changed = true;
+				}
+			}
+		}
+
+		var written = new StringBuilder(text.Length);
+		var at      = 0;
+
+		foreach (var one in marked)
+		{
+			written.Append(text, at, one.Begins - at);
+
+			if (!dropped.Contains(one.Name))
+				written.Append(text, one.Body, one.Foot - one.Body);
+
+			at = one.Ends;
+		}
+
+		return written.Append(text, at, text.Length - at).ToString();
+
+		// How often the name stands as a whole identifier between the two offsets, on a line that is not a comment: the
+		// support's comments name what they work with, and are not kept past the end (PublicDocs).
+		static int Mentions(string text, string name, int begins, int ends)
+		{
+			var count = 0;
+
+			for (var found = text.IndexOf(name, begins, ends - begins, StringComparison.Ordinal); found >= 0;
+				found = found + name.Length >= ends ? -1 : text.IndexOf(name, found + name.Length, ends - found - name.Length, StringComparison.Ordinal))
+			{
+				// A mark's name may hold the punctuation it is named with, `.Field` or `Method(`, where the bare word is
+				// also a word of the support's text; a name is held to a word's boundary only on a side that is a letter.
+				var before = found > 0 && Word(name[0]) ? text[found - 1] : ' ';
+				var after  = found + name.Length < text.Length && Word(name[^1]) ? text[found + name.Length] : ' ';
+
+				if (Word(before) || Word(after))
+					continue;
+
+				var line = text.LastIndexOf('\n', found) + 1;
+
+				while (text[line] is ' ' or '\t')
+					line++;
+
+				if (string.CompareOrdinal(text, line, "//", 0, 2) != 0)
+					count++;
+			}
+
+			return count;
+		}
+
+		static bool Word(char one)
+		{
+			return char.IsLetterOrDigit(one) || one == '_';
 		}
 	}
 

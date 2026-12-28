@@ -576,7 +576,7 @@ static partial class CSharpEmitter
 		var said     = compiled.Direct && machine.SaysByRule
 			? $"Said_DotGram(failure.Refusals, failure.Position, {machine.SaidPlaces.IndexOf(publication)})"
 			: null;
-		var recorder = $"Refusals = {SaidTables.Tables}.Recorder()";
+		var recorder = said is null ? "" : $"Refusals = {SaidTables.Tables}.Recorder({machine.SaidPlaces.IndexOf(publication)})";
 
 		IDisposable Lazily(string returns)
 		{
