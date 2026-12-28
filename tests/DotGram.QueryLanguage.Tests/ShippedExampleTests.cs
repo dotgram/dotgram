@@ -5,13 +5,17 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 
+using LinqToDB;
+using LinqToDB.Data;
+using LinqToDB.DataProvider.SQLite;
+
 using Xunit;
 
 namespace DotGram.QueryLanguage.Tests;
 
 /// <summary>
-/// The examples of the package's README and skill, run rather than read: each holds what the page says it
-/// gives, over the smallest context of the page's shape.
+/// The examples of the package's README, skill and reference page, run rather than read: each
+/// holds what the page says it gives, over the smallest context of the page's shape.
 /// </summary>
 public sealed class ShippedExampleTests
 {
@@ -190,6 +194,84 @@ public sealed class ShippedExampleTests
 		var rows = builder.Build().QueryJsonRow(new AppDb(1), "from orders order by id take 2").ToList();
 
 		Assert.Equal(["[1,\"2026-11-01\",\"AQID\"]", "[2,\"2026-11-02\",null]"], rows);
+	}
+
+	// ── The reference page ──
+
+	public sealed class ShopOrder
+	{
+		public int     Id       { get; set; }
+		public int     TenantId { get; set; }
+		public decimal Total    { get; set; }
+	}
+
+	public sealed class ShopAttribute
+	{
+		public int    OrderId { get; set; }
+		public string Name    { get; set; } = "";
+		public string Value   { get; set; } = "";
+	}
+
+	public sealed class ShopLine
+	{
+		public int OrderId { get; set; }
+	}
+
+	public sealed class ShopDb(IDataContext db, int tenant)
+	{
+		public int TenantId { get; } = tenant;
+
+		public IQueryable<ShopOrder>     Orders     { get; } = db.GetTable<ShopOrder>();
+		public IQueryable<ShopAttribute> Attributes { get; } = db.GetTable<ShopAttribute>();
+		public IQueryable<ShopLine>      Lines      { get; } = db.GetTable<ShopLine>();
+	}
+
+	[Fact]
+	public void AComputedValueComesFromTheSource()
+	{
+		using var db = new DataConnection(new DataOptions().UseSQLite("Data Source=:memory:"));
+
+		db.CreateTable<ShopOrder>();
+		db.CreateTable<ShopAttribute>();
+		db.CreateTable<ShopLine>();
+
+		db.Insert(new ShopOrder { Id = 1, TenantId = 1, Total = 120m });
+		db.Insert(new ShopOrder { Id = 2, TenantId = 1, Total = 80m });
+		db.Insert(new ShopOrder { Id = 3, TenantId = 2, Total = 999m });
+		db.Insert(new ShopAttribute { OrderId = 1, Name = "color", Value = "red" });
+		db.Insert(new ShopAttribute { OrderId = 2, Name = "color", Value = "blue" });
+		db.Insert(new ShopLine { OrderId = 2 });
+		db.Insert(new ShopLine { OrderId = 2 });
+
+		var builder = new QueryModelBuilder<ShopDb>();
+
+		builder.Entity("orders", db => db.Orders
+				.Where(o => o.TenantId == db.TenantId)
+				.Select(o => new
+				{
+					o.Id,
+					o.Total,
+					Color = db.Attributes.Where(a => a.OrderId == o.Id && a.Name == "color").Select(a => a.Value).FirstOrDefault(),
+					Lines = db.Lines.Count(l => l.OrderId == o.Id),
+				}))
+			.Column("id",    o => o.Id)
+			.Column("total", o => o.Total)
+			.Column("color", o => o.Color)
+			.Column("lines", o => o.Lines);
+
+		var model   = builder.Build();
+		var context = new ShopDb(db, 1);
+
+		var rows = model.QueryJsonRow(context, "from orders where color != 'green' order by lines desc select id, color, lines").ToList();
+
+		Assert.Equal(["[2,\"blue\",2]", "[1,\"red\",0]"], rows);
+
+		// A field the text does not use is not in the statement.
+		var sql = LinqExtensions.ToSqlQuery(model.QueryData(context, "from orders select id")).Sql;
+
+		Assert.DoesNotContain(nameof(ShopAttribute), sql, StringComparison.Ordinal);
+		Assert.DoesNotContain(nameof(ShopLine), sql, StringComparison.Ordinal);
+		Assert.Contains(nameof(ShopOrder), sql, StringComparison.Ordinal);
 	}
 
 	// ── The skill ──

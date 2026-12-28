@@ -49,6 +49,39 @@ position — so an error never tells whether a field exists.
 the tenant, soft-deleted rows, rows the caller may not see. Everything a text writes is applied
 after it.
 
+### A value that needs an expression
+
+`Column` takes a direct member read, `o => o.Total`, and nothing else: `o => o.Price * o.Quantity`
+and `o => o.Lines.Count()` throw `ArgumentException`. A value that has to be computed — from the
+row's own columns or from related rows — is computed by the entity's source: project the rows into
+the shape the text is to see, and declare the members of the projection.
+
+```csharp
+builder.Entity("orders", db => db.Orders
+        .Where(o => o.TenantId == db.TenantId)
+        .Select(o => new
+        {
+            o.Id,
+            o.Total,
+            Color = db.Attributes.Where(a => a.OrderId == o.Id && a.Name == "color").Select(a => a.Value).FirstOrDefault(),
+            Lines = db.Lines.Count(l => l.OrderId == o.Id),
+        }))
+    .Column("id",    o => o.Id)
+    .Column("total", o => o.Total)
+    .Column("color", o => o.Color)
+    .Column("lines", o => o.Lines);
+```
+
+A text reads `color` and `lines` as it reads any field, in `where`, `order by` and `select`, each
+under the uses its `Column` gives it. It cannot reach the tables behind them: only what is declared
+has a name. The entity needs a name, since its source is not a bare member of the context.
+
+A field the text does not use costs nothing with a provider that leaves unused columns out of the
+statement, as linq2db does: `from orders select id` reads neither the attributes nor the lines. A
+field the text does use costs what its subquery costs, and one named in `where` or `order by` is
+computed for the rows the database tests or sorts, not only for those it returns. LINQ to Objects
+computes every member of the projection for every row.
+
 ## The methods
 
 | Method | Returns |

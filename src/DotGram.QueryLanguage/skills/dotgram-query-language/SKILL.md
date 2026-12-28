@@ -41,7 +41,10 @@ QueryModel<AppDb> model = builder.Build();
 - `Entity(db => db.Orders)` without a name takes the member's name and accepts only a bare member
   of the context; anything else needs a name: `Entity("orders", db => …)`.
 - **`Column` exposes one mapped member** of a value type, `string` or `byte[]`; a navigation or a
-  collection is refused — expose the members of it the text may name. `use` null means `Select | Filter | Sort` and never
+  collection is refused — expose the members of it the text may name. It is a direct member read: for a
+  computed value or one from related rows, project it in the entity's source
+  (`db => db.Orders.Select(o => new { o.Id, Lines = db.Lines.Count(l => l.OrderId == o.Id) })`) and
+  declare the projection's member. `use` null means `Select | Filter | Sort` and never
   more. Narrow it where a value must not be returned (`QueryUse.Filter`) — but `Filter` and `Sort`
   still disclose a value by comparison and order. A field nobody may learn is simply not declared.
 - A field used where its `QueryUse` does not allow it is reported exactly as an unknown name: same
