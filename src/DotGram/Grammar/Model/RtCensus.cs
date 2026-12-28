@@ -606,6 +606,7 @@ static class RtCensus
 
 			_valid = [family];
 			_sums.Clear();
+			_firstConflict = null;
 
 			Settle(netOnly: true);
 
@@ -616,23 +617,7 @@ static class RtCensus
 				family.Valid = false;
 				family.Why   = $"net depth not unique in {bad.Key.Name}{(bad.Value.Opaque is { } why ? " (" + why + ")" : "")}";
 
-				// Which first: a rule whose own parts have unique nets but join to a conflict.
-				foreach (var rule in _graph.Rules)
-				{
-					if (!_graph.Bodies.TryGetValue(rule, out var body) || _sums[rule].Net[0] != Sum.Conflict)
-						continue;
-
-					var parts = body is Node.Choice choice ? choice.Nodes : [body];
-					var nets  = parts.Select(one => Of(one).Net[0]).ToList();
-
-					if (nets.All(one => one != Sum.Conflict))
-					{
-						family.Why += $"; first: {rule.Name} alternatives nets {string.Join(",", nets.Select(Show))}: " +
-							string.Join(" | ", parts.Select((one, i) => $"[{Show(nets[i])}] {Short(one, 90)}").Where(one => !one.StartsWith("[0]")).Take(3));
-
-						break;
-					}
-				}
+				family.Why += "; first conflict: " + _firstConflict;
 			}
 			else
 			{
@@ -647,6 +632,53 @@ static class RtCensus
 
 			_valid = saved;
 			_sums.Clear();
+		}
+
+		string Blame(Node node, string where, HashSet<RuleSymbol> seen, int depth)
+		{
+			if (depth > 40)
+				return where + ": deep";
+
+			switch (node)
+			{
+				case Node.Construct construct:
+					return Blame(construct.Body, where, seen, depth + 1);
+				case Node.Capture capture:
+					return Blame(capture.Body, where, seen, depth + 1);
+				case Node.Atomic atomic:
+					return Blame(atomic.Body, where, seen, depth + 1);
+				case Node.Marked marked:
+					return Blame(marked.Body, where, seen, depth + 1);
+				case Node.Bind bind:
+					return Blame(bind.Body, where, seen, depth + 1);
+				case Node.Choice choice:
+				{
+					var nets = choice.Nodes.Select(one => Of(one).Net[0]).ToList();
+
+					if (nets.All(one => one != Sum.Conflict))
+						return $"{where}: choice of nets {string.Join(",", nets.Select(Show))}: " +
+							string.Join(" | ", choice.Nodes.Select((one, i) => $"[{Show(nets[i])}] {Short(one, 100)}").Take(4));
+
+					return Blame(choice.Nodes[nets.IndexOf(Sum.Conflict)], where, seen, depth + 1);
+				}
+				case Node.Sequence sequence:
+					foreach (var part in sequence.Nodes)
+						if (Of(part).Net[0] == Sum.Conflict)
+							return Blame(part, where, seen, depth + 1);
+
+					return $"{where}: sequence {Short(sequence, 120)}";
+				case Node.Repeat or Node.Counted:
+				{
+					var body = node is Node.Repeat repeat ? repeat.Body : ((Node.Counted)node).Body;
+					var net  = Of(body).Net[0];
+
+					return net == Sum.Conflict ? Blame(body, where, seen, depth + 1) : $"{where}: repetition of net {Show(net)}: {Short(node, 120)}";
+				}
+				case Node.Call call when _graph.Bodies.TryGetValue(call.Rule, out var body) && seen.Add(call.Rule):
+					return Blame(body, call.Rule.Name, seen, depth + 1);
+				default:
+					return $"{where}: {Short(node, 100)}";
+			}
 		}
 
 		static string Show(int value)
@@ -687,6 +719,9 @@ static class RtCensus
 
 					if (!now.SameAs(old))
 					{
+						if (_firstConflict is null && now.Net.Any(one => one == Sum.Conflict) && !old.Net.Any(one => one == Sum.Conflict))
+							_firstConflict = rule.Name + " <= " + Blame(body, rule.Name, [], 0);
+
 						_sums[rule] = now;
 						changed    = true;
 					}
@@ -700,6 +735,7 @@ static class RtCensus
 		}
 
 		bool _netOnly;
+		string? _firstConflict;
 
 		Sum Token(Kinds read)
 		{
