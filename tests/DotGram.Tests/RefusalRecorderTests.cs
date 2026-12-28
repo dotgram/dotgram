@@ -75,7 +75,7 @@ public sealed class RefusalRecorderTests
 			{
 				private readonly Refusals_DotGram _refusals;
 
-				public Probe(byte[] kinds) { _refusals = new Refusals_DotGram(kinds, null); }
+				public Probe(byte[] kinds) { _refusals = new Refusals_DotGram(kinds, null, null); }
 
 				public long Furthest { get { return _refusals.Furthest; } }
 

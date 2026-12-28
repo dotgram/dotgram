@@ -107,6 +107,9 @@ static partial class CSharpEmitter
 			/// <summary>The places of each set a record may stand for, by set; null where none is.</summary>
 			private readonly int[][]? _sets;
 
+			/// <summary>Whether a place of each set names words (<c>Unread</c> asks it of a set as of a place), by set; null where no set is.</summary>
+			private readonly bool[]? _speaking;
+
 			private Record_DotGram[]? _records;
 			private int _count;
 
@@ -125,10 +128,11 @@ static partial class CSharpEmitter
 			// </used>
 
 			/// <summary>A recorder told what each place is and the places of each set (<c>Unread</c> asks which name words).</summary>
-			public Refusals_DotGram(byte[] kinds, int[][]? sets)
+			public Refusals_DotGram(byte[] kinds, int[][]? sets, bool[]? speaking)
 			{
-				_kinds = kinds;
-				_sets  = sets;
+				_kinds    = kinds;
+				_sets     = sets;
+				_speaking = speaking;
 			}
 
 			/// <summary>A refusal of the place <paramref name="place"/>, or of a set numbered after the places, at <paramref name="at"/>.</summary>
@@ -498,11 +502,7 @@ static partial class CSharpEmitter
 				if (place < _kinds!.Length)
 					return (_kinds[place] & Words) != 0;
 
-				foreach (var one in _sets![place - _kinds.Length])
-					if ((_kinds![one] & Words) != 0)
-						return true;
-
-				return false;
+				return _speaking![place - _kinds.Length];
 			}
 			// </used>
 
@@ -777,6 +777,7 @@ static partial class CSharpEmitter
 			private byte[]? _decodedKinds;
 			private int[][]? _decodedSets;
 			private bool _setsDecoded;
+			private bool[]? _speaking;
 			// A slot for each publication and more: each is three numbers of a character or more in its table.
 			private readonly int[]?[] _numbers;
 
@@ -908,10 +909,40 @@ static partial class CSharpEmitter
 				}
 			}
 
+			/// <summary>Whether a place of each set names words, by set; null where the grammar records no set.</summary>
+			internal bool[]? Speaking
+			{
+				get
+				{
+					var speaking = global::System.Threading.Volatile.Read(ref _speaking);
+
+					if (speaking != null)
+						return speaking;
+
+					var sets = Sets;
+
+					if (sets == null)
+						return null;
+
+					var kinds = Kinds;
+					var made  = new bool[sets.Length];
+
+					for (var set = 0; set < sets.Length; set++)
+						foreach (var one in sets[set])
+							if ((kinds[one] & Refusals_DotGram.Words) != 0)
+							{
+								made[set] = true;
+								break;
+							}
+
+					return global::System.Threading.Interlocked.CompareExchange(ref _speaking, made, null) ?? made;
+				}
+			}
+
 			/// <summary>A recorder for one reading of the publication numbered <paramref name="publication"/>, told what each place is.</summary>
 			internal Refusals_DotGram Recorder(int publication)
 			{
-				return new Refusals_DotGram(Kinds, Sets) { Publication = publication };
+				return new Refusals_DotGram(Kinds, Sets, Speaking) { Publication = publication };
 			}
 
 			// <used Told>
