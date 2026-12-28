@@ -4267,6 +4267,10 @@ sealed partial class Machine
 
 				for (var i = nodes.Count - 1; i >= 0; i--)
 				{
+					// A `~` over kinds is asked about the item it joins (Unglued).
+					if (nodes[i] is Node.Glue && i + 1 < nodes.Count && OverKinds)
+						_glued = nodes[i + 1];
+
 					target = Compile(nodes[i], target, after);
 					after  = FollowSets.Precedes(nodes[i], after, _graph, _seam);
 				}
@@ -5283,11 +5287,16 @@ sealed partial class Machine
 				if (!OverKinds)
 					return next;
 
+				var apart = Unglued(_glued);
+
+				_glued = null;
+
+				if (apart is null)
+					return next;
+
 				var glued = Reserve(out var atGlue);
 
-				atGlue.Line(
-					"if (p > 0 && p < text.Length && " +
-					"parserStarts[p - 1] + parserLengths[p - 1] != parserStarts[p])");
+				atGlue.Line($"if ({apart})");
 
 				using (atGlue.Block(""))
 					EmitTerminalFailure(atGlue, _fail, DeclareExpected(Displays(node)));
@@ -11414,6 +11423,51 @@ sealed partial class Machine
 	internal HashSet<RuleSymbol> Shared => _shared ??= SharedRules();
 
 	HashSet<RuleSymbol>? _shared;
+
+	/// <summary>The item the `~` being compiled joins, where it stands before one in a sequence (<see cref="Unglued"/>).</summary>
+	Node? _glued;
+
+	/// <summary>
+	/// What a `~` over kinds refuses on, or null where it refuses nowhere: the token at the position does not begin
+	/// where the one before it ended — and, where the item the `~` joins can read nothing, it is a token that item
+	/// could begin with.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Over characters, an item after a `~` that can read nothing meets the trivia where any stands, reads nothing
+	/// there, and the seam after it lets what follows stand apart: §4.5's <c>Std.Digits ~ ('.' ~ Std.Digits)?</c>
+	/// reads <c>1 ;</c>. Over kinds the trivia was skipped before the tokens were made, so the token at the position
+	/// is the next one whatever reads it, and asked of every token, the `~` refused the space before the <c>;</c>,
+	/// which the optional part never reached for. A token the item cannot begin with is read by what follows it, and
+	/// is not the `~`'s to ask about.
+	/// </para>
+	/// <para>
+	/// A token apart that the item could begin with is still refused. Over characters the item would read nothing
+	/// there and leave the token to what follows; that differs only where what follows can read the same token after
+	/// a space, which a `~` written to keep the two together is seldom followed by.
+	/// </para>
+	/// </remarks>
+	internal string? Unglued(Node? glued)
+	{
+		const string Apart = "p > 0 && p < text.Length && parserStarts[p - 1] + parserLengths[p - 1] != parserStarts[p]";
+
+		if (glued is null || !FirstSets.Nullable(glued, _graph))
+			return Apart;
+
+		var first = FirstSets.Of(glued, _graph);
+
+		if (first.Nothing)
+			return null;
+
+		if (first.Anything || first.Ranges.Count == 0)
+			return Apart;
+
+		var begins = first.Ranges.Select(static range => range.IsSingle
+			? $"text[p] == {CSharpEmitter.Char(range.From)}"
+			: $"(text[p] >= {CSharpEmitter.Char(range.From)} && text[p] <= {CSharpEmitter.Char(range.To)})");
+
+		return $"{Apart} && ({string.Join(" || ", begins)})";
+	}
 
 	/// <summary>Whether a reading counts how many readings of the trivia it is inside: only where a rule is shared (<see cref="Shared"/>).</summary>
 	internal bool CountsSeam => Tag != MachineTag.Seam && Shared.Count > 0;

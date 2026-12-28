@@ -2026,6 +2026,10 @@ nowhere for anything to stand. Over kinds the trivia was skipped before the toke
 made, so two operands are two tokens whether or not anything stood between them — and the
 question is asked of the tokens themselves, each of which records where it began and how
 long it is. The same grammar reads the same language either way, which is the point.
+Where what follows the `~` can read nothing, the question is asked only of a token it could
+begin with: over characters such an item meets the trivia, reads nothing, and leaves what
+stands after the space to what follows, so `Std.Digits ~ ('.' ~ Std.Digits)?` before `';'`
+reads `1 ;` in both halves.
 
 **Inside a lexical namespace it says nothing**, and is allowed for that reason rather than
 refused: `trivia = none` there means there was never a seam to withhold.

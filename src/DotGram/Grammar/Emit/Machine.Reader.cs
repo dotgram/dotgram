@@ -3401,17 +3401,21 @@ sealed partial class Machine
 				// where the last ended, which the token positions say; over characters there
 				// is nothing between two characters to begin with.
 				case Node.Glue:
-					if (machine.OverKinds)
+				{
+					var apart = machine.OverKinds ? machine.Unglued(_glued) : null;
+
+					_glued = null;
+
+					if (apart is not null)
 					{
-						using (code.Block(
-							"if (p > 0 && p < text.Length && " +
-							"parserStarts[p - 1] + parserLengths[p - 1] != parserStarts[p])"))
+						using (code.Block($"if ({apart})"))
 						{
 							Refused(code, Expected(node, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(node)) }));
 						}
 					}
 
 					break;
+				}
 
 				case Node.Literal(var text) { IgnoreCase: var folded }:
 					EmitLiteral(code, node, text, folded, loaded);
@@ -3515,6 +3519,10 @@ sealed partial class Machine
 								}
 							}
 						}
+
+						// A `~` over kinds is asked about the item it joins (Machine.Unglued).
+						if (parts[i] is Node.Glue && i + 1 < parts.Count && machine.OverKinds)
+							_glued = parts[i + 1];
 
 						Emit(code, parts[i], follows[i], still);
 
@@ -5694,6 +5702,9 @@ sealed partial class Machine
 
 		/// <summary>The call the last part <see cref="Called"/> was asked for is, where it is one call and nothing else; null otherwise.</summary>
 		Node.Call? _calledBare;
+
+		/// <summary>The item the `~` about to be written joins, where it stands before one in a sequence (Machine.Unglued).</summary>
+		Node? _glued;
 
 		/// <summary>
 		/// The call, and what has to be put back where it failed.
