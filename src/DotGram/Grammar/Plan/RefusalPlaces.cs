@@ -166,7 +166,10 @@ sealed class RefusalPlaces
 	}
 
 	/// <summary>Where two workings-out of one graph's facts differ, said for a message; null where they agree.</summary>
-	/// <remarks>Places by identity, their kinds, what they name and their nodes; the next turns; the scopes; what begins nothing.</remarks>
+	/// <remarks>
+	/// Places by identity, their kinds, what they name and their nodes; the identity of the place that names nothing; each
+	/// published rule's place for the entry's call of it, by rule; the next turns; the scopes; what begins nothing.
+	/// </remarks>
 	public string? Differs(RefusalPlaces other)
 	{
 		if (other.Places.Count != Places.Count)
@@ -181,6 +184,12 @@ sealed class RefusalPlaces
 				!one.Items.SequenceEqual(two.Items, StringComparer.Ordinal))
 				return $"place {i}: {one} against {two}";
 		}
+
+		if (Nameless.ID != other.Nameless.ID)
+			return $"the place that names nothing: {Nameless.ID} against {other.Nameless.ID}";
+
+		if (Tops.Count != other.Tops.Count || Tops.Any(one => !other.Tops.TryGetValue(one.Key, out var top) || top.ID != one.Value.ID))
+			return "the places of the entries' calls of the published rules";
 
 		if (NextTurns.Count != other.NextTurns.Count)
 			return $"{NextTurns.Count} repetitions against {other.NextTurns.Count}";

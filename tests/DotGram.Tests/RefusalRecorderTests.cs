@@ -160,19 +160,34 @@ public sealed class RefusalRecorderTests
 		var kinds   = new byte[places.Places.Count];
 
 		foreach (var place in places.Places)
-			(items[place.ID], kinds[place.ID]) = Said(place.Node);
+			(items[place.ID], kinds[place.ID]) = Said(place);
 
 		return new Wording { Graph = graph, Places = places, Items = items, Kinds = kinds };
 
-		// As the model words a place where it refuses (DiagnosticModel.Reading), with the kinds the renderer orders by.
-		(string[] Items, byte Kind) Said(Node? node)
+		// As the model words a place where it refuses (DiagnosticModel.Reading), with the kinds the renderer orders by: the
+		// places that stand for no node by what they are, the others by their node.
+		(string[] Items, byte Kind) Said(RefusalPlace place)
 		{
 			const byte spacing = 1, guard = 2, words = 4, end = 8;
 
-			switch (node)
+			switch (place.Kind)
+			{
+				case RefusalPlaceKind.End when place.Node is null:
+					return (["end of input"], end);
+
+				case RefusalPlaceKind.Nameless:
+					return ([], 0);
+
+				case RefusalPlaceKind.Words when place.Node is null:
+					var published = places.Tops.Single(one => one.Value.ID == place.ID).Key;
+
+					return ([published.OnFail ?? graph.Says[published]], words);
+			}
+
+			switch (place.Node)
 			{
 				case null:
-					return (["end of input"], end);
+					throw new InvalidOperationException($"a place of kind {place.Kind} stands for no node");
 
 				case Node.Literal literal:
 					return ([DiagnosticModel.Display(literal)], DiagnosticModel.Lexemes.Spacing(literal) ? spacing : (byte)0);
