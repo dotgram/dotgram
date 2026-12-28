@@ -31,8 +31,9 @@ sealed partial class GrammarNormalizer
 	/// <para>
 	/// Nor the rules a grammar built on another brought with it, included or inherited (§6.7). That
 	/// grammar is a library the including one calls into: what it publishes and what reaches what in
-	/// it is its own, and its own compilation, which has its own publications, says what nothing there
-	/// reaches. Asked from here, every rule the includer happens not to call was told of, at the
+	/// it is its own, and its own compilation says what nothing there reaches, where it publishes
+	/// something (a grammar written only to be included publishes nothing, and is asked by no
+	/// compilation, as the standard library is not). Asked from here, every rule the includer happens not to call was told of, at the
 	/// included grammar's text, in every grammar that included it — rules its own parses read
 	/// among them — and the one way to quiet it there quieted its own compilation too.
 	/// </para>

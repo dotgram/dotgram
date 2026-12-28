@@ -79,7 +79,7 @@ public sealed class TransitiveIncludeReachTests
 		var leaf  = Image("Leaf", Leaf, [], ("Lexemes.gram", LeafGrammar));
 		var pairs = Image("Pairs", Middle, [leaf], ("Pairs.gram", MiddleGrammar));
 
-		AssertOneCopy(Report("Host", ByAlias, [leaf, pairs]));
+		Assert.Equal(["Pairs.L"], LeafCopies("Host", ByAlias, [leaf, pairs]));
 	}
 
 	[Fact]
@@ -88,10 +88,9 @@ public sealed class TransitiveIncludeReachTests
 		var leaf = Image("Leaf", Leaf, [], ("Lexemes.gram", LeafGrammar));
 		var mid  = Image("Mid", Derived, [leaf], ("Mid.gram", DerivedGrammar));
 
-		AssertOneCopy(Report(
-			"Host",
-			"[DotGram.Gram(\"Start : @int = x: Mid.Pair & y: Mid.Lexemes.Number => @(x + y)\\nparse Start\")] public partial class Host : Chain.Mid { }",
-			[leaf, mid]));
+		const string host = "[DotGram.Gram(\"Start : @int = x: Mid.Pair & y: Mid.Lexemes.Number => @(x + y)\\nparse Start\")] public partial class Host : Chain.Mid { }";
+
+		Assert.Equal(["Mid.Lexemes"], LeafCopies("Host", host, [leaf, mid]));
 	}
 
 	[Fact]
@@ -102,11 +101,9 @@ public sealed class TransitiveIncludeReachTests
 		var leaf  = Compiled("Leaf", Leaf, [], ("Lexemes.gram", LeafGrammar)).ToMetadataReference();
 		var pairs = Compiled("Pairs", Middle, [leaf], ("Pairs.gram", MiddleGrammar)).ToMetadataReference();
 
-		AssertOneCopy(Generate(
-			"Host",
-			"[DotGram.GramInclude(typeof(Chain.Pairs))] [DotGram.Gram(\"Start : @int = x: Pairs.Pair => @(x)\\nparse Start\")] public partial class Host { }",
-			[leaf, pairs],
-			null).Diagnostics);
+		const string host = "[DotGram.GramInclude(typeof(Chain.Pairs))] [DotGram.Gram(\"Start : @int = x: Pairs.Pair => @(x)\\nparse Start\")] public partial class Host { }";
+
+		Assert.Equal(["Pairs.L"], LeafCopies("Host", host, [leaf, pairs]));
 	}
 
 	[Fact]
@@ -116,13 +113,14 @@ public sealed class TransitiveIncludeReachTests
 		var pairs  = Image("Pairs", Middle, [leaf], ("Pairs.gram", MiddleGrammar));
 		var others = Image("Others", Other, [leaf], ("Others.gram", OtherGrammar));
 
-		var reported = Report(
-			"Host",
+		const string host =
 			"[DotGram.GramInclude(typeof(Chain.Pairs))] [DotGram.GramInclude(typeof(Chain.Others))] " +
-			"[DotGram.Gram(\"Start : @int = x: Pairs.Pair & y: Others.Twice => @(x + y)\\nparse Start\")] public partial class Host { }",
-			[leaf, pairs, others]);
+			"[DotGram.Gram(\"Start : @int = x: Pairs.Pair & y: Others.Twice => @(x + y)\\nparse Start\")] public partial class Host { }";
+
+		var reported = Report("Host", host, [leaf, pairs, others]);
 
 		Assert.DoesNotContain(reported, static one => one.Id == "GRAM4018" && one.GetMessage().Contains("'Number'"));
+		Assert.Equal(["Others.L", "Pairs.L"], LeafCopies("Host", host, [leaf, pairs, others]));
 	}
 
 	[Fact]
@@ -212,13 +210,40 @@ public sealed class TransitiveIncludeReachTests
 		Assert.Equal("Words.gram", unreached.Location.GetLineSpan().Path);
 	}
 
-	/// <summary>No copy of Lexemes nothing reaches: Number unreported, Unused told of at most once.</summary>
-	static void AssertOneCopy(IEnumerable<Diagnostic> reported)
+	/// <summary>
+	/// Where the host's grammar, as bound, holds a copy of the leaf grammar: the path of every namespace that
+	/// declares its rule <c>Unused</c>, in order. A copy is spliced whether anything reaches it or not, so this
+	/// sees one that nothing reaches as well; GRAM4018, which once told of such a copy, is no longer said of
+	/// an included grammar's rules.
+	/// </summary>
+	static string[] LeafCopies(string name, string source, MetadataReference[] references)
 	{
-		var unreached = reported.Where(static one => one.Id == "GRAM4018").Select(static one => one.GetMessage()).ToArray();
+		var copies = new List<string>();
+		// The host is the one class compiled here: the grammars it is built on come from references.
+		var probe  = new GramGenerator.Probe(options => options.Bound = model => Collect(model.Root, ""), null);
+		var before = GramGenerator.Probing.Value;
 
-		Assert.DoesNotContain(unreached, static message => message.Contains("'Number'", StringComparison.Ordinal));
-		Assert.True(unreached.Count(static message => message.Contains("'Unused'", StringComparison.Ordinal)) <= 1, string.Join("\n", unreached));
+		GramGenerator.Probing.Value = probe;
+
+		try
+		{
+			Generate(name, source, references, null);
+		}
+		finally
+		{
+			GramGenerator.Probing.Value = before;
+		}
+
+		return [.. copies.Order(StringComparer.Ordinal)];
+
+		void Collect(Grammar.Binding.GrammarNamespace space, string path)
+		{
+			if (space.Rules.ContainsKey("Unused"))
+				copies.Add(path);
+
+			foreach (var nested in space.Nested)
+				Collect(nested, path.Length == 0 ? nested.Name : path + "." + nested.Name);
+		}
 	}
 
 	static ImmutableArray<Diagnostic> Report(string name, string source, MetadataReference[] references)
