@@ -257,7 +257,9 @@ sealed partial class Machine
 
 			_machine = null;
 
-			return new RefusalPlaces(_places, _byNode, () => Numbers(publications), turns, scopes, _beginNothing, Asked, nameless, tops)
+			return new RefusalPlaces(
+				_places, _byNode, () => Numbers(publications, nameless, tops), turns, scopes, _beginNothing, Asked, nameless, tops,
+				() => Walks(publications, tops))
 			{
 				BeginNothingSteps = _steps.BeginNothing,
 				Steps             = _steps,
@@ -328,10 +330,18 @@ sealed partial class Machine
 
 		/// <summary>
 		/// For each publication, the number of each place by its identity, in the publication's own walk: the order
-		/// <see cref="Mint"/> walks in, with nothing shared between publications. Asked by tests, and worked out once
-		/// where they ask.
+		/// <see cref="Mint"/> walks in, with nothing shared between publications. The end of the input wanted after the
+		/// rule comes after every walked place, the entry's call of the rule after that, and the place that names nothing
+		/// last. Asked by tests, and worked out once where they ask.
 		/// </summary>
-		IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers(IReadOnlyList<Publication> publications)
+		/// <remarks>
+		/// The entry's call of a rule with words of its own is numbered after everything the walk meets, so that where
+		/// words said inside the rule stand beside its own at one place, which of them is said does not hang on that
+		/// number: a call's own words stand back for the words its insides said there, and the number only settles the
+		/// words said there before the call.
+		/// </remarks>
+		IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers(
+			IReadOnlyList<Publication> publications, RefusalPlace nameless, IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
 		{
 			var numbers = new Dictionary<Publication, IReadOnlyList<int>>();
 			var pending = new Stack<Node>();
@@ -347,8 +357,13 @@ sealed partial class Machine
 
 				Visit(_graph.Bodies[publication.Rule]);
 
-				numbered[0]          = count;
-				numbers[publication] = numbered;
+				numbered[0] = count++;
+
+				if (tops.TryGetValue(publication.Rule, out var top))
+					numbered[top.ID] = count++;
+
+				numbered[nameless.ID] = count;
+				numbers[publication]  = numbered;
 
 				void Visit(Node top)
 				{
@@ -373,6 +388,67 @@ sealed partial class Machine
 			}
 
 			return numbers;
+		}
+
+		/// <summary>
+		/// The walk <see cref="Numbers"/> takes, as a parser keeps it (<see cref="RefusalWalks"/>): each rule's body the
+		/// publications reach, then each trivia, as the places it meets in order, a call with the body it goes into.
+		/// </summary>
+		RefusalWalks Walks(IReadOnlyList<Publication> publications, IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
+		{
+			var bodies  = new List<IReadOnlyList<(int Place, int Called)>>();
+			var indices = new Dictionary<RuleSymbol, int>();
+			var trivias = new Dictionary<Node, int>(NodeIdentity.Instance);
+			var pending = new Stack<Node>();
+
+			foreach (var rule in _order)
+				if (_graph.Bodies.ContainsKey(rule))
+					indices[rule] = indices.Count;
+
+			foreach (var rule in _order)
+				if (_graph.Bodies.TryGetValue(rule, out var body))
+					bodies.Add(Steps(body));
+
+			var made = new List<(int Trivia, int Rule, int Top)>();
+
+			foreach (var publication in publications)
+			{
+				var trivia = -1;
+
+				if (_graph.Trivia.TryGetValue(publication.Rule, out var seam) && !trivias.TryGetValue(seam, out trivia))
+				{
+					trivia = bodies.Count;
+					trivias[seam] = trivia;
+					bodies.Add(Steps(seam));
+				}
+
+				made.Add((trivia, indices[publication.Rule], tops.TryGetValue(publication.Rule, out var top) ? top.ID : -1));
+			}
+
+			return new RefusalWalks(bodies, made, publications);
+
+			// One body's places in the order the walk meets them, a called rule's body left to its own steps.
+			IReadOnlyList<(int Place, int Called)> Steps(Node top)
+			{
+				var steps = new List<(int Place, int Called)>();
+
+				pending.Push(top);
+
+				while (pending.Count > 0)
+				{
+					var node = pending.Pop();
+
+					if (Place(node) is { } place)
+						steps.Add((place.ID, node is Node.Call(var called, _) && indices.TryGetValue(called, out var index) ? index : -1));
+
+					var children = node.Children.ToList();
+
+					for (var i = children.Count - 1; i >= 0; i--)
+						pending.Push(children[i]);
+				}
+
+				return steps;
+			}
 		}
 
 		/// <summary>

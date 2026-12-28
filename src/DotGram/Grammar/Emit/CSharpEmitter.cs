@@ -346,6 +346,10 @@ static partial class CSharpEmitter
 		// numbers by its own table, so no two sets become one.
 		var expectedSets = new ExpectedSets();
 
+		// The places the readers by methods record refusals at, one table for the class, where they say refusals by the
+		// rule: everywhere but in a grammar that recovers (Machine.SaysByRule), which keeps the sets of old whole.
+		var saidTables = graph.Recoveries.Count == 0 ? new SaidTables() : null;
+
 		// A machine's tag names everything it writes, and two machines sharing one write the same
 		// names twice. A group's is its rule's identifier, which no other rule has; the two the file
 		// keeps for itself — the second read of a terminal's value and the seam — are told by their
@@ -381,6 +385,7 @@ static partial class CSharpEmitter
 			WordTables            = options.WordTables,
 			ExpectedTables        = expectedTables,
 			ExpectedSets          = expectedSets,
+			Said                  = saidTables,
 			Tracing               = tracing,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
@@ -1327,11 +1332,14 @@ static partial class CSharpEmitter
 			file.Line();
 		}
 
+		// Whether some reader of the class says refusals by the rule, whose refusals keep what its recorder holds.
+		var byRule = saidTables is not null && machines.Exists(static compiled => compiled.Direct);
+
 		if (!options.SharedTypes && graph.Publications.Count > 0)
 		{
 			file.Write(OutcomeEnum);
 			file.Line();
-			file.Write(MatchStructOf(graph.LocationsPerCall));
+			file.Write(byRule ? MatchStructSaid(MatchStructOf(graph.LocationsPerCall)) : MatchStructOf(graph.LocationsPerCall));
 			file.Line();
 		}
 
@@ -1353,7 +1361,7 @@ static partial class CSharpEmitter
 
 		if (machines.Count > 0)
 		{
-			file.Write(FailureStructWith(
+			file.Write(Recorded(byRule, FailureStructWith(
 				(graph.Recoveries.Count > 0 && (Streaming(graph, overKinds) || readsRecovery) ? FailureFields.Reach : 0) |
 				// What stood where a turn of a recovering repetition began, where its element is told
 				// what would have fit (Expecting_DotGram).
@@ -1391,7 +1399,7 @@ static partial class CSharpEmitter
 				// The limits a parse began with, carried to every reading of it, where a reader may
 				// carry a reading onto another stack (Machine.Reader.cs, Rec).
 				(machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes) ? FailureFields.Limits : 0) |
-				(tracing is not null ? FailureFields.Trace : 0)));
+				(tracing is not null ? FailureFields.Trace : 0))));
 			file.Line();
 
 			// One counter for the class, beside the failure every machine writes, that the scans of any of them add to
@@ -1459,7 +1467,8 @@ static partial class CSharpEmitter
 				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
 				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0) |
-				(limitsNeeded && limitsShared && limitsBuffered ? SharedNeeds.BufferedLimits : 0);
+				(limitsNeeded && limitsShared && limitsBuffered ? SharedNeeds.BufferedLimits : 0) |
+				(graph.Publications.Count > 0 && byRule ? SharedNeeds.Said : 0);
 
 		if (limitsNeeded && !limitsShared)
 		{
@@ -1772,6 +1781,17 @@ static partial class CSharpEmitter
 		{
 			file.Line();
 			file.Write(sets);
+		}
+
+		// And the recorder the readers that say refusals by the rule record into, with the places of the grammar.
+		if (saidTables is { Used: true })
+		{
+			file.Line();
+			// What a quiet reading calls, where some reader reads quietly first and keeps how far it got (Machine.KeepsDoors).
+			var furthest = file.ToString().Contains("RefusedAt_DotGram(", StringComparison.Ordinal)
+				|| separated.Exists(static part => part.Contains("RefusedAt_DotGram(", StringComparison.Ordinal));
+
+			file.Write(RefusalsOf(saidTables, Machine.SaidItem, looked, furthest));
 		}
 
 		while (scope.Count > 0)
@@ -2793,6 +2813,9 @@ static partial class CSharpEmitter
 		var input       = compiled.Machine.UsesInput;
 		var direct      = compiled.Direct;
 		var probes      = compiled.Direct && compiled.Machine.Probes;
+		// Whether the reader records refusals by place and says them by the rule (Machine.SaysByRule): its reading that
+		// records carries a recorder, and a refusal keeps what the recorder holds at the furthest place.
+		var byRule      = compiled.Direct && compiled.Machine.SaysByRule;
 		var reading     = compiled.Machine.UsesReading ? publication.Reading : (int?)null;
 		var tag         = compiled.Tag;
 		var quietFirst  = ReadsQuietlyFirst(graph);
@@ -2861,6 +2884,24 @@ static partial class CSharpEmitter
 		// probes the stack, the call's limits, which its first reading takes over the class's.
 		string Fresh(bool quiet, bool unasked = false)
 		{
+			if (byRule && !quiet)
+				return Recording(FreshOf(quiet, unasked));
+
+			return FreshOf(quiet, unasked);
+		}
+
+		// A reading that records, given the recorder it records into where the reader says refusals by the rule.
+		string Recording(string fresh)
+		{
+			var recorder = $"Refusals = {SaidTables.Tables}.Recorder()";
+
+			return fresh.EndsWith("()", StringComparison.Ordinal)
+				? fresh.Substring(0, fresh.Length - 2) + " { " + recorder + " }"
+				: fresh.Substring(0, fresh.Length - 2) + ", " + recorder + " }";
+		}
+
+		string FreshOf(bool quiet, bool unasked)
+		{
 			if (probes && limited is not null)
 				return quiet ? $"new {FailureType} {{ Quiet = true, Limits = limits }}" : unasked ? $"new {FailureType} {{ Unasked = true, Limits = limits }}" : $"new {FailureType} {{ Limits = limits }}";
 
@@ -2876,7 +2917,11 @@ static partial class CSharpEmitter
 			var limits = probes ? "Limits = failure.Limits, " : "";
 
 			if (tracing is null)
-				return $"new {FailureType} {{ {limits}{(unasked ? "Unasked = true, " : "")}Doors = failure.Position }}";
+			{
+				var again = $"new {FailureType} {{ {limits}{(unasked ? "Unasked = true, " : "")}Doors = failure.Position }}";
+
+				return byRule ? Recording(again) : again;
+			}
 
 			if (!probes)
 				return Fresh(false, unasked);
@@ -3059,6 +3104,7 @@ static partial class CSharpEmitter
 			Probes      = probes,
 			Input       = stringInput,
 			Named       = ElementNamed(compiled.Machine, publication),
+			Said        = byRule ? compiled.Machine.SaidPlaces.IndexOf(publication) : null,
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -3725,10 +3771,14 @@ static partial class CSharpEmitter
 						// beginning, which the character parser next door reported correctly. The
 						// count is the length of the kinds, there being one character a token.
 						(overKinds ? $"{halt}, " : "failure.Position, ") +
-						"failure.Expected, " +
+						// What the recorder holds at the furthest place, said where the message is asked for, where the
+						// reader says refusals by the rule.
+						(byRule
+							? $"Said_DotGram(failure.Refusals, failure.Position, {compiled.Machine.SaidPlaces.IndexOf(publication)}));"
+							: "failure.Expected, " +
 						// The ties go to the match as an array, and the list back to the thread; a trace build
 						// leaves the list as it is, for the sink that is told the reading's end.
-						(flat && !ties ? "null);" : tracing is null ? "Handed_DotGram(failure.ExpectedMore));" : "Tied_DotGram(failure.ExpectedMore));"));
+						(flat && !ties ? "null);" : tracing is null ? "Handed_DotGram(failure.ExpectedMore));" : "Tied_DotGram(failure.ExpectedMore));")));
 				}
 				file.Line();
 				if (overKinds)
@@ -6581,7 +6631,9 @@ file.Line("return spare;");
 		{
 			file.Write(OutcomeEnum);
 			file.Line();
-			file.Write(MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0));
+			file.Write((needs & SharedNeeds.Said) != 0
+				? MatchStructSaid(MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0))
+				: MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0));
 			file.Line();
 		}
 
@@ -7773,6 +7825,12 @@ file.Line("return spare;");
 
 		/// <summary>What a yield's element is said by where it read nothing (<see cref="ElementNamed"/>), or null.</summary>
 		public string? Named { get; init; }
+
+		/// <summary>
+		/// Where its reader says refusals by the rule (<c>Machine.SaysByRule</c>), the number its tables know the
+		/// publication by; null where the reader records the sets of old.
+		/// </summary>
+		public int? Said { get; init; }
 	}
 
 	/// <summary>
