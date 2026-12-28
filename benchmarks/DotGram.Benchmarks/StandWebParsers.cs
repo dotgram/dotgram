@@ -65,10 +65,11 @@ static partial class Stand
 		}
 
 		// A Cookie field over a TextReader: the reader form of a host that is not held, which no other row reads. Its pairs are
-		// handed over as they are read; the refused one stops at its second pair, which has no name.
+		// handed over as they are read; the refused one stops after its first name, which has no '=' (a pair that is not
+		// the first ends the field where it fails to begin, so only the first can refuse).
 		var reader = typeof(SetCookie).Assembly.GetType("DotGram.Web.Rfc6265")!.GetMethod("ParseCookies", BindingFlags.Public | BindingFlags.Static, [typeof(TextReader)])!;
 
-		foreach (var (name, text, pairs) in new[] { ("cookie.pairs.reader", CookiePairs, 4), ("cookie.pairs.reader-refused", CookiePairsRefused, -1) })
+		foreach (var (name, text, pairs) in new[] { ("cookie.pairs.reader", CookiePairs, 4), ("cookie.pairs.reader-refused", CookiePairsRefused, 0) })
 		{
 			if (before.WebCookiesReader(text) is not { } b || after.WebCookiesReader(text) is not { } a)
 				continue;
@@ -86,5 +87,5 @@ static partial class Stand
 	}
 
 	const string CookiePairs        = "sid=38afes7a8; lang=en-US; theme=\"dark\"; seen=1";
-	const string CookiePairsRefused = "sid=38afes7a8; =en-US; theme=dark";
+	const string CookiePairsRefused = "sid 38afes7a8; lang=en-US; theme=dark";
 }

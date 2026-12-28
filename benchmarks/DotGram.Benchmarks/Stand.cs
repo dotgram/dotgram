@@ -1579,7 +1579,7 @@ static partial class Stand
 			return call is null ? null : () => CookiesRead(call, text);
 		}
 
-		/// <summary>What <see cref="WebCookiesReader"/> counts, with the reading's refusal as -1.</summary>
+		/// <summary>What <see cref="WebCookiesReader"/> counts, with the reading's refusal as 0, as every refused row reads.</summary>
 		internal static int CookiesRead(MethodInfo call, string text)
 		{
 			var count = 0;
@@ -1591,7 +1591,7 @@ static partial class Stand
 			}
 			catch (FormatException)
 			{
-				return -1;
+				return 0;
 			}
 
 			return count;
