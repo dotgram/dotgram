@@ -83,11 +83,20 @@ static partial class CSharpEmitter
 			/// <summary>Whether a refusal counted at the furthest place was where the input ran out.</summary>
 			public bool Starved;
 
+			// A grammar with no call of a rule that can begin nothing, or no negative look, writes neither count; the
+			// publication is written by the tables, which a test of the recorder alone does not compile.
+			#pragma warning disable 0649
+
 			/// <summary>Inside a rule that can begin nothing, how deep: a record places the refusal and names nothing.</summary>
 			public int Quiet;
 
 			/// <summary>Inside a negative look, how deep: nothing is recorded.</summary>
 			public int Negative;
+
+			/// <summary>The number the tables know the publication read by, whose walk numbers its places.</summary>
+			public int Publication;
+
+			#pragma warning restore 0649
 
 			/// <summary>Whether a record at the furthest place was dropped past the cap.</summary>
 			public bool Cut;
@@ -101,15 +110,19 @@ static partial class CSharpEmitter
 			private Record_DotGram[]? _records;
 			private int _count;
 
+			// <looked>
 			private Record_DotGram[]? _looked;
 			private int _lookedCount;
 			private int _looks;
 			private long _lookAt;
+			// </looked>
 
 			private long _made;
 			private long _marked;
 			private int _scope;
+			// <used Open>
 			private int _opened;
+			// </used>
 
 			/// <summary>A recorder that knows nothing of the places it is told of.</summary>
 			public Refusals_DotGram()
@@ -130,14 +143,18 @@ static partial class CSharpEmitter
 					return;
 
 				var quiet = Quiet > 0;
+				// <looked>
 
 				if (_looks > 0)
 				{
-					if (!Again(_looked, _lookedCount, place, quiet))
+					if (Again(_looked, _lookedCount, place, quiet))
+						_looked![_lookedCount - 1].Starved |= starved;
+					else
 						Add(ref _looked, ref _lookedCount, new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = starved });
 
 					return;
 				}
+				// </looked>
 
 				if (at > Furthest)
 				{
@@ -152,14 +169,22 @@ static partial class CSharpEmitter
 				{
 					Starved |= starved;
 
+					// The record said again keeps that the input ran out, for a call that names what it recorded.
 					if (Again(_records, _count, place, quiet))
+					{
+						_records![_count - 1].Starved |= starved;
+
 						return;
+					}
 				}
 
 				Stand(new Record_DotGram { Place = place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = starved });
 			}
 
-			/// <summary>Whether the last record says what one of <paramref name="place"/> would, with nothing begun since it.</summary>
+			/// <summary>
+			/// Whether the last record says what one of <paramref name="place"/> would, with nothing begun since it: the one
+			/// said again is not kept twice, and whether the input ran out is kept on the one that stands.
+			/// </summary>
 			private bool Again(Record_DotGram[]? records, int count, int place, bool quiet)
 			{
 				if (!Collapsing || count == 0)
@@ -192,7 +217,9 @@ static partial class CSharpEmitter
 
 				records[count++] = record;
 			}
+			// <looked>
 
+			// <used Look>
 			/// <summary>A positive look begun at <paramref name="at"/>: what is recorded inside it until it ends is said where the outermost began.</summary>
 			/// <returns>What <c>Looked</c> is handed where the look ends.</returns>
 			public long Look(long at)
@@ -202,7 +229,9 @@ static partial class CSharpEmitter
 
 				return _marked = _made;
 			}
+			// </used>
 
+			// <used Looked>
 			/// <summary>A positive look ended: where it held, what it recorded is gone; where the outermost ended, what stands is recorded.</summary>
 			public void Looked(long mark, bool held)
 			{
@@ -242,7 +271,10 @@ static partial class CSharpEmitter
 				_lookedCount = 0;
 				_marked      = _made;
 			}
+			// </used>
+			// </looked>
 
+			// <used Open>
 			/// <summary>A call of a lexeme: the outermost opens its scope.</summary>
 			/// <returns>The scope it opened, or 0 where it is inside another and opened none.</returns>
 			public int Open()
@@ -254,7 +286,9 @@ static partial class CSharpEmitter
 
 				return _scope;
 			}
+			// </used>
 
+			// <used Matched>
 			/// <summary>
 			/// The lexeme of <paramref name="scope"/> matched and ended at <paramref name="end"/>: what it recorded at its end or
 			/// before is not said; what it read past its end and gave back stands. Its scope is closed until it is reopened.
@@ -266,14 +300,18 @@ static partial class CSharpEmitter
 
 				if (Furthest <= end)
 					Drop(_records, ref _count, scope);
+				// <looked>
 
 				if (_looks > 0 && _lookAt <= end)
 					Drop(_looked, ref _lookedCount, scope);
+				// </looked>
 
 				_scope  = 0;
 				_marked = _made;
 			}
+			// </used>
 
+			// <used Reopen>
 			/// <summary>A reading gone back into the lexeme of <paramref name="scope"/>, which records in its scope again.</summary>
 			public void Reopen(int scope)
 			{
@@ -283,7 +321,9 @@ static partial class CSharpEmitter
 					_marked = _made;
 				}
 			}
+			// </used>
 
+			// <used Refused>
 			/// <summary>The lexeme of <paramref name="scope"/> refused: its scope is closed.</summary>
 			public void Refused(int scope)
 			{
@@ -293,7 +333,9 @@ static partial class CSharpEmitter
 					_marked = _made;
 				}
 			}
+			// </used>
 
+			// <used Drop>
 			private static void Drop(Record_DotGram[]? records, ref int count, int scope)
 			{
 				var kept = 0;
@@ -304,13 +346,17 @@ static partial class CSharpEmitter
 
 				count = kept;
 			}
+			// </used>
 
+			// <used Mark>
 			/// <summary>Where a call begins: what <c>Unread</c> tells its own records by.</summary>
 			public long Mark()
 			{
 				return _marked = _made;
 			}
+			// </used>
 
+			// <used Unread>
 			/// <summary>
 			/// A call of a lexeme, or of a rule with its own words, that read nothing, at <paramref name="at"/>: where its records
 			/// since <paramref name="mark"/> stand where it began and none further, they are replaced by its place,
@@ -319,12 +365,17 @@ static partial class CSharpEmitter
 			/// </summary>
 			public void Unread(long mark, long at, int place)
 			{
+				// <looked>
 				if (_looks > 0)
 					Name(ref _looked, ref _lookedCount, mark, place);
-				else if (Furthest == at)
+				else
+				// </looked>
+				if (Furthest == at)
 					Name(ref _records, ref _count, mark, place);
 			}
+			// </used>
 
+			// <used Name>
 			private void Name(ref Record_DotGram[]? records, ref int count, long mark, int place)
 			{
 				var words = _kinds != null && (_kinds[place] & Words) != 0;
@@ -356,7 +407,9 @@ static partial class CSharpEmitter
 
 				_marked = _made;
 			}
+			// </used>
 
+			// <used Speaks>
 			/// <summary>Whether a record's place, or one of its set, says a rule's own words.</summary>
 			private bool Speaks(int place)
 			{
@@ -369,6 +422,7 @@ static partial class CSharpEmitter
 
 				return false;
 			}
+			// </used>
 
 			/// <summary>
 			/// The places said at the furthest place, each once, sets as they were recorded: what a refusal keeps to be said
@@ -407,6 +461,7 @@ static partial class CSharpEmitter
 				return places;
 			}
 
+			// <used Expected(>
 			/// <summary>
 			/// What is said at the furthest place, each item once and in order, with a publication's numbers for the places
 			/// (<paramref name="numbers"/>, by place) and what each place names and is (<paramref name="items"/>,
@@ -419,6 +474,7 @@ static partial class CSharpEmitter
 			{
 				return Ordered(Places() ?? new int[0], items, kinds, numbers, _sets, out whole, out guards);
 			}
+			// </used>
 
 			// <counted>
 
@@ -579,6 +635,7 @@ static partial class CSharpEmitter
 				}
 			}
 
+			// <used Message>
 			/// <summary>
 			/// What a refusal of <paramref name="rule"/> says, built from <c>Expected</c>: a rule's own words; the guards that
 			/// said no; the items expected; and where nothing is named, more input or no match.
@@ -603,6 +660,7 @@ static partial class CSharpEmitter
 
 				return "Expected " + string.Join(", ", said, 0, said.Length - 1) + " or " + said[said.Length - 1] + ".";
 			}
+			// </used>
 		}
 		""";
 	/// <summary>
@@ -762,11 +820,125 @@ static partial class CSharpEmitter
 				}
 			}
 
-			/// <summary>A recorder for one reading, told what each place is.</summary>
-			internal Refusals_DotGram Recorder()
+			/// <summary>A recorder for one reading of the publication numbered <paramref name="publication"/>, told what each place is.</summary>
+			internal Refusals_DotGram Recorder(int publication)
 			{
-				return new Refusals_DotGram(Kinds, Sets);
+				return new Refusals_DotGram(Kinds, Sets) { Publication = publication };
 			}
+
+			// <used Told>
+			private string[]?[]? _told;
+
+			/// <summary>
+			/// What a trace's sink is told a place, or a set of places, refused (<paramref name="code"/>): the place's own
+			/// items, one array a place, or one array a set, and null for a guard, which the sink is told by its own event.
+			/// The same arrays the reading's end tells it again where they are said.
+			/// </summary>
+			internal string[]? Told(int code)
+			{
+				var kinds = Kinds;
+
+				if (code < kinds.Length)
+					return (kinds[code] & Refusals_DotGram.Guard) != 0 ? null : Items[code];
+
+				var told = global::System.Threading.Volatile.Read(ref _told);
+
+				if (told == null)
+				{
+					var made = new string[]?[Sets!.Length];
+
+					told = global::System.Threading.Interlocked.CompareExchange(ref _told, made, null) ?? made;
+				}
+
+				var known = global::System.Threading.Volatile.Read(ref told[code - kinds.Length]);
+
+				if (known != null)
+					return known;
+
+				var items = new global::System.Collections.Generic.List<string>();
+
+				foreach (var one in Sets![code - kinds.Length])
+					if ((kinds[one] & Refusals_DotGram.Guard) == 0)
+						items.AddRange(Items[one]);
+
+				var array = items.ToArray();
+
+				return global::System.Threading.Interlocked.CompareExchange(ref told[code - kinds.Length], array, null) ?? array;
+			}
+
+			/// <summary>
+			/// What a trace's sink is told a reading's refusal is worded from: the arrays of the places recorded at the furthest
+			/// place, as <c>Told</c> gave them, in the order the message says them (words alone where words are said); null where
+			/// nothing was recorded there.
+			/// </summary>
+			internal string[][]? Told(Refusals_DotGram? refusals, long furthest)
+			{
+				var places = refusals == null || refusals.Furthest != furthest ? null : refusals.Places();
+
+				if (places == null)
+					return null;
+
+				var numbers = Numbers(refusals!.Publication);
+				var kinds   = Kinds;
+				var keys    = new global::System.Collections.Generic.List<long>();
+				var arrays  = new global::System.Collections.Generic.List<string[]>();
+				var words   = -1L;
+				var spoken  = (string[]?)null;
+
+				foreach (var code in places)
+				{
+					var told = Told(code);
+
+					if (told == null || told.Length == 0)
+						continue;
+
+					var key = long.MaxValue;
+					var say = false;
+
+					foreach (var one in code < kinds.Length ? new[] { code } : Sets![code - kinds.Length])
+					{
+						var number = (kinds[one] & Refusals_DotGram.End) != 0 ? long.MaxValue
+							: numbers[one] < 0 ? long.MaxValue - 1
+							: (kinds[one] & Refusals_DotGram.Spacing) != 0 ? numbers[one] + (1L << 40)
+							: numbers[one];
+
+						say |= (kinds[one] & Refusals_DotGram.Words) != 0;
+
+						if (number < key)
+							key = number;
+					}
+
+					if (say && (spoken == null || key < words))
+					{
+						words  = key;
+						spoken = told;
+					}
+
+					keys.Add(key);
+					arrays.Add(told);
+				}
+
+				if (spoken != null)
+					return new[] { spoken };
+
+				if (arrays.Count == 0)
+					return null;
+
+				var order = new int[arrays.Count];
+
+				for (var i = 0; i < order.Length; i++)
+					order[i] = i;
+
+				global::System.Array.Sort(order, (one, two) => keys[one] != keys[two] ? keys[one].CompareTo(keys[two]) : one.CompareTo(two));
+
+				var ordered = new string[order.Length][];
+
+				for (var i = 0; i < order.Length; i++)
+					ordered[i] = arrays[order[i]];
+
+				return ordered;
+			}
+			// </used>
 
 			/// <summary>
 			/// The number of each place in the walk of the publication <paramref name="publication"/>, by place, -1 for a
@@ -976,8 +1148,17 @@ static partial class CSharpEmitter
 					failure.Looked = at + 1;
 				// </looked>
 			}
-			else if (at > failure.Position)
-				failure.Position = at;
+			else
+			{
+				if (at > failure.Position)
+					failure.Position = at;
+				// <traced>
+
+				// The sink is told what the place says, the array the reading's end tells it again where it is said.
+				if (said >= 0)
+					failure.Trace?.Refused(at, RefusalPlaces_DotGram.Tables.Told(said));
+				// </traced>
+			}
 
 			if (said >= 0 && failure.Refusals != null)
 				failure.Refusals.Record(at, said);
@@ -998,6 +1179,7 @@ static partial class CSharpEmitter
 		}
 		// </furthest>
 
+		// <used Stop_DotGram>
 		/// <summary>
 		/// Where a repetition stopped below its most turns without trying the next, because what stands at
 		/// <paramref name="at"/> cannot begin one: the recorder is told what the turn would have recorded there,
@@ -1007,8 +1189,15 @@ static partial class CSharpEmitter
 		{
 			if (said >= 0 && failure.Refusals != null)
 				failure.Refusals.Record(at, said);
-		}
+			// <traced>
 
+			if (said >= 0 && failure.Looking == 0)
+				failure.Trace?.Refused(at, RefusalPlaces_DotGram.Tables.Told(said));
+			// </traced>
+		}
+		// </used>
+
+		// <used Enter_DotGram>
 		/// <summary>
 		/// Where a call is made that the recorder is told of: a lexeme's outermost call opens its scope
 		/// (<paramref name="opens"/>), and a call of a rule that can begin nothing makes what it records name nothing
@@ -1032,7 +1221,9 @@ static partial class CSharpEmitter
 
 			return refusals.Mark();
 		}
+		// </used>
 
+		// <used Left_DotGram>
 		/// <summary>
 		/// Where the call <c>Enter_DotGram</c> was told of answered <paramref name="end"/>: a lexeme that matched drops
 		/// what it recorded at its end and before it; one that refused closes its scope; and a call that read nothing, its
@@ -1061,7 +1252,9 @@ static partial class CSharpEmitter
 			if (place >= 0)
 				refusals.Unread(mark, at, place);
 		}
+		// </used>
 
+		// <used Called_DotGram>
 		/// <summary>
 		/// <c>Enter_DotGram</c> and <c>Left_DotGram</c> around a call written as one expression: <paramref name="mark"/> and
 		/// <paramref name="scope"/> are what the first answered, read before the call, whose answer <paramref name="end"/> is.
@@ -1072,7 +1265,9 @@ static partial class CSharpEmitter
 
 			return end;
 		}
+		// </used>
 
+		// <used Look_DotGram>
 		/// <summary>A look begun at <paramref name="at"/>: what a positive one records is said where it began, and a negative one records nothing.</summary>
 		static long Look_DotGram(ref Failure failure, int at, bool positive)
 		{
@@ -1080,15 +1275,19 @@ static partial class CSharpEmitter
 
 			if (refusals == null)
 				return 0;
+			// <looked>
 
 			if (positive)
 				return refusals.Look(at);
+			// </looked>
 
 			refusals.Negative++;
 
 			return 0;
 		}
+		// </used>
 
+		// <used Looked_DotGram>
 		/// <summary>The look <c>Look_DotGram</c> was told of ended, and saw what it looked for where <paramref name="seen"/> is set.</summary>
 		static void Looked_DotGram(ref Failure failure, long mark, bool positive, bool seen)
 		{
@@ -1097,11 +1296,14 @@ static partial class CSharpEmitter
 			if (refusals == null)
 				return;
 
+			// <looked>
 			if (positive)
 				refusals.Looked(mark, seen);
 			else
+			// </looked>
 				refusals.Negative--;
 		}
+		// </used>
 
 		/// <summary>
 		/// What a refusal of the publication numbered <paramref name="publication"/> keeps to be said: what the recorder
@@ -1136,7 +1338,29 @@ static partial class CSharpEmitter
 
 		at += ("\tpublic int Position;" + ending).Length;
 
-		return failure.Substring(0, at) + ending + Lines.Normalize(RefusalsField).Replace("\n", ending).TrimEnd() + ending + failure.Substring(at);
+		failure = failure.Substring(0, at) + ending + Lines.Normalize(RefusalsField).Replace("\n", ending).TrimEnd() + ending + failure.Substring(at);
+
+		// The sets of old are still read where a reading is put back as it was, and written only by a machine that
+		// does not record: where every reader records, nothing assigns them.
+		foreach (var field in new[] { "public string[]? Expected;", "public global::System.Collections.Generic.List<string[]>? ExpectedMore;" })
+		{
+			var line = failure.IndexOf(field, StringComparison.Ordinal);
+
+			if (line < 0)
+				continue;
+
+			var begins = failure.LastIndexOf('\n', line) + 1;
+			var indent = failure.Substring(begins, line - begins);
+			var ends   = line + field.Length + ending.Length;
+
+			failure = failure.Substring(0, begins) +
+				indent + "#pragma warning disable 0649 // assigned only by a machine that does not record" + ending +
+				failure.Substring(begins, ends - begins) +
+				indent + "#pragma warning restore 0649" + ending +
+				failure.Substring(ends);
+		}
+
+		return failure;
 	}
 
 	/// <summary>
@@ -1213,12 +1437,13 @@ static partial class CSharpEmitter
 	/// </summary>
 	/// <param name="looked">Whether some reader reads a positive look, and so keeps how far one got (<c>Failure.Looked</c>).</param>
 	/// <param name="furthest">Whether some reader reads quietly first and keeps how far it got (<c>RefusedAt_DotGram</c>).</param>
-	static string RefusalsOf(SaidTables said, Func<string, string> item, bool looked, bool furthest)
+	/// <param name="traced">Whether the build traces, and so tells its sink what each place refused.</param>
+	static string RefusalsOf(SaidTables said, Func<string, string> item, bool looked, bool furthest, bool traced)
 	{
 		return
-			Lines.Normalize(RefusalsSupport) + Lines.Ending + Lines.Ending +
+			Region(Lines.Normalize(RefusalsSupport), "looked", looked) + Lines.Ending + Lines.Ending +
 			Lines.Normalize(RefusalTablesSupport) + Lines.Ending + Lines.Ending +
-			Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest) + Lines.Ending + Lines.Ending +
+			Region(Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest), "traced", traced) + Lines.Ending + Lines.Ending +
 			said.Render(item);
 	}
 }

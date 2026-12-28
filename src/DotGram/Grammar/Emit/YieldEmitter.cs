@@ -52,8 +52,8 @@ static partial class CSharpEmitter
 
 		if (said is not null)
 			fresh = fresh == ";"
-				? $" {{ Refusals = {SaidTables.Tables}.Recorder() }};"
-				: fresh.Substring(0, fresh.Length - " };".Length) + $", Refusals = {SaidTables.Tables}.Recorder() }};";
+				? $" {{ Refusals = {SaidTables.Tables}.Recorder({text.Said}) }};"
+				: fresh.Substring(0, fresh.Length - " };".Length) + $", Refusals = {SaidTables.Tables}.Recorder({text.Said}) }};";
 
 		if (tracing is not null)
 		{

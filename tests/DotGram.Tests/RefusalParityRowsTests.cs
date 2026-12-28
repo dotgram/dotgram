@@ -197,6 +197,126 @@ public sealed class RefusalParityRowsTests
 			parse Row
 			""",
 			"ParseRow", "q=\"0.9", "starved@6 Expected Qd, '\\\\' or '\"'."),
+
+		// ── Rules with words of their own, one inside the other at one place ─────
+		["words G0 on z"] = new("words",
+			"""
+			trivia = none
+			Start on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 inner."),
+		["words G0 on nothing"] = new("words",
+			"""
+			trivia = none
+			Start on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "", "starved@0 inner."),
+		["words G1 on z"] = new("words",
+			"""
+			trivia = none
+			Start = A
+			A on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 inner."),
+		["words G2 on z"] = new("words",
+			"""
+			trivia = none
+			Start = A & 'y' | 'q'
+			A on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 inner."),
+		["words G2 on nothing"] = new("words",
+			"""
+			trivia = none
+			Start = A & 'y' | 'q'
+			A on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "", "starved@0 inner."),
+		["words G4 on z"] = new("words",
+			"""
+			trivia = none
+			Start on fail "outer." = B & 'x'
+			B on fail "inner." = C
+			C on fail "deep." = 'b'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 deep."),
+		["words G5 on z"] = new("words",
+			"""
+			trivia = none
+			Start = A
+			A on fail "outer." = B & 'x' | 'c'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 inner."),
+		["words G5 on nothing"] = new("words",
+			"""
+			trivia = none
+			Start = A
+			A on fail "outer." = B & 'x' | 'c'
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "", "starved@0 inner."),
+		["words G6 on z"] = new("words",
+			"""
+			trivia = none
+			Start = A
+			A on fail "outer." = A & '+' & B | B
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 inner."),
+		["words G6 on nothing"] = new("words",
+			"""
+			trivia = none
+			Start = A
+			A on fail "outer." = A & '+' & B | B
+			B on fail "inner." = 'b'
+			parse Start
+			""",
+			"ParseStart", "", "starved@0 inner."),
+		["words G7 on z"] = new("words",
+			"""
+			trivia = none
+			Start = 'a' & R | V | R
+			R = B & 'x'
+			B on fail "inner." = 'b'
+			V on fail "v." = 'c'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 v."),
+		["words G8 on z"] = new("words",
+			"""
+			trivia = none
+			Start = V | A
+			A on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			V on fail "v." = 'c'
+			parse Start
+			""",
+			"ParseStart", "z", "no@0 v."),
+		["words G8 on nothing"] = new("words",
+			"""
+			trivia = none
+			Start = V | A
+			A on fail "outer." = B & 'x'
+			B on fail "inner." = 'b'
+			V on fail "v." = 'c'
+			parse Start
+			""",
+			"ParseStart", "", "starved@0 v."),
 	};
 
 	/// <summary>
@@ -278,6 +398,15 @@ public sealed class RefusalParityRowsTests
 	/// </summary>
 	static readonly Dictionary<(string Row, string Machine), string> Failing = new()
 	{
+		// The engine says a rule's words where they are its first set's, and an outer rule's words where it reads one
+		// inside another with words of its own (docs/syntax.md §7.5).
+		[("words G2 on z", RefusalParityMatrix.Engine)] = "no@0 Expected A or 'q'.",
+		[("words G2 on nothing", RefusalParityMatrix.Engine)] = "starved@0 Expected A or 'q'.",
+		[("words G5 on z", RefusalParityMatrix.Engine)] = "no@0 outer.",
+		[("words G5 on nothing", RefusalParityMatrix.Engine)] = "starved@0 outer.",
+		[("words G7 on z", RefusalParityMatrix.Engine)] = "no@0 Expected 'a', V or R.",
+		[("words G8 on z", RefusalParityMatrix.Engine)] = "no@0 Expected V or A.",
+		[("words G8 on nothing", RefusalParityMatrix.Engine)] = "starved@0 Expected V or A.",
 		[("class run", RefusalParityMatrix.Engine)] = "no@2 Expected ';'.",
 		[("class run", RefusalParityMatrix.Flat)] = "no@2 Expected ';'.",
 		[("sequence run", RefusalParityMatrix.Engine)] = "no@3 Expected '/' or end of input. / no@3 Expected end of input.",
@@ -442,6 +571,19 @@ public sealed class RefusalParityRowsTests
 		("subtag end", RefusalParityMatrix.Flat),
 		("template literal", RefusalParityMatrix.Flat),
 		("variant read on", RefusalParityMatrix.Flat),
+		("words G0 on z", RefusalParityMatrix.Flat),
+		("words G0 on nothing", RefusalParityMatrix.Flat),
+		("words G1 on z", RefusalParityMatrix.Flat),
+		("words G2 on z", RefusalParityMatrix.Flat),
+		("words G2 on nothing", RefusalParityMatrix.Flat),
+		("words G4 on z", RefusalParityMatrix.Flat),
+		("words G5 on z", RefusalParityMatrix.Flat),
+		("words G5 on nothing", RefusalParityMatrix.Flat),
+		("words G6 on z", RefusalParityMatrix.Flat),
+		("words G6 on nothing", RefusalParityMatrix.Flat),
+		("words G7 on z", RefusalParityMatrix.Flat),
+		("words G8 on z", RefusalParityMatrix.Flat),
+		("words G8 on nothing", RefusalParityMatrix.Flat),
 	];
 
 	/// <summary>A row held: skipped where the machine reads no form of it as pinned, failed with what each form said otherwise.</summary>
