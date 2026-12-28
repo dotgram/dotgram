@@ -2,6 +2,7 @@
 
 FIXED
 
+- A generated parser's refusal at a character no token begins with (Lexical = true) writes the quote, the backslash, a tab, CR and LF as C#'s escapes (`'\''`, `'\\'`, `'\t'`, `'\r'`, `'\n'`), where it wrote their codes (`'\u0027'`, `'\u005C'`, `'\u0009'`, `'\u000D'`, `'\u000A'`). A space other than U+0020, a format character, a line or paragraph separator and a lone surrogate are written by their codes, where they were written as themselves, and a surrogate pair is written whole, where its first half was; a character above U+FFFF is so written as itself whatever it is. The .gram compiler's GRAM1005 writes a control, and each of the characters named above, the same way, where it wrote them as themselves. A generated parser takes this once it is generated again.
 - A .dotgram.json in the output folder that lists a file with "name": null is refused as a manifest the tool did not write, with the message that says to delete it, as one with a name that is not a string already was; the tool crashed with NullReferenceException.
 
 0.4.1

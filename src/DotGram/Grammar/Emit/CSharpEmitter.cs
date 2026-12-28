@@ -3474,11 +3474,7 @@ static partial class CSharpEmitter
 
 							// The lexer stopped where no token begins, and the character standing
 							// there is what there is to say: the syntactic half never ran, so it has
-							// no expectation to offer. A character a message could not show plainly
-							// — a control, the quote around it, a backslash — is shown by its code.
-							file.Line($"var stopped = {halt} < source.Length ? source[{halt}] : '\\0';");
-							file.Line();
-
+							// no expectation to offer (Unexpected_DotGram, beside the tokenizer).
 							if (tracing is not null)
 							{
 								file.Line($"Unlexed_DotGram(source, {halt});");
@@ -3496,11 +3492,7 @@ static partial class CSharpEmitter
 
 							Refusing(
 								$"return {match}.Failed({OutcomeType}.NoMatch, " +
-								$"{halt} >= source.Length ? \"Expected more input.\" : " +
-								"\"Unexpected character '\" + " +
-								"(global::System.Char.IsControl(stopped) || stopped == '\\'' || stopped == '\\\\' " +
-								"? \"\\\\u\" + ((int)stopped).ToString(\"X4\", global::System.Globalization.CultureInfo.InvariantCulture) " +
-								$": stopped.ToString()) + \"'.\", {halt}, null, null);");
+								$"Unexpected_DotGram(source, {halt}), {halt}, null, null);");
 						}
 
 						file.Line();
@@ -3894,6 +3886,52 @@ static partial class CSharpEmitter
 			file.Line(above.Count == 0
 				? "return false;"
 				: $"return {Test(new Node.Element(false, above, [], []))};");
+		}
+
+		file.Line();
+	}
+
+	/// <summary>
+	/// Writes what a refusal says where the tokenizer stopped: one method for every entry that
+	/// refuses there, kept out of line as the refusal is.
+	/// </summary>
+	/// <remarks>
+	/// The character is quoted as <see cref="CharacterText.Shown"/> quotes it, written out here: the
+	/// generated parser has no runtime to call.
+	/// </remarks>
+	static void WriteUnexpected(Writer file)
+	{
+		file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
+
+		using (file.Block("static string Unexpected_DotGram(string source, int at)"))
+		{
+			file.Line("if (at >= source.Length)");
+			file.Then("return \"Expected more input.\";");
+			file.Line();
+			file.Line("var stopped = source[at];");
+			file.Line("string shown;");
+			file.Line();
+
+			using (file.Block("switch (stopped)"))
+			{
+				file.Line("case '\\'': shown = \"\\\\'\"; break;");
+				file.Line("case '\\\\': shown = \"\\\\\\\\\"; break;");
+				file.Line("case '\\t': shown = \"\\\\t\"; break;");
+				file.Line("case '\\r': shown = \"\\\\r\"; break;");
+				file.Line("case '\\n': shown = \"\\\\n\"; break;");
+				file.Line("default:");
+				file.Then(
+					"shown = global::System.Char.IsSurrogatePair(source, at) ? source.Substring(at, 2) : " +
+					"stopped != ' ' && " +
+					"global::System.Char.GetUnicodeCategory(stopped) >= global::System.Globalization.UnicodeCategory.SpaceSeparator && " +
+					"global::System.Char.GetUnicodeCategory(stopped) <= global::System.Globalization.UnicodeCategory.Surrogate " +
+					"? \"\\\\u\" + ((int)stopped).ToString(\"X4\", global::System.Globalization.CultureInfo.InvariantCulture) " +
+					": stopped.ToString();");
+				file.Then("break;");
+			}
+
+			file.Line();
+			file.Line("return \"Unexpected character '\" + shown + \"'.\";");
 		}
 
 		file.Line();
@@ -4300,6 +4338,8 @@ file.Line("return spare;");
 			whole.Line();
 
 		file = whole;
+
+		WriteUnexpected(file);
 
 		file.Line($"static Tokens_DotGram Tokenize_DotGram(string input{taken}) => Tokenize_DotGram(input, 0, input.Length, false{handed});");
 		file.Line();

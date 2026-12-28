@@ -413,7 +413,7 @@
 "(in x) => new string('a', x)" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) =>new string('a', x)" | accepted | same
 "(int x) => new sting('a', x)" | NoMatch at 20: Expected '.' or '<'. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) => new string('a, x)" | NoMatch at 22: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => new string('a, x)" | NoMatch at 22: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => { int y = x + 1; return y * y; }" | accepted | same
 "(int x) => { in" | Incomplete at 15: Expected a type. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => { int y =" | Incomplete at 20: Expected Dec, Str, Char, Verbatim, Interpolated, VerbatimInterpolated, RawByHand, RawInterpolated3, RawInterpolated4, RawInterpolated5, RawDoubled3, RawDoubled4, RawDoubled5, Decimals, Doubles, Floats, Real, UnsignedLong, SignedLong, Unsigned, Hex, Bin, "sbyte", "byte", "short", "ushort", "int", "uint", "long", "ulong", "float", "double", "decimal", "bool", "char", "string", "object", "new", "typeof", "if", "while", "do", "for", "foreach", "switch", "default", "try", "checked", "unchecked", "nameof", "true", "false", "null", a name, '(', '!', '+', '-', '~', '{', "++" or "--". Checkpoint { Scopes = 0, Declared = 2, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
@@ -1747,7 +1747,7 @@
 "(int x) => '\\u0" | Incomplete at 15: Expected more input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => '\\u0041'" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) =>'\\u0041'" | accepted | same
-"(int x) => '\\u004'" | NoMatch at 11: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => '\\u004'" | NoMatch at 11: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => '\\x41'" | accepted | same
 "(int x) => '\\x4" | Incomplete at 15: Expected more input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => '\\x41'" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
@@ -1757,7 +1757,7 @@
 "(int x) => '\\U0001F6" | Incomplete at 20: Expected more input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => '\\U0001F600'" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) =>'\\U0001F600'" | accepted | same
-"(int x) => '\\U000F600'" | NoMatch at 11: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => '\\U000F600'" | NoMatch at 11: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => \"\\q\"" | NoMatch at 11: Unexpected character '"'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => \"\\q\"" | NoMatch at 10: Unexpected character '"'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) =>\"\\q\"" | NoMatch at 10: Unexpected character '"'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
@@ -1768,12 +1768,12 @@
 "(int x) => \"\\x\"" | NoMatch at 11: Unexpected character '"'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => \"\\x\"" | NoMatch at 10: Unexpected character '"'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) =>\"\\x\"" | NoMatch at 10: Unexpected character '"'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) => 'ab'" | NoMatch at 11: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(in x) => 'ab'" | NoMatch at 10: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) =>'ab'" | NoMatch at 10: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) => ''" | NoMatch at 11: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(in x) => ''" | NoMatch at 10: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) =>''" | NoMatch at 10: Unexpected character '\u0027'. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => 'ab'" | NoMatch at 11: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(in x) => 'ab'" | NoMatch at 10: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) =>'ab'" | NoMatch at 10: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => ''" | NoMatch at 11: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(in x) => ''" | NoMatch at 10: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) =>''" | NoMatch at 10: Unexpected character '\''. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => \"abc" | Incomplete at 15: Expected more input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => \"abc" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) =>\"abc" | Incomplete at 14: Expected more input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same

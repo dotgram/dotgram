@@ -39,6 +39,10 @@ CHANGED
 - A parser's limits go into each of its readings, so a limit set on one parser changes no other and nothing process-wide is read.
 - Batch, which every dialect's Script hands back, is in the common tree's file (SqlAst.cs) and no longer among T-SQL's own; its namespace is unchanged.
 
+FIXED
+
+- A refusal at a character no token begins with writes the quote, the backslash, a tab, CR and LF as C#'s escapes (`'\''`, `'\\'`, `'\t'`, `'\r'`, `'\n'`), where it wrote their codes (`'\u0027'`, `'\u005C'`, `'\u0009'`, `'\u000D'`, `'\u000A'`). A space other than U+0020, a format character, a line or paragraph separator and a lone surrogate are written by their codes, where they were written as themselves, and a surrogate pair is written whole, where its first half was; a character above U+FFFF is so written as itself whatever it is.
+
 KNOWN ISSUES
 
 - Still as in 0.4.0: two trees that differ only in a default the dialect's reference does not name, written or left out (WITH WRAPPER and WITH UNCONDITIONAL WRAPPER, no uniqueness clause and WITHOUT UNIQUE KEYS, T-SQL's INDEX i (a) and INDEX i (a ASC) inside CREATE TABLE), or only in how an identifier is quoted, are different under both comparisons, equality and SqlComparer.Semantic. A default the reference names, the SQL:2023 reading of WITH CHECK OPTION for WITH CASCADED CHECK OPTION among them, is one tree under SqlComparer.Semantic now.

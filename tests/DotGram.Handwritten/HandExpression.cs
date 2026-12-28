@@ -531,7 +531,26 @@ public static class HandExpression
 
 	static string Unexpected(string text, int at)
 	{
-		return at >= text.Length ? "Expected more input." : $"Unexpected character '{text[at]}'.";
+		return at >= text.Length ? "Expected more input." : $"Unexpected character '{Shown(text, at)}'.";
+	}
+
+	/// <summary>The character as the generated parser quotes it.</summary>
+	static string Shown(string text, int at)
+	{
+		var value = text[at];
+
+		return value switch
+		{
+			'\n' => @"\n",
+			'\r' => @"\r",
+			'\t' => @"\t",
+			'\'' => @"\'",
+			'\\' => @"\\",
+			_ when char.IsSurrogatePair(text, at) => text.Substring(at, 2),
+			_ when value != ' ' && char.GetUnicodeCategory(value)
+					is >= UnicodeCategory.SpaceSeparator and <= UnicodeCategory.Surrogate => $"\\u{(int)value:X4}",
+			_ => value.ToString(),
+		};
 	}
 
 	/// <summary>Whether an exception is the text being refused, as the language's own <c>TryParse</c> tells one.</summary>

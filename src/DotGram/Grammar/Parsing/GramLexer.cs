@@ -305,9 +305,15 @@ static partial class GramLexer
 
 			if (kind is null)
 			{
-				Report(UnexpectedCharacter, $"Unexpected character '{current}'.", start, 1);
-				Add(TokenKind.Unknown, start, 1, current.ToString());
-				position++;
+				var length = char.IsSurrogatePair(text, position) ? 2 : 1;
+
+				Report(
+					UnexpectedCharacter,
+					$"Unexpected character '{CharacterText.Shown(text, position)}'.",
+					start,
+					length);
+				Add(TokenKind.Unknown, start, length, text.Substring(start, length));
+				position += length;
 
 				continue;
 			}

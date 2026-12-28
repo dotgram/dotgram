@@ -65,9 +65,7 @@ namespace DotGram.Snapshots
 
 				Recycle_DotGram(tokens);
 
-				var stopped = at < source.Length ? source[at] : '\0';
-
-				return Match<string>.Failed(Outcome.NoMatch, at >= source.Length ? "Expected more input." : "Unexpected character '" + (global::System.Char.IsControl(stopped) || stopped == '\'' || stopped == '\\' ? "\\u" + ((int)stopped).ToString("X4", global::System.Globalization.CultureInfo.InvariantCulture) : stopped.ToString()) + "'.", at, null, null);
+				return Match<string>.Failed(Outcome.NoMatch, Unexpected_DotGram(source, at), at, null, null);
 			}
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
@@ -139,9 +137,7 @@ namespace DotGram.Snapshots
 
 				Recycle_DotGram(tokens);
 
-				var stopped = at < source.Length ? source[at] : '\0';
-
-				return Match<string>.Failed(Outcome.NoMatch, at >= source.Length ? "Expected more input." : "Unexpected character '" + (global::System.Char.IsControl(stopped) || stopped == '\'' || stopped == '\\' ? "\\u" + ((int)stopped).ToString("X4", global::System.Globalization.CultureInfo.InvariantCulture) : stopped.ToString()) + "'.", at, null, null);
+				return Match<string>.Failed(Outcome.NoMatch, Unexpected_DotGram(source, at), at, null, null);
 			}
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
@@ -4370,6 +4366,30 @@ namespace DotGram.Snapshots
 				(_deeperTokens ??= new Tokens_DotGram?[3])[_deeperTokenCount++] = tokens;
 		}
 
+
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+		static string Unexpected_DotGram(string source, int at)
+		{
+			if (at >= source.Length)
+				return "Expected more input.";
+
+			var stopped = source[at];
+			string shown;
+
+			switch (stopped)
+			{
+				case '\'': shown = "\\'"; break;
+				case '\\': shown = "\\\\"; break;
+				case '\t': shown = "\\t"; break;
+				case '\r': shown = "\\r"; break;
+				case '\n': shown = "\\n"; break;
+				default:
+					shown = global::System.Char.IsSurrogatePair(source, at) ? source.Substring(at, 2) : stopped != ' ' && global::System.Char.GetUnicodeCategory(stopped) >= global::System.Globalization.UnicodeCategory.SpaceSeparator && global::System.Char.GetUnicodeCategory(stopped) <= global::System.Globalization.UnicodeCategory.Surrogate ? "\\u" + ((int)stopped).ToString("X4", global::System.Globalization.CultureInfo.InvariantCulture) : stopped.ToString();
+					break;
+			}
+
+			return "Unexpected character '" + shown + "'.";
+		}
 
 		static Tokens_DotGram Tokenize_DotGram(string input) => Tokenize_DotGram(input, 0, input.Length, false);
 

@@ -33,15 +33,8 @@ readonly record struct CharRange(char From, char To)
 
 	internal static string Quote(char value)
 	{
-		return value switch
-		{
-			'\n' => @"'\n'",
-			'\r' => @"'\r'",
-			'\t' => @"'\t'",
-			'\'' => @"'\''",
-			'\\' => @"'\\'",
-			_ => $"'{value}'",
-		};
+		// Unlike a message about the input, a set keeps every other character as the grammar wrote it.
+		return $"'{CharacterText.Escape(value) ?? value.ToString()}'";
 	}
 }
 
