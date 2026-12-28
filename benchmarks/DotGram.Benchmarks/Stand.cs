@@ -1568,6 +1568,36 @@ static partial class Stand
 		}
 
 		/// <summary>
+		/// The pairs of a Cookie field read by this side's RFC 6265 parser over a <see cref="TextReader"/>, by reflection: how
+		/// many it handed over, or -1 where it refused. Null for a side whose parser has no such form.
+		/// </summary>
+		public Func<int>? WebCookiesReader(string text)
+		{
+			var owner = (_uri ?? throw new InvalidOperationException("The side has no DotGram.Web.dll")).Assembly.GetType("DotGram.Web.Rfc6265");
+			var call  = owner?.GetMethod("ParseCookies", BindingFlags.Public | BindingFlags.Static, [typeof(TextReader)]);
+
+			return call is null ? null : () => CookiesRead(call, text);
+		}
+
+		/// <summary>What <see cref="WebCookiesReader"/> counts, with the reading's refusal as -1.</summary>
+		internal static int CookiesRead(MethodInfo call, string text)
+		{
+			var count = 0;
+
+			try
+			{
+				foreach (var _ in (System.Collections.IEnumerable)call.Invoke(null, [new StringReader(text)])!)
+					count++;
+			}
+			catch (FormatException)
+			{
+				return -1;
+			}
+
+			return count;
+		}
+
+		/// <summary>
 		/// <c>DotGram.Web.{type}.{method}(string, out ...)</c> of this side, by reflection: whether it read the text.
 		/// </summary>
 		public Func<int> WebTry(string type, string method, string text)

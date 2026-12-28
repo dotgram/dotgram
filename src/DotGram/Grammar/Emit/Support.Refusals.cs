@@ -267,6 +267,67 @@ static partial class CSharpEmitter
 				_marked      = _made;
 			}
 			// </used>
+
+			// <used MadeSoFar>
+			/// <summary>How many records were made so far: a reading that begins notes it, to tell what it recorded since.</summary>
+			public long MadeSoFar => _made;
+			// </used>
+
+			// <used KeepLooked(>
+			/// <summary>
+			/// Readings of a rule inside a look the memo answers inside a look, by the memo cell (a success) or the complement
+			/// of the look's number (a failure) and the place they began at: what each recorded there, for an answer of the
+			/// memo inside a look to record again. Made only by a reading that records.
+			/// </summary>
+			private global::System.Collections.Generic.Dictionary<long, Record_DotGram[]>? _lookedKept;
+
+			/// <summary>A reading inside a look stored in the memo: what it recorded since <paramref name="made"/> is kept with it.</summary>
+			public void KeepLooked(int cell, int at, long made)
+			{
+				var count = 0;
+
+				for (var i = 0; i < _lookedCount; i++)
+					if (_looked![i].Made > made)
+						count++;
+
+				var kept = new Record_DotGram[count];
+
+				count = 0;
+
+				for (var i = 0; i < _lookedCount; i++)
+					if (_looked![i].Made > made)
+						kept[count++] = _looked[i];
+
+				(_lookedKept ??= new global::System.Collections.Generic.Dictionary<long, Record_DotGram[]>())[((long)cell << 32) | (uint)at] = kept;
+			}
+			// </used>
+
+			// <used HoldsLooked(>
+			/// <summary>Whether a reading inside a look stored at the place kept what it recorded (<see cref="KeepLooked"/>).</summary>
+			public bool HoldsLooked(int cell, int at)
+			{
+				return _lookedKept != null && _lookedKept.ContainsKey(((long)cell << 32) | (uint)at);
+			}
+			// </used>
+
+			// <used ReplayLooked(>
+			/// <summary>An answer of the memo inside a look: what the reading it answers with recorded is recorded again, as a reading would.</summary>
+			public void ReplayLooked(int cell, int at)
+			{
+				if (Negative > 0 || _lookedKept == null || !_lookedKept.TryGetValue(((long)cell << 32) | (uint)at, out var kept))
+					return;
+
+				foreach (var record in kept)
+				{
+					var quiet = record.Quiet || Quiet > 0;
+
+					if (Again(_looked, _lookedCount, record.Place, quiet))
+						_looked![_lookedCount - 1].Starved |= record.Starved;
+					else
+						Add(ref _looked, ref _lookedCount, new Record_DotGram { Place = record.Place, Scope = _scope, Made = ++_made, Quiet = quiet, Starved = record.Starved });
+				}
+			}
+			// </used>
 			// </looked>
 
 			// <used Open>
