@@ -292,14 +292,32 @@ sealed partial class Machine
 					Visit(trivia);
 
 				if (reached && _graph.Bodies.TryGetValue(publication.Rule, out var body))
-					Visit(body);
+				{
+					Into(publication.Rule, body);
+					Walk();
+				}
 			}
 
-			// A walk as deep as the grammar nests, kept on a stack of its own (DeepStack would do as well; this is cheaper).
 			void Visit(Node top)
 			{
 				pending.Push(top);
+				Walk();
+			}
 
+			// A rule's body, and after it, with all it reaches, each settled copy of the rule: what a copy holds is the rule's,
+			// so the rule's places come where they come without the copies, and the copy adds only what is its own.
+			void Into(RuleSymbol rule, Node body)
+			{
+				foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key).Reverse())
+					if (_graph.Bodies.TryGetValue(copy, out var copied) && Reach(copy))
+						pending.Push(copied);
+
+				pending.Push(body);
+			}
+
+			// A walk as deep as the grammar nests, kept on a stack of its own (DeepStack would do as well; this is cheaper).
+			void Walk()
+			{
 				while (pending.Count > 0)
 				{
 					DeepStack.Poll();
@@ -316,10 +334,22 @@ sealed partial class Machine
 						pending.Push(children[i]);
 
 					// The called body comes before the call's own arguments and before the rest of the calling body.
-					if (node is Node.Call(var called, _) && _graph.Bodies.TryGetValue(called, out var body) && Reach(called))
-						pending.Push(body);
+					if (node is Node.Call(var called, _) && Walked(called) is var rule && _graph.Bodies.TryGetValue(rule, out var body) && Reach(rule))
+						Into(rule, body);
 				}
 			}
+		}
+
+		/// <summary>
+		/// The rule a walk goes into at a call of <paramref name="called"/>: for a settled copy, the rule it was copied from
+		/// where the graph still has it, so that the rule's places come where they come without the copies; the copy where
+		/// every call of the rule went to it.
+		/// </summary>
+		RuleSymbol Walked(RuleSymbol called)
+		{
+			var rule = _graph.Counted(called);
+
+			return _graph.Bodies.ContainsKey(rule) ? rule : called;
 		}
 
 		/// <summary>Notes a rule reached by the walk; false where it was reached before.</summary>
@@ -361,7 +391,8 @@ sealed partial class Machine
 				if (_graph.Trivia.TryGetValue(publication.Rule, out var trivia))
 					Visit(trivia);
 
-				Visit(_graph.Bodies[publication.Rule]);
+				Into(publication.Rule, _graph.Bodies[publication.Rule]);
+				Walk();
 
 				numbered[0] = count++;
 
@@ -374,7 +405,21 @@ sealed partial class Machine
 				void Visit(Node top)
 				{
 					pending.Push(top);
+					Walk();
+				}
 
+				// A rule's body, then each settled copy of it, as the walk that makes the places goes (Mint).
+				void Into(RuleSymbol rule, Node body)
+				{
+					foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key).Reverse())
+						if (_graph.Bodies.TryGetValue(copy, out var copied) && visited.Add(copy))
+							pending.Push(copied);
+
+					pending.Push(body);
+				}
+
+				void Walk()
+				{
 					while (pending.Count > 0)
 					{
 						var node = pending.Pop();
@@ -387,8 +432,8 @@ sealed partial class Machine
 						for (var i = children.Count - 1; i >= 0; i--)
 							pending.Push(children[i]);
 
-						if (node is Node.Call(var called, _) && visited.Add(called) && _graph.Bodies.TryGetValue(called, out var body))
-							pending.Push(body);
+						if (node is Node.Call(var called, _) && Walked(called) is var rule && _graph.Bodies.TryGetValue(rule, out var body) && visited.Add(rule))
+							Into(rule, body);
 					}
 				}
 			}
@@ -413,7 +458,17 @@ sealed partial class Machine
 
 			foreach (var rule in _order)
 				if (_graph.Bodies.TryGetValue(rule, out var body))
-					bodies.Add(Steps(body));
+				{
+					var steps = Steps(body);
+
+					// After a rule's body, with all it reaches, the walk goes into each settled copy of the rule (Mint): a step
+					// at a place the body numbered already, the first.
+					foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key))
+						if (steps.Count > 0 && indices.TryGetValue(copy, out var index))
+							steps.Add((steps[0].Place, index));
+
+					bodies.Add(steps);
+				}
 
 			var made = new List<(int Trivia, int Rule, int Top)>();
 
@@ -434,7 +489,7 @@ sealed partial class Machine
 			return new RefusalWalks(bodies, made, publications);
 
 			// One body's places in the order the walk meets them, a called rule's body left to its own steps.
-			IReadOnlyList<(int Place, int Called)> Steps(Node top)
+			List<(int Place, int Called)> Steps(Node top)
 			{
 				var steps = new List<(int Place, int Called)>();
 
@@ -445,7 +500,7 @@ sealed partial class Machine
 					var node = pending.Pop();
 
 					if (Place(node) is { } place)
-						steps.Add((place.ID, node is Node.Call(var called, _) && indices.TryGetValue(called, out var index) ? index : -1));
+						steps.Add((place.ID, node is Node.Call(var called, _) && indices.TryGetValue(Walked(called), out var index) ? index : -1));
 
 					var children = node.Children.ToList();
 

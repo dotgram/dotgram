@@ -648,6 +648,10 @@ static partial class CSharpEmitter
 					// <counted>
 					#if DOTGRAM_COUNTS
 					Rendered_DotGram++;
+
+					// A place said with no number of the publication's would be ordered by when it was recorded.
+					if (number == (long)uint.MaxValue)
+						throw new global::System.InvalidOperationException("A place said by the rule has no number in its publication's walk.");
 					#endif
 					// </counted>
 
