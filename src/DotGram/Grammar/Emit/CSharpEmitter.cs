@@ -3976,7 +3976,7 @@ static partial class CSharpEmitter
 		foreach (var continuation in lexical.Inventory.Continued)
 			if (continuation.Tagged is { } tagged)
 			{
-				file.Write(LexerEmitter.Emit(tagged, $"_Tag{continuation.Kind}", utf8: utf8Literals));
+				file.Write(LexerEmitter.Emit(tagged, $"_Tag{continuation.Kind}", utf8: utf8Literals, runsOut: false));
 				file.Line();
 			}
 
