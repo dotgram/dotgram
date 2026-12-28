@@ -84,8 +84,8 @@ public sealed class BetweenTokensTests
 		{ "{ (' '{2,} | Std.LineComment(\"--\"))* }", "", null, "ahead == ' ' || ahead == '-'", true },
 
 		// Nor one of a set that holds what a comment begins with: a run of it reads on over where the comment would begin.
-		// No scanner reads such a trivia, so no tokenizer is written for it; what it would be told is held all the same.
-		{ "{ (Std.LineComment(\"--\") | [' ' | '-']+)* }", "", null, "ahead == ' ' || ahead == '-'", false },
+		// The two ways begin alike, and the scanner tries them in their order, as the braces' first reading does.
+		{ "{ (Std.LineComment(\"--\") | [' ' | '-']+)* }", "", null, "ahead == ' ' || ahead == '-'", true },
 	};
 
 	[Theory]

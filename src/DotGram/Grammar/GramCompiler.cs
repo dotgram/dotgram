@@ -716,9 +716,10 @@ static partial class GramCompiler
 		}
 
 		// Braces ask for a scanner and do not make one. The tokenizer skips the seam in one
-		// call, and trivia no scanner can read — a choice whose ways cannot be told apart by
-		// where they begin — was skipped by nothing at all: every space reached the syntax as
-		// input no token reads, and the parser refused what it was written to read.
+		// call, and trivia no scanner can read — a rule that reaches itself, or a choice whose
+		// ways begin alike with more of the group to read after it — was skipped by nothing at
+		// all: every space reached the syntax as input no token reads, and the parser refused
+		// what it was written to read.
 		if (!language.ScansSeam(split))
 		{
 			Say("`trivia` cannot be read by committing to its first reading, and the seam " +

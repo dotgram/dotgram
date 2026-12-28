@@ -277,8 +277,9 @@ sealed partial class Machine
 		if (HoldsRecovery(body))
 			return false;
 
+		// Read as the group it is, so that the choices inside know they stand in braces.
 		if (body is Node.Atomic(var kept))
-			return !KeepsRecords(kept) && Scannable(kept, FirstSets.First.None);
+			return !KeepsRecords(kept) && Scannable(body, FirstSets.First.None);
 
 		if (KeepsRecords(body))
 			return false;
@@ -837,6 +838,9 @@ sealed partial class Machine
 		return file.ToString();
 	}
 
+	/// <summary>How many braces the node <see cref="Scannable(Node, FirstSets.First, HashSet{RuleSymbol})"/> is asking about stands in.</summary>
+	int _braced;
+
 	/// <summary>
 	/// Whether committing the first reading is the same as finding it by backtracking.
 	/// </summary>
@@ -925,10 +929,23 @@ sealed partial class Machine
 						}
 				}
 
-				for (var i = 0; i < alternatives.Count; i++)
-					for (var j = i + 1; j < alternatives.Count; j++)
-						if (!Exclusive(alternatives[i], alternatives[j]))
-							return false;
+				// Ways that can begin alike are tried in their order, and the first that reads is the
+				// reading — where nothing could send the reading back for a later one. Inside braces
+				// with nothing of the group still to read after the choice, nothing can: the group
+				// commits to its first reading, and that is the first way that reads. The trivia a
+				// lexer skips is such a group, and its scanner is the only reading of it there is, so
+				// there it is enough: `{ (Std.LineComment("//") | Std.BlockComment("/*", "*/"))* }`
+				// begins both ways with `/`. A machine with readers of its own keeps the stricter
+				// test, which leaves such a rule to them and their words.
+				var ordered = after.Nothing && _braced > 0 && Tag == MachineTag.Seam;
+
+				if (!ordered)
+				{
+					for (var i = 0; i < alternatives.Count; i++)
+						for (var j = i + 1; j < alternatives.Count; j++)
+							if (!Exclusive(alternatives[i], alternatives[j]))
+								return false;
+				}
 
 				foreach (var alternative in alternatives)
 					if (!Scannable(alternative, after, seen))
@@ -960,7 +977,15 @@ sealed partial class Machine
 				return !OverKinds;
 
 			case Node.Atomic(var kept):
-				return Scannable(kept, after, seen);
+			{
+				_braced++;
+
+				var can = Scannable(kept, after, seen);
+
+				_braced--;
+
+				return can;
+			}
 
 			// Std.Nested reaches itself and has one reading all the same, which a counter reads
 			// (NestedPair): whatever follows it, there is nothing to come back for.
