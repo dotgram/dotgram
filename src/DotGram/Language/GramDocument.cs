@@ -1750,7 +1750,8 @@ static class GramLanguageService
 
 	/// <summary>
 	/// A <c>#pragma warning</c> line (docs/syntax.md §1.1): its words a keyword, and each identifier a name
-	/// whose Quick Info is what the identifier is reported for.
+	/// whose Quick Info is what the identifier is reported for, or that it is reported for nothing (the
+	/// line's GRAM4076 says so too) rather than a rule's description of a name no rule has.
 	/// </summary>
 	static void ClassifyPragmas(string text, IReadOnlyList<GramPragma> pragmas, List<GramClassifiedSpan> classifications)
 	{
@@ -1768,7 +1769,9 @@ static class GramLanguageService
 					name.At.Position,
 					name.At.Length,
 					GramSyntaxKind.Identifier,
-					DiagnosticCatalog.Entries.TryGetValue(name.Id, out var entry) ? $"{name.Id}: {entry.Title}" : null));
+					DiagnosticCatalog.Entries.TryGetValue(name.Id, out var entry)
+						? $"{name.Id}: {entry.Title}"
+						: $"{name.Id}: not an identifier this generator reports"));
 		}
 	}
 

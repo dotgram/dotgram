@@ -516,6 +516,43 @@ static class GramVocabulary
 	/// <summary>How far back <see cref="ReadFrom"/> looks for the comment a position may be in.</summary>
 	public const int CommentSearchLength = 16 * 1024;
 
+	/// <summary>
+	/// Whether <paramref name="position"/> is on a <c>#pragma warning</c> line (docs/syntax.md §1.1), past the
+	/// <c>#</c> that begins it: a line that names diagnostics, not rules, where completion has nothing to
+	/// offer. Told by the grammar's lexer, from the line alone.
+	/// </summary>
+	/// <remarks>
+	/// Only a line the directive begins, blanks aside: the lexer refuses one standing after grammar text, and
+	/// that text names what it names. A line inside a block comment or a literal is not asked about, since
+	/// <see cref="InCommentOrLiteral"/> already says no list opens there.
+	/// </remarks>
+	/// <param name="length">The grammar's length.</param>
+	/// <param name="at">The grammar's character at an index.</param>
+	/// <param name="position">The caret.</param>
+	public static bool OnPragmaLine(int length, Func<int, char> at, int position)
+	{
+		var start = LineStart(at, position);
+		var hash  = start;
+
+		while (hash < position && at(hash) is ' ' or '\t')
+			hash++;
+
+		if (hash >= position || at(hash) != '#')
+			return false;
+
+		var end = position;
+
+		while (end < length && at(end) is not ('\n' or '\r'))
+			end++;
+
+		var line = new char[end - start];
+
+		for (var index = 0; index < line.Length; index++)
+			line[index] = at(start + index);
+
+		return GramLexer.OpensPragma(new string(line), hash - start);
+	}
+
 	static int LineStart(Func<int, char> at, int position)
 	{
 		var start = position;

@@ -1,5 +1,14 @@
 .Gram language support
 
+0.5.0 (unreleased)
+
+- A grammar's own #pragma warning lines (disable, restore, disable once) are read as the generator
+  reads them, in a .gram file and in a [Gram("...")] string: what a line covers gets no squiggle
+  and no Error List entry, a line the grammar refuses is GRAM2030 and one that can do nothing
+  GRAM4076. The directive is coloured, and Quick Info on an identifier gives its title, or says
+  that the generator reports nothing under it. Completion no longer opens on such a line once a word
+  follows #pragma, where it offered the grammar's rules and words.
+
 0.4.0
 
 - Completion in a .gram file opens on a name's characters and on the dot, not on every

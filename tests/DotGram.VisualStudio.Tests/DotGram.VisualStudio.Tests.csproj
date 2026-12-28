@@ -53,6 +53,7 @@
 		<AdditionalFiles Include="Playground\VisualStudioToolingPlayground.gram" />
 		<AdditionalFiles Include="Playground\ToolingQuery.gram" />
 		<AdditionalFiles Include="Playground\RecoveryPlayground.gram" />
+		<AdditionalFiles Include="Playground\PragmaPlayground.gram" />
 	</ItemGroup>
 
 	<ItemGroup>

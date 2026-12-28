@@ -102,6 +102,52 @@ public sealed class AnalysisTests
 	}
 
 	/// <summary>
+	/// A <c>once</c> covers the rule after it alone, and a line the grammar refuses is published as the
+	/// generator refuses it. On a line, completion offers nothing, and an identifier's hover says what it is
+	/// reported for, or that it is reported for nothing.
+	/// </summary>
+	[Fact]
+	public async Task A_once_and_a_refused_line_are_published_and_a_line_offers_no_completion()
+	{
+		const string uri  = "untitled:PragmaOnce.gram";
+		const string text =
+			"R = 'a'\nparse R\n" +
+			"#pragma warning disable once GRAM4018, GRAM9999\n" +
+			"A = 'x'\n" +
+			"B = 'y'\n";
+		const string refusedUri  = "untitled:PragmaRefused.gram";
+		const string refusedText = "R = 'a'\nparse R\n#pragma warning restore once GRAM4018\nA = 'x'\n";
+
+		await using var client = await LspClient.StartAsync();
+
+		await client.OpenAsync(uri, text);
+
+		var published = Rendered(await client.DiagnosticsAsync(uri, 1));
+
+		Assert.Equal(2, published.Count);
+		Assert.Single(published, static one => one.StartsWith("GRAM4018 ", StringComparison.Ordinal) && one.Contains("'B'", StringComparison.Ordinal));
+		Assert.Single(published, static one => one.StartsWith("GRAM4076 ", StringComparison.Ordinal) && one.Contains("'GRAM9999'", StringComparison.Ordinal));
+
+		var line       = text.IndexOf("#pragma", StringComparison.Ordinal);
+		var completion = await client.RequestAsync("textDocument/completion", LspClient.At(uri, text, line + "#pragma warning dis".Length));
+
+		Assert.Equal(JsonValueKind.Null, completion.ValueKind);
+
+		var known   = await client.RequestAsync("textDocument/hover", LspClient.At(uri, text, text.IndexOf("GRAM4018", StringComparison.Ordinal) + 1));
+		var unknown = await client.RequestAsync("textDocument/hover", LspClient.At(uri, text, text.IndexOf("GRAM9999", StringComparison.Ordinal) + 1));
+
+		Assert.Contains("A rule nothing reaches", known.GetProperty("contents").GetProperty("value").GetString(), StringComparison.Ordinal);
+		Assert.Contains("not an identifier this generator reports", unknown.GetProperty("contents").GetProperty("value").GetString(), StringComparison.Ordinal);
+
+		await client.OpenAsync(refusedUri, refusedText);
+
+		var refused = Assert.Single(Rendered(await client.DiagnosticsAsync(refusedUri, 1)));
+
+		Assert.StartsWith("GRAM2030 ", refused, StringComparison.Ordinal);
+		Assert.Contains("'once' goes with 'disable' alone", refused, StringComparison.Ordinal);
+	}
+
+	/// <summary>
 	/// An edit to the T-SQL grammar is told about after the session's analysis and its pause after
 	/// typing, and nothing else: the only wait between the edit and its diagnostics is that pause.
 	/// </summary>
