@@ -3679,7 +3679,7 @@ static partial class CSharpEmitter
 						// from the end of it, where the recording reading refuses too. Were it to, the recording
 						// reading is made once more, its doors no further than where the quiet one got: a turn tried
 						// below that refuses where it stands, so it says what a reading with every door open says.
-						if (direct && tracing is null && compiled.Machine.Gives)
+						if (direct && tracing is null && (compiled.Machine.Gives || compiled.Machine.ReadsAgainGuarded))
 						{
 							file.Line();
 

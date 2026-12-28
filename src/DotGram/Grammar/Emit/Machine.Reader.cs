@@ -4553,9 +4553,15 @@ sealed partial class Machine
 				Site(call, 0, static () => new GaveSite());
 
 			// A reader that says refusals by the rule gives back nothing a matched call recorded: the scope the call opens,
-			// where it is a lexeme's outermost, drops what it recorded at its end and before it (Entered).
-			if (machine.SaysByRule)
+			// where it is a lexeme's outermost, drops what it recorded at its end and before it (Entered). Its entry still
+			// keeps the guard a call that gives back is read under (Machine.ReadsAgainGuarded).
+			if (machine.SaysByRule && kept is not null)
+			{
+				if (machine.Quiets && strength.Length == 0)
+					machine.ReadsAgainGuarded = true;
+
 				kept = null;
+			}
 
 			// What a reader that says refusals by the rule tells the recorder around the call, and how it names it.
 			var entered = Around(call, called, own);
@@ -9279,8 +9285,10 @@ sealed partial class Machine
 			// of a segment as well: said as that, which is where it holds within the input.
 			var input   = Machine.IsAny(inside, machine._graph.Segmented);
 			var segment = machine.IsSegmentAny(inside);
+			// A reader that says refusals by the rule says the end of the input in a rule the engine scans too (`eof`): what
+			// the look wanted is recorded nowhere else, a negative look recording nothing inside it.
 			var ends    = !positive && (input || segment) &&
-				!machine.EngineScans(owner) && !machine.SeamReached.Contains(owner);
+				(machine.SaysByRule || !machine.EngineScans(owner)) && !machine.SeamReached.Contains(owner);
 
 			if (ends)
 			{
