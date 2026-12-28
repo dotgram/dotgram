@@ -1,4 +1,4 @@
-﻿# Diagnostics
+# Diagnostics
 
 Every message .Gram reports carries an identifier, so it can be looked up, suppressed, or
 argued with. This is the list.
