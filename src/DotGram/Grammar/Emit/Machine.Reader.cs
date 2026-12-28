@@ -8306,7 +8306,7 @@ sealed partial class Machine
 		T Placed<T>(T site, RuleSymbol rule, Node node, IReadOnlyList<Node>? named)
 			where T : RecordSite
 		{
-			var places = machine.PlacesOf(site, node, named);
+			var places = machine.PlacesOf(site, rule, node, named);
 
 			if (RecordSites.CheckedWhilePrinting && places is null)
 				throw new InvalidOperationException(
