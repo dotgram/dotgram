@@ -1643,29 +1643,9 @@ static partial class CSharpEmitter
 
 		at += ("\tpublic int Position;" + ending).Length;
 
-		failure = failure.Substring(0, at) + ending + Lines.Normalize(RefusalsField).Replace("\n", ending).TrimEnd() + ending + failure.Substring(at);
-
-		// The sets of old are still read where a reading is put back as it was, and written only by a machine that
-		// does not record: where every reader records, nothing assigns them.
-		foreach (var field in new[] { "public string[]? Expected;", "public global::System.Collections.Generic.List<string[]>? ExpectedMore;" })
-		{
-			var line = failure.IndexOf(field, StringComparison.Ordinal);
-
-			if (line < 0)
-				continue;
-
-			var begins = failure.LastIndexOf('\n', line) + 1;
-			var indent = failure.Substring(begins, line - begins);
-			var ends   = line + field.Length + ending.Length;
-
-			failure = failure.Substring(0, begins) +
-				indent + "#pragma warning disable 0649 // assigned only by a machine that does not record" + ending +
-				failure.Substring(begins, ends - begins) +
-				indent + "#pragma warning restore 0649" + ending +
-				failure.Substring(ends);
-		}
-
-		return failure;
+		// The sets of old are left out where nothing names them, and kept unassigned where only a trace reads them
+		// (Support.ExpectedField).
+		return failure.Substring(0, at) + ending + Lines.Normalize(RefusalsField).Replace("\n", ending).TrimEnd() + ending + failure.Substring(at);
 	}
 
 	/// <summary>

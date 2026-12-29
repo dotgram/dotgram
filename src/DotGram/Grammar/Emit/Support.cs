@@ -1394,6 +1394,8 @@ static partial class CSharpEmitter
 			("Ended",      "failure.Ended = ",      "no whole reading of a rule's text is emitted"),
 			("OutOfInput", "failure.OutOfInput = ", "every test in this grammar wants one character"),
 			("Trace",      "Trace = ",              "no reading of this file is begun where a sink could be set"),
+			("Expected",     "Expected = ",     "every reader of this grammar says its refusals by the rule"),
+			("ExpectedMore", "ExpectedMore = ", "every reader of this grammar says its refusals by the rule"),
 		};
 
 		var assigned     = new bool[fields.Length];
@@ -1684,7 +1686,11 @@ static partial class CSharpEmitter
 			.Replace("{{suppress:OutOfInput}}", Mark("OutOfInput", true))
 			.Replace("{{restore:OutOfInput}}", Mark("OutOfInput", false))
 			.Replace("{{suppress:Trace}}", Mark("Trace", true))
-			.Replace("{{restore:Trace}}", Mark("Trace", false));
+			.Replace("{{restore:Trace}}", Mark("Trace", false))
+			.Replace("{{suppress:Expected}}", Mark("Expected", true))
+			.Replace("{{restore:Expected}}", Mark("Expected", false))
+			.Replace("{{suppress:ExpectedMore}}", Mark("ExpectedMore", true))
+			.Replace("{{restore:ExpectedMore}}", Mark("ExpectedMore", false));
 	}
 
 	/// <summary>Where a reading that begins where it is told read its value, past the trivia at it.</summary>
@@ -1851,15 +1857,23 @@ static partial class CSharpEmitter
 	/// already declared it, not a copy. <see cref="ExpectedMoreField"/> is the one that
 	/// costs something, and only a grammar that can actually reach a tie carries it.
 	/// </para>
+	/// <para>
+	/// Where every reader of the file says its refusals by the rule, nothing names it and it is left out
+	/// (<c>CSharpEmitter.Unused</c>); where only a trace's end reads it, nothing assigns it (<c>Suppressed</c>).
+	/// </para>
 	/// </remarks>
 	const string ExpectedField = """
+			// <used .Expected>
 
 				/// <summary>
 			/// What would have fit at the furthest position, or null. Meaningless unless
 			/// the match failed. A reference into one of the generator's own arrays, not
 			/// a copy of it.
 			/// </summary>
+			{{suppress:Expected}}
 			public string[]? Expected;
+			{{restore:Expected}}
+			// </used>
 		""";
 
 	/// <summary>
@@ -1869,7 +1883,9 @@ static partial class CSharpEmitter
 	/// declares <see cref="ExpectedField"/> alone and would otherwise carry a field
 	/// nothing ever assigns.
 	/// </summary>
+	/// <remarks>Left out, or kept unassigned, as <see cref="ExpectedField"/> is.</remarks>
 	const string ExpectedMoreField = """
+			// <used .ExpectedMore>
 
 			/// <summary>
 			/// A second array and beyond, where more than one terminal tied for the
@@ -1877,7 +1893,10 @@ static partial class CSharpEmitter
 			/// than dropped when the furthest position moves on: a parse that ties once
 			/// tends to tie again, and a list per tie was an allocation per operand.
 			/// </summary>
+			{{suppress:ExpectedMore}}
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
+			{{restore:ExpectedMore}}
+			// </used>
 		""";
 
 	/// <summary>The counter of the characters every machine's scans went over (Machine.Recognized), for a build that counts.</summary>
@@ -5740,7 +5759,7 @@ static partial class CSharpEmitter
 		// </used>
 		// </gave>
 
-		// <used Spoke_DotGram>
+		// <used Spoke_DotGram(failure.ExpectedMore)>
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{

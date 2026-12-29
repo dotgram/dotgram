@@ -532,7 +532,6 @@ namespace DotGram.Snapshots
 				internal int last0;
 				internal int unbuilt;
 				internal Failure replayed;
-				internal int replayedMore;
 
 				internal Reader_DotGram(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values, global::System.ReadOnlyMemory<char> parserWhole)
 				{
@@ -550,7 +549,6 @@ namespace DotGram.Snapshots
 					this.last0 = default!;
 					this.unbuilt = default!;
 					this.replayed = default!;
-					this.replayedMore = default!;
 					this.whole   = parserWhole;
 				}
 
@@ -626,7 +624,6 @@ namespace DotGram.Snapshots
 					deep.last0 = this.last0;
 					deep.unbuilt = this.unbuilt;
 					deep.replayed = this.replayed;
-					deep.replayedMore = this.replayedMore;
 					#if !NET5_0_OR_GREATER
 					deep.probes = this.probes;
 					#endif
@@ -643,7 +640,6 @@ namespace DotGram.Snapshots
 					this.last0 = deep.last0;
 					this.unbuilt = deep.unbuilt;
 					this.replayed = deep.replayed;
-					this.replayedMore = deep.replayedMore;
 					#if NET5_0_OR_GREATER
 					// Still on the stack that ran low: the first hand-off after a yes leaves the floor a slack below
 					// itself, so that what follows on this stack is read here; a later one leaves it where it is.
@@ -675,7 +671,6 @@ namespace DotGram.Snapshots
 					if (u == 2)
 					{
 						replayed     = failure;
-						replayedMore = failure.ExpectedMore == null ? 0 : failure.ExpectedMore.Count;
 						unbuilt      = 0;
 						ways.Cursor  = s;
 
@@ -690,12 +685,7 @@ namespace DotGram.Snapshots
 				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 				void Replayed_DotGram()
 				{
-					var more = failure.ExpectedMore;
-
 					failure = replayed;
-
-					if (more != null && more.Count > replayedMore)
-						Untied_DotGram(more, replayedMore);
 				}
 
 				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -1403,7 +1393,6 @@ namespace DotGram.Snapshots
 				internal int last0 = default!;
 				internal int unbuilt = default!;
 				internal Failure replayed = default!;
-				internal int replayedMore = default!;
 				#if !NET5_0_OR_GREATER
 				internal int probes;
 				#endif
@@ -1512,7 +1501,6 @@ namespace DotGram.Snapshots
 					last0 = default!;
 					unbuilt = default!;
 					replayed = default!;
-					replayedMore = default!;
 					thrown = null;
 					handed = null;
 				}
@@ -1628,7 +1616,6 @@ namespace DotGram.Snapshots
 							reader.last0 = this.last0;
 							reader.unbuilt = this.unbuilt;
 							reader.replayed = this.replayed;
-							reader.replayedMore = this.replayedMore;
 							#if !NET5_0_OR_GREATER
 							reader.probes = this.probes;
 							#endif
@@ -1643,7 +1630,6 @@ namespace DotGram.Snapshots
 							this.last0 = reader.last0;
 							this.unbuilt = reader.unbuilt;
 							this.replayed = reader.replayed;
-							this.replayedMore = reader.replayedMore;
 							#if !NET5_0_OR_GREATER
 							this.probes = reader.probes;
 							#endif
@@ -2209,14 +2195,6 @@ namespace DotGram.Snapshots
 				#pragma warning restore 0649
 			public int Began;
 
-				#pragma warning disable 0649 // assigned only by a machine that does not record
-				public string[]? Expected;
-				#pragma warning restore 0649
-
-				#pragma warning disable 0649 // assigned only by a machine that does not record
-				public global::System.Collections.Generic.List<string[]>? ExpectedMore;
-				#pragma warning restore 0649
-
 				// Nothing assigns this here: no reading of this grammar holds a lookahead.
 				// A field nothing assigns is CS0649 in somebody else's build, which for one
 				// that treats warnings as errors is a broken compilation of a file they did
@@ -2238,82 +2216,16 @@ namespace DotGram.Snapshots
 
 
 
-			private const int TiesCounted_DotGram = 32;
-
-			private sealed class TieList_DotGram : global::System.Collections.Generic.List<string[]>
-			{
-				internal bool Counted;
-
-				internal global::System.Collections.Generic.Dictionary<string[], int>? Held;
-
-				internal int Worded;
-			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-			private static bool Counting_DotGram(global::System.Collections.Generic.List<string[]> more)
-			{
-				if (more.Count < TiesCounted_DotGram || !(more is TieList_DotGram list))
-					return false;
-
-				if (list.Counted)
-					return true;
-
-				return Count_DotGram(list);
-			}
-
-			private static bool Count_DotGram(TieList_DotGram list)
-			{
-				var held = list.Held ??= new global::System.Collections.Generic.Dictionary<string[], int>();
-
-				held.Clear();
-				list.Worded = 0;
-				list.Counted = true;
-
-				foreach (var one in list)
-					Tally_DotGram(list, one, 1);
-
-				return true;
-			}
-
-			private static void Tally_DotGram(TieList_DotGram list, string[] set, int by)
-			{
-				var held = list.Held!;
-
-				held.TryGetValue(set, out var times);
-
-				times += by;
-
-				if (times == 0)
-					held.Remove(set);
-				else
-					held[set] = times;
-
-				if (Spoke_DotGram(set))
-					list.Worded += by;
-			}
 
 
 
 
-			private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
-			{
-				if (more is TieList_DotGram { Counted: true } list)
-					for (var at = from; at < list.Count; at++)
-						Tally_DotGram(list, list[at], -1);
-
-				more.RemoveRange(from, more.Count - from);
-			}
 
 
-			static bool Spoke_DotGram(string[]? expected)
-			{
-				if (expected != null)
-					foreach (var one in expected)
-						if (one.Length > 0 && one[0] == '\u0000')
-							return true;
 
-				return false;
-			}
+
+
+
 
 
 
@@ -2977,20 +2889,6 @@ namespace DotGram.Snapshots
 
 
 
-			static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
-			{
-				if (tied == null)
-					return false;
-
-				if (Counting_DotGram(tied))
-					return ((TieList_DotGram)tied).Worded > 0;
-
-				foreach (var one in tied)
-					if (Spoke_DotGram(one))
-						return true;
-
-				return false;
-			}
 
 			sealed class ImmediateValues_DotGram
 			{

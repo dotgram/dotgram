@@ -1168,13 +1168,9 @@ namespace DotGram.Snapshots
 
 			public int OutOfInput;
 
-			#pragma warning disable 0649 // assigned only by a machine that does not record
 			public string[]? Expected;
-			#pragma warning restore 0649
 
-			#pragma warning disable 0649 // assigned only by a machine that does not record
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
-			#pragma warning restore 0649
 
 			// Nothing assigns this here: no reading of this grammar holds a lookahead.
 			// A field nothing assigns is CS0649 in somebody else's build, which for one
@@ -4942,20 +4938,6 @@ namespace DotGram.Snapshots
 
 
 
-		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
-		{
-			if (tied == null)
-				return false;
-
-			if (Counting_DotGram(tied))
-				return ((TieList_DotGram)tied).Worded > 0;
-
-			foreach (var one in tied)
-				if (Spoke_DotGram(one))
-					return true;
-
-			return false;
-		}
 
 		sealed class DirectValues_DotGram
 		{

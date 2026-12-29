@@ -1613,14 +1613,6 @@ namespace DotGram.Snapshots
 			public int OutOfInput;
 			#pragma warning restore 0649
 
-			#pragma warning disable 0649 // assigned only by a machine that does not record
-			public string[]? Expected;
-			#pragma warning restore 0649
-
-			#pragma warning disable 0649 // assigned only by a machine that does not record
-			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
-			#pragma warning restore 0649
-
 			public int Looking;
 
 			public bool Quiet;
@@ -1634,74 +1626,16 @@ namespace DotGram.Snapshots
 
 
 
-		private const int TiesCounted_DotGram = 32;
-
-		private sealed class TieList_DotGram : global::System.Collections.Generic.List<string[]>
-		{
-			internal bool Counted;
-
-			internal global::System.Collections.Generic.Dictionary<string[], int>? Held;
-
-			internal int Worded;
-		}
-
-		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-		private static bool Counting_DotGram(global::System.Collections.Generic.List<string[]> more)
-		{
-			if (more.Count < TiesCounted_DotGram || !(more is TieList_DotGram list))
-				return false;
-
-			if (list.Counted)
-				return true;
-
-			return Count_DotGram(list);
-		}
-
-		private static bool Count_DotGram(TieList_DotGram list)
-		{
-			var held = list.Held ??= new global::System.Collections.Generic.Dictionary<string[], int>();
-
-			held.Clear();
-			list.Worded = 0;
-			list.Counted = true;
-
-			foreach (var one in list)
-				Tally_DotGram(list, one, 1);
-
-			return true;
-		}
-
-		private static void Tally_DotGram(TieList_DotGram list, string[] set, int by)
-		{
-			var held = list.Held!;
-
-			held.TryGetValue(set, out var times);
-
-			times += by;
-
-			if (times == 0)
-				held.Remove(set);
-			else
-				held[set] = times;
-
-			if (Spoke_DotGram(set))
-				list.Worded += by;
-		}
 
 
 
 
 
 
-		static bool Spoke_DotGram(string[]? expected)
-		{
-			if (expected != null)
-				foreach (var one in expected)
-					if (one.Length > 0 && one[0] == '\u0000')
-						return true;
 
-			return false;
-		}
+
+
+
 
 
 
@@ -2715,20 +2649,6 @@ namespace DotGram.Snapshots
 
 
 
-		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
-		{
-			if (tied == null)
-				return false;
-
-			if (Counting_DotGram(tied))
-				return ((TieList_DotGram)tied).Worded > 0;
-
-			foreach (var one in tied)
-				if (Spoke_DotGram(one))
-					return true;
-
-			return false;
-		}
 
 		sealed class ImmediateValues_DotGram
 		{

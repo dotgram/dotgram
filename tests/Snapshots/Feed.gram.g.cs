@@ -641,7 +641,6 @@ namespace DotGram.Snapshots
 			internal global::DotGram.Snapshots.Feed.Header last3;
 			internal int unbuilt;
 			internal Failure replayed;
-			internal int replayedMore;
 
 			internal Reader_DotGram_Feed(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values)
 			{
@@ -655,7 +654,6 @@ namespace DotGram.Snapshots
 				this.last3 = default!;
 				this.unbuilt = default!;
 				this.replayed = default!;
-				this.replayedMore = default!;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -664,7 +662,6 @@ namespace DotGram.Snapshots
 				if (u == 2)
 				{
 					replayed     = failure;
-					replayedMore = failure.ExpectedMore == null ? 0 : failure.ExpectedMore.Count;
 					unbuilt      = 0;
 					ways.Cursor  = s;
 
@@ -679,12 +676,7 @@ namespace DotGram.Snapshots
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			void Replayed_DotGram()
 			{
-				var more = failure.ExpectedMore;
-
 				failure = replayed;
-
-				if (more != null && more.Count > replayedMore)
-					Untied_DotGram(more, replayedMore);
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -3287,13 +3279,9 @@ namespace DotGram.Snapshots
 
 			public bool Starved;
 
-			#pragma warning disable 0649 // assigned only by a machine that does not record
 			public string[]? Expected;
-			#pragma warning restore 0649
 
-			#pragma warning disable 0649 // assigned only by a machine that does not record
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
-			#pragma warning restore 0649
 
 			public int Looking;
 
@@ -3408,14 +3396,6 @@ namespace DotGram.Snapshots
 			more.RemoveAt(at);
 		}
 
-		private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
-		{
-			if (more is TieList_DotGram { Counted: true } list)
-				for (var at = from; at < list.Count; at++)
-					Tally_DotGram(list, list[at], -1);
-
-			more.RemoveRange(from, more.Count - from);
-		}
 
 
 		static bool Spoke_DotGram(string[]? expected)
@@ -4454,20 +4434,6 @@ namespace DotGram.Snapshots
 
 
 
-		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
-		{
-			if (tied == null)
-				return false;
-
-			if (Counting_DotGram(tied))
-				return ((TieList_DotGram)tied).Worded > 0;
-
-			foreach (var one in tied)
-				if (Spoke_DotGram(one))
-					return true;
-
-			return false;
-		}
 
 		sealed class ImmediateValues_DotGram
 		{
