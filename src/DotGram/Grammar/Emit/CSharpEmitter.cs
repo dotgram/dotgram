@@ -2896,10 +2896,11 @@ static partial class CSharpEmitter
 			return FreshOf(quiet, unasked);
 		}
 
-		// A reading that records, given the recorder it records into where the reader says refusals by the rule.
-		string Recording(string fresh)
+		// A reading that records, given the recorder it records into where the reader says refusals by the rule. After a
+		// quiet reading the recorder keeps nothing behind where that one got (`floor`), which this one gets to too.
+		string Recording(string fresh, string? floor = null)
 		{
-			var recorder = $"Refusals = {SaidTables.Tables}.Recorder({compiled.Machine.SaidPlaces.IndexOf(publication)})";
+			var recorder = $"Refusals = {SaidTables.Tables}.Recorder({compiled.Machine.SaidPlaces.IndexOf(publication)}{(floor is null ? "" : ", " + floor)})";
 
 			return fresh.EndsWith("()", StringComparison.Ordinal)
 				? fresh.Substring(0, fresh.Length - 2) + " { " + recorder + " }"
@@ -2926,7 +2927,7 @@ static partial class CSharpEmitter
 			{
 				var again = $"new {FailureType} {{ {limits}{(unasked ? "Unasked = true, " : "")}Doors = failure.Position }}";
 
-				return byRule ? Recording(again) : again;
+				return byRule ? Recording(again, "failure.Position") : again;
 			}
 
 			if (!probes)

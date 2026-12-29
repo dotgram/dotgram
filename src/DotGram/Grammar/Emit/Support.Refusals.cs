@@ -155,6 +155,21 @@ static partial class CSharpEmitter
 			private long _lookAt;
 			// </looked>
 
+			/// <summary>
+			/// Where a record outside a look is kept from: the furthest place, or where the reading is known to get at least,
+			/// whichever is further. A record behind it is never said.
+			/// </summary>
+			private long _kept = -1;
+			// <counted>
+
+			#if DOTGRAM_COUNTS
+
+			/// <summary>Where the reading is known to get at least, for a test that checks it gets there.</summary>
+			internal long Floor = -1;
+
+			#endif
+			// </counted>
+
 			private long _made;
 			private long _marked;
 			private int _scope;
@@ -180,9 +195,19 @@ static partial class CSharpEmitter
 			/// The recorder as a new one is, for a reading of the publication numbered <paramref name="publication"/>: every
 			/// count and mark back to its start, and what an earlier reading kept inside a look let go. The arrays stay.
 			/// </summary>
-			internal Refusals_DotGram Reset(int publication)
+			/// <param name="floor">
+			/// Where the reading is known to get at least: how far the quiet reading before it got, which a reading that records
+			/// gets to too. Nothing behind it is recorded, since only the furthest place is said; -1 where nothing is known.
+			/// </param>
+			internal Refusals_DotGram Reset(int publication, long floor = -1)
 			{
 				Furthest    = -1;
+				_kept       = floor;
+				// <counted>
+				#if DOTGRAM_COUNTS
+				Floor       = floor;
+				#endif
+				// </counted>
 				Starved     = false;
 				Cut         = false;
 				Quiet       = 0;
@@ -223,9 +248,9 @@ static partial class CSharpEmitter
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Record(long at, int place, bool starved = false)
 			{
-				// A record behind the furthest place is never said: outside a look it costs a compare and no call. Inside one
-				// the look's end places what was recorded.
-				if (at >= Furthest
+				// A record behind the furthest place, or behind where the reading gets at least, is never said: outside a look
+				// it costs a compare and no call. Inside one the look's end places what was recorded.
+				if (at >= _kept
 					// <looked>
 					|| _looks > 0
 					// </looked>
@@ -255,6 +280,7 @@ static partial class CSharpEmitter
 				if (at > Furthest)
 				{
 					Furthest = at;
+					_kept    = at;
 					Starved  = starved;
 					Cut      = false;
 					_count   = 0;
@@ -345,13 +371,15 @@ static partial class CSharpEmitter
 				if (--_looks > 0)
 					return;
 
-				for (var i = 0; i < _lookedCount; i++)
+				// Placed where the look began, behind where the reading gets at least, nothing would be said.
+				for (var i = 0; i < _lookedCount && _lookAt >= _kept; i++)
 				{
 					var record = _looked![i];
 
 					if (_lookAt > Furthest)
 					{
 						Furthest = _lookAt;
+						_kept    = _lookAt;
 						Starved  = record.Starved;
 						Cut      = false;
 						_count   = 0;
@@ -1049,16 +1077,17 @@ static partial class CSharpEmitter
 			/// A recorder for one reading of the publication numbered <paramref name="publication"/>, told what each place is:
 			/// the one given back on this thread where there is one, as a new one is.
 			/// </summary>
-			internal Refusals_DotGram Recorder(int publication)
+			/// <param name="floor">Where the reading is known to get at least (<c>Reset</c>); -1 where nothing is known.</param>
+			internal Refusals_DotGram Recorder(int publication, long floor = -1)
 			{
 				var spare = _spare;
 
 				if (spare == null || !spare.Uses(Kinds))
-					return new Refusals_DotGram(Kinds, Sets, Speaking) { Publication = publication };
+					return new Refusals_DotGram(Kinds, Sets, Speaking).Reset(publication, floor);
 
 				_spare = null;
 
-				return spare.Reset(publication);
+				return spare.Reset(publication, floor);
 			}
 
 			/// <summary>
@@ -1356,6 +1385,14 @@ static partial class CSharpEmitter
 			/// <summary>What a reading's recorder keeps to be said, or null where nothing stands at the furthest place it reached.</summary>
 			internal static RefusalSaid_DotGram? Of(Refusals_DotGram? refusals, long furthest, RefusalTables_DotGram tables, int publication)
 			{
+				// <counted>
+				#if DOTGRAM_COUNTS
+				// What is recorded behind the floor is dropped: a reading that got less far than it would say too little.
+				if (refusals != null && refusals.Floor > furthest)
+					throw new global::System.InvalidOperationException("A reading that records got less far than the quiet reading before it.");
+				#endif
+				// </counted>
+
 				if (refusals == null || refusals.Furthest != furthest)
 					return null;
 

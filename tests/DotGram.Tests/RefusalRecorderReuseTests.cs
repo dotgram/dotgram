@@ -69,12 +69,13 @@ public sealed class RefusalRecorderReuseTests
 		{
 			var alone  = Inputs.Select(input => Alone(assembly, input)).ToList();
 			var tables = Tables(assembly);
-			var dirty  = tables.GetType().GetMethod("Recorder", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(tables, [0])!;
+			var dirty  = tables.GetType().GetMethod("Recorder", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(tables, [0, -1L])!;
 
 			foreach (var (name, value) in new (string, object)[]
 			{
 				("Furthest", 7L), ("Starved", true), ("Cut", true), ("Quiet", 2), ("Negative", 1), ("Publication", 5), ("_count", 3),
 				("_made", 1000L), ("_marked", 999L), ("_scope", 3), ("_opened", 9), ("_lookedCount", 2), ("_looks", 2), ("_lookAt", 4L),
+				("_kept", 6L),
 			})
 				dirty.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.SetValue(dirty, value);
 
@@ -102,17 +103,17 @@ public sealed class RefusalRecorderReuseTests
 		{
 			var tables   = Tables(assembly);
 			var recorder = tables.GetType().GetMethod("Recorder", BindingFlags.Instance | BindingFlags.NonPublic)!;
-			var make     = (Func<int, object>)Delegate.CreateDelegate(typeof(Func<int, object>), tables, recorder);
+			var make     = (Func<int, long, object>)Delegate.CreateDelegate(typeof(Func<int, long, object>), tables, recorder);
 			var few      = string.Concat(Enumerable.Repeat("a;", 100));
 			var many     = string.Concat(Enumerable.Repeat("a;", 200));
 
 			Forget(assembly);
-			make(0);
+			make(0, -1);
 			Forget(assembly);
 
 			var before = GC.GetAllocatedBytesForCurrentThread();
 
-			make(0);
+			make(0, -1);
 
 			var one = GC.GetAllocatedBytesForCurrentThread() - before;
 

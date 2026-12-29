@@ -697,8 +697,9 @@ static partial class CSharpEmitter
 
 							fields.Add("Doors = failure.Position");
 
+							// Nothing behind where the quiet reading got is recorded: this reading gets there too.
 							if (said is not null)
-								fields.Add(renewed);
+								fields.Add(renewed.Substring(0, renewed.Length - 1) + ", failure.Position)");
 
 							file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
 							file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
