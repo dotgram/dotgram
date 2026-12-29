@@ -113,7 +113,8 @@ sealed class SaidTables
 				(place.Spacing ? 1 : 0) |
 				(place.Kind == RefusalPlaceKind.Guard ? 2 : 0) |
 				(place.Kind == RefusalPlaceKind.Words ? 4 : 0) |
-				(place.Kind == RefusalPlaceKind.End ? 8 : 0));
+				(place.Kind == RefusalPlaceKind.End ? 8 : 0) |
+				(place.Trivia ? 16 : 0));
 		}
 
 		var sets = new StringBuilder();

@@ -58,6 +58,9 @@ static partial class CSharpEmitter
 			/// <summary>The end of the input: said last.</summary>
 			internal const byte End = 8;
 
+			/// <summary>The trivia's: said only where the input ran out.</summary>
+			internal const byte Trivia = 16;
+
 			/// <summary>
 			/// How many records are kept at one place. A grammar that reaches one place by as many ways as it has of
 			/// splitting its input records there once for each, and a record kept for each was gigabytes on forty
@@ -313,10 +316,7 @@ static partial class CSharpEmitter
 				return last.Made > _marked && last.Place == place && last.Scope == _scope && last.Quiet == quiet;
 			}
 
-			/// <summary>
-			/// A record at the furthest place, kept while there is room. Past it a guard, the weakest thing named, adds
-			/// nothing, and anything else takes the place of the guard kept last.
-			/// </summary>
+			/// <summary>A record at the furthest place, kept while there is room; past it one not a guard takes a guard's.</summary>
 			private void Stand(Record_DotGram record)
 			{
 				if (_count >= Cap)
@@ -690,7 +690,7 @@ static partial class CSharpEmitter
 			/// <param name="guards">Whether every item is a guard that said no.</param>
 			public string[] Expected(string[][] items, byte[] kinds, int[] numbers, out bool whole, out bool guards)
 			{
-				return Ordered(Places() ?? new int[0], items, kinds, numbers, _sets, out whole, out guards);
+				return Ordered(Places() ?? new int[0], items, kinds, numbers, _sets, true, out whole, out guards);
 			}
 			// </used>
 
@@ -711,7 +711,8 @@ static partial class CSharpEmitter
 			/// What the places <paramref name="places"/> say, in the order a message says it (<c>Expected</c>): each item once,
 			/// in one pass over the items however many there are.
 			/// </summary>
-			internal static string[] Ordered(int[] places, string[][] items, byte[] kinds, int[] numbers, int[][]? sets, out bool whole, out bool guards)
+			internal static string[] Ordered(
+				int[] places, string[][] items, byte[] kinds, int[] numbers, int[][]? sets, bool starved, out bool whole, out bool guards)
 			{
 				whole  = false;
 				guards = false;
@@ -724,10 +725,10 @@ static partial class CSharpEmitter
 					var place = places[i];
 
 					if (place < kinds.Length)
-						Weigh(place, items, kinds, numbers, ref words, ref others);
+						Weigh(place, items, kinds, numbers, starved, ref words, ref others);
 					else
 						foreach (var one in sets![place - kinds.Length])
-							Weigh(one, items, kinds, numbers, ref words, ref others);
+							Weigh(one, items, kinds, numbers, starved, ref words, ref others);
 				}
 
 				if (words >= 0)
@@ -749,40 +750,32 @@ static partial class CSharpEmitter
 					var place = places[i];
 
 					if (place < kinds.Length)
-						Gather(place, items, kinds, numbers, others, said, keys, space, ref at);
+						Gather(place, items, kinds, numbers, starved, others, said, keys, space, ref at);
 					else
 						foreach (var one in sets![place - kinds.Length])
-							Gather(one, items, kinds, numbers, others, said, keys, space, ref at);
+							Gather(one, items, kinds, numbers, starved, others, said, keys, space, ref at);
 				}
+
+				var ordered = said.ToArray();
 
 				// Guards are said in the order they said no; anything else by its place, spacing after, the end last.
 				if (guards)
-					return said.ToArray();
+					return ordered;
 
-				var order = new int[said.Count];
-
-				for (var i = 0; i < order.Length; i++)
-				{
-					order[i] = i;
-
-					if (space[i] && keys[i] != long.MaxValue)
-						keys[i] += 1L << 40;
-				}
-
-				global::System.Array.Sort(order, (one, two) => keys[one] != keys[two] ? keys[one].CompareTo(keys[two]) : one.CompareTo(two));
-
-				var ordered = new string[order.Length];
+				var order = new long[ordered.Length];
 
 				for (var i = 0; i < order.Length; i++)
-					ordered[i] = said[order[i]];
+					order[i] = ((keys[i] == long.MaxValue ? 1L << 41 : space[i] ? keys[i] + (1L << 40) : keys[i]) << 20) + i;
+
+				global::System.Array.Sort(order, ordered);
 
 				return ordered;
 			}
 
 			/// <summary>Notes a place's words, kept where they stand first, or that it names something other than a guard.</summary>
-			private static void Weigh(int place, string[][] items, byte[] kinds, int[] numbers, ref int words, ref bool others)
+			private static void Weigh(int place, string[][] items, byte[] kinds, int[] numbers, bool starved, ref int words, ref bool others)
 			{
-				if (items[place].Length == 0)
+				if (items[place].Length == 0 || !starved && (kinds[place] & Trivia) != 0)
 					return;
 
 				if ((kinds[place] & Words) != 0)
@@ -796,11 +789,11 @@ static partial class CSharpEmitter
 
 			/// <summary>Adds what a place names, each item once, keyed by the smallest number that named it.</summary>
 			private static void Gather(
-				int place, string[][] items, byte[] kinds, int[] numbers, bool others,
+				int place, string[][] items, byte[] kinds, int[] numbers, bool starved, bool others,
 				global::System.Collections.Generic.List<string> said, global::System.Collections.Generic.List<long> keys,
 				global::System.Collections.Generic.List<bool> space, ref global::System.Collections.Generic.Dictionary<string, int>? at)
 			{
-				if (((kinds[place] & Guard) != 0) == others)
+				if (((kinds[place] & Guard) != 0) == others || !starved && (kinds[place] & Trivia) != 0)
 					return;
 
 				var number = (kinds[place] & End) != 0 ? long.MaxValue : (long)(uint)numbers[place];
@@ -1330,13 +1323,15 @@ static partial class CSharpEmitter
 			private readonly bool _cut;
 			private readonly RefusalTables_DotGram _tables;
 			private readonly int _publication;
+			private readonly bool _starved;
 
-			internal RefusalSaid_DotGram(int[] places, bool cut, RefusalTables_DotGram tables, int publication)
+			internal RefusalSaid_DotGram(int[] places, bool cut, RefusalTables_DotGram tables, int publication, bool starved)
 			{
 				_places      = places;
 				_cut         = cut;
 				_tables      = tables;
 				_publication = publication;
+				_starved     = starved;
 			}
 
 			/// <summary>
@@ -1347,7 +1342,7 @@ static partial class CSharpEmitter
 			{
 				bool whole, guards;
 
-				var said = Refusals_DotGram.Ordered(_places, _tables.Items, _tables.Kinds, _tables.Numbers(_publication), _tables.Sets, out whole, out guards);
+				var said = Refusals_DotGram.Ordered(_places, _tables.Items, _tables.Kinds, _tables.Numbers(_publication), _tables.Sets, _starved, out whole, out guards);
 
 				if (!_cut || whole)
 					return said;
@@ -1361,7 +1356,7 @@ static partial class CSharpEmitter
 			}
 
 			/// <summary>What a reading's recorder keeps to be said, or null where nothing stands at the furthest place it reached.</summary>
-			internal static RefusalSaid_DotGram? Of(Refusals_DotGram? refusals, long furthest, RefusalTables_DotGram tables, int publication)
+			internal static RefusalSaid_DotGram? Of(Refusals_DotGram? refusals, long furthest, RefusalTables_DotGram tables, int publication, bool starved)
 			{
 				// <counted>
 				#if DOTGRAM_COUNTS
@@ -1376,7 +1371,7 @@ static partial class CSharpEmitter
 
 				var places = refusals.Places();
 
-				return places == null ? null : new RefusalSaid_DotGram(places, refusals.Cut, tables, publication);
+				return places == null ? null : new RefusalSaid_DotGram(places, refusals.Cut, tables, publication, starved);
 			}
 		}
 		""";
@@ -1566,9 +1561,9 @@ static partial class CSharpEmitter
 		/// What a refusal of the publication numbered <paramref name="publication"/> keeps to be said: what the recorder
 		/// holds at the furthest place, said where the message is asked for; null where it holds nothing there.
 		/// </summary>
-		static global::System.Func<string[]>? Said_DotGram(Refusals_DotGram? refusals, int furthest, int publication)
+		static global::System.Func<string[]>? Said_DotGram(Refusals_DotGram? refusals, int furthest, int publication, bool starved)
 		{
-			var said = RefusalSaid_DotGram.Of(refusals, furthest, RefusalPlaces_DotGram.Tables, publication);
+			var said = RefusalSaid_DotGram.Of(refusals, furthest, RefusalPlaces_DotGram.Tables, publication, starved);
 
 			// What the recorder holds is copied out, and the reading is over: the next one on the thread takes the recorder.
 			RefusalPlaces_DotGram.Tables.Return(refusals);

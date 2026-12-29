@@ -575,7 +575,7 @@ static partial class CSharpEmitter
 		// and a refusal says what it holds at the furthest place. The elements of one enumeration take turns with one
 		// recorder, made new for each (`refusals`, declared before the first).
 		var said     = compiled.Direct && machine.SaysByRule
-			? $"Said_DotGram(failure.Refusals, failure.Position, {machine.SaidPlaces.IndexOf(publication)})"
+			? $"Said_DotGram(failure.Refusals, failure.Position, {machine.SaidPlaces.IndexOf(publication)}, starved)"
 			: null;
 		var recorder = said is null ? "" : $"Refusals = {SaidTables.Tables}.Recorder({machine.SaidPlaces.IndexOf(publication)})";
 		var renewed  = said is null ? "" : $"Refusals = refusals.Reset({machine.SaidPlaces.IndexOf(publication)})";

@@ -9,28 +9,22 @@ exhaustive	seed 1 draw 3	flat	cells read	2730
 exhaustive	seed 1 draw 3	flat	cells read by another machine	27300
 exhaustive	seed 1 draw 3	methods	cells read	30030
 exhaustive	seed 1 draw 3	refused		1364
-exhaustive	seed 1 draw 4	all machines	stop outside a lexeme	1
 exhaustive	seed 1 draw 4	engine	cells read	30030
 exhaustive	seed 1 draw 4	engine	starts naming spacing	1
 exhaustive	seed 1 draw 4	engine	stop outside a lexeme	1
 exhaustive	seed 1 draw 4	flat	cells read by another machine	30030
+exhaustive	seed 1 draw 4	machines	word otherwise	1
 exhaustive	seed 1 draw 4	methods	cells read	30030
-exhaustive	seed 1 draw 4	methods	starts naming spacing	1
-exhaustive	seed 1 draw 4	methods	stop outside a lexeme	1
 exhaustive	seed 1 draw 4	refused		1320
-exhaustive	seed 1 draw 5	all machines	stop outside a lexeme	118
 exhaustive	seed 1 draw 5	engine	cells read	30030
 exhaustive	seed 1 draw 5	engine	forms word otherwise	414
 exhaustive	seed 1 draw 5	engine	stop outside a lexeme	532
 exhaustive	seed 1 draw 5	flat	cells read	2730
 exhaustive	seed 1 draw 5	flat	cells read by another machine	27300
 exhaustive	seed 1 draw 5	flat	stop outside a lexeme	532
-exhaustive	seed 1 draw 5	machines	word otherwise	414
+exhaustive	seed 1 draw 5	machines	word otherwise	532
 exhaustive	seed 1 draw 5	methods	cells read	30030
-exhaustive	seed 1 draw 5	methods	order	136
-exhaustive	seed 1 draw 5	methods	stop outside a lexeme	396
 exhaustive	seed 1 draw 5	refused		1128
-exhaustive	seed 2 draw 1	all machines	stop outside a lexeme	6
 exhaustive	seed 2 draw 1	engine	cells read	30030
 exhaustive	seed 2 draw 1	engine	forms word otherwise	5
 exhaustive	seed 2 draw 1	engine	starts naming spacing	6
@@ -39,9 +33,8 @@ exhaustive	seed 2 draw 1	flat	cells read	2730
 exhaustive	seed 2 draw 1	flat	cells read by another machine	27300
 exhaustive	seed 2 draw 1	flat	starts naming spacing	6
 exhaustive	seed 2 draw 1	flat	stop outside a lexeme	6
+exhaustive	seed 2 draw 1	machines	word otherwise	6
 exhaustive	seed 2 draw 1	methods	cells read	30030
-exhaustive	seed 2 draw 1	methods	starts naming spacing	6
-exhaustive	seed 2 draw 1	methods	stop outside a lexeme	6
 exhaustive	seed 2 draw 1	refused		1350
 exhaustive	seed 2 draw 2	methods, engine, flat	not compiled	1
 exhaustive	seed 2 draw 3	engine	cells read	30030
@@ -49,26 +42,22 @@ exhaustive	seed 2 draw 3	flat	cells read	2730
 exhaustive	seed 2 draw 3	flat	cells read by another machine	27300
 exhaustive	seed 2 draw 3	methods	cells read	30030
 exhaustive	seed 2 draw 3	refused		1365
-exhaustive	seed 2 draw 4	all machines	order	37
 exhaustive	seed 2 draw 4	engine	cells read	30030
 exhaustive	seed 2 draw 4	engine	order	37
 exhaustive	seed 2 draw 4	flat	cells read by another machine	30030
+exhaustive	seed 2 draw 4	machines	word otherwise	37
 exhaustive	seed 2 draw 4	methods	cells read	30030
-exhaustive	seed 2 draw 4	methods	order	37
 exhaustive	seed 2 draw 4	refused		1195
 exhaustive	seed 2 draw 5	engine	cells read	2730
 exhaustive	seed 2 draw 5	flat	cells read	2730
 exhaustive	seed 2 draw 5	methods	cells read	2730
 exhaustive	seed 2 draw 5	refused		1358
-exhaustive	seed 3 draw 1	all machines	other added	610
-exhaustive	seed 3 draw 1	all machines	stop outside a lexeme	642
 exhaustive	seed 3 draw 1	engine	cells read	2730
 exhaustive	seed 3 draw 1	engine	other added	610
 exhaustive	seed 3 draw 1	engine	stop outside a lexeme	642
 exhaustive	seed 3 draw 1	flat	cells read by another machine	2730
+exhaustive	seed 3 draw 1	machines	word otherwise	642
 exhaustive	seed 3 draw 1	methods	cells read	2730
-exhaustive	seed 3 draw 1	methods	other added	610
-exhaustive	seed 3 draw 1	methods	stop outside a lexeme	642
 exhaustive	seed 3 draw 1	refused		1292
 exhaustive	seed 3 draw 2	engine	cells read	2730
 exhaustive	seed 3 draw 2	flat	cells read	2730
@@ -77,10 +66,7 @@ exhaustive	seed 3 draw 2	refused		1364
 exhaustive	seed 3 draw 3	engine	cells read	30030
 exhaustive	seed 3 draw 3	flat	cells read	2730
 exhaustive	seed 3 draw 3	flat	cells read by another machine	27300
-exhaustive	seed 3 draw 3	machines	word otherwise	906
 exhaustive	seed 3 draw 3	methods	cells read	30030
-exhaustive	seed 3 draw 3	methods	forms word otherwise	906
-exhaustive	seed 3 draw 3	methods	look-only rule	906
 exhaustive	seed 3 draw 3	refused		1359
 exhaustive	seed 3 draw 4	engine	cells read	2730
 exhaustive	seed 3 draw 4	flat	cells read by another machine	2730
@@ -91,28 +77,22 @@ exhaustive	seed 3 draw 5	flat	cells read by another machine	30030
 exhaustive	seed 3 draw 5	methods	cells read	30030
 exhaustive	seed 3 draw 5	refused		1364
 exhaustive	seed 4 draw 1	methods, engine, flat	not compiled	1
-exhaustive	seed 4 draw 2	all machines	order	472
-exhaustive	seed 4 draw 2	all machines	stop outside a lexeme	36
 exhaustive	seed 4 draw 2	engine	cells read	2730
 exhaustive	seed 4 draw 2	engine	order	472
 exhaustive	seed 4 draw 2	engine	starts naming spacing	36
 exhaustive	seed 4 draw 2	engine	stop outside a lexeme	36
 exhaustive	seed 4 draw 2	flat	cells read by another machine	2730
+exhaustive	seed 4 draw 2	machines	word otherwise	508
 exhaustive	seed 4 draw 2	methods	cells read	2730
-exhaustive	seed 4 draw 2	methods	order	472
-exhaustive	seed 4 draw 2	methods	starts naming spacing	36
-exhaustive	seed 4 draw 2	methods	stop outside a lexeme	36
 exhaustive	seed 4 draw 2	refused		1200
 exhaustive	seed 4 draw 3	methods, engine, flat	not compiled	1
 exhaustive	seed 4 draw 4	methods, engine, flat	not compiled	1
-exhaustive	seed 4 draw 5	all machines	stop outside a lexeme	200
 exhaustive	seed 4 draw 5	engine	cells read	2730
 exhaustive	seed 4 draw 5	engine	starts naming spacing	200
 exhaustive	seed 4 draw 5	engine	stop outside a lexeme	200
 exhaustive	seed 4 draw 5	flat	cells read by another machine	2730
+exhaustive	seed 4 draw 5	machines	word otherwise	200
 exhaustive	seed 4 draw 5	methods	cells read	2730
-exhaustive	seed 4 draw 5	methods	starts naming spacing	200
-exhaustive	seed 4 draw 5	methods	stop outside a lexeme	200
 exhaustive	seed 4 draw 5	refused		1361
 exhaustive slow	seed 1 draw 1	engine	cells read	2730
 exhaustive slow	seed 1 draw 1	engine -prefix	cells read	2730
@@ -3246,84 +3226,57 @@ exhaustive slow	seed 9 draw 9	methods -prefix	cells read	30030
 exhaustive slow	seed 9 draw 9	methods -prefix -words	cells read	30030
 exhaustive slow	seed 9 draw 9	methods -words	cells read	30030
 exhaustive slow	seed 9 draw 9	refused		1365
-main	Rfc3339.ParseTimestamp	all machines	stop outside a lexeme	14
 main	Rfc3339.ParseTimestamp	engine	cells read	300
 main	Rfc3339.ParseTimestamp	engine	stop outside a lexeme	14
 main	Rfc3339.ParseTimestamp	flat	cells read by another machine	300
+main	Rfc3339.ParseTimestamp	machines	word otherwise	14
 main	Rfc3339.ParseTimestamp	methods	cells read	300
-main	Rfc3339.ParseTimestamp	methods	stop outside a lexeme	14
 main	Rfc3339.ParseTimestamp	model	cannot read	7
 main	Rfc3339.ParseTimestamp	refused		146
-main	Rfc3986.ParseReference	all machines	order	4
-main	Rfc3986.ParseReference	all machines	stop outside a lexeme	62
 main	Rfc3986.ParseReference	engine	cells read	300
 main	Rfc3986.ParseReference	engine	end of a matched lexeme	1
 main	Rfc3986.ParseReference	engine	order	4
 main	Rfc3986.ParseReference	engine	stop outside a lexeme	77
 main	Rfc3986.ParseReference	flat	cells read by another machine	300
-main	Rfc3986.ParseReference	machines	word otherwise	17
+main	Rfc3986.ParseReference	machines	word otherwise	82
 main	Rfc3986.ParseReference	methods	cells read	300
-main	Rfc3986.ParseReference	methods	order	4
-main	Rfc3986.ParseReference	methods	stop inside a lexeme	1
-main	Rfc3986.ParseReference	methods	stop outside a lexeme	77
 main	Rfc3986.ParseReference	refused		113
-main	Rfc3986.ParseUri	all machines	order	2
-main	Rfc3986.ParseUri	all machines	stop outside a lexeme	45
 main	Rfc3986.ParseUri	engine	cells read	300
 main	Rfc3986.ParseUri	engine	order	2
 main	Rfc3986.ParseUri	engine	stop outside a lexeme	65
 main	Rfc3986.ParseUri	flat	cells read by another machine	300
-main	Rfc3986.ParseUri	machines	word otherwise	20
+main	Rfc3986.ParseUri	machines	word otherwise	67
 main	Rfc3986.ParseUri	methods	cells read	300
-main	Rfc3986.ParseUri	methods	order	2
-main	Rfc3986.ParseUri	methods	stop outside a lexeme	65
 main	Rfc3986.ParseUri	refused		95
-main	Rfc5322.ParseAddrSpec	all machines	order	79
-main	Rfc5322.ParseAddrSpec	all machines	stop outside a lexeme	4
 main	Rfc5322.ParseAddrSpec	engine	cells read	300
 main	Rfc5322.ParseAddrSpec	engine	order	79
 main	Rfc5322.ParseAddrSpec	engine	starts naming spacing	4
 main	Rfc5322.ParseAddrSpec	engine	stop outside a lexeme	4
 main	Rfc5322.ParseAddrSpec	flat	cells read by another machine	300
+main	Rfc5322.ParseAddrSpec	machines	word otherwise	83
 main	Rfc5322.ParseAddrSpec	methods	cells read	300
-main	Rfc5322.ParseAddrSpec	methods	order	79
-main	Rfc5322.ParseAddrSpec	methods	starts naming spacing	4
-main	Rfc5322.ParseAddrSpec	methods	stop outside a lexeme	4
 main	Rfc5322.ParseAddrSpec	refused		87
-main	Rfc5322.ParseAddressList	all machines	order	83
-main	Rfc5322.ParseAddressList	all machines	stop outside a lexeme	7
 main	Rfc5322.ParseAddressList	engine	cells read	300
 main	Rfc5322.ParseAddressList	engine	order	83
 main	Rfc5322.ParseAddressList	engine	starts naming spacing	7
 main	Rfc5322.ParseAddressList	engine	stop outside a lexeme	7
 main	Rfc5322.ParseAddressList	flat	cells read by another machine	300
+main	Rfc5322.ParseAddressList	machines	word otherwise	90
 main	Rfc5322.ParseAddressList	methods	cells read	300
-main	Rfc5322.ParseAddressList	methods	order	83
-main	Rfc5322.ParseAddressList	methods	starts naming spacing	7
-main	Rfc5322.ParseAddressList	methods	stop outside a lexeme	7
 main	Rfc5322.ParseAddressList	refused		92
-main	Rfc5322.ParseStrictAddrSpec	all machines	order	81
 main	Rfc5322.ParseStrictAddrSpec	engine	Never	5
 main	Rfc5322.ParseStrictAddrSpec	engine	cells read	300
 main	Rfc5322.ParseStrictAddrSpec	engine	order	85
 main	Rfc5322.ParseStrictAddrSpec	flat	cells read by another machine	300
-main	Rfc5322.ParseStrictAddrSpec	machines	word otherwise	9
-main	Rfc5322.ParseStrictAddrSpec	methods	Never	5
+main	Rfc5322.ParseStrictAddrSpec	machines	word otherwise	90
 main	Rfc5322.ParseStrictAddrSpec	methods	cells read	300
-main	Rfc5322.ParseStrictAddrSpec	methods	order	81
-main	Rfc5322.ParseStrictAddrSpec	methods	starts naming spacing	4
-main	Rfc5322.ParseStrictAddrSpec	methods	stop outside a lexeme	4
 main	Rfc5322.ParseStrictAddrSpec	refused		100
-main	Rfc5646.ParseTag	all machines	order	32
-main	Rfc5646.ParseTag	all machines	stop outside a lexeme	32
 main	Rfc5646.ParseTag	engine	cells read	300
 main	Rfc5646.ParseTag	engine	order	34
 main	Rfc5646.ParseTag	engine	stop outside a lexeme	32
 main	Rfc5646.ParseTag	flat	cells read by another machine	300
-main	Rfc5646.ParseTag	machines	word otherwise	2
+main	Rfc5646.ParseTag	machines	word otherwise	66
 main	Rfc5646.ParseTag	methods	cells read	300
-main	Rfc5646.ParseTag	methods	order	32
-main	Rfc5646.ParseTag	methods	stop outside a lexeme	34
 main	Rfc5646.ParseTag	refused		139
 main	Rfc6265.ParseCookies	engine	cells read	300
 main	Rfc6265.ParseCookies	engine	cells read by another machine	150
@@ -3333,37 +3286,31 @@ main	Rfc6265.ParseCookies	engine	stop outside a lexeme	53
 main	Rfc6265.ParseCookies	flat	cells read by another machine	450
 main	Rfc6265.ParseCookies	methods	cells read by another machine	450
 main	Rfc6265.ParseCookies	refused		96
-main	Rfc6265.ParseSetCookie	all machines	stop inside a lexeme	1
 main	Rfc6265.ParseSetCookie	engine	cells read	300
 main	Rfc6265.ParseSetCookie	engine	stop inside a lexeme	1
 main	Rfc6265.ParseSetCookie	flat	cells read by another machine	300
+main	Rfc6265.ParseSetCookie	machines	word otherwise	1
 main	Rfc6265.ParseSetCookie	methods	cells read	300
-main	Rfc6265.ParseSetCookie	methods	stop inside a lexeme	1
 main	Rfc6265.ParseSetCookie	refused		1
-main	Rfc6266.ParseContentDisposition	all machines	stop outside a lexeme	39
 main	Rfc6266.ParseContentDisposition	engine	cells read	300
 main	Rfc6266.ParseContentDisposition	engine	starts naming spacing	39
 main	Rfc6266.ParseContentDisposition	engine	stop inside a lexeme	9
 main	Rfc6266.ParseContentDisposition	engine	stop outside a lexeme	39
 main	Rfc6266.ParseContentDisposition	flat	cells read by another machine	300
-main	Rfc6266.ParseContentDisposition	machines	word otherwise	9
+main	Rfc6266.ParseContentDisposition	machines	word otherwise	84
 main	Rfc6266.ParseContentDisposition	methods	cells read	300
-main	Rfc6266.ParseContentDisposition	methods	starts naming spacing	39
-main	Rfc6266.ParseContentDisposition	methods	stop outside a lexeme	39
 main	Rfc6266.ParseContentDisposition	model	cannot read	67
 main	Rfc6266.ParseContentDisposition	refused		116
-main	Rfc6570.ParseTemplate	all machines	stop outside a lexeme	35
 main	Rfc6570.ParseTemplate	engine	cells read	300
 main	Rfc6570.ParseTemplate	engine	order	25
 main	Rfc6570.ParseTemplate	engine	stop outside a lexeme	35
 main	Rfc6570.ParseTemplate	flat	cells read by another machine	300
-main	Rfc6570.ParseTemplate	machines	word otherwise	33
+main	Rfc6570.ParseTemplate	machines	word otherwise	60
 main	Rfc6570.ParseTemplate	methods	cells read	300
-main	Rfc6570.ParseTemplate	methods	lexeme that read nothing	33
-main	Rfc6570.ParseTemplate	methods	stop outside a lexeme	35
 main	Rfc6570.ParseTemplate	refused		110
 main	Rfc6901.ParseFragment	engine	cells read	300
 main	Rfc6901.ParseFragment	flat	cells read by another machine	300
+main	Rfc6901.ParseFragment	machines	word otherwise	76
 main	Rfc6901.ParseFragment	methods	cells read	300
 main	Rfc6901.ParseFragment	model	cannot read	76
 main	Rfc6901.ParseFragment	refused		113
@@ -3374,32 +3321,25 @@ main	Rfc6901.ParsePointer	refused		27
 main	Rfc7239.ParseForwarded	engine	cells read	300
 main	Rfc7239.ParseForwarded	engine	stop inside a lexeme	16
 main	Rfc7239.ParseForwarded	flat	cells read by another machine	300
-main	Rfc7239.ParseForwarded	machines	word otherwise	16
+main	Rfc7239.ParseForwarded	machines	word otherwise	35
 main	Rfc7239.ParseForwarded	methods	cells read	300
 main	Rfc7239.ParseForwarded	model	cannot read	77
 main	Rfc7239.ParseForwarded	refused		133
-main	Rfc8259.ParseJson	all machines	stop inside a lexeme	1
-main	Rfc8259.ParseJson	all machines	stop outside a lexeme	60
 main	Rfc8259.ParseJson	engine	cells read	300
 main	Rfc8259.ParseJson	engine	starts naming spacing	60
 main	Rfc8259.ParseJson	engine	stop inside a lexeme	1
 main	Rfc8259.ParseJson	engine	stop outside a lexeme	60
 main	Rfc8259.ParseJson	flat	cells read by another machine	300
+main	Rfc8259.ParseJson	machines	word otherwise	61
 main	Rfc8259.ParseJson	methods	cells read	300
-main	Rfc8259.ParseJson	methods	starts naming spacing	60
-main	Rfc8259.ParseJson	methods	stop inside a lexeme	1
-main	Rfc8259.ParseJson	methods	stop outside a lexeme	60
 main	Rfc8259.ParseJson	refused		101
-main	Rfc8288.ParseLinks	all machines	stop outside a lexeme	21
 main	Rfc8288.ParseLinks	engine	cells read	300
 main	Rfc8288.ParseLinks	engine	starts naming spacing	21
 main	Rfc8288.ParseLinks	engine	stop inside a lexeme	8
 main	Rfc8288.ParseLinks	engine	stop outside a lexeme	21
 main	Rfc8288.ParseLinks	flat	cells read by another machine	300
-main	Rfc8288.ParseLinks	machines	word otherwise	8
+main	Rfc8288.ParseLinks	machines	word otherwise	113
 main	Rfc8288.ParseLinks	methods	cells read	300
-main	Rfc8288.ParseLinks	methods	starts naming spacing	21
-main	Rfc8288.ParseLinks	methods	stop outside a lexeme	21
 main	Rfc8288.ParseLinks	model	cannot read	84
 main	Rfc8288.ParseLinks	refused		114
 main	Rfc9110.ParseAccept	engine	cells read	300
@@ -3410,88 +3350,54 @@ main	Rfc9110.ParseAccept	flat	cells read by another machine	450
 main	Rfc9110.ParseAccept	methods	cells read by another machine	450
 main	Rfc9110.ParseAccept	model	cannot read	48
 main	Rfc9110.ParseAccept	refused		131
-main	Rfc9110.ParseContentType	all machines	stop outside a lexeme	42
 main	Rfc9110.ParseContentType	engine	cells read	300
 main	Rfc9110.ParseContentType	engine	starts naming spacing	42
 main	Rfc9110.ParseContentType	engine	stop inside a lexeme	9
 main	Rfc9110.ParseContentType	engine	stop outside a lexeme	42
 main	Rfc9110.ParseContentType	flat	cells read by another machine	300
-main	Rfc9110.ParseContentType	machines	word otherwise	9
+main	Rfc9110.ParseContentType	machines	word otherwise	51
 main	Rfc9110.ParseContentType	methods	cells read	300
-main	Rfc9110.ParseContentType	methods	starts naming spacing	42
-main	Rfc9110.ParseContentType	methods	stop outside a lexeme	42
 main	Rfc9110.ParseContentType	refused		118
-main	Rfc9651.ParseDictionary	all machines	stop inside a lexeme	9
-main	Rfc9651.ParseDictionary	all machines	stop outside a lexeme	101
 main	Rfc9651.ParseDictionary	engine	cells read	300
 main	Rfc9651.ParseDictionary	engine	lexeme that read nothing	1
 main	Rfc9651.ParseDictionary	engine	starts naming spacing	69
 main	Rfc9651.ParseDictionary	engine	stop inside a lexeme	17
 main	Rfc9651.ParseDictionary	engine	stop outside a lexeme	101
 main	Rfc9651.ParseDictionary	flat	cells read by another machine	300
-main	Rfc9651.ParseDictionary	machines	word otherwise	9
+main	Rfc9651.ParseDictionary	machines	word otherwise	112
 main	Rfc9651.ParseDictionary	methods	cells read	300
-main	Rfc9651.ParseDictionary	methods	starts naming spacing	69
-main	Rfc9651.ParseDictionary	methods	stop inside a lexeme	9
-main	Rfc9651.ParseDictionary	methods	stop outside a lexeme	101
 main	Rfc9651.ParseDictionary	model	cannot read	3
 main	Rfc9651.ParseDictionary	refused		136
-main	Rfc9651.ParseItem	all machines	stop inside a lexeme	11
-main	Rfc9651.ParseItem	all machines	stop outside a lexeme	91
 main	Rfc9651.ParseItem	engine	cells read	300
 main	Rfc9651.ParseItem	engine	lexeme that read nothing	1
 main	Rfc9651.ParseItem	engine	starts naming spacing	91
 main	Rfc9651.ParseItem	engine	stop inside a lexeme	24
 main	Rfc9651.ParseItem	engine	stop outside a lexeme	92
 main	Rfc9651.ParseItem	flat	cells read by another machine	300
-main	Rfc9651.ParseItem	machines	word otherwise	14
+main	Rfc9651.ParseItem	machines	word otherwise	105
 main	Rfc9651.ParseItem	methods	cells read	300
-main	Rfc9651.ParseItem	methods	starts naming spacing	91
-main	Rfc9651.ParseItem	methods	stop inside a lexeme	11
-main	Rfc9651.ParseItem	methods	stop outside a lexeme	91
 main	Rfc9651.ParseItem	refused		128
-main	Rfc9651.ParseList	all machines	stop inside a lexeme	11
-main	Rfc9651.ParseList	all machines	stop outside a lexeme	99
 main	Rfc9651.ParseList	engine	cells read	300
 main	Rfc9651.ParseList	engine	lexeme that read nothing	2
 main	Rfc9651.ParseList	engine	starts naming spacing	72
 main	Rfc9651.ParseList	engine	stop inside a lexeme	15
 main	Rfc9651.ParseList	engine	stop outside a lexeme	101
 main	Rfc9651.ParseList	flat	cells read by another machine	300
-main	Rfc9651.ParseList	machines	word otherwise	6
+main	Rfc9651.ParseList	machines	word otherwise	108
 main	Rfc9651.ParseList	methods	cells read	300
-main	Rfc9651.ParseList	methods	starts naming spacing	72
-main	Rfc9651.ParseList	methods	stop inside a lexeme	11
-main	Rfc9651.ParseList	methods	stop outside a lexeme	99
 main	Rfc9651.ParseList	model	cannot read	5
 main	Rfc9651.ParseList	refused		132
 packages	QlGrammar.ParseQuery	engine	cells read	120
 packages	QlGrammar.ParseQuery	flat	cells read by another machine	120
-packages	QlGrammar.ParseQuery	machines	word otherwise	5
+packages	QlGrammar.ParseQuery	machines	word otherwise	9
 packages	QlGrammar.ParseQuery	methods	cells read	120
 packages	QlGrammar.ParseQuery	refused		52
-packages	QlGrammar.ParseQuery over characters	all machines	lexeme that read nothing	1
-packages	QlGrammar.ParseQuery over characters	all machines	other added	11
-packages	QlGrammar.ParseQuery over characters	all machines	other dropped	11
-packages	QlGrammar.ParseQuery over characters	all machines	outcome or place	1
-packages	QlGrammar.ParseQuery over characters	all machines	stop outside a lexeme	9
 packages	QlGrammar.ParseQuery over characters	engine	cells read	120
-packages	QlGrammar.ParseQuery over characters	engine	lexeme that read nothing	1
-packages	QlGrammar.ParseQuery over characters	engine	look-only rule	2
-packages	QlGrammar.ParseQuery over characters	engine	other added	11
-packages	QlGrammar.ParseQuery over characters	engine	other dropped	11
-packages	QlGrammar.ParseQuery over characters	engine	outcome or place	1
+packages	QlGrammar.ParseQuery over characters	engine	look-only rule	9
 packages	QlGrammar.ParseQuery over characters	engine	stop inside a lexeme	1
-packages	QlGrammar.ParseQuery over characters	engine	stop outside a lexeme	9
 packages	QlGrammar.ParseQuery over characters	flat	cells read by another machine	120
-packages	QlGrammar.ParseQuery over characters	machines	word otherwise	13
+packages	QlGrammar.ParseQuery over characters	machines	word otherwise	10
 packages	QlGrammar.ParseQuery over characters	methods	cells read	120
-packages	QlGrammar.ParseQuery over characters	methods	lexeme that read nothing	1
-packages	QlGrammar.ParseQuery over characters	methods	look-only rule	12
-packages	QlGrammar.ParseQuery over characters	methods	other added	11
-packages	QlGrammar.ParseQuery over characters	methods	other dropped	11
-packages	QlGrammar.ParseQuery over characters	methods	outcome or place	1
-packages	QlGrammar.ParseQuery over characters	methods	stop outside a lexeme	9
 packages	QlGrammar.ParseQuery over characters	refused		52
 packages slow	ExpressionParser.ParseLambda	engine	cells read	3000
 packages slow	ExpressionParser.ParseLambda	flat	cells read by another machine	3000

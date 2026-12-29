@@ -190,7 +190,7 @@ sealed class RefusalPlaces
 			var one = Places[i];
 			var two = other.Places[i];
 
-			if (one.Kind != two.Kind || one.Spacing != two.Spacing || !ReferenceEquals(one.Node, two.Node) ||
+			if (one.Kind != two.Kind || one.Spacing != two.Spacing || one.Trivia != two.Trivia || !ReferenceEquals(one.Node, two.Node) ||
 				!one.Items.SequenceEqual(two.Items, StringComparer.Ordinal))
 				return $"place {i}: {one} against {two}";
 		}
@@ -272,7 +272,11 @@ sealed class RefusalSteps
 /// <param name="Kind">What records there.</param>
 /// <param name="Items">What the place names where it refuses, as a refusal says it; empty where it names nothing.</param>
 /// <param name="Spacing">Whether what it names can begin only with a space, a tab or a line break.</param>
-sealed record RefusalPlace(int ID, Node? Node, RefusalPlaceKind Kind, IReadOnlyList<string> Items, bool Spacing);
+/// <param name="Trivia">
+/// Whether it stands in a rule only the trivia reads: what it refuses is said only where the input ran out, as a refusal
+/// inside the trivia is recorded, however the reading came to name it.
+/// </param>
+sealed record RefusalPlace(int ID, Node? Node, RefusalPlaceKind Kind, IReadOnlyList<string> Items, bool Spacing, bool Trivia = false);
 
 /// <summary>What records at a place.</summary>
 enum RefusalPlaceKind

@@ -48,7 +48,7 @@ static partial class CSharpEmitter
 
 		// Where the reader says refusals by the rule, an element is read recording, and its refusal says what the recorder
 		// holds at the furthest place. The elements of one enumeration take turns with one recorder, made new for each.
-		var said = text.Said is { } number ? $"Said_DotGram(failure.Refusals, failure.Position, {number})?.Invoke()" : null;
+		var said = text.Said is { } number ? $"Said_DotGram(failure.Refusals, failure.Position, {number}, starved)?.Invoke()" : null;
 
 		if (said is not null)
 			fresh = fresh == ";"

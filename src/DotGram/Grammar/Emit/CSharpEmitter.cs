@@ -3784,7 +3784,7 @@ static partial class CSharpEmitter
 						// What the recorder holds at the furthest place, said where the message is asked for, where the
 						// reader says refusals by the rule.
 						(byRule
-							? $"Said_DotGram(failure.Refusals, failure.Position, {compiled.Machine.SaidPlaces.IndexOf(publication)}));"
+							? $"Said_DotGram(failure.Refusals, failure.Position, {compiled.Machine.SaidPlaces.IndexOf(publication)}, starved));"
 							: "failure.Expected, " +
 						// The ties go to the match as an array, and the list back to the thread; a trace build
 						// leaves the list as it is, for the sink that is told the reading's end.

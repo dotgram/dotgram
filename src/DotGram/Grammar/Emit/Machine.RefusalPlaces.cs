@@ -554,6 +554,9 @@ sealed partial class Machine
 				_              => throw new InvalidOperationException($"{original.GetType().Name} is no place"),
 			};
 
+			if (machine.InSeam(original) && !machine.SharedNode(original))
+				place = place with { Trivia = true };
+
 			_places.Add(place);
 			_byNode[original] = place;
 
