@@ -337,6 +337,37 @@ public sealed class RefusalTiesCostTests
 		Assert.True(large <= 2L * 2 * 100, $"{large} steps for 100 words named twice.");
 	}
 
+	/// <summary>
+	/// A reader that says its refusal by the rule renders it in steps of what it recorded: four times the words that
+	/// tied, about four times the items the renderer looked at, not sixteen. The words are named twice, after runs that give
+	/// back so that the methods read them, and the message is each word once in the order the rule names them.
+	/// </summary>
+	[Fact]
+	public void A_refusal_said_by_the_rule_is_rendered_in_steps_of_what_it_recorded()
+	{
+		var steps = new List<long>();
+
+		foreach (var words in (int[])[20, 80])
+		{
+			var names    = Enumerable.Range(0, words).Select(static one => "\"w" + one.ToString("D4") + "\"").ToList();
+			var parser   = Counted("T = X & (" + string.Join(" | ", names) + " | " + string.Join(" | ", names) + ")\nX = 'b'* & 'b'*\nparse T\n", direct: true);
+			var rendered = parser.Assembly.GetTypes()
+				.Select(static one => one.GetField("Rendered_DotGram", BindingFlags.NonPublic | BindingFlags.Static))
+				.Single(static one => one is not null)!;
+
+			rendered.SetValue(null, 0L);
+
+			var (_, _, message) = TieShapes.Ask(parser, "TryParseT", "x");
+
+			Assert.Equal("Expected 'b', " + string.Join(", ", names.Take(words - 1)) + " or " + names[^1] + ".", message);
+
+			steps.Add((long)rendered.GetValue(null)!);
+		}
+
+		Assert.True(steps[0] > 0, "the renderer counted no steps; is its counter still written under DOTGRAM_COUNTS?");
+		Assert.True(steps[1] < 5 * steps[0], $"{steps[0]} steps for 20 words, {steps[1]} for 80.");
+	}
+
 	/// <summary>The steps a refusal's list took to leave its repeats out, and the check that what it said is each word once.</summary>
 	static long StepsOf(bool direct, int words)
 	{
