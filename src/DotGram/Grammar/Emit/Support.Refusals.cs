@@ -313,17 +313,31 @@ static partial class CSharpEmitter
 				return last.Made > _marked && last.Place == place && last.Scope == _scope && last.Quiet == quiet;
 			}
 
-			/// <summary>A record at the furthest place, kept while there is room.</summary>
+			/// <summary>
+			/// A record at the furthest place, kept while there is room. Past it a guard, the weakest thing named, adds
+			/// nothing, and anything else takes the place of the guard kept last.
+			/// </summary>
 			private void Stand(Record_DotGram record)
 			{
 				if (_count >= Cap)
 				{
-					Cut = true;
+					if (Guards(record.Place))
+						return;
+
+					if (Guards(_records![_count - 1].Place))
+						_records[_count - 1] = record;
+					else
+						Cut = true;
 
 					return;
 				}
 
 				Add(ref _records, ref _count, record);
+			}
+
+			private bool Guards(int place)
+			{
+				return _kinds != null && place < _kinds.Length && (_kinds[place] & Guard) != 0;
 			}
 
 			private static void Add(ref Record_DotGram[]? records, ref int count, Record_DotGram record)

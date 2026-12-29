@@ -4413,7 +4413,8 @@ sealed partial class Machine
 		/// at a place of its own (<see cref="RefusalPlaces.Tops"/>); any other call of the entry's opens and names nothing.
 		/// </para>
 		/// <para>
-		/// A call of a rule that can begin nothing records what it refused, which places the refusal, and names none of it.
+		/// A call of a rule that can begin nothing records what it refused, which places the refusal, and names none of it;
+		/// the entry's own call is not one, and what its rule refused is said.
 		/// </para>
 		/// </remarks>
 		(Func<string, string> Before, Func<string, string> After)? Around(Node call, RuleSymbol called, bool own)
@@ -4424,7 +4425,7 @@ sealed partial class Machine
 			var facts = machine.RefusalPlaces();
 			var node  = machine._graph.Original(call);
 			var opens = !own && facts.Scopes.TryGetValue(node, out var scope) && scope is LexemeScope.Opens or LexemeScope.Both;
-			var quiet = facts.BeginNothing.Contains(called);
+			var quiet = !own && facts.BeginNothing.Contains(called);
 			var name  = Wanted.None;
 
 			if (machine.SaysOf(called) is { } spoken)
@@ -7539,7 +7540,7 @@ sealed partial class Machine
 			var nullable = FirstSets.Nullable(body, _graph);
 			var stands   = !nullable && repeat?.Max != 1 && FirstSets.StandsStill(body, _graph);
 
-			// A negative look that begins the turn records nothing (EmitLookahead): below the fewest
+			// A negative look that begins the turn records nothing (EmitLookahead), but by the rule: below the fewest
 			// turns, the loop refuses where the turn began with nothing said, as the look would have.
 			// Not in the seam or what it calls, where the look would have recorded nothing either.
 			var quiet = (body is Node.Sequence { Nodes: [Node.Lookahead(false, _) first, ..] } ? first : body as Node.Lookahead) is { IsPositive: false } heading
@@ -9336,7 +9337,9 @@ sealed partial class Machine
 				return;
 			}
 
-			if (!named && machine._quietLooks.Contains(node))
+			// A reader that says refusals by the rule records its place all the same, which names nothing: a call of the rule
+			// refused there has refused on something, and is named for it.
+			if (!named && !machine.SaysByRule && machine._quietLooks.Contains(node))
 			{
 				Site(node, 0, static () => new SilentSite { Records = false });
 
