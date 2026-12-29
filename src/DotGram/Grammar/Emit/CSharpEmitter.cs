@@ -1347,8 +1347,10 @@ static partial class CSharpEmitter
 		// failure carries and its refusals keep (Refuse_DotGram): the engine's `reach`.
 		var readsRecovery = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsRecovery);
 
-		// Whether a reader by methods holds a positive look, whose refusals inside it say how far they got.
-		var looked = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsPositiveLooks);
+		// Whether a reader by methods holds a positive look, whose refusals inside it say how far they got, or a memo that keeps
+		// what a reading inside a look recorded, which the recorder keeps with its looks: the look the memo answers inside may
+		// be a negative one, in a grammar with no other.
+		var looked = machines.Exists(static compiled => compiled.Direct && (compiled.Machine.ReadsPositiveLooks || compiled.Machine.KeepsLookedRecords));
 
 		// Two of the failure's fields exist only where something writes them, and the trace's helpers
 		// read them only where they exist.

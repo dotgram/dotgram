@@ -549,6 +549,14 @@ sealed partial class Machine
 	/// <summary>Whether the reader by methods writes how far the refusals inside a look got (Failure.Looked): where it holds a positive look.</summary>
 	internal bool ReadsPositiveLooks { get; private set; }
 
+	/// <summary>
+	/// Whether the memo of a reader that says refusals by the rule keeps what a reading inside a look recorded, for an
+	/// answer inside a look to record it again (<c>Refusals_DotGram.KeepLooked</c>): set where that is written. A look the
+	/// memo answers inside may be a negative one, in a grammar with no positive look, so this is not
+	/// <see cref="ReadsPositiveLooks"/>.
+	/// </summary>
+	internal bool KeepsLookedRecords { get; private set; }
+
 	/// <summary>Words a token: one bit for every rule remembered, one more for every cell, and one for every rule remembered while looking, sixty-four to a word.</summary>
 	int MemoWords => (_memo.Count + Cells + _looked.Count + 63) / 64;
 
@@ -1043,6 +1051,8 @@ sealed partial class Machine
 
 		// A reading that records tells its recorder what a look refused (Refusals_DotGram.Look): the answer tells it again
 		// what the failure it answers with recorded there.
+		KeepsLookedRecords |= SaysByRule;
+
 		using (file.Block($"if (({word} & {MemoBit(bit)}) != 0 && failure.Looking > 0{(SaysByRule ? $" && (failure.Refusals == null || failure.Refusals.HoldsLooked({~look}, pos))" : "")})"))
 		{
 			if (SaysByRule)
@@ -1387,6 +1397,8 @@ sealed partial class Machine
 			// A reading that records tells its recorder what it refused inside a look (Refusals_DotGram.Look): an answer
 			// there tells it again what the success it answers with recorded there, and a success read outside a look,
 			// whose refusals went elsewhere, is read again.
+			KeepsLookedRecords |= SaysByRule && looked;
+
 			var recorded = looked
 				? " && (kept[keptAt] >= 0 || failure.Looking > 0)" +
 				  (SaysByRule ? $" && (failure.Looking == 0 || failure.Refusals == null || kept[keptAt] < 0 && failure.Refusals.HoldsLooked({cell}, pos))" : "") +
@@ -1445,6 +1457,8 @@ sealed partial class Machine
 		// What the recorder had made when the reading began: a success stored inside a look keeps what it recorded since.
 		if (SaysByRule && KeptInsideLooks(rule))
 		{
+			KeepsLookedRecords = true;
+
 			file.Line("var keptMade = failure.Refusals?.MadeSoFar ?? 0;");
 			file.Line();
 		}
