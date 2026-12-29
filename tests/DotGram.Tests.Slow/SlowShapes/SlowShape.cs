@@ -117,23 +117,23 @@ static class SlowShapes
 		// YAML before its runs and its lines were made atomic (the parent of the first rewrite). A run of one unit, then something no unit can be.
 		new("Yaml", "YamlLite", "TryParseDoc", GeneratorItem.ClassA,
 		[
-			new("lines, then a character no line starts with", n => Repeated("a: b\r\n", n) + "!", false, 2.0),
-			new("lines with blanks round the value, then the same", n => Repeated("a:  b  c  \r\n", n) + "!", false, 2.0),
-			new("indented keys with no value, then the same", n => Repeated("  a:\r\n", n) + "!", false, 2.0),
+			new("lines, then a character no line starts with", n => Repeated("a: b\r\n", n) + "!", false, 1.0, Linear: true),
+			new("lines with blanks round the value, then the same", n => Repeated("a:  b  c  \r\n", n) + "!", false, 1.0, Linear: true),
+			new("indented keys with no value, then the same", n => Repeated("  a:\r\n", n) + "!", false, 1.0, Linear: true),
 			new("blank lines, then the same", n => Repeated("\r\n", n) + "!", false, 1.0, Linear: true),
 			new("indented comments, then the same", n => Repeated("  # c\r\n", n) + "!", false, 1.0, Linear: true),
-			new("a line ended by LF CR, then the same", n => Repeated("a: b\n\r", n) + "!", false, 2.0),
-			new("a nest of keys, then the same", n => Repeated("a:\r\n  b: c\r\n", n) + "!", false, 2.0, First: 512),
+			new("a line ended by LF CR, then the same", n => Repeated("a: b\n\r", n) + "!", false, 1.0, Linear: true),
+			new("a nest of keys, then the same", n => Repeated("a:\r\n  b: c\r\n", n) + "!", false, 1.0, First: 512, Linear: true),
 			new("lines, accepted", n => Repeated("a: b\r\n", n), true, 1.0, Linear: true),
 		]),
 
 		// XML before its spaces, values and attributes were made atomic; the children and the name as they were.
 		new("Xml", "XmlParser", "TryParseXml", GeneratorItem.ClassA,
 		[
-			new("attributes, then a character that is none", n => "<a" + Repeated(" k=\"v\"", n) + " !", false, 2.0),
+			new("attributes, then a character that is none", n => "<a" + Repeated(" k=\"v\"", n) + " !", false, 1.0, Linear: true),
 			new("a long name, then a character that is none", n => "<" + Run('a', n) + "!", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
-			new("children with attributes, the element never closed", n => "<a>" + Repeated("<b k=\"v\"/>", n), false, 2.0, First: 512),
-			new("children with attributes, closed by another name", n => "<a>" + Repeated("<b k=\"v\"/>", n) + "</b>", false, 2.0, First: 512),
+			new("children with attributes, the element never closed", n => "<a>" + Repeated("<b k=\"v\"/>", n), false, 1.0, First: 512, Linear: true),
+			new("children with attributes, closed by another name", n => "<a>" + Repeated("<b k=\"v\"/>", n) + "</b>", false, 1.0, First: 512, Linear: true),
 			new("elements nested to a depth, accepted", n => Nest(n), true, 1.0, Linear: true),
 		]),
 
@@ -151,9 +151,9 @@ static class SlowShapes
 		// Filter and Gram as they ship.
 		new("Filter", "Filter", "TryParseFilter", GeneratorItem.ClassA,
 		[
-			new("a chain of ORs, then a character that is none", n => Repeated("a > 1 OR ", n) + "!", false, 2.0),
-			new("a chain of ANDs, then a character that is none", n => Repeated("a > 1 AND ", n) + "!", false, 2.0),
-			new("a list of values, never closed", n => "a IN (" + Repeated("'x', ", n) + "!", false, 2.0),
+			new("a chain of ORs, then a character that is none", n => Repeated("a > 1 OR ", n) + "!", false, 1.0, Linear: true),
+			new("a chain of ANDs, then a character that is none", n => Repeated("a > 1 AND ", n) + "!", false, 1.0, Linear: true),
+			new("a list of values, never closed", n => "a IN (" + Repeated("'x', ", n) + "!", false, 1.0, Linear: true),
 		]),
 
 		// Two names over one run, before a character of the same class: written for the case, not taken from an example.
@@ -164,9 +164,9 @@ static class SlowShapes
 
 		new("Gram", "GramGrammar", "TryParseFile", GeneratorItem.ClassA,
 		[
-			new("rules, then a character that is none", n => Repeated("A = 'a'\n", n) + "!", false, 2.0),
-			new("a long choice, then a character that is none", n => "A = " + Repeated("'a' | ", n) + "!", false, 2.0),
-			new("a long sequence, then a character that is none", n => "A = " + Repeated("'a' & ", n) + "!", false, 2.0, First: 1024),
+			new("rules, then a character that is none", n => Repeated("A = 'a'\n", n) + "!", false, 1.0, Linear: true),
+			new("a long choice, then a character that is none", n => "A = " + Repeated("'a' | ", n) + "!", false, 1.0, Linear: true),
+			new("a long sequence, then a character that is none", n => "A = " + Repeated("'a' & ", n) + "!", false, 1.0, First: 1024, Linear: true),
 			new("a long reference, then a character that is none", n => "A = " + Run('a', n) + " !", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
 			// The size of this input is a number of guards and not of characters. `GuardBody` there reads a C# guard through two alternatives that end in the same place, so a refusal
 			// below k guards reads the rest of the text 2^k times: the one row of the kept shapes that doubles for every unit of its head, which is why it starts at two units and
