@@ -137,6 +137,62 @@ public sealed class RefusalRecorderReuseTests
 	}
 
 	/// <summary>
+	/// A search tries its rule at every place until one reads it: an attempt that fails is not said, and costs no recorder,
+	/// so a hundred more of them cost less than one.
+	/// </summary>
+	[Fact]
+	public void A_search_makes_no_recorder_for_an_attempt_that_fails()
+	{
+		var options = RefusalParityMatrix.Options(RefusalParityMatrix.Methods, buffered: false);
+		var result  = GramCompiler.Compile(Grammar + "find Item as Found\n", options);
+
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		var image = EmittedCode.Image(result.Sources[0].Text, "Grammar", sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
+		CollectibleContext.Run(nameof(RefusalRecorderReuseTests), image, assembly =>
+		{
+			var tables   = Tables(assembly);
+			var recorder = tables.GetType().GetMethod("Recorder", BindingFlags.Instance | BindingFlags.NonPublic)!;
+			var make     = (Func<int, long, object>)Delegate.CreateDelegate(typeof(Func<int, long, object>), tables, recorder);
+			var found    = assembly.GetType("Grammar")!.GetMethod("Found", [typeof(string)])!;
+			var few      = new string('-', 100) + "a;";
+			var many     = new string('-', 200) + "a;";
+
+			int Count(string input)
+			{
+				return ((System.Collections.IEnumerable)found.Invoke(null, [input])!).Cast<object>().Count();
+			}
+
+			Forget(assembly);
+			make(0, -1);
+			Forget(assembly);
+
+			var before = GC.GetAllocatedBytesForCurrentThread();
+
+			make(0, -1);
+
+			var one = GC.GetAllocatedBytesForCurrentThread() - before;
+
+			Assert.Equal(1, Count(few));
+			Assert.Equal(1, Count(many));
+
+			before = GC.GetAllocatedBytesForCurrentThread();
+			Count(few);
+
+			var fewBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+			before = GC.GetAllocatedBytesForCurrentThread();
+			Count(many);
+
+			var manyBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+			Assert.True(one > 0, "a recorder made costs bytes");
+			Assert.True(manyBytes - fewBytes < one, $"a hundred attempts more cost {manyBytes - fewBytes} B, a recorder {one} B");
+		});
+	}
+
+	/// <summary>
 	/// The web package's methods read over a spread of the review harness's inputs, every form, three times in one process:
 	/// in order, in a shuffled order, and with no recorder kept between readings. Every answer and message is the same.
 	/// </summary>

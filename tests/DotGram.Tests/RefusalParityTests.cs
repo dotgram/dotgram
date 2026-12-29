@@ -98,6 +98,38 @@ public sealed class RefusalParityTests
 	}
 
 	/// <summary>
+	/// Grammars with a word boundary, which is read as a look behind and ahead of a literal, and with a glue (<c>~</c>), over
+	/// characters: read by every machine through every form over every input of at most five characters, each with the
+	/// outcome and the place the model gives; the messages may only improve on the ratchet, each grammar's under its name.
+	/// </summary>
+	[Theory]
+	[InlineData("word boundary", "wordboundary = ['a'..'c']\ntrivia = { ' '* }\nStart = (\"ab\" | 'c' & Word)* & eof\nWord = { ['a'..'c']+ }\nparse Start\n")]
+	[InlineData("glue", "trivia = { ' '* }\nStart = (Pair | 'c')* & eof\nPair = 'a' ~ 'b' | 'a' & 'a'\nparse Start\n")]
+	public void Grammars_with_a_word_boundary_or_a_glue_answer_as_the_model(string name, string grammar)
+	{
+		var builds = RefusalParityMatrix.Machines.Select(machine => RefusalParityMatrix.Compile(grammar, machine)).ToList();
+
+		Assert.All(builds, static build => Assert.NotNull(build));
+
+		var entry  = new RefusalParityCorpus.Entry("Grammar", "ParseStart", []);
+		var inputs = RefusalParityExhaustive.Inputs(longest: 5);
+		var result = RefusalParityCorpus.Read(
+			name, [.. builds.Select(static build => build!)], [entry], _ => inputs, [null, 1], holdToModel: true, RefusalParityCorpus.Empty());
+
+		if (RefusalParity.ReportDirectory() is { } directory)
+			File.WriteAllLines(Path.Combine(directory, $"RefusalParity.ratchet.{name.Replace(' ', '-')}.tsv"), RefusalParityCorpus.Lines(result.Counts));
+
+		TestContext.Current.TestOutputHelper?.WriteLine($"{result.Cells} cells");
+
+		Assert.True(result.Cells > 0);
+		Assert.True(result.Broken.Count == 0, string.Join("\n", result.Broken));
+
+		var moved = RefusalParityCorpus.Moved(result.Counts);
+
+		Assert.True(moved.Count == 0, string.Join("\n", moved));
+	}
+
+	/// <summary>
 	/// Which rules read one lexeme, as the model tells it from docs/syntax.md §7.5 on its own, beside what the machines ask
 	/// (<c>Machine.ReadsOneLexeme</c>), over every grammar of the repository read over characters. Every rule they tell
 	/// apart is written to <c>CENSUS_REPORT</c> where it is set (<c>lexeme-classification.tsv</c>), and none may be: the
