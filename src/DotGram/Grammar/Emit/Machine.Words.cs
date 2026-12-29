@@ -68,8 +68,10 @@ sealed partial class Machine
 	/// Whether the look stands after the choice, <c>(…) &amp; ?!WordChar</c>, rather than in every
 	/// alternative: what refuses a word there refuses the choice, unless a way comes back to it.
 	/// </param>
+	/// <param name="Refusing">The look after the words, or the first word's: where the reader says refusals by the rule, what it records where it refuses a word, a place that names nothing.</param>
 	internal sealed record WordPlan(
-		string Table, int[] Groups, bool Ways, bool Fold, Node.Element Continues, (Node.Element Test, Wanted Set)? Behind, bool Before);
+		string Table, int[] Groups, bool Ways, bool Fold, Node.Element Continues, (Node.Element Test, Wanted Set)? Behind, bool Before,
+		Node.Lookahead Refusing);
 
 	/// <summary>
 	/// The word an alternative is: the literal, where it is one of the table's.
@@ -285,6 +287,7 @@ sealed partial class Machine
 
 			(Node.Element Test, Wanted Set)? behind = null;
 			Node.Element? continues;
+			Node.Lookahead? refusing = look;
 
 			if (look is not null)
 			{
@@ -309,6 +312,7 @@ sealed partial class Machine
 					{
 						behind    = (test, set);
 						continues = after;
+						refusing  = beyond;
 					}
 					else if (!SameCharacters(behind!.Value.Test, test) || behind.Value.Set != set || !SameCharacters(continues, after))
 						return null;
@@ -365,7 +369,7 @@ sealed partial class Machine
 			if (tabled < LeastWords)
 				return null;
 
-			return new WordPlan(machine.WordTable(table.ToString()), offsets, ways, fold, continues!, behind, look is not null);
+			return new WordPlan(machine.WordTable(table.ToString()), offsets, ways, fold, continues!, behind, look is not null, refusing!);
 		}
 
 		/// <summary>
@@ -499,7 +503,7 @@ sealed partial class Machine
 
 							using (code.Block($"if ({CSharpEmitter.Test(words.Continues, machine.Tabulate)})"))
 							{
-								code.Line(Refusal(Wanted.None, at: read));
+								code.Line(Refusal(machine.SaysByRule ? Wanting(Site(words.Refusing, 0, static () => new SilentSite())) : Wanted.None, at: read));
 
 								// A look after the choice refuses the choice, but where a way comes back
 								// to the next word.
