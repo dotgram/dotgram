@@ -46,14 +46,14 @@ static partial class CSharpEmitter
 			? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
 			: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";";
 
-		// Where the reader says refusals by the rule, an element is read recording into a recorder of its own, and its
-		// refusal says what the recorder holds at the furthest place.
+		// Where the reader says refusals by the rule, an element is read recording, and its refusal says what the recorder
+		// holds at the furthest place. The elements of one enumeration take turns with one recorder, made new for each.
 		var said = text.Said is { } number ? $"Said_DotGram(failure.Refusals, failure.Position, {number})?.Invoke()" : null;
 
 		if (said is not null)
 			fresh = fresh == ";"
-				? $" {{ Refusals = {SaidTables.Tables}.Recorder({text.Said}) }};"
-				: fresh.Substring(0, fresh.Length - " };".Length) + $", Refusals = {SaidTables.Tables}.Recorder({text.Said}) }};";
+				? $" {{ Refusals = refusals.Reset({text.Said}) }};"
+				: fresh.Substring(0, fresh.Length - " };".Length) + $", Refusals = refusals.Reset({text.Said}) }};";
 
 		if (tracing is not null)
 		{
@@ -69,6 +69,7 @@ static partial class CSharpEmitter
 			: file.Block($"static {type} {TracedOf(EmittedNameOf(publication))}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
+			if (said is not null) file.Line($"var refusals = {SaidTables.Tables}.Recorder({text.Said});");
 			using (file.Block($"for (var start = 0; {more}; )"))
 			{
 				if (tracing is null)

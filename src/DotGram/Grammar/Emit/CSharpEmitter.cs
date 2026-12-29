@@ -3379,7 +3379,8 @@ static partial class CSharpEmitter
 								? "var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);"
 								: "var parserWhole = global::System.MemoryExtensions.AsMemory(input);");
 
-				file.Line($"var failure = {Fresh(quietFirst)};");
+				// The answer is yes or no, and nothing is said: a reading that records is given no recorder.
+				file.Line($"var failure = {FreshOf(quietFirst, unasked: false)};");
 				file.Line();
 				Begun(positional ? begins : "0", windowed);
 				Reads($"{(positional ? reader : WholeOf(publication.Rule))}(text, {(positional ? begins : "0")}{hands})", declare: true);
@@ -3789,6 +3790,14 @@ static partial class CSharpEmitter
 						(flat && !ties ? "null);" : tracing is null ? "Handed_DotGram(failure.ExpectedMore));" : "Tied_DotGram(failure.ExpectedMore));")));
 				}
 				file.Line();
+
+				// A reader that reads once, recording, gives its recorder back where the reading answered too.
+				if (byRule && !quietFirst)
+				{
+					file.Line($"{SaidTables.Tables}.Return(failure.Refusals);");
+					file.Line();
+				}
+
 				if (overKinds)
 				{
 					// A reading that read the token the text ends inside of read something unfinished:

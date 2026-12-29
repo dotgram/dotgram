@@ -170,6 +170,55 @@ static partial class CSharpEmitter
 				_speaking = speaking;
 			}
 
+			/// <summary>Whether the recorder was told what each place is by <paramref name="kinds"/>: one of these tables'.</summary>
+			internal bool Uses(byte[] kinds)
+			{
+				return ReferenceEquals(_kinds, kinds);
+			}
+
+			/// <summary>
+			/// The recorder as a new one is, for a reading of the publication numbered <paramref name="publication"/>: every
+			/// count and mark back to its start, and what an earlier reading kept inside a look let go. The arrays stay.
+			/// </summary>
+			internal Refusals_DotGram Reset(int publication)
+			{
+				Furthest    = -1;
+				Starved     = false;
+				Cut         = false;
+				Quiet       = 0;
+				Negative    = 0;
+				Publication = publication;
+				_count      = 0;
+				_made       = 0;
+				_marked     = 0;
+				_scope      = 0;
+				// <used Open>
+				_opened     = 0;
+				// </used>
+				// <looked>
+				_lookedCount = 0;
+				_looks       = 0;
+				_lookAt      = 0;
+				// <used KeepLooked(>
+				_lookedKept  = null;
+				// </used>
+				// </looked>
+
+				return this;
+			}
+
+			/// <summary>Ready to be kept for a later reading: an array grown past 256 records is let go, so what is kept stays small.</summary>
+			internal void Release()
+			{
+				if (_records != null && _records.Length > 256)
+					_records = null;
+				// <looked>
+
+				if (_looked != null && _looked.Length > 256)
+					_looked = null;
+				// </looked>
+			}
+
 			/// <summary>A refusal of the place <paramref name="place"/>, or of a set numbered after the places, at <paramref name="at"/>.</summary>
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Record(long at, int place, bool starved = false)
@@ -989,10 +1038,40 @@ static partial class CSharpEmitter
 				}
 			}
 
-			/// <summary>A recorder for one reading of the publication numbered <paramref name="publication"/>, told what each place is.</summary>
+			/// <summary>
+			/// A recorder of these tables a reading gave back on this thread (<see cref="Return"/>), taken and nulled, so that no
+			/// two readings ever hold one: one handed to another thread, or kept by an iterator across a pause, is not here.
+			/// </summary>
+			[global::System.ThreadStatic]
+			private static Refusals_DotGram? _spare;
+
+			/// <summary>
+			/// A recorder for one reading of the publication numbered <paramref name="publication"/>, told what each place is:
+			/// the one given back on this thread where there is one, as a new one is.
+			/// </summary>
 			internal Refusals_DotGram Recorder(int publication)
 			{
-				return new Refusals_DotGram(Kinds, Sets, Speaking) { Publication = publication };
+				var spare = _spare;
+
+				if (spare == null || !spare.Uses(Kinds))
+					return new Refusals_DotGram(Kinds, Sets, Speaking) { Publication = publication };
+
+				_spare = null;
+
+				return spare.Reset(publication);
+			}
+
+			/// <summary>
+			/// A reading's recorder given back once everything said of it is copied out (<c>Said_DotGram</c>): the next reading on
+			/// this thread takes it. A reading that throws gives back nothing, and its recorder is let go.
+			/// </summary>
+			internal void Return(Refusals_DotGram? refusals)
+			{
+				if (refusals == null)
+					return;
+
+				refusals.Release();
+				_spare = refusals;
 			}
 
 			// <used Told>
@@ -1475,6 +1554,9 @@ static partial class CSharpEmitter
 		static global::System.Func<string[]>? Said_DotGram(Refusals_DotGram? refusals, int furthest, int publication)
 		{
 			var said = RefusalSaid_DotGram.Of(refusals, furthest, RefusalPlaces_DotGram.Tables, publication);
+
+			// What the recorder holds is copied out, and the reading is over: the next one on the thread takes the recorder.
+			RefusalPlaces_DotGram.Tables.Return(refusals);
 
 			return said == null ? null : new global::System.Func<string[]>(said.Items);
 		}
