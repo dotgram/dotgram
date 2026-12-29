@@ -33,7 +33,7 @@ public sealed class RefusalTiesCostTests
 	/// <summary>Eight runs that give back, then a terminal: every way of splitting the input fails on <c>'d'</c> at its end.</summary>
 	internal const string Starved = "T = X & 'd'\n" + Runs + "parse T\n";
 
-	/// <summary>The same, with two optional calls before it: three sets take turns, which a reader's check against the last tie does not drop.</summary>
+	/// <summary>The same, with two optional calls before it: three sets take turns at every way.</summary>
 	internal const string TakingTurns = "T = X & C? & E? & 'd'\nC = 'c' & 'x'\nE = 'e' & 'y'\n" + Runs + "parse T\n";
 
 	/// <summary>
@@ -50,17 +50,10 @@ public sealed class RefusalTiesCostTests
 
 	/// <summary>
 	/// The engine records every way's set, so the list is full after the first sixteen thousand of
-	/// some quarter of a million ways; a reader drops a repeat of the last tie, so it fills where three
-	/// sets take turns. After the one search at the cap that appends the mark, nothing looks at the list.
+	/// some quarter of a million ways. After the one search at the cap that appends the mark, nothing looks at the list.
 	/// </summary>
-	/// <remarks>
-	/// Where the sets that take turns are lexemes named where they read nothing, the list is searched once at the
-	/// cap for each of the three: a name takes back the sets its call said (Refuse_DotGram_Named), and the list
-	/// reaches the cap again once per name, not once per way.
-	/// </remarks>
 	[Theory]
 	[InlineData(Starved, false, "Expected 'd', among others.", 1)]
-	[InlineData(TakingTurns, true, "Expected C, E or 'd', among others.", 3)]
 	public void A_full_list_of_ties_is_not_searched_again(string grammar, bool direct, string said, int searches)
 	{
 		var parser  = Counted(grammar, direct);
@@ -84,7 +77,7 @@ public sealed class RefusalTiesCostTests
 	/// is filled again once per name: four times the cap at most, at twelve characters as at fourteen.
 	/// </summary>
 	[Theory]
-	[InlineData(CalledOver, true, "?", "Expected C, E, W or '!', among others.")]
+	[InlineData(CalledOver, false, "?", "Expected C, E, W or '!', among others.")]
 	[InlineData(Guarded, false, "", "Expected 'd', among others.")]
 	public void What_is_asked_of_a_long_list_of_ties_is_not_searched_for(string grammar, bool direct, string after, string said)
 	{
@@ -104,13 +97,35 @@ public sealed class RefusalTiesCostTests
 	}
 
 	/// <summary>
+	/// A direct reader says its refusal by the rule: it keeps no list of ties, so nothing is searched however many ways
+	/// the refusal is reached by, and where the records run out of room it says so as the list's cut did.
+	/// </summary>
+	[Theory]
+	[InlineData(TakingTurns, 16, "", "Expected 'b', C, E or 'd', among others.")]
+	[InlineData(CalledOver, 14, "?", "Expected 'b', C, E, W or '!', among others.")]
+	public void A_reader_that_says_by_the_rule_keeps_no_list_to_search(string grammar, int length, string after, string said)
+	{
+		var parser  = Counted(grammar, direct: true);
+		var visited = Visited(parser);
+
+		visited.SetValue(null, 0L);
+
+		var (tied, _, message) = TieShapes.Ask(parser, "TryParseT", new string('b', length) + after);
+
+		Assert.Equal(said, message);
+		Assert.True(tied <= 1, $"{tied} sets tied");
+		Assert.Equal(0L, (long)visited.GetValue(null)!);
+	}
+
+	/// <summary>
 	/// A list that counts what it holds answers as a search of it does, through every way it is changed:
 	/// ties, a tail taken back, a set taken out, a guard given up, and a <c>Clear</c> it is not told of.
 	/// </summary>
 	[Fact]
 	public void A_counted_list_answers_as_a_search_does()
 	{
-		var parser  = Counted(CalledOver, direct: true);
+		// A reader of a class with a recovery keeps the list of ties: one without says its refusal by the rule.
+		var parser  = Counted(CalledOver + "Spare = 'z'* recover ';'\nparse Spare\n", direct: true);
 		var failed  = parser.GetNestedType("Failure", BindingFlags.NonPublic)!;
 		var counted = parser.GetNestedType("TieList_DotGram", BindingFlags.NonPublic)!;
 		var tie     = parser.GetMethod("Tie_DotGram", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -320,6 +335,37 @@ public sealed class RefusalTiesCostTests
 		// Four times the words, about four times the steps: not sixteen.
 		Assert.True(large < 5 * small, $"{small} steps for 25 words, {large} for 100.");
 		Assert.True(large <= 2L * 2 * 100, $"{large} steps for 100 words named twice.");
+	}
+
+	/// <summary>
+	/// A reader that says its refusal by the rule renders it in steps of what it recorded: four times the words that
+	/// tied, about four times the items the renderer looked at, not sixteen. The words are named twice, after runs that give
+	/// back so that the methods read them, and the message is each word once in the order the rule names them.
+	/// </summary>
+	[Fact]
+	public void A_refusal_said_by_the_rule_is_rendered_in_steps_of_what_it_recorded()
+	{
+		var steps = new List<long>();
+
+		foreach (var words in (int[])[20, 80])
+		{
+			var names    = Enumerable.Range(0, words).Select(static one => "\"w" + one.ToString("D4") + "\"").ToList();
+			var parser   = Counted("T = X & (" + string.Join(" | ", names) + " | " + string.Join(" | ", names) + ")\nX = 'b'* & 'b'*\nparse T\n", direct: true);
+			var rendered = parser.Assembly.GetTypes()
+				.Select(static one => one.GetField("Rendered_DotGram", BindingFlags.NonPublic | BindingFlags.Static))
+				.Single(static one => one is not null)!;
+
+			rendered.SetValue(null, 0L);
+
+			var (_, _, message) = TieShapes.Ask(parser, "TryParseT", "x");
+
+			Assert.Equal("Expected 'b', " + string.Join(", ", names.Take(words - 1)) + " or " + names[^1] + ".", message);
+
+			steps.Add((long)rendered.GetValue(null)!);
+		}
+
+		Assert.True(steps[0] > 0, "the renderer counted no steps; is its counter still written under DOTGRAM_COUNTS?");
+		Assert.True(steps[1] < 5 * steps[0], $"{steps[0]} steps for 20 words, {steps[1]} for 80.");
 	}
 
 	/// <summary>The steps a refusal's list took to leave its repeats out, and the check that what it said is each word once.</summary>

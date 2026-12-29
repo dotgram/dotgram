@@ -1373,7 +1373,12 @@ static partial class CSharpEmitter
 	/// Read <see cref="Assigned"/> for why this is observed and not derived. Called once the
 	/// whole file is written, which is the earliest the answer exists.
 	/// </remarks>
-	internal static string Suppressed(string text)
+	/// <param name="text">The file.</param>
+	/// <param name="removed">
+	/// Whole lines to leave out, in the order they stand (<c>CSharpEmitter.Unused</c>): left out in the same copy, and
+	/// what they assign is not an assignment the file keeps.
+	/// </param>
+	internal static string Suppressed(string text, IReadOnlyList<(int Begins, int Ends)> removed)
 	{
 		// One pass over the lines for every statement, and one copy of the text for every mark:
 		// the file is megabytes, and a split into lines and a rebuild per mark were seconds of
@@ -1403,9 +1408,26 @@ static partial class CSharpEmitter
 		// direction this change must never take. That version failed thirteen tests here first.
 		// A comment is not an assignment, and the generator writes comments naming these very
 		// fields right beside them.
+		var skip = 0;
+
 		for (var at = 0; at < text.Length;)
 		{
 			cancellation.ThrowIfCancellationRequested();
+
+			// A line left out assigns nothing: the spans are whole lines, so a line begins where one does.
+			if (skip < removed.Count && at >= removed[skip].Begins)
+			{
+				if (at < removed[skip].Ends)
+				{
+					at = removed[skip].Ends;
+
+					continue;
+				}
+
+				skip++;
+
+				continue;
+			}
 
 			var end  = text.IndexOf(ending, at, StringComparison.Ordinal);
 			var from = at;
@@ -1451,13 +1473,14 @@ static partial class CSharpEmitter
 				marks.Add((closeAt, assigned[i] ? null : "#pragma warning restore 0649"));
 		}
 
-		if (marks.Count == 0)
+		if (marks.Count == 0 && removed.Count == 0)
 			return text;
 
 		marks.Sort(static (a, b) => a.At.CompareTo(b.At));
 
 		var built  = new StringBuilder(text.Length);
 		var copied = 0;
+		var next   = 0;
 
 		foreach (var (at, answer) in marks)
 		{
@@ -1465,6 +1488,14 @@ static partial class CSharpEmitter
 			var begins = opened < 0 ? 0 : opened + ending.Length;
 			var closed = text.IndexOf(ending, at, StringComparison.Ordinal);
 			var ends   = closed < 0 ? text.Length : closed + ending.Length;
+
+			// The lines left out before this one; a mark inside them goes with them.
+			for (; next < removed.Count && removed[next].Begins <= begins; next++)
+				if (removed[next].Begins >= copied)
+				{
+					built.Append(text, copied, removed[next].Begins - copied);
+					copied = removed[next].Ends;
+				}
 
 			// A second mark on a line already taken went with it.
 			if (begins < copied)
@@ -1481,6 +1512,13 @@ static partial class CSharpEmitter
 
 			copied = ends;
 		}
+
+		for (; next < removed.Count; next++)
+			if (removed[next].Begins >= copied)
+			{
+				built.Append(text, copied, removed[next].Begins - copied);
+				copied = removed[next].Ends;
+			}
 
 		built.Append(text, copied, text.Length - copied);
 
@@ -1816,7 +1854,7 @@ static partial class CSharpEmitter
 	/// </remarks>
 	const string ExpectedField = """
 
-			/// <summary>
+				/// <summary>
 			/// What would have fit at the furthest position, or null. Meaningless unless
 			/// the match failed. A reference into one of the generator's own arrays, not
 			/// a copy of it.
@@ -1864,6 +1902,7 @@ static partial class CSharpEmitter
 	/// bytes a refusal, on every ladder's refusal.
 	/// </summary>
 	internal const string TiesSupport = """
+		// <used Ties_DotGram>
 		/// <summary>
 		/// A list for the sets that tie, kept on the thread between readings: taken by the first tie
 		/// of a reading (Ties_DotGram), given back where the refusal is handed over (Handed_DotGram),
@@ -1872,7 +1911,9 @@ static partial class CSharpEmitter
 		/// </summary>
 		[global::System.ThreadStatic]
 		private static global::System.Collections.Generic.List<string[]>? _spareTies;
+		// </used>
 
+		// <used Ties_DotGram>
 		/// <summary>The thread's list for a reading's ties, or a new one where a reading holds it.</summary>
 		private static global::System.Collections.Generic.List<string[]> Ties_DotGram()
 		{
@@ -1885,7 +1926,9 @@ static partial class CSharpEmitter
 
 			return ties;
 		}
+		// </used>
 
+		// <used TieCap_DotGram>
 		/// <summary>
 		/// How many sets are kept for the furthest position when they tie. A grammar that reaches one place by
 		/// as many ways as it has of splitting its input says the same sets once for each, two to the n of them,
@@ -1899,12 +1942,15 @@ static partial class CSharpEmitter
 		/// 128 KB.
 		/// </remarks>
 		private const int TieCap_DotGram = 16384;
+		// </used>
 
+		// <used Truncated_DotGram>
 		/// <summary>
 		/// The mark the list ends with once it is cut: one item no grammar can write, which every message skips
 		/// and answers for with ", among others". A set of its own, shared by every list.
 		/// </summary>
 		private static readonly string[] Truncated_DotGram = new string[] { "\u0001" };
+		// </used>
 		// <counted>
 
 		#if DOTGRAM_COUNTS
@@ -1919,12 +1965,15 @@ static partial class CSharpEmitter
 		#endif
 		// </counted>
 
+		// <used TiesCounted_DotGram>
 		/// <summary>
 		/// How long the list of ties grows before it keeps count of what it holds (<c>TieList_DotGram</c>):
 		/// below it a search of the list costs less than the count.
 		/// </summary>
 		private const int TiesCounted_DotGram = 32;
+		// </used>
 
+		// <used TieList_DotGram>
 		/// <summary>
 		/// The list of the sets that tied, which once it is long keeps count of what it holds, so that
 		/// whether it holds a set, or a rule's own words, is answered without a search of it.
@@ -1951,7 +2000,9 @@ static partial class CSharpEmitter
 			internal int Worded;
 			// </direct>
 		}
+		// </used>
 
+		// <used Counting_DotGram>
 		/// <summary>
 		/// Whether the list keeps count of what it holds: from the first question asked of it once it is
 		/// long, until it is found empty.
@@ -1972,7 +2023,9 @@ static partial class CSharpEmitter
 
 			return Count_DotGram(list);
 		}
+		// </used>
 
+		// <used Count_DotGram>
 		/// <summary>Counts what a long list holds, the first time it is asked something.</summary>
 		private static bool Count_DotGram(TieList_DotGram list)
 		{
@@ -1995,7 +2048,9 @@ static partial class CSharpEmitter
 
 			return true;
 		}
+		// </used>
 
+		// <used Tally_DotGram>
 		/// <summary>One more of a set, or one fewer, in a list that is counted.</summary>
 		private static void Tally_DotGram(TieList_DotGram list, string[] set, int by)
 		{
@@ -2015,7 +2070,9 @@ static partial class CSharpEmitter
 				list.Worded += by;
 			// </direct>
 		}
+		// </used>
 
+		// <used HoldsTie_DotGram>
 		/// <summary>Whether the list holds the set.</summary>
 		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		private static bool HoldsTie_DotGram(global::System.Collections.Generic.List<string[]> more, string[] set)
@@ -2031,7 +2088,9 @@ static partial class CSharpEmitter
 
 			return more.Contains(set);
 		}
+		// </used>
 
+		// <used Added_DotGram>
 		/// <summary>Appends a set to the list, and counts it where the list is counted.</summary>
 		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		private static void Added_DotGram(global::System.Collections.Generic.List<string[]> more, string[] set)
@@ -2046,7 +2105,9 @@ static partial class CSharpEmitter
 
 			more.Add(set);
 		}
+		// </used>
 
+		// <used Removed_DotGram>
 		/// <summary>Takes the set at a place out of the list, and out of its count where it is counted.</summary>
 		private static void Removed_DotGram(global::System.Collections.Generic.List<string[]> more, int at)
 		{
@@ -2055,8 +2116,10 @@ static partial class CSharpEmitter
 
 			more.RemoveAt(at);
 		}
+		// </used>
 		// <untied>
 
+		// <used Untied_DotGram>
 		/// <summary>Takes back the sets after the first so many, and out of the count where the list is counted.</summary>
 		private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
 		{
@@ -2066,9 +2129,11 @@ static partial class CSharpEmitter
 
 			more.RemoveRange(from, more.Count - from);
 		}
+		// </used>
 		// </untied>
 		// <direct>
 
+		// <used Untie_DotGram>
 		/// <summary>
 		/// Takes the first of a set out of the list, where it holds one: by the count where the list is
 		/// counted, so that a set it does not hold is not searched for, and otherwise by one search.
@@ -2083,7 +2148,9 @@ static partial class CSharpEmitter
 			if (at >= 0)
 				Removed_DotGram(more, at);
 		}
+		// </used>
 
+		// <used Spoke_DotGram>
 		/// <summary>Whether a set holds a rule's own words for its refusal (§4's <c>on fail</c>).</summary>
 		static bool Spoke_DotGram(string[]? expected)
 		{
@@ -2094,8 +2161,10 @@ static partial class CSharpEmitter
 
 			return false;
 		}
+		// </used>
 		// </direct>
 
+		// <used Tie_DotGram>
 		/// <summary>
 		/// Records a set that tied for the furthest position: kept while the list holds fewer than the cap, then
 		/// once the mark of the cut, then not at all. By the length of the list and not by a flag, so that a
@@ -2156,22 +2225,28 @@ static partial class CSharpEmitter
 			if (more.Count == TieCap_DotGram)
 				Added_DotGram(more, Truncated_DotGram);
 		}
+		// </used>
 
+		// <used Guarding_DotGram>
 		/// <summary>Whether a set is a guard that said no, which is all such a set holds (Machine.Guarded).</summary>
 		private static bool Guarding_DotGram(string[] set)
 		{
 			return set.Length == 1 && set[0].Length > 0 && set[0][0] == '\u0002';
 		}
+		// </used>
 		// <tied>
 
+		// <used Tied_DotGram>
 		/// <summary>The sets that tied, as the match keeps them: an array, or null where none did. The list stays as it is, for the sink to read.</summary>
 		private static string[][]? Tied_DotGram(global::System.Collections.Generic.List<string[]>? ties)
 		{
 			return ties == null || ties.Count == 0 ? null : ties.ToArray();
 		}
+		// </used>
 		// </tied>
 		// <handed>
 
+		// <used Handed_DotGram>
 		/// <summary>
 		/// The sets that tied, as the match keeps them: an array, or null where none did — from a
 		/// reading that is over, whose list is emptied and kept for the next reading on this thread.
@@ -2188,6 +2263,7 @@ static partial class CSharpEmitter
 
 			return tied;
 		}
+		// </used>
 		// </handed>
 		""";
 
@@ -3643,15 +3719,23 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	/// What the element's rule is said by where it read nothing, as the collection's parse says a call of it
 	/// (<c>CSharpEmitter.ElementNamed</c>); null where it is said by what it wanted.
 	/// </param>
+	/// <param name="said">
+	/// Where the reader says refusals by the rule, the C# of what its recorder holds at the furthest place, which is said
+	/// in place of the sets of old; null where it records those.
+	/// </param>
 	internal static void ThrowElementRefusal(
-		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink, string? named = null)
+		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink, string? named = null, string? said = null)
 	{
+		// Where the reader says refusals by the rule, what was expected is what its recorder holds at the furthest place,
+		// with nothing tied beside it.
+		var expected = said ?? "failure.Expected";
+
 		file.Line($"var starved = {starved};");
-		file.Line($"var tied    = {(ties is null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
+		file.Line($"var tied    = {(ties is null || said is not null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
 
 		if (named is not null)
 		{
-			file.Line($"var wanted  = failure.Position == start ? {named} : failure.Expected;");
+			file.Line($"var wanted  = failure.Position == start ? {named} : {expected};");
 			file.Line();
 			file.Line("if (failure.Position == start)");
 			file.Then("tied = null;");
@@ -3673,7 +3757,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 		file.Line();
 		file.Line(
 			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Incomplete : {OutcomeType}.NoMatch, " +
-			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, {(named is null ? "failure.Expected" : "wanted")}, tied).Error!;");
+			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, {(named is null ? expected : "wanted")}, tied).Error!;");
 		file.Line();
 
 		if (sink is not null)
@@ -5340,6 +5424,7 @@ static partial class CSharpEmitter
 			}
 		}
 
+		// <used Refuse_DotGram>
 		/// <summary>Records a refusal against the furthest one seen, as the engine's Fail does.</summary>
 		static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
 		{
@@ -5398,8 +5483,10 @@ static partial class CSharpEmitter
 			}
 			// </turn>
 		}
+		// </used>
 		// <furthest>
 
+		// <used Refused_DotGram>
 		/// <summary>
 		/// A refusal as the reading sees it: recorded where the reading records, and where it is
 		/// quiet only how far it got, for the reading that records after it to try the turns
@@ -5413,8 +5500,10 @@ static partial class CSharpEmitter
 			else if (failure.Looking == 0 && at > failure.Position)
 				failure.Position = at;
 		}
+		// </used>
 		// </furthest>
 
+		// <used Refuse_DotGram_Over>
 		/// <summary>
 		/// Records what a choice wanted where the call that begins its widest group refused at the
 		/// same place: what that call said there, which the choice's set holds, is dropped for it.
@@ -5478,8 +5567,10 @@ static partial class CSharpEmitter
 
 			Refuse_DotGram(ref failure, at, expected);
 		}
+		// </used>
 
 		// <named>
+		// <used Refuse_DotGram_Named>
 		/// <summary>
 		/// Records the name of a rule that reads one lexeme where a call of it refused having read nothing: what
 		/// the call recorded there is dropped for the name (docs/syntax.md §7.5).
@@ -5532,9 +5623,11 @@ static partial class CSharpEmitter
 			Untied_DotGram(more, stood);
 			Refuse_DotGram(ref failure, at, expected);
 		}
+		// </used>
 		// </named>
 		// <namedkinds>
 
+		// <used Refuse_DotGram_NamedKinds>
 		/// <summary>
 		/// <c>Refuse_DotGram_Named</c> where the parser reads tokens: where what the call recorded here, after
 		/// what stood here before it, is said already — every kind of it named by a set that stood here
@@ -5554,7 +5647,9 @@ static partial class CSharpEmitter
 
 			Refuse_DotGram_Named(ref failure, at, expected, stood, words);
 		}
+		// </used>
 
+		// <used HeldTies_DotGram>
 		/// <summary>Whether every item of the sets tied after the first <paramref name="stood"/> is named by the first set or one of those.</summary>
 		/// <remarks>
 		/// A set that stood here already, the same array, is held whole without its items being looked through: a call
@@ -5592,9 +5687,11 @@ static partial class CSharpEmitter
 
 			return true;
 		}
+		// </used>
 		// </namedkinds>
 		// <tiedhere>
 
+		// <used TiedHere_DotGram>
 		/// <summary>
 		/// How many sets tied where the furthest refusal stands, or -1 where nothing is named there: kept before a call
 		/// whose record is told apart afterwards (Refuse_DotGram_Named, Refuse_DotGram_Gave). A refusal there that named
@@ -5606,9 +5703,11 @@ static partial class CSharpEmitter
 		{
 			return /*TIEDHERE*/;
 		}
+		// </used>
 		// </tiedhere>
 		// <gave>
 
+		// <used Refuse_DotGram_Gave>
 		/// <summary>
 		/// After a call of a rule the engine scans first that matched and recorded nothing past where it ended: what it
 		/// recorded is given back (docs/syntax.md §7.5: a lexeme that matched does not say what it would have taken next).
@@ -5638,8 +5737,10 @@ static partial class CSharpEmitter
 			if (more != null && more.Count > tied)
 				Untied_DotGram(more, tied);
 		}
+		// </used>
 		// </gave>
 
+		// <used Spoke_DotGram>
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{
@@ -5661,5 +5762,6 @@ static partial class CSharpEmitter
 
 			return false;
 		}
+		// </used>
 		""";
 }

@@ -32,7 +32,8 @@ namespace DotGram.Tests;
 /// or before it are dropped; what it read past <c>e</c> and gave back stands, and so does everything
 /// recorded outside it.</item>
 /// <item>A call of a lexeme, at any depth, that has no reading and whose furthest record stands where
-/// it began is named instead of its insides.</item>
+/// it began is named instead of its insides. A call of a rule with words of its own is said by them so,
+/// unless words were said inside it at that place: the innermost words stand.</item>
 /// <item>Records are only ever added, but for the drops above; the place and the outcome are counted
 /// from every record, dropped or not, apart from a look that held. Each item is said once, placed by
 /// the place that recorded it: every place that can record (<see cref="IsPlace"/>) is numbered in a
@@ -241,15 +242,18 @@ static class DiagnosticModel
 	/// <summary>
 	/// The number of every place that can record a refusal in <paramref name="rule"/>'s publication, by identity: the
 	/// publication's trivia first, then the rule's body as the grammar writes it, a rule's body walked where a call first
-	/// reaches it and before the rest of the calling body, each body once; every call a number of its own.
+	/// reaches it and before the rest of the calling body, each body once; every call a number of its own, but that the
+	/// calls a forwarding rule's collapse wrote at each call of it are the one call its body holds, numbered where the walk
+	/// first meets one.
 	/// </summary>
 	public static IReadOnlyDictionary<Node, int> Places(RecognitionGraph graph, RuleSymbol rule)
 	{
 		if (graph is null) throw new ArgumentNullException(nameof(graph));
 		if (rule is null)  throw new ArgumentNullException(nameof(rule));
 
-		var numbers = new Dictionary<Node, int>(ReferenceEqualityComparer.Instance);
-		var visited = new HashSet<RuleSymbol> { rule };
+		var numbers   = new Dictionary<Node, int>(ReferenceEqualityComparer.Instance);
+		var visited   = new HashSet<RuleSymbol> { rule };
+		var forwarded = new Dictionary<(RuleSymbol, RuleSymbol), int>();
 
 		if (graph.Trivia.TryGetValue(rule, out var trivia))
 			Walk(trivia);
@@ -260,7 +264,14 @@ static class DiagnosticModel
 
 		void Walk(Node node)
 		{
-			if (IsPlace(node))
+			if (node is Node.Call(var forwarding, _) && graph.Forwarded.TryGetValue(node, out var frames))
+			{
+				if (!forwarded.TryGetValue((forwarding, frames[^1]), out var first))
+					forwarded[(forwarding, frames[^1])] = first = numbers.Count;
+
+				numbers.TryAdd(node, first);
+			}
+			else if (IsPlace(node))
 				numbers.TryAdd(node, numbers.Count);
 
 			if (node is Node.Call(var called, _) && visited.Add(called) && graph.Bodies.TryGetValue(called, out var body))
@@ -562,6 +573,9 @@ static class DiagnosticModel
 					break;
 
 				case Node.Repeat(var body, var min, var max):
+					if (graph.Recoveries.ContainsKey(node))
+						throw new CannotInterpret("a repetition marked recover");
+
 					foreach (var end in Turns(node, body, min, max ?? int.MaxValue, 0, at, bound, context))
 						yield return end;
 
@@ -639,9 +653,13 @@ static class DiagnosticModel
 					break;
 				}
 
+				// A look behind refused records a place that names nothing, as any refusal with no items places it: what was
+				// read before it is no item that could stand here.
 				case Node.Behind(var boundary):
 					if (at == 0 || !Admits(boundary, at - 1))
 						yield return (at, bound);
+					else
+						Record(context, at, "", node, silent: true);
 
 					break;
 
@@ -866,7 +884,7 @@ static class DiagnosticModel
 			trace?.Unread(since, at, call);
 
 			// A lexeme that read nothing, refused where it began, is named for its insides; a rule's own words are said
-			// for them where it is the refusal (rule 4).
+			// for them where it is the refusal (rule 4), unless words were said inside it there: the innermost words stand.
 			var start = context.Look >= 0 ? context.Look : at;
 			var made  = _records.Skip(mark).Where(static one => one.Fate is not (Fate.LookHeld or Fate.Never or Fate.Unnamed)).ToList();
 
@@ -875,7 +893,7 @@ static class DiagnosticModel
 
 			var alive = made.Where(static one => one.Fate == Fate.Alive).ToList();
 
-			if (alive.Count == 0)
+			if (alive.Count == 0 || says is not null && alive.Exists(static one => one.Spoken))
 				yield break;
 
 			foreach (var one in alive)

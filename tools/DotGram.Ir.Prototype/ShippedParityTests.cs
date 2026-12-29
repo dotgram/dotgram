@@ -30,6 +30,8 @@ namespace DotGram.Ir.Prototype;
 /// What a refusal lists agrees wherever the generator reads the publication by its readers, which is
 /// what the tree is lowered from; a publication it reads by the jump machine — one that is also
 /// offered as a stream — says some sets in that machine's own words, and is reported, not held.
+/// A parser that says its refusals by the rule keeps no sets of old, and there only whether a text is
+/// read and where it is refused are held: what it says is the C# parser's own refusal parity's.
 /// </para>
 /// </remarks>
 public sealed partial class ShippedParityTests(ITestOutputHelper output)
@@ -55,6 +57,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 		/// <summary>Texts the reading of which reached a fragment that names what the parser supplies: not read.</summary>
 		public int Unanswered;
+
+		/// <summary>Refusals the parser says by the rule, which keep no sets to hold the tree's to.</summary>
+		public int ByRule;
 
 		public List<string> Apart { get; } = [];
 	}
@@ -97,7 +102,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	/// <param name="hosts">The shipped parser's own host for a grammar; the recording host where null.</param>
 	(int Entries, Tally All, List<string> Apart, string Samples) Held(string[] names, string report, Func<IrProgram, string, ShippedHost.Binding?> hosts)
 	{
-		var rows    = new StringBuilder("grammar\tentry\tstrategy\tread\taccepted\trefused\tverdict differs\tplace differs\tsets differ\tmessages differ\tevaluator threw\tnot answered\n");
+		var rows    = new StringBuilder("grammar\tentry\tstrategy\tread\taccepted\trefused\tverdict differs\tplace differs\tsets differ\tmessages differ\tevaluator threw\tnot answered\tsaid by the rule\n");
 		var samples = new StringBuilder();
 		var all     = new Tally();
 		var apart   = new List<string>();
@@ -133,7 +138,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				rows.Append(name).Append('\t').Append(entry).Append('\t').Append(strategy).Append('\t')
 					.Append(tally.Read).Append('\t').Append(tally.Accepted).Append('\t').Append(tally.Refused).Append('\t')
 					.Append(tally.Verdicts).Append('\t').Append(tally.Places).Append('\t').Append(tally.Sets).Append('\t').Append(tally.Messages).Append('\t').Append(tally.Threw).Append('\t')
-					.Append(tally.Unanswered).Append('\n');
+					.Append(tally.Unanswered).Append('\t').Append(tally.ByRule).Append('\n');
 
 				foreach (var one in tally.Apart.Take(12))
 					samples.Append(name).Append('.').Append(entry).Append(' ').Append(one).Append('\n');
@@ -154,11 +159,12 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				all.Messages   += tally.Messages;
 				all.Threw      += tally.Threw;
 				all.Unanswered += tally.Unanswered;
+				all.ByRule     += tally.ByRule;
 			}
 		}
 
 		rows.Append(string.Create(CultureInfo.InvariantCulture,
-			$"all\t\t\t{all.Read}\t{all.Accepted}\t{all.Refused}\t{all.Verdicts}\t{all.Places}\t{all.Sets}\t{all.Messages}\t{all.Threw}\t{all.Unanswered}\n"));
+			$"all\t\t\t{all.Read}\t{all.Accepted}\t{all.Refused}\t{all.Verdicts}\t{all.Places}\t{all.Sets}\t{all.Messages}\t{all.Threw}\t{all.Unanswered}\t{all.ByRule}\n"));
 
 		output.WriteLine(rows.ToString());
 		output.WriteLine(samples.ToString());
@@ -260,11 +266,12 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	/// parser's own <c>Error</c> says, for every publication of DotGram.Web the tree reads whole and the generator
 	/// reads by its readers — the message said over the sets in the items the C# parser keeps of each, a rule's or
 	/// a guard's own words, a cut list and the words of a refusal that names nothing, all rendered by the runtime.
+	/// A refusal the parser says by the rule is counted and not held: the tree's words follow the sets of old.
 	/// </summary>
 	[Fact]
 	public void ThePrintedTypeScriptSaysEveryRefusalInTheShippedParsersWords()
 	{
-		var rows    = new StringBuilder("grammar\tentry\tstrategy\trefused\tmessages differ\tnames nothing\tcut\tguards said no\n");
+		var rows    = new StringBuilder("grammar\tentry\tstrategy\trefused\tmessages differ\tnames nothing\tcut\tguards said no\tsaid by the rule\n");
 		var apart   = new List<string>();
 		var refused = 0;
 
@@ -299,6 +306,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				var nothing  = 0;
 				var cut      = 0;
 				var no       = 0;
+				var byRule   = 0;
 
 				for (var i = 0; i < inputs.Count; i++)
 				{
@@ -325,6 +333,13 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 					cut     += error.EndsWith(", among others.", StringComparison.Ordinal) ? 1 : 0;
 					no      += error.EndsWith(" said no.", StringComparison.Ordinal) ? 1 : 0;
 
+					if (SaysByRule(method, match.GetType().GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match)))
+					{
+						byRule++;
+
+						continue;
+					}
+
 					if (printed[i].Message != error)
 					{
 						differ++;
@@ -334,7 +349,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 					}
 				}
 
-				rows.Append(string.Create(CultureInfo.InvariantCulture, $"{name}\t{entry}\t{strategy}\t{said}\t{differ}\t{nothing}\t{cut}\t{no}\n"));
+				rows.Append(string.Create(CultureInfo.InvariantCulture, $"{name}\t{entry}\t{strategy}\t{said}\t{differ}\t{nothing}\t{cut}\t{no}\t{byRule}\n"));
 				refused += said;
 			}
 		}
@@ -405,6 +420,17 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 			: "R " + said.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", said.SaidSets.Select(index => RecorderContractTests.Set(program, index)));
 	}
 
+	/// <summary>
+	/// Whether the parser said a refusal by the rule: it keeps what says it where the sets of old stood, or, where it named
+	/// nothing, its class carries the recorder. A class that keeps the old support beside it for some publications has
+	/// those refusals that name nothing counted here too.
+	/// </summary>
+	static bool SaysByRule(MethodInfo method, object? expected)
+	{
+		return expected is not null and not string[] ||
+			expected is null && method.DeclaringType!.GetNestedType("Refusals_DotGram", BindingFlags.NonPublic) is not null;
+	}
+
 	static void Compare(IrProgram program, Func<IIrHost> host, MethodInfo method, string entry, string rule, string input, Tally tally)
 	{
 		object match;
@@ -422,7 +448,8 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		var type     = match.GetType();
 		var accepted = (bool)type.GetProperty("IsSuccess")!.GetValue(match)!;
 		var position = (long)type.GetProperty("Position")!.GetValue(match)!;
-		var first    = (string[]?)type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
+		var expected = type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
+		var first    = expected as string[];
 		var tied     = (string[][]?)type.GetField("_tied", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
 
 		IrOutcome ours;
@@ -468,6 +495,14 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		{
 			tally.Places++;
 			tally.Apart.Add($"{Twin.Quoted(input)}: refused at {position.ToString(CultureInfo.InvariantCulture)}, the tree at {ours.Position.ToString(CultureInfo.InvariantCulture)}");
+
+			return;
+		}
+
+		// A parser that says the refusal by the rule keeps what says it, not the sets of old: nothing to hold the tree's to.
+		if (SaysByRule(method, expected))
+		{
+			tally.ByRule++;
 
 			return;
 		}

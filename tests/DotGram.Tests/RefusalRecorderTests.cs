@@ -64,8 +64,6 @@ public sealed class RefusalRecorderTests
 
 		void Negative(int by);
 
-		void Trivia(int by);
-
 		string Message(string rule, string[][] items, byte[] kinds, int[] numbers);
 	}
 
@@ -75,7 +73,9 @@ public sealed class RefusalRecorderTests
 		const string probe = """
 			public sealed class Probe : global::DotGram.Tests.RefusalRecorderTests.IRecorder
 			{
-				private readonly Refusals_DotGram _refusals = new Refusals_DotGram();
+				private readonly Refusals_DotGram _refusals;
+
+				public Probe(byte[] kinds) { _refusals = new Refusals_DotGram(kinds, null); }
 
 				public long Furthest { get { return _refusals.Furthest; } }
 
@@ -103,8 +103,6 @@ public sealed class RefusalRecorderTests
 
 				public void Negative(int by) { _refusals.Negative += by; }
 
-				public void Trivia(int by) { _refusals.Trivia += by; }
-
 				public string Message(string rule, string[][] items, byte[] kinds, int[] numbers) { return _refusals.Message(rule, items, kinds, numbers); }
 			}
 			""";
@@ -130,9 +128,10 @@ public sealed class RefusalRecorderTests
 	});
 
 	/// <summary>A recorder of its own, for one reading.</summary>
-	static IRecorder Recorder()
+	/// <summary>A recorder told what each place is, as a parser's tables tell it: whether a call's insides spoke is known by the kinds.</summary>
+	static IRecorder Recorder(byte[] kinds)
 	{
-		return (IRecorder)Activator.CreateInstance(Compiled.Value)!;
+		return (IRecorder)Activator.CreateInstance(Compiled.Value, [kinds])!;
 	}
 
 	/// <summary>What a grammar's places are, and how the model words each, for the renderer.</summary>
@@ -220,6 +219,9 @@ public sealed class RefusalRecorderTests
 	/// <summary>The model's reading told to a recorder, by the places the generator numbers.</summary>
 	sealed class Replay(Wording wording, IRecorder recorder) : DiagnosticModel.ITrace
 	{
+		/// <summary>How many readings of the trivia the model is inside.</summary>
+		int trivia;
+
 		int Place(Node? node)
 		{
 			if (node is null)
@@ -231,6 +233,11 @@ public sealed class RefusalRecorderTests
 
 		public void Record(long at, Node? place, bool starved)
 		{
+			// Inside the trivia only where the input ran out: a generated reader records nothing else there, the generator
+			// having written no record where the trivia is read past.
+			if (trivia > 0 && !starved)
+				return;
+
 			recorder.Record(at, Place(place), starved);
 		}
 
@@ -286,7 +293,7 @@ public sealed class RefusalRecorderTests
 
 		public void Trivia(int by)
 		{
-			recorder.Trivia(by);
+			trivia += by;
 		}
 	}
 
@@ -296,7 +303,7 @@ public sealed class RefusalRecorderTests
 	/// </summary>
 	static string? Held(Wording wording, RuleSymbol rule, string input, bool guardsHold)
 	{
-		var recorder = Recorder();
+		var recorder = Recorder(wording.Kinds);
 
 		DiagnosticModel.Answer model;
 
