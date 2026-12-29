@@ -5587,17 +5587,11 @@ namespace DotGram.Snapshots
 
 			public bool Starved;
 
-			// A grammar with no call of a rule that can begin nothing, or no negative look, writes neither count; the
-			// publication is written by the tables, which a test of the recorder alone does not compile.
-			#pragma warning disable 0649
-
 			public int Quiet;
 
 			public int Negative;
 
 			public int Publication;
-
-			#pragma warning restore 0649
 
 			public bool Cut;
 

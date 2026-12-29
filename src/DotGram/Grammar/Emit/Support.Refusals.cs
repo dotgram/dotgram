@@ -121,10 +121,6 @@ static partial class CSharpEmitter
 			/// <summary>Whether a refusal counted at the furthest place was where the input ran out.</summary>
 			public bool Starved;
 
-			// A grammar with no call of a rule that can begin nothing, or no negative look, writes neither count; the
-			// publication is written by the tables, which a test of the recorder alone does not compile.
-			#pragma warning disable 0649
-
 			/// <summary>Inside a rule that can begin nothing, how deep: a record places the refusal and names nothing.</summary>
 			public int Quiet;
 
@@ -133,8 +129,6 @@ static partial class CSharpEmitter
 
 			/// <summary>The number the tables know the publication read by, whose walk numbers its places.</summary>
 			public int Publication;
-
-			#pragma warning restore 0649
 
 			/// <summary>Whether a record at the furthest place was dropped past the cap.</summary>
 			public bool Cut;
@@ -197,6 +191,10 @@ static partial class CSharpEmitter
 			/// <param name="floor">
 			/// Where the reading is known to get at least: how far the quiet reading before it got, which a reading that records
 			/// gets to too. Nothing behind it is recorded, since only the furthest place is said; -1 where nothing is known.
+			/// A guard whose answer changes between the two readings (it asks the host's state, not the context) can stop the
+			/// recording reading short of it: then every record stands behind the floor, and the message is that the input
+			/// does not match, or that more was expected, with the outcome and the position what they were. A build that
+			/// counts checks the reading gets there.
 			/// </param>
 			internal Refusals_DotGram Reset(int publication, long floor = -1)
 			{
@@ -231,7 +229,10 @@ static partial class CSharpEmitter
 				return this;
 			}
 
-			/// <summary>Ready to be kept for a later reading: an array grown past 256 records is let go, so what is kept stays small.</summary>
+			/// <summary>
+			/// Ready to be kept for a later reading: an array grown past 256 records is let go, and what a reading inside a
+			/// look kept for a memo, so what is kept stays small.
+			/// </summary>
 			internal void Release()
 			{
 				if (_records != null && _records.Length > 256)
@@ -240,6 +241,11 @@ static partial class CSharpEmitter
 
 				if (_looked != null && _looked.Length > 256)
 					_looked = null;
+				// <used KeepLooked(>
+
+				// One array for each memo cell and position recorded inside a look: as many as the input made, so none is kept.
+				_lookedKept = null;
+				// </used>
 				// </looked>
 			}
 

@@ -75,6 +75,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		Assert.True(entries >= 20, "entries " + entries);
 		Assert.True(all.Read > 20_000 && all.Refused > 10_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
 		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
+
+		// How few refusals hold the tree's sets to the parser's, pinned so that a change is seen: most are said by the rule.
+		Assert.Equal((22_474, 1_455), (all.ByRule, all.Refused - all.ByRule));
 	}
 
 	/// <summary>
@@ -93,6 +96,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		Assert.True(entries == 15 && all.Unanswered == 0, string.Create(CultureInfo.InvariantCulture, $"entries {entries}, not answered {all.Unanswered}"));
 		Assert.True(all.Read > 30_000 && all.Refused > 20_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
 		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
+
+		// As for the unguarded grammars: pinned so that a change is seen.
+		Assert.Equal((22_583, 454), (all.ByRule, all.Refused - all.ByRule));
 	}
 
 	/// <summary>
@@ -274,6 +280,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		var rows    = new StringBuilder("grammar\tentry\tstrategy\trefused\tmessages differ\tnames nothing\tcut\tguards said no\tsaid by the rule\n");
 		var apart   = new List<string>();
 		var refused = 0;
+		var spoken  = 0;
 
 		foreach (var name in Unguarded.Concat(Guarded))
 		{
@@ -351,6 +358,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 				rows.Append(string.Create(CultureInfo.InvariantCulture, $"{name}\t{entry}\t{strategy}\t{said}\t{differ}\t{nothing}\t{cut}\t{no}\t{byRule}\n"));
 				refused += said;
+				spoken  += byRule;
 			}
 		}
 
@@ -361,6 +369,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 		Assert.True(refused > 25_000, "refused " + refused);
 		Assert.True(apart.Count == 0, string.Join("\n", apart));
+
+		// How few of the parser's messages the printed words are held to, pinned so that a change is seen.
+		Assert.Equal((45_057, 1_909), (spoken, refused - spoken));
 	}
 
 	/// <summary>

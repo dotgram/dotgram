@@ -137,6 +137,104 @@ public sealed class RefusalRecorderReuseTests
 	}
 
 	/// <summary>
+	/// An enumeration read element by element by the methods, which take its recorder for the enumeration's life: with refused
+	/// readings of the same grammar between its elements, and finished on another thread. Every element, and the refusal the
+	/// last one ends in, is what the enumeration read at once, alone, says.
+	/// </summary>
+	[Fact]
+	public void An_enumeration_says_what_it_says_alone_with_other_readings_between_its_elements_and_on_another_thread()
+	{
+		string[] lists = ["a;[b/c];[!d/e];", "a;[b/c];[d/", "a;[!b/[c];", "a;b;c", "a;]", "[a/b];;"];
+
+		var options = RefusalParityMatrix.Options(RefusalParityMatrix.Methods, buffered: false);
+		var result  = GramCompiler.Compile(Grammar, options);
+
+		// The enumeration is read by the methods, which rent one recorder for it, and not by the sets of old.
+		Assert.Contains("RefusalPlaces_DotGram.Tables.Recorder(", result.Sources[0].Text, StringComparison.Ordinal);
+
+		CollectibleContext.Run(nameof(RefusalRecorderReuseTests), Image(depth: null), assembly =>
+		{
+			var alone = lists.Select(list =>
+			{
+				Forget(assembly);
+
+				return Stepped(assembly, list, between: null, moveAfter: -1);
+			}).ToList();
+
+			var inside  = Alone(assembly, "[!a/[b");
+			var after   = Alone(assembly, "a/");
+			var answers = new List<string>();
+
+			string Between(string input)
+			{
+				var said = Said(Try(assembly, input));
+
+				answers.Add(said == (input == "a/" ? after : inside) ? "same" : input + " said " + said);
+
+				return said;
+			}
+
+			var between = lists.Select(list => Stepped(assembly, list, between: () => Between("[!a/[b"), moveAfter: -1)).ToList();
+			var moved   = lists.Select(list => Stepped(assembly, list, between: () => Between("a/"), moveAfter: 1)).ToList();
+
+			Assert.Equal(alone, between);
+			Assert.Equal(alone, moved);
+			Assert.True(answers.Count > lists.Length, $"{answers.Count} readings between elements");
+			Assert.All(answers, static one => Assert.Equal("same", one));
+			Assert.Contains(alone, static one => one.Contains("refused: ", StringComparison.Ordinal));
+			Assert.Contains(alone, static one => !one.Contains("refused: ", StringComparison.Ordinal));
+		});
+	}
+
+	/// <summary>
+	/// The elements the enumeration of <paramref name="list"/> gives, and the refusal it ends in, as one line: read one element
+	/// at a time, with <paramref name="between"/> read after each, and the rest read on another thread past the element
+	/// numbered <paramref name="moveAfter"/>.
+	/// </summary>
+	static string Stepped(Assembly assembly, string list, Func<string>? between, int moveAfter)
+	{
+		var each    = (IEnumerable<string>)assembly.GetType("Grammar")!.GetMethod("Each", [typeof(string)])!.Invoke(null, [list])!;
+		var read    = new List<string>();
+		var walker  = each.GetEnumerator();
+		var refused = (string?)null;
+
+		void Step(int count)
+		{
+			try
+			{
+				for (var i = 0; i < count && walker.MoveNext(); i++)
+				{
+					read.Add(walker.Current);
+					between?.Invoke();
+				}
+			}
+			catch (FormatException thrown)
+			{
+				refused = thrown.Message;
+			}
+		}
+
+		if (moveAfter < 0)
+			Step(int.MaxValue);
+		else
+		{
+			Step(moveAfter + 1);
+
+			if (refused is null)
+			{
+				var other = new System.Threading.Thread(() => Step(int.MaxValue));
+
+				other.Start();
+				other.Join();
+			}
+		}
+
+		walker.Dispose();
+
+		return string.Join(" ", read) + (refused is null ? "" : " refused: " + refused);
+	}
+
+	/// <summary>
 	/// A search tries its rule at every place until one reads it: an attempt that fails is not said, and costs no recorder,
 	/// so a hundred more of them cost less than one.
 	/// </summary>

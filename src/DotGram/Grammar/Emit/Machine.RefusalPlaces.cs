@@ -468,7 +468,10 @@ sealed partial class Machine
 					var steps = Steps(body);
 
 					// After a rule's body, with all it reaches, the walk goes into each settled copy of the rule (Mint): a step
-					// at a place the body numbered already, the first.
+					// at a place the body numbered already, the first. A body with no places has none to step at, and the
+					// copy is left out: the walk at compile time enters it (Into), and the two agree only while a copy holds
+					// no place its body does not. A place the walk at run time missed would have no number, and a build that
+					// counts throws where one is said (Refusals_DotGram.Gather).
 					foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key))
 						if (steps.Count > 0 && indices.TryGetValue(copy, out var index))
 							steps.Add((steps[0].Place, index));

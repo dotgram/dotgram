@@ -184,6 +184,14 @@ public sealed class RefusalSpikeTests
 		Assert.Equal(183, counts["Json"].Refused);
 		Assert.Equal(counts["Json"].Kept, counts["Json"].Planned);
 
+		// How little of this is held now, pinned so that a change is seen: JSON's parser says every refusal by the rule, and
+		// of all the fixtures' refusals only those few whose parsers keep the sets of old hold the tree's sets to anything.
+		var refusals = counts.Values.Sum(static one => one.Refused);
+		var setsKept = counts.Values.Sum(static one => one.Kept);
+
+		Assert.Equal((0, 183), (counts["Json"].Kept, counts["Json"].Refused - counts["Json"].Kept));
+		Assert.Equal((9, 495), (setsKept, refusals));
+
 		if (report is not null)
 		{
 			File.WriteAllText(Path.Combine(report, "refusals.tsv"), text.ToString());
