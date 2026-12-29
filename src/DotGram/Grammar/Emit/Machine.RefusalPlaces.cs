@@ -667,11 +667,22 @@ sealed partial class Machine
 		/// </summary>
 		IReadOnlyList<RefusalPlace> Said(Begun one)
 		{
+			if (MessageProbe.Rule1 == 1)
+				return [one.Place!];
+
 			if (one.Words is { } rule && _part.TryGetValue(rule, out var part) && !_closing.Contains(part))
 			{
 				var inside = Closure(part);
 
-				if (inside.Any(static place => place.Kind == RefusalPlaceKind.Words))
+				if (MessageProbe.Rule1 == 2)
+				{
+					// What counts: not a guard, and a place that says something.
+					var counted = inside.Where(static place => place.Kind != RefusalPlaceKind.Guard && place.Items.Count > 0).ToList();
+
+					if (counted.Count > 0 && counted.All(static place => place.Kind == RefusalPlaceKind.Words))
+						return inside;
+				}
+				else if (inside.Any(static place => place.Kind == RefusalPlaceKind.Words))
 					return inside;
 			}
 

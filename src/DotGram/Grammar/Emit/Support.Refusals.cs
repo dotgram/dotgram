@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 
 namespace DotGram.Grammar.Emit;
 
@@ -1771,7 +1772,7 @@ static partial class CSharpEmitter
 		if (support is null)
 		{
 			support =
-				Region(Region(Region(Lines.Normalize(RefusalsSupport), "looked", looked), "counted", counted), "traced", traced) + Lines.Ending + Lines.Ending +
+				Region(Region(Region(Probed(Lines.Normalize(RefusalsSupport)), "looked", looked), "counted", counted), "traced", traced) + Lines.Ending + Lines.Ending +
 				Region(Lines.Normalize(RefusalTablesSupport), "counted", counted) + Lines.Ending + Lines.Ending +
 				Region(Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest), "traced", traced) + Lines.Ending + Lines.Ending;
 
@@ -1783,4 +1784,75 @@ static partial class CSharpEmitter
 
 	/// <summary>The support <see cref="RefusalsOf"/> writes, by its switches, once each.</summary>
 	static readonly string?[] RefusalsWritten = new string?[16];
+
+	/// <summary>The recorder's support as the message probe asks for it (<see cref="MessageProbe"/>), line by line.</summary>
+	static string Probed(string support)
+	{
+		var ending = Lines.Ending;
+		var lines  = new System.Collections.Generic.List<string>(support.Split(new[] { ending }, StringSplitOptions.None));
+
+		if (MessageProbe.Rule1 != 0)
+		{
+			var spoke  = lines.FindIndex(static line => line.Contains("if (!records![i].Quiet && Speaks(records[i].Place))", StringComparison.Ordinal));
+			var indent = lines[spoke - 2].Substring(0, lines[spoke - 2].Length - lines[spoke - 2].TrimStart().Length);
+
+			if (!lines[spoke - 2].TrimStart().StartsWith("if (words)", StringComparison.Ordinal))
+				throw new InvalidOperationException("the probe's text is not in the support.");
+
+			lines.RemoveRange(spoke - 2, 4);
+
+			if (MessageProbe.Rule1 == 2)
+				lines.InsertRange(spoke - 2, new[]
+				{
+					"if (words)", "{", "\tvar counted = 0;", "\tvar spoken  = 0;", "",
+					"\tfor (var i = first; i < count; i++)", "\t\tif (!records![i].Quiet && Counts(records[i].Place))", "\t\t{",
+					"\t\t\tcounted++;", "", "\t\t\tif (Wholly(records[i].Place))", "\t\t\t\tspoken++;", "\t\t}", "",
+					"\tif (counted > 0 && spoken == counted)", "\t\treturn;", "}",
+				}.Select(line => line.Length == 0 ? "" : indent + line).ToList());
+			else
+				lines.RemoveAt(spoke - 2);
+
+			var speaks = lines.FindIndex(static line => line.TrimStart() == "// <used Speaks>");
+			var at     = lines[speaks].Substring(0, lines[speaks].Length - lines[speaks].TrimStart().Length);
+
+			lines.InsertRange(speaks, new[]
+			{
+				"/// <summary>Whether a record counts against a rule's words standing for its insides: not a guard's alone.</summary>",
+				"private bool Counts(int place)", "{", "\tif (place < _kinds!.Length)", "\t\treturn (_kinds[place] & Guard) == 0;", "",
+				"\tforeach (var one in _sets![place - _kinds.Length])", "\t\tif ((_kinds[one] & Guard) == 0)", "\t\t\treturn true;", "",
+				"\treturn false;", "}", "",
+				"/// <summary>Whether everything a record's place, or its set, names but its guards is a rule's own words.</summary>",
+				"private bool Wholly(int place)", "{", "\tif (place < _kinds!.Length)", "\t\treturn (_kinds[place] & Words) != 0;", "",
+				"\tforeach (var one in _sets![place - _kinds.Length])", "\t\tif ((_kinds[one] & (Guard | Words)) == 0)", "\t\t\treturn false;", "",
+				"\treturn true;", "}", "",
+			}.Select(line => line.Length == 0 ? "" : at + line));
+		}
+
+		if (MessageProbe.List)
+		{
+			var said   = lines.FindIndex(static line => line.TrimStart() == "return new[] { items[words][0] };");
+			var indent = lines[said].Substring(0, lines[said].Length - lines[said].TrimStart().Length);
+
+			lines.InsertRange(said, new[]
+			{
+				"// The probe's mark: words said beside other items, where the list would be said instead.",
+				"var plain = false;", "",
+				"for (var i = 0; i < places.Length && !plain; i++)", "\tif (places[i] < kinds.Length)", "\t\tplain = Plain(places[i], items, kinds, starved);",
+				"\telse", "\t\tforeach (var one in sets![places[i] - kinds.Length])", "\t\t\tplain |= Plain(one, items, kinds, starved);", "",
+				"if (plain)", "\treturn new[] { \"\\u0003\" };", "",
+			}.Select(line => line.Length == 0 ? "" : indent + line));
+
+			var weigh = lines.FindIndex(static line => line.TrimStart().StartsWith("/// <summary>Notes a place's words", StringComparison.Ordinal));
+			var at    = lines[weigh].Substring(0, lines[weigh].Length - lines[weigh].TrimStart().Length);
+
+			lines.InsertRange(weigh, new[]
+			{
+				"/// <summary>Whether a place names something a list says: not words, a guard, spacing or the trivia's.</summary>",
+				"private static bool Plain(int place, string[][] items, byte[] kinds, bool starved)", "{",
+				"\treturn items[place].Length > 0 && (kinds[place] & (Words | Guard | Spacing | Trivia)) == 0;", "}", "",
+			}.Select(line => line.Length == 0 ? "" : at + line));
+		}
+
+		return string.Join(ending, lines);
+	}
 }

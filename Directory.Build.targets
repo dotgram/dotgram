@@ -105,4 +105,8 @@
 			<None Include="$(_DotGramPinned)%(_DotGramPage.RelativeDir)%(_DotGramPage.Filename)%(_DotGramPage.Extension)" Pack="true" PackagePath="%(_DotGramPage.PackagePath)" />
 		</ItemGroup>
 	</Target>
+	<!-- The message probe's switch, for this probe branch only. -->
+	<PropertyGroup Condition="'$(DotGramProbe)' != ''">
+		<DefineConstants>$(DefineConstants);$(DotGramProbe)</DefineConstants>
+	</PropertyGroup>
 </Project>

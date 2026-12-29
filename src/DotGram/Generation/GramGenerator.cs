@@ -291,6 +291,11 @@ sealed class GramGenerator : IIncrementalGenerator
 		{
 			var (input, seen) = both;
 
+			DotGram.Grammar.Emit.MessageProbe.Rule1 =
+				input.Left.PreprocessorSymbolNames.Any(static one => one.Contains("DOTGRAM_PROBE_OUTER")) ? 1 :
+				input.Left.PreprocessorSymbolNames.Any(static one => one.Contains("DOTGRAM_PROBE_COVER")) ? 2 : 0;
+			DotGram.Grammar.Emit.MessageProbe.List = input.Left.PreprocessorSymbolNames.Any(static one => one.Contains("DOTGRAM_PROBE_LIST"));
+
 			return new BuildSwitches
 			{
 				Counts        =  input.Left.PreprocessorSymbolNames.Contains(CountsSymbol),
