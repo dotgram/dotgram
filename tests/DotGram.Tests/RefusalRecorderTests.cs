@@ -46,7 +46,7 @@ public sealed class RefusalRecorderTests
 
 		int Open();
 
-		void Matched(int scope, long end, long mark);
+		void Matched(int scope, long end);
 
 		void Reopen(int scope);
 
@@ -75,7 +75,7 @@ public sealed class RefusalRecorderTests
 			{
 				private readonly Refusals_DotGram _refusals;
 
-				public Probe(byte[] kinds) { _refusals = new Refusals_DotGram(kinds, null, null); }
+				public Probe(byte[] kinds) { _refusals = new Refusals_DotGram(kinds, null); }
 
 				public long Furthest { get { return _refusals.Furthest; } }
 
@@ -85,7 +85,7 @@ public sealed class RefusalRecorderTests
 
 				public int Open() { return _refusals.Open(); }
 
-				public void Matched(int scope, long end, long mark) { _refusals.Matched(scope, end, mark); }
+				public void Matched(int scope, long end) { _refusals.Matched(scope, end); }
 
 				public void Reopen(int scope) { _refusals.Reopen(scope); }
 
@@ -246,9 +246,9 @@ public sealed class RefusalRecorderTests
 			return recorder.Open();
 		}
 
-		public void Matched(int scope, long end, long mark)
+		public void Matched(int scope, long end)
 		{
-			recorder.Matched(scope, end, mark);
+			recorder.Matched(scope, end);
 		}
 
 		public void Reopen(int scope)

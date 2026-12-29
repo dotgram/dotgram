@@ -142,9 +142,6 @@ static partial class CSharpEmitter
 			/// <summary>The places of each set a record may stand for, by set; null where none is.</summary>
 			private readonly int[][]? _sets;
 
-			/// <summary>Whether a place of each set names words (<c>Unread</c> asks it of a set as of a place), by set; null where no set is.</summary>
-			private readonly bool[]? _speaking;
-
 			private Record_DotGram[]? _records;
 			private int _count;
 
@@ -178,11 +175,10 @@ static partial class CSharpEmitter
 			// </used>
 
 			/// <summary>A recorder told what each place is and the places of each set (<c>Unread</c> asks which name words).</summary>
-			public Refusals_DotGram(byte[] kinds, int[][]? sets, bool[]? speaking)
+			public Refusals_DotGram(byte[] kinds, int[][]? sets)
 			{
-				_kinds    = kinds;
-				_sets     = sets;
-				_speaking = speaking;
+				_kinds = kinds;
+				_sets  = sets;
 			}
 
 			/// <summary>Whether the recorder was told what each place is by <paramref name="kinds"/>: one of these tables'.</summary>
@@ -475,21 +471,20 @@ static partial class CSharpEmitter
 
 			// <used Matched>
 			/// <summary>
-			/// The lexeme of <paramref name="scope"/>, whose call began at <paramref name="mark"/>, matched and ended at
-			/// <paramref name="end"/>: what it recorded at its end or before is not said; what it read past its end and gave back
-			/// stands. Its scope is closed until it is reopened.
+			/// The lexeme of <paramref name="scope"/> matched and ended at <paramref name="end"/>: what it recorded at its end or
+			/// before is not said; what it read past its end and gave back stands. Its scope is closed until it is reopened.
 			/// </summary>
-			public void Matched(int scope, long end, long mark)
+			public void Matched(int scope, long end)
 			{
 				if (scope == 0)
 					return;
 
 				if (Furthest <= end)
-					Drop(_records, ref _count, scope, mark);
+					Drop(_records, ref _count, scope);
 				// <looked>
 
 				if (_looks > 0 && _lookAt <= end)
-					Drop(_looked, ref _lookedCount, scope, mark);
+					Drop(_looked, ref _lookedCount, scope);
 				// </looked>
 
 				_scope  = 0;
@@ -522,15 +517,11 @@ static partial class CSharpEmitter
 			// </used>
 
 			// <used Drop>
-			private static void Drop(Record_DotGram[]? records, ref int count, int scope, long mark)
+			private static void Drop(Record_DotGram[]? records, ref int count, int scope)
 			{
-				// The scope was opened where its call began, so its records are among the last, made since.
-				var kept = count;
+				var kept = 0;
 
-				while (kept > 0 && records![kept - 1].Made > mark)
-					kept--;
-
-				for (var i = kept; i < count; i++)
+				for (var i = 0; i < count; i++)
 					if (records![i].Scope != scope || records[i].Quiet)
 						records[kept++] = records[i];
 
@@ -629,7 +620,11 @@ static partial class CSharpEmitter
 				if (place < _kinds!.Length)
 					return (_kinds[place] & Words) != 0;
 
-				return _speaking![place - _kinds.Length];
+				foreach (var one in _sets![place - _kinds.Length])
+					if ((_kinds[one] & Words) != 0)
+						return true;
+
+				return false;
 			}
 			// </used>
 
@@ -904,7 +899,6 @@ static partial class CSharpEmitter
 			private byte[]? _decodedKinds;
 			private int[][]? _decodedSets;
 			private bool _setsDecoded;
-			private bool[]? _speaking;
 			// A slot for each publication and more: each is three numbers of a character or more in its table.
 			private readonly int[]?[] _numbers;
 
@@ -1036,36 +1030,6 @@ static partial class CSharpEmitter
 				}
 			}
 
-			/// <summary>Whether a place of each set names words, by set; null where the grammar records no set.</summary>
-			internal bool[]? Speaking
-			{
-				get
-				{
-					var speaking = global::System.Threading.Volatile.Read(ref _speaking);
-
-					if (speaking != null)
-						return speaking;
-
-					var sets = Sets;
-
-					if (sets == null)
-						return null;
-
-					var kinds = Kinds;
-					var made  = new bool[sets.Length];
-
-					for (var set = 0; set < sets.Length; set++)
-						foreach (var one in sets[set])
-							if ((kinds[one] & Refusals_DotGram.Words) != 0)
-							{
-								made[set] = true;
-								break;
-							}
-
-					return global::System.Threading.Interlocked.CompareExchange(ref _speaking, made, null) ?? made;
-				}
-			}
-
 			/// <summary>
 			/// A recorder of these tables a reading gave back on this thread (<see cref="Return"/>), taken and nulled, so that no
 			/// two readings ever hold one: one handed to another thread, or kept by an iterator across a pause, is not here.
@@ -1083,7 +1047,7 @@ static partial class CSharpEmitter
 				var spare = _spare;
 
 				if (spare == null || !spare.Uses(Kinds))
-					return new Refusals_DotGram(Kinds, Sets, Speaking).Reset(publication, floor);
+					return new Refusals_DotGram(Kinds, Sets).Reset(publication, floor);
 
 				_spare = null;
 
@@ -1520,7 +1484,7 @@ static partial class CSharpEmitter
 			if (end >= 0)
 			{
 				if (scope != 0)
-					refusals.Matched(scope, end, mark);
+					refusals.Matched(scope, end);
 
 				return;
 			}
