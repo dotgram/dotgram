@@ -294,7 +294,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			DotGram.Grammar.Emit.MessageProbe.Rule1 =
 				input.Left.PreprocessorSymbolNames.Any(static one => one.Contains("DOTGRAM_PROBE_OUTER")) ? 1 :
 				input.Left.PreprocessorSymbolNames.Any(static one => one.Contains("DOTGRAM_PROBE_COVER")) ? 2 : 0;
-			DotGram.Grammar.Emit.MessageProbe.List = input.Left.PreprocessorSymbolNames.Any(static one => one.Contains("DOTGRAM_PROBE_LIST"));
+			DotGram.Grammar.Emit.MessageProbe.List = input.Left.PreprocessorSymbolNames.Any(static one => one.EndsWith("_LIST", StringComparison.Ordinal));
+			DotGram.Grammar.Emit.MessageProbe.Tie = input.Left.PreprocessorSymbolNames.Any(static one => one.EndsWith("_TIE", StringComparison.Ordinal));
 
 			return new BuildSwitches
 			{

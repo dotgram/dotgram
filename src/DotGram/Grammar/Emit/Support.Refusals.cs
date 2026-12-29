@@ -1853,6 +1853,21 @@ static partial class CSharpEmitter
 			}.Select(line => line.Length == 0 ? "" : at + line));
 		}
 
+		if (MessageProbe.Tie)
+		{
+			var said   = lines.FindIndex(static line => line.TrimStart() == "return new[] { items[words][0] };");
+			var indent = lines[said].Substring(0, lines[said].Length - lines[said].TrimStart().Length);
+
+			lines.InsertRange(said, new[]
+			{
+				"// The probe's mark: more than one rule's words at the place, the one said by place number.",
+				"var spoken = new System.Collections.Generic.List<string>();", "",
+				"for (var i = 0; i < places.Length; i++)", "\tif (places[i] < kinds.Length)", "\t{", "\t\tif ((kinds[places[i]] & Words) != 0 && items[places[i]].Length > 0 && !spoken.Contains(items[places[i]][0]))", "\t\t\tspoken.Add(items[places[i]][0]);", "\t}",
+				"\telse", "\t\tforeach (var one in sets![places[i] - kinds.Length])", "\t\t\tif ((kinds[one] & Words) != 0 && items[one].Length > 0 && !spoken.Contains(items[one][0]))", "\t\t\t\tspoken.Add(items[one][0]);", "",
+				"if (spoken.Count > 1)", "\treturn new[] { \"\\u0004\" + string.Join(\" / \", spoken) + \"\\u0004\" + items[words][0] };", "",
+			}.Select(line => line.Length == 0 ? "" : indent + line));
+		}
+
 		return string.Join(ending, lines);
 	}
 }
