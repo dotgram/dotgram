@@ -1403,6 +1403,23 @@ static partial class Stand
 			return () => ((Array)call(text)!).Length;
 		}
 
+		/// <summary>
+		/// FeedReader.TryParseFeed(TextReader) of this side (DotGram.Examples), by a compiled call: 1 where it accepted, 0 where
+		/// it refused.
+		/// </summary>
+		public Func<int> FeedReader(string text)
+		{
+			var owner  = (_stock ?? throw new InvalidOperationException("The side has no DotGram.Examples.dll")).Assembly.GetType("DotGram.Examples.Feeds.FeedReader")
+				?? throw new InvalidOperationException("FeedReader not found");
+			var call   = owner.GetMethod("TryParseFeed", [typeof(TextReader)]) ?? throw new InvalidOperationException("FeedReader.TryParseFeed(TextReader) not found");
+			var input  = System.Linq.Expressions.Expression.Parameter(typeof(string), "text");
+			var reader = System.Linq.Expressions.Expression.New(typeof(StringReader).GetConstructor([typeof(string)])!, input);
+			var read   = System.Linq.Expressions.Expression.Lambda<Func<string, bool>>(
+				System.Linq.Expressions.Expression.Property(System.Linq.Expressions.Expression.Call(call, reader), "IsSuccess"), input).Compile();
+
+			return () => read(text) ? 1 : 0;
+		}
+
 		/// <summary>StreamingFeedReader.Read(TextReader) of this side (DotGram.Examples), walked: how many parts it yielded.</summary>
 		public Func<int> StreamingFeed(string text)
 		{

@@ -1425,8 +1425,12 @@ static partial class CSharpEmitter
 
 				// The sink is told what the place says, the array the reading's end tells it again where it is said; a place
 				// that names nothing, as a refusal that named nothing.
-				if (said >= 0)
-					failure.Trace?.Refused(at, RefusalPlaces_DotGram.Tables.Told(said) is { Length: > 0 } told ? told : null);
+				if (said >= 0 && failure.Trace != null)
+				{
+					var told = RefusalPlaces_DotGram.Tables.Told(said);
+
+					failure.Trace.Refused(at, told != null && told.Length > 0 ? told : null);
+				}
 				// </traced>
 			}
 

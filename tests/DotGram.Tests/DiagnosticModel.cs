@@ -573,6 +573,9 @@ static class DiagnosticModel
 					break;
 
 				case Node.Repeat(var body, var min, var max):
+					if (graph.Recoveries.ContainsKey(node))
+						throw new CannotInterpret("a repetition marked recover");
+
 					foreach (var end in Turns(node, body, min, max ?? int.MaxValue, 0, at, bound, context))
 						yield return end;
 
