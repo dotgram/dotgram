@@ -405,6 +405,28 @@ static partial class CSharpEmitter
 				_lookedCount = 0;
 				_marked      = _made;
 			}
+			// <traced>
+
+			/// <summary>
+			/// For a sink: the places of what the outermost look, ending now, recorded and keeps as <c>Looked</c> keeps it, and
+			/// where it began; null where a look stays open around it.
+			/// </summary>
+			public int[]? Standing(long mark, bool held, out long at)
+			{
+				at = _lookAt;
+
+				if (_looks != 1)
+					return null;
+
+				var places = new global::System.Collections.Generic.List<int>();
+
+				for (var i = 0; i < _lookedCount; i++)
+					if (!held || _looked![i].Made <= mark)
+						places.Add(_looked![i].Place);
+
+				return places.ToArray();
+			}
+			// </traced>
 			// </used>
 
 			// <used MadeSoFar>
@@ -1401,9 +1423,10 @@ static partial class CSharpEmitter
 					failure.Position = at;
 				// <traced>
 
-				// The sink is told what the place says, the array the reading's end tells it again where it is said.
+				// The sink is told what the place says, the array the reading's end tells it again where it is said; a place
+				// that names nothing, as a refusal that named nothing.
 				if (said >= 0)
-					failure.Trace?.Refused(at, RefusalPlaces_DotGram.Tables.Told(said));
+					failure.Trace?.Refused(at, RefusalPlaces_DotGram.Tables.Told(said) is { Length: > 0 } told ? told : null);
 				// </traced>
 			}
 
@@ -1558,7 +1581,16 @@ static partial class CSharpEmitter
 
 			// <looked>
 			if (positive)
+			{
+				// <traced>
+				// What stands where the look began is told the sink, as a refusal outside a look is.
+				if (failure.Trace != null && refusals.Standing(mark, seen, out var at) is { } standing)
+					foreach (var place in standing)
+						failure.Trace.Refused((int)at, RefusalPlaces_DotGram.Tables.Told(place));
+
+				// </traced>
 				refusals.Looked(mark, seen);
+			}
 			else
 			// </looked>
 				refusals.Negative--;
@@ -1735,7 +1767,7 @@ static partial class CSharpEmitter
 		if (support is null)
 		{
 			support =
-				Region(Region(Lines.Normalize(RefusalsSupport), "looked", looked), "counted", counted) + Lines.Ending + Lines.Ending +
+				Region(Region(Region(Lines.Normalize(RefusalsSupport), "looked", looked), "counted", counted), "traced", traced) + Lines.Ending + Lines.Ending +
 				Region(Lines.Normalize(RefusalTablesSupport), "counted", counted) + Lines.Ending + Lines.Ending +
 				Region(Region(Region(Lines.Normalize(RefusalCallsSupport), "looked", looked), "furthest", furthest), "traced", traced) + Lines.Ending + Lines.Ending;
 

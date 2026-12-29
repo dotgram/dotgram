@@ -1788,6 +1788,7 @@ static partial class CSharpEmitter
 		if (saidTables is { Used: true })
 		{
 			file.Line();
+
 			// What a quiet reading calls, where some reader reads quietly first and keeps how far it got (Machine.KeepsDoors):
 			// as the old support's own form of it is written.
 			var furthest = (quiets || machines.Exists(static compiled => compiled.Machine.Quiets)) && tracing is null;

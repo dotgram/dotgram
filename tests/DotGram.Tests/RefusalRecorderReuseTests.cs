@@ -122,10 +122,12 @@ public sealed class RefusalRecorderReuseTests
 
 			before = GC.GetAllocatedBytesForCurrentThread();
 			Each(assembly, few);
+
 			var fewBytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
 			before = GC.GetAllocatedBytesForCurrentThread();
 			Each(assembly, many);
+
 			var manyBytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
 			// A recorder an element would be a recorder's bytes an element at least.
