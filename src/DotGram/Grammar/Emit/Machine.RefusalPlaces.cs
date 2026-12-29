@@ -151,6 +151,12 @@ sealed partial class Machine
 
 		readonly Dictionary<Node, RefusalPlace> _byNode = new(NodeIdentity.Instance);
 
+		/// <summary>
+		/// The place of each call a forwarding rule's collapse wrote, by the rule called and the forwarding rule whose body
+		/// holds the call as written: the calls written at each call of the forwarding rule are that one call.
+		/// </summary>
+		readonly Dictionary<(RuleSymbol Called, RuleSymbol Forwarder), RefusalPlace> _forwarded = [];
+
 		readonly RefusalSteps _steps = new();
 
 		/// <summary>The rules the trivia is a call of: a call of one is the seam.</summary>
@@ -527,6 +533,18 @@ sealed partial class Machine
 			if (_byNode.TryGetValue(original, out var known))
 				return known;
 
+			// One place, numbered where a walk first meets the call, as a walk of the grammar as written meets it.
+			(RuleSymbol Called, RuleSymbol Forwarder)? forwarded = original is Node.Call collapsed && _graph.Forwarded.TryGetValue(collapsed, out var frames)
+				? (collapsed.Rule, frames[^1])
+				: null;
+
+			if (forwarded is { } written && _forwarded.TryGetValue(written, out var same))
+			{
+				_byNode[original] = same;
+
+				return same;
+			}
+
 			if (_minted)
 			{
 				if (DotGram.Grammar.Plan.RefusalPlaces.CheckedMinting)
@@ -556,6 +574,9 @@ sealed partial class Machine
 
 			if (machine.InSeam(original) && !machine.SharedNode(original))
 				place = place with { Trivia = true };
+
+			if (forwarded is { } first)
+				_forwarded[first] = place;
 
 			_places.Add(place);
 			_byNode[original] = place;

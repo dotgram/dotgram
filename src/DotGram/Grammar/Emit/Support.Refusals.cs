@@ -1502,7 +1502,15 @@ static partial class CSharpEmitter
 				refusals.Refused(scope);
 
 			if (place >= 0)
+			{
 				refusals.Unread(mark, at, place);
+				// <traced>
+
+				// The sink is told the call named where it stood, as the refusal of a place: what the reading's end says.
+				if (failure.Trace != null && refusals.Furthest == at)
+					failure.Trace.Refused(at, RefusalPlaces_DotGram.Tables.Told(place));
+				// </traced>
+			}
 		}
 		// </used>
 

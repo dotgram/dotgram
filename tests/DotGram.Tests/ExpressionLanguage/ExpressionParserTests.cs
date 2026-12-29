@@ -207,8 +207,10 @@ public sealed class ExpressionParserTests
 	[InlineData("(int x) => x @ 1", "Unexpected character '@'.")]
 
 	// And what the rule itself says, where the rule is the refusal: it was entered here and
-	// read nothing, so what it is beats a list of everything it could have begun with.
-	[InlineData("(int x) => x +", "Expected an expression.")]
+	// read nothing, so what it is beats a list of everything it could have begun with. Where a
+	// rule it reached there says words of its own, the innermost words are said: the operand
+	// after `+` begins with a name, which says what it is.
+	[InlineData("(int x) => x +", "Expected a name.")]
 	[InlineData("(int x) => { int y = ; y }", "Expected an expression.")]
 	[InlineData("(int x) => x.", "Expected a name.")]
 	public void A_refusal_says_what_the_grammar_wrote(string text, string said)
