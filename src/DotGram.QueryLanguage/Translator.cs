@@ -93,7 +93,8 @@ static class Translator
 
 	/// <summary>
 	/// The entity's rows the text keeps, over <paramref name="source"/>, with the call's coerced <paramref name="values"/>:
-	/// the chain without a bound on the rows and without a projection. A row that carries the values of <c>let</c>s is
+	/// the chain as the text wrote it, without the call's own bound on the rows (<c>MaxRows</c>) and without a
+	/// projection; a <c>take</c> the text wrote stays. A row that carries the values of <c>let</c>s is
 	/// read back as its entity, so that the caller orders and pages the entity's own members.
 	/// </summary>
 	public static IQueryable QueryRows(BoundQuery query, IQueryable source, object?[] values)
