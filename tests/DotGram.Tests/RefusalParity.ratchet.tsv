@@ -2791,14 +2791,14 @@ main	Rfc9651.ParseList	model	cannot read	5
 main	Rfc9651.ParseList	refused		132
 packages	QlGrammar.ParseQuery	engine	cells read	120
 packages	QlGrammar.ParseQuery	flat	cells read by another machine	120
-packages	QlGrammar.ParseQuery	machines	word otherwise	9
+packages	QlGrammar.ParseQuery	machines	word otherwise	4
 packages	QlGrammar.ParseQuery	methods	cells read	120
 packages	QlGrammar.ParseQuery	refused		52
 packages	QlGrammar.ParseQuery over characters	engine	cells read	120
-packages	QlGrammar.ParseQuery over characters	engine	look-only rule	9
+packages	QlGrammar.ParseQuery over characters	engine	look-only rule	2
 packages	QlGrammar.ParseQuery over characters	engine	stop inside a lexeme	1
 packages	QlGrammar.ParseQuery over characters	flat	cells read by another machine	120
-packages	QlGrammar.ParseQuery over characters	machines	word otherwise	10
+packages	QlGrammar.ParseQuery over characters	machines	word otherwise	3
 packages	QlGrammar.ParseQuery over characters	methods	cells read	120
 packages	QlGrammar.ParseQuery over characters	refused		52
 packages slow	ExpressionParser.ParseLambda	engine	cells read	3000

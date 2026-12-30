@@ -6683,13 +6683,6 @@ namespace DotGram.Snapshots
 				if (first == count)
 					return;
 
-				var words = _kinds != null && (_kinds[place] & Words) != 0;
-
-				if (words)
-					for (var i = first; i < count; i++)
-						if (!records![i].Quiet && Speaks(records[i].Place))
-							return;
-
 				// The call's one record, named where it stands: what the loop below makes of it, without moving anything.
 				if (first == count - 1 && !records![first].Quiet)
 				{
@@ -6720,18 +6713,6 @@ namespace DotGram.Snapshots
 				Add(ref records, ref count, new Record_DotGram(place, _scope, ++_made, Quiet > 0, starved));
 
 				_marked = _made;
-			}
-
-			private bool Speaks(int place)
-			{
-				if (place < _kinds!.Length)
-					return (_kinds[place] & Words) != 0;
-
-				foreach (var one in _sets![place - _kinds.Length])
-					if ((_kinds[one] & Words) != 0)
-						return true;
-
-				return false;
 			}
 
 			public int[]? Places()

@@ -11,8 +11,8 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// Rules with words of their own entered one inside the other at one place, which read nothing there: the innermost words
-/// are said (docs/syntax.md §7.5). The rows are <see cref="RefusalParityRowsTests"/>'s, read here by the methods through
+/// Rules with words of their own entered one inside the other at one place, which read nothing there: the outermost one's
+/// words are said (docs/syntax.md §7.5). The rows are <see cref="RefusalParityRowsTests"/>'s, read here by the methods through
 /// every form, a positional one beside them, with the memo of failures on and off: what a call recorded is told apart
 /// from what stood before it even where the memo answers for the call.
 /// </summary>
@@ -31,7 +31,7 @@ public sealed class RefusalWordsTests
 	/// <summary>Every form of the methods says the row, the memo of failures on or off.</summary>
 	[Theory]
 	[MemberData(nameof(Cases), DisableDiscoveryEnumeration = true)]
-	public void The_methods_say_the_innermost_words_with_the_memo_on_and_off(string name, bool memo)
+	public void The_methods_say_the_outermost_words_with_the_memo_on_and_off(string name, bool memo)
 	{
 		var row     = RefusalParityRowsTests.Rows[name];
 		var grammar = row.Grammar.Replace("parse Start", "positional parse Start", StringComparison.Ordinal);

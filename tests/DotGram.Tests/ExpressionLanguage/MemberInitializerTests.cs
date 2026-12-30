@@ -105,8 +105,8 @@ public sealed class MemberInitializerTests
 	}
 
 	/// <summary>
-	/// A text cut short after a member's <c>=</c> wants an expression, and says what one begins with as it did
-	/// before the braces were settled on their first two tokens: the innermost words said there, a name's.
+	/// A text cut short after a member's <c>=</c> wants an expression, and says so as it did
+	/// before the braces were settled on their first two tokens.
 	/// </summary>
 	/// <remarks>
 	/// What stands after the <c>=</c> may be a value, a member initializer or a collection one, and
@@ -124,7 +124,7 @@ public sealed class MemberInitializerTests
 		var match = Both.TryParse(text, typeof(Box).Assembly);
 
 		Assert.Equal(ExpressionParser.Outcome.Incomplete, match.Outcome);
-		Assert.Equal("Expected a name.", match.Error);
+		Assert.Equal("Expected an expression.", match.Error);
 	}
 
 	/// <summary>

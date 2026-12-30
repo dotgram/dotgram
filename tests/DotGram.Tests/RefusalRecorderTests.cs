@@ -227,8 +227,10 @@ public sealed class RefusalRecorderTests
 			if (node is null)
 				return 0;
 
+			// The entry's call of a published rule with words of its own is no node of a body: it has a place of its own.
 			return wording.Places.Of(wording.Graph, node)?.ID ??
-				throw new InvalidOperationException($"no publication's walk reaches {node}");
+				(node is Node.Call(var published, _) && wording.Places.Tops.TryGetValue(published, out var top) ? top.ID :
+				throw new InvalidOperationException($"no publication's walk reaches {node}"));
 		}
 
 		public void Record(long at, Node? place, bool starved)

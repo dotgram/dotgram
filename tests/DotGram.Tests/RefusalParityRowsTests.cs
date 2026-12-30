@@ -206,7 +206,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "z", "no@0 inner."),
+			"ParseStart", "z", "no@0 outer."),
 		["words G0 on nothing"] = new("words",
 			"""
 			trivia = none
@@ -214,7 +214,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "", "starved@0 inner."),
+			"ParseStart", "", "starved@0 outer."),
 		["words G1 on z"] = new("words",
 			"""
 			trivia = none
@@ -223,7 +223,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "z", "no@0 inner."),
+			"ParseStart", "z", "no@0 outer."),
 		["words G2 on z"] = new("words",
 			"""
 			trivia = none
@@ -232,7 +232,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "z", "no@0 inner."),
+			"ParseStart", "z", "no@0 outer."),
 		["words G2 on nothing"] = new("words",
 			"""
 			trivia = none
@@ -241,7 +241,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "", "starved@0 inner."),
+			"ParseStart", "", "starved@0 outer."),
 		["words G4 on z"] = new("words",
 			"""
 			trivia = none
@@ -250,7 +250,7 @@ public sealed class RefusalParityRowsTests
 			C on fail "deep." = 'b'
 			parse Start
 			""",
-			"ParseStart", "z", "no@0 deep."),
+			"ParseStart", "z", "no@0 outer."),
 		["words G5 on z"] = new("words",
 			"""
 			trivia = none
@@ -259,7 +259,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "z", "no@0 inner."),
+			"ParseStart", "z", "no@0 outer."),
 		["words G5 on nothing"] = new("words",
 			"""
 			trivia = none
@@ -268,7 +268,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "", "starved@0 inner."),
+			"ParseStart", "", "starved@0 outer."),
 		["words G6 on z"] = new("words",
 			"""
 			trivia = none
@@ -277,7 +277,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "z", "no@0 inner."),
+			"ParseStart", "z", "no@0 outer."),
 		["words G6 on nothing"] = new("words",
 			"""
 			trivia = none
@@ -286,7 +286,7 @@ public sealed class RefusalParityRowsTests
 			B on fail "inner." = 'b'
 			parse Start
 			""",
-			"ParseStart", "", "starved@0 inner."),
+			"ParseStart", "", "starved@0 outer."),
 		["words G7 on z"] = new("words",
 			"""
 			trivia = none
@@ -398,8 +398,14 @@ public sealed class RefusalParityRowsTests
 	/// </summary>
 	static readonly Dictionary<(string Row, string Machine), string> Failing = new()
 	{
-		// The engine says a rule's words where they are its first set's, and an outer rule's words where it reads one
-		// inside another with words of its own (docs/syntax.md §7.5).
+		// The engine says a rule's words where they are its first set's, and the words of a rule entered inside another
+		// with words of its own where it reads one there (docs/syntax.md §7.5).
+		[("words G0 on z", RefusalParityMatrix.Engine)] = "no@0 inner.",
+		[("words G0 on nothing", RefusalParityMatrix.Engine)] = "starved@0 inner.",
+		[("words G1 on z", RefusalParityMatrix.Engine)] = "no@0 inner.",
+		[("words G4 on z", RefusalParityMatrix.Engine)] = "no@0 deep.",
+		[("words G6 on z", RefusalParityMatrix.Engine)] = "no@0 inner.",
+		[("words G6 on nothing", RefusalParityMatrix.Engine)] = "starved@0 inner.",
 		[("words G2 on z", RefusalParityMatrix.Engine)] = "no@0 Expected A or 'q'.",
 		[("words G2 on nothing", RefusalParityMatrix.Engine)] = "starved@0 Expected A or 'q'.",
 		[("words G5 on z", RefusalParityMatrix.Engine)] = "no@0 outer.",

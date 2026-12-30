@@ -32,8 +32,7 @@ static partial class CSharpEmitter
 	/// The rule, in the recorder's terms: a lexeme's outermost call opens a scope (<c>Open</c>); where the lexeme matched
 	/// and ended, the scope's records at its end or before it are dropped (<c>Matched</c>), and where a reading goes back
 	/// into it the scope is open again (<c>Reopen</c>); a lexeme, or a rule with its own words, that read nothing and whose
-	/// insides recorded nothing past where it began is named instead of them (<c>Unread</c>), except that a rule's words
-	/// leave the words its insides said at that place standing. Inside a rule that can begin nothing a record places the
+	/// insides recorded nothing past where it began is named instead of them (<c>Unread</c>). Inside a rule that can begin nothing a record places the
 	/// refusal and names nothing (<c>Quiet</c>); inside a negative look nothing is recorded (<c>Negative</c>). An item is said once, placed by the smallest number among the
 	/// places that named it; spacing after all others, the end of the input last.
 	/// </para>
@@ -583,8 +582,8 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// A call of a lexeme, or of a rule with its own words, that read nothing, at <paramref name="at"/>: where its records
 			/// since <paramref name="mark"/> stand where it began and none further, they are replaced by its place,
-			/// <paramref name="place"/>, which names it. A rule's words name nothing where the call's records name words of
-			/// their own: the innermost words said at a place are said.
+			/// <paramref name="place"/>, which names it: where a rule has words of its own, they replace what its insides
+			/// recorded there, words of the rules inside included.
 			/// </summary>
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Unread(long mark, long at, int place)
@@ -614,13 +613,6 @@ static partial class CSharpEmitter
 
 				if (first == count)
 					return;
-
-				var words = _kinds != null && (_kinds[place] & Words) != 0;
-
-				if (words)
-					for (var i = first; i < count; i++)
-						if (!records![i].Quiet && Speaks(records[i].Place))
-							return;
 
 				// The call's one record, named where it stands: what the loop below makes of it, without moving anything.
 				if (first == count - 1 && !records![first].Quiet)
@@ -652,21 +644,6 @@ static partial class CSharpEmitter
 				Add(ref records, ref count, new Record_DotGram(place, _scope, ++_made, Quiet > 0, starved));
 
 				_marked = _made;
-			}
-			// </used>
-
-			// <used Speaks>
-			/// <summary>Whether a record's place, or one of its set, says a rule's own words.</summary>
-			private bool Speaks(int place)
-			{
-				if (place < _kinds!.Length)
-					return (_kinds[place] & Words) != 0;
-
-				foreach (var one in _sets![place - _kinds.Length])
-					if ((_kinds[one] & Words) != 0)
-						return true;
-
-				return false;
 			}
 			// </used>
 
