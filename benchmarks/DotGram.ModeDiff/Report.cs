@@ -126,7 +126,10 @@ static class Report
 
 	static string Columns(Answer answer)
 	{
-		return string.Join('\t', answer.Outcome, answer.Position.ToString(CultureInfo.InvariantCulture), Shortened(Escape(answer.Message)));
+		// A stack is what a throw is reported for, so it is written whole.
+		var message = Escape(answer.Message);
+
+		return string.Join('\t', answer.Outcome, answer.Position.ToString(CultureInfo.InvariantCulture), answer.Outcome == "Threw" ? message : Shortened(message));
 	}
 
 	static string Shortened(string text)

@@ -47,7 +47,7 @@ static class Readers
 			}
 			catch (TargetInvocationException exception)
 			{
-				return new Answer("Threw", 0, exception.InnerException!.GetType().Name);
+				return new Answer("Threw", 0, exception.InnerException!.ToString());
 			}
 		};
 	}

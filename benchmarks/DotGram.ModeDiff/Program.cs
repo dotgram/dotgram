@@ -8,13 +8,14 @@ using System.Threading;
 using DotGram.ModeDiff;
 
 // Usage: DotGram.ModeDiff <repository-root> <output-directory> [--subjects=tsql,sql2023,ql,el] [--limit=N] [--build]
-//        [--seconds=10] [--workers=N]
+//        [--workers=N]
 //
 // Each subject's package is compiled twice, as it ships (over tokens) and with its grammar read over characters, and
 // read over the subject's inputs; the model reads the same inputs over the grammar over characters. Written to the
 // output directory: <subject>.tsv, one row per input, and summary.txt. --build compiles and stops; --limit reads the
-// first N inputs of each list. A reading that takes more than --seconds is given up and counted as not read; the
-// parsers run in --workers processes, and the compiled assemblies are written to the output directory for them.
+// first N inputs of each list. The inputs excluded.txt names are not read over characters and are counted as not read,
+// as are those whose reading throws or dies; a throw is written with its stack. The parsers run in --workers processes,
+// and the compiled assemblies are written to the output directory for them.
 //
 // The sources and inputs are the named checkout's; the generator is the one this tool was built with.
 if (args is ["--worker", var first, var second, var served])
@@ -36,10 +37,13 @@ var output = Path.GetFullPath(args[1]);
 var asked  = Option("--subjects=")?.Split(',') ?? ["tsql", "sql2023", "ql", "el"];
 var limit  = Option("--limit=") is { } most ? int.Parse(most, System.Globalization.CultureInfo.InvariantCulture) : int.MaxValue;
 
-var seconds = TimeSpan.FromSeconds(Option("--seconds=") is { } given ? int.Parse(given, System.Globalization.CultureInfo.InvariantCulture) : 10);
-var workers = Option("--workers=") is { } count ? int.Parse(count, System.Globalization.CultureInfo.InvariantCulture) : Math.Max(1, Environment.ProcessorCount / 3);
+var workers  = Option("--workers=") is { } count ? int.Parse(count, System.Globalization.CultureInfo.InvariantCulture) : Math.Max(1, Environment.ProcessorCount / 3);
 
 Directory.CreateDirectory(output);
+
+var excluded = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "excluded.txt"))
+	.Where(static one => one.Length > 0 && one[0] != '#')
+	.ToHashSet(StringComparer.Ordinal);
 
 const string Sql = "src/DotGram.Sql";
 
@@ -92,7 +96,7 @@ foreach (var subject in asked)
 	}
 }
 
-var header = $"checkout {root}\ntime limit per reading {seconds.TotalSeconds} s, {workers} workers\n{string.Join('\n', times)}";
+var header = $"checkout {root}\n{workers} workers\n{string.Join('\n', times)}";
 
 Report.Summary(Path.Combine(output, "summary.txt"), header, results);
 Console.WriteLine(header);
@@ -123,7 +127,7 @@ void Subject(string name, string package, string host, (string Method, string? P
 		// as deep as the text nests.
 		var threads = Enumerable.Range(0, workers).Select(_ => new Thread(() =>
 		{
-			using var worker = new Worker(tokens.Path, characters.Path, host, seconds);
+			using var worker = new Worker(tokens.Path, characters.Path, host);
 
 			var graph = publication is null ? null : Graphs.Built(text);
 			var rule  = graph is null ? null : Readers.Published(graph, publication!);
@@ -131,7 +135,8 @@ void Subject(string name, string package, string host, (string Method, string? P
 			while (Interlocked.Increment(ref next) is var at && at < taken.Count)
 			{
 				var input      = taken[at];
-				var (one, two) = worker.Read(new Request(method, input.Text));
+				var only       = excluded.Contains($"{name}\t{input.ID}");
+				var (one, two) = worker.Read(new Request(method, input.Text, only), $"{name} {method} {input.ID}");
 				var (model, note) = rule is null ? (null, "no model for a script cut into batches") : Readers.Model(graph!, rule, input.Text, two);
 
 				said[at] = new Row(input, one, two, model, note);

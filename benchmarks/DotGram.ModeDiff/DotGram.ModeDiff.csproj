@@ -24,4 +24,8 @@
 		<Compile Include="..\..\tests\DotGram.Tests\DiagnosticModel.cs" Link="DiagnosticModel.cs" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<None Include="excluded.txt" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
 </Project>

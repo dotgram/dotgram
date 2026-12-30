@@ -49,14 +49,14 @@ public sealed class ModeDiffClassesTests
 	}
 
 	[Fact]
-	public void A_reading_given_up_is_counted_apart_and_compared_with_nothing()
+	public void A_reading_not_made_is_counted_apart_and_compared_with_nothing()
 	{
 		var refused = new Answer("NoMatch", 3, "Expected 'a'.");
 
-		Assert.Equal(Classes.NotRead, Classes.Of(refused, Answer.OverLimit));
-		Assert.False(Classes.Disagrees(Answer.OverLimit, refused));
-		Assert.False(Classes.MovesEarlier(refused, Answer.OverLimit));
-		Assert.False(Classes.LosesWords(refused, Answer.OverLimit));
+		Assert.Equal(Classes.NotRead, Classes.Of(refused, Answer.Excluded));
+		Assert.False(Classes.Disagrees(Answer.Excluded, refused));
+		Assert.False(Classes.MovesEarlier(refused, Answer.Excluded));
+		Assert.False(Classes.LosesWords(refused, Answer.Excluded));
 	}
 
 	[Fact]

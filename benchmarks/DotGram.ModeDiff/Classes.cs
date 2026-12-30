@@ -11,7 +11,7 @@ static class Classes
 	public const string Position  = "position";
 	public const string Kind      = "kind";
 	public const string Different = "different language";
-	public const string NotRead   = "not read in time";
+	public const string NotRead   = "not read";
 
 	public const string MachineNotModel = "machine ≠ model";
 
