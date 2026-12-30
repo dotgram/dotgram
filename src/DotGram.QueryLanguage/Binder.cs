@@ -36,6 +36,9 @@ sealed partial class Binder
 	readonly List<Parameter>                _order      = [];
 	readonly List<Column>                   _declared   = [];
 
+	/// <summary>The fields the built query reads: those <see cref="Use"/> reaches from a clause or the result.</summary>
+	readonly HashSet<ModelField>            _read       = [];
+
 	/// <summary>The name the entity's fields may be written after: the alias, or the entity's own name.</summary>
 	string _qualifier = "";
 
@@ -110,7 +113,9 @@ sealed partial class Binder
 			if (parameter.Type is null)
 				throw Error(QueryErrorCode.Type, $"The type of `@{RefusalText.Quoted(parameter.Name)}` is not known: compare it with a field.", parameter.Position);
 
-		return new BoundQuery(_entity, query.Root, [.. clauses], _shape, output, names, [.. _order], warnings);
+		var read = _entity.Fields.Where(_read.Contains).ToArray();
+
+		return new BoundQuery(_entity, query.Root, [.. clauses], _shape, output, names, [.. _order], read, warnings);
 	}
 
 	/// <summary>
@@ -535,6 +540,8 @@ sealed partial class Binder
 			case BoundField field:
 				if ((field.Field.Use & right) == 0)
 					throw Unknown(field.Written, field.Position, field.Qualifier);
+
+				_read.Add(field.Field);
 
 				return;
 

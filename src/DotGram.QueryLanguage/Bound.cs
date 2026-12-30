@@ -21,6 +21,7 @@ sealed class BoundQuery(
 	BoundExpr[]          output,
 	string[]             names,
 	Parameter[]          parameters,
+	ModelField[]         read,
 	QueryWarning[]          warnings)
 {
 	public ModelEntity   Entity     { get; } = entity;
@@ -44,6 +45,7 @@ sealed class BoundQuery(
 	public QueryInfo Info { get; } = new(
 		Array.AsReadOnly(output.Select((value, i) => new QueryColumnInfo(names[i], value.Type.Type, value.Type.Nullable)).ToArray()),
 		Array.AsReadOnly(parameters.Select(p => new QueryParameterInfo(p.Name, p.Type!.Value.Type, p.IsList, p.Nullable && !p.IsCount)).ToArray()),
+		Array.AsReadOnly(read.Select(f => new QueryFieldInfo(entity.Name, f.Name)).Prepend(new QueryFieldInfo(entity.Name, QueryFieldInfo.RowsName)).ToArray()),
 		Array.AsReadOnly(warnings));
 }
 

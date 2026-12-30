@@ -61,7 +61,7 @@ static class QlJsonDocument
 
 	/// <summary>
 	/// <c>{"status":"started","columns":[{"name","type","nullable"},…],"parameters":[{"name","type","nullable","list"},…]</c>,
-	/// the warnings where there are any, and <c>,"result":"completed"}</c>.
+	/// <c>"fields":[{"entity","name"},…]</c>, the warnings where there are any, and <c>,"result":"completed"}</c>.
 	/// </summary>
 	public static string Describe(QueryInfo info)
 	{
@@ -94,6 +94,22 @@ static class QlJsonDocument
 
 			json.Append(",\"list\":");
 			json.Append(parameter.IsList ? "true" : "false");
+			json.Append('}');
+		}
+
+		json.Append("],\"fields\":[");
+
+		for (var i = 0; i < info.Fields.Count; i++)
+		{
+			var field = info.Fields[i];
+
+			if (i > 0)
+				json.Append(',');
+
+			json.Append("{\"entity\":");
+			json.Append(QlJson.Quote(field.Entity));
+			json.Append(",\"name\":");
+			json.Append(QlJson.Quote(field.Name));
 			json.Append('}');
 		}
 

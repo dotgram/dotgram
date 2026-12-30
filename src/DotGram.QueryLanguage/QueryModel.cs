@@ -233,7 +233,7 @@ public sealed class QueryModel<TContext>
 		}
 	}
 
-	/// <summary>Reads and binds <paramref name="text"/> without values: its columns, its parameters and its warnings.</summary>
+	/// <summary>Reads and binds <paramref name="text"/> without values: its columns, its parameters, what it reads and its warnings.</summary>
 	/// <remarks><see cref="QueryInfo.ToJson"/> is the same as JSON, and <see cref="QueryError.ToJson"/> the refusal's.</remarks>
 	/// <exception cref="QueryException">The text is refused.</exception>
 	public QueryInfo Describe(string text)
@@ -281,10 +281,11 @@ public sealed class QueryModel<TContext>
 /// <summary>What a query text returns and needs, known before any value is passed.</summary>
 public sealed class QueryInfo
 {
-	internal QueryInfo(IReadOnlyList<QueryColumnInfo> columns, IReadOnlyList<QueryParameterInfo> parameters, IReadOnlyList<QueryWarning> warnings)
+	internal QueryInfo(IReadOnlyList<QueryColumnInfo> columns, IReadOnlyList<QueryParameterInfo> parameters, IReadOnlyList<QueryFieldInfo> fields, IReadOnlyList<QueryWarning> warnings)
 	{
 		Columns    = columns;
 		Parameters = parameters;
+		Fields     = fields;
 		Warnings   = warnings;
 	}
 
@@ -294,13 +295,23 @@ public sealed class QueryInfo
 	/// <summary>The parameters the text names, in the order it first names them.</summary>
 	public IReadOnlyList<QueryParameterInfo> Parameters { get; }
 
+	/// <summary>
+	/// What the query reads when it runs. First an entry for the rows of the entity the text reads from
+	/// (<see cref="QueryFieldInfo.IsRows"/>), then, in the order the model declares them, the fields the returned
+	/// columns, the <c>where</c>s and the <c>order by</c>s read, directly or through a <c>let</c> or a <c>select</c>
+	/// column. A <c>let</c> or a column nothing reads is not computed, and its fields are not listed. Nor are those
+	/// only the entity's source reads, which are the host's own.
+	/// </summary>
+	public IReadOnlyList<QueryFieldInfo> Fields { get; }
+
 	/// <summary>What is worth telling whoever wrote the text.</summary>
 	public IReadOnlyList<QueryWarning> Warnings { get; }
 
 	/// <summary>
 	/// The description as JSON: <c>{"status":"started","columns":[{"name":"id","type":"Int","nullable":false},…],
-	/// "parameters":[{"name":"low","type":"Decimal","nullable":false,"list":false},…],"result":"completed"}</c>, and
-	/// <c>"warnings"</c> after the parameters where there are any. A type is the name of its <see cref="QueryValueType"/>.
+	/// "parameters":[{"name":"low","type":"Decimal","nullable":false,"list":false},…],
+	/// "fields":[{"entity":"orders","name":"*"},{"entity":"orders","name":"id"},…],"result":"completed"}</c>, and
+	/// <c>"warnings"</c> after the fields where there are any. A type is the name of its <see cref="QueryValueType"/>.
 	/// A description reads no row, so it is whole when it is written, yet it opens and closes as the document of the
 	/// rows does: <c>"status":"started"</c> first and <c>"result":"completed"</c> last.
 	/// </summary>

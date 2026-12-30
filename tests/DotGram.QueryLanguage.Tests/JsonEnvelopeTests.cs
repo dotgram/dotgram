@@ -221,12 +221,12 @@ public sealed class JsonEnvelopeTests(Databases databases)
 		var info = Crm.Model().Describe("from customers let x = id where total > @low && name in @names select id, total");
 
 		Assert.Equal(
-			"""{"status":"started","columns":[{"name":"id","type":"Int","nullable":false},{"name":"total","type":"Decimal","nullable":true}],"parameters":[{"name":"low","type":"Decimal","nullable":true,"list":false},{"name":"names","type":"String","nullable":false,"list":true}],"warnings":[{"code":"UnusedName","message":"`x` is never used.","position":19}],"result":"completed"}""",
+			"""{"status":"started","columns":[{"name":"id","type":"Int","nullable":false},{"name":"total","type":"Decimal","nullable":true}],"parameters":[{"name":"low","type":"Decimal","nullable":true,"list":false},{"name":"names","type":"String","nullable":false,"list":true}],"fields":[{"entity":"Customers","name":"*"},{"entity":"Customers","name":"id"},{"entity":"Customers","name":"name"},{"entity":"Customers","name":"total"}],"warnings":[{"code":"UnusedName","message":"`x` is never used.","position":19}],"result":"completed"}""",
 			info.ToJson());
 
-		Assert.Equal(["status", "columns", "parameters", "result"], Members(Crm.Model().Describe("from customers select id").ToJson()));
-		Assert.Equal(["status", "columns", "parameters", "warnings", "result"], Members(info.ToJson()));
-		Assert.Equal("""{"status":"started","columns":[{"name":"id","type":"Int","nullable":false}],"parameters":[],"result":"completed"}""", Crm.Model().Describe("from customers select id").ToJson());
+		Assert.Equal(["status", "columns", "parameters", "fields", "result"], Members(Crm.Model().Describe("from customers select id").ToJson()));
+		Assert.Equal(["status", "columns", "parameters", "fields", "warnings", "result"], Members(info.ToJson()));
+		Assert.Equal("""{"status":"started","columns":[{"name":"id","type":"Int","nullable":false}],"parameters":[],"fields":[{"entity":"Customers","name":"*"},{"entity":"Customers","name":"id"}],"result":"completed"}""", Crm.Model().Describe("from customers select id").ToJson());
 	}
 
 	/// <summary>The description the reference page shows is what <c>Describe</c> writes, byte for byte.</summary>

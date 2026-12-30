@@ -91,13 +91,40 @@ computes every member of the projection for every row.
 | `ToJsonAsync(context, text, values, format, cancellationToken)` | the whole result as one JSON document |
 | `QueryRows<T>(context, text, values)` | `IQueryable<T>`: the entity's own rows the text's filters keep, for the host to order, page and project (below) |
 | `QueryRows(context, text, values)` | the same as an `IQueryable` of the entity's type, for a host that does not know it |
-| `Describe(text)` | the columns a text returns, the parameters it needs and its warnings; `ToJson()` of it is the same as JSON |
+| `Describe(text)` | the columns a text returns, the parameters it needs, the fields it reads and its warnings; `ToJson()` of it is the same as JSON |
 
 Each call reads and binds the text (the binding is kept, by the exact text, for the next call),
 checks the values, calls the sources with the context and builds a new tree. Nothing runs until
 the host enumerates what is returned. A text or a value the language refuses throws
 `QueryException`; `ToJsonAsync` returns it through its task, and `QueryException.Error.ToJson()` is the
 JSON document of the refusal.
+
+### What a text reads
+
+`Describe(text).Fields` says what the query reads when it runs, so that a host can tell which changes
+of its data can change the result. Each `QueryFieldInfo` has an `Entity` and a `Name`, as the model
+declares them.
+
+- The first entry is the rows of the entity the text reads from: `Name` is `*` and `IsRows` is true.
+  It stands for rows being added or removed. It does not mean every column, as `*` does in SQL. No
+  field can have that name.
+- Then the fields, in the order the model declares them: those the returned columns, the `where`s and
+  the `order by`s read, directly or through a `let` or a `select` column. The argument of an
+  aggregate is one, the fields a `select *` returns are, and so is every field with `Select` in a
+  query with no `select`. `select Count(*)` alone lists the rows entry only.
+- A `let` or a `select` column that nothing reads is not computed, and its fields are not listed.
+- What only the entity's source reads, such as the tenant it filters by, is not listed: the source
+  is the host's, and so is knowing what it depends on.
+
+`Describe` reads a text as `QueryData` does. A text written for `QueryRows` is described as the
+query that returns its columns, so its fields include every field with `Select`.
+
+In this example the fields are in the model's order, `id`, `status`, `total`, not the text's:
+
+```text
+from orders where status == "paid" order by total select id
+→ orders.*, orders.id, orders.status, orders.total
+```
 
 ### Rows the host orders and pages
 
@@ -380,11 +407,11 @@ A refused text or value is a document of its own, `QueryError.ToJson()`:
 its `result` is always `"completed"`.
 
 ```json
-{"status":"started","columns":[{"name":"id","type":"Int","nullable":false},{"name":"total","type":"Decimal","nullable":true}],"parameters":[{"name":"low","type":"Decimal","nullable":true,"list":false}],"result":"completed"}
+{"status":"started","columns":[{"name":"id","type":"Int","nullable":false},{"name":"total","type":"Decimal","nullable":true}],"parameters":[{"name":"low","type":"Decimal","nullable":true,"list":false}],"fields":[{"entity":"Customers","name":"*"},{"entity":"Customers","name":"id"},{"entity":"Customers","name":"total"}],"result":"completed"}
 ```
 
-A `type` is the name of the `QueryValueType`, and `warnings` follow the parameters, before `result`, where
-there are any.
+A `type` is the name of the `QueryValueType`, `fields` follow the parameters (above), and `warnings` follow
+the fields, before `result`, where there are any.
 
 Values are written the same way everywhere:
 

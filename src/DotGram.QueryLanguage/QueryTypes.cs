@@ -95,6 +95,34 @@ public sealed class QueryColumnInfo
 	public bool IsNullable { get; }
 }
 
+/// <summary>
+/// One thing a query reads when it runs: a field of an entity, or, where <see cref="IsRows"/> is true, the entity's
+/// rows themselves.
+/// </summary>
+public sealed class QueryFieldInfo
+{
+	/// <summary>The name of the entry for an entity's rows, which no field can have.</summary>
+	internal const string RowsName = "*";
+
+	internal QueryFieldInfo(string entity, string name)
+	{
+		Entity = entity;
+		Name   = name;
+	}
+
+	/// <summary>The entity's name, as the model declares it.</summary>
+	public string Entity { get; }
+
+	/// <summary>The field's name, as the model declares it; <c>*</c> where <see cref="IsRows"/> is true.</summary>
+	public string Name { get; }
+
+	/// <summary>
+	/// Whether the entry stands for the entity's rows: the result changes where a row is added or removed. It does not
+	/// mean every field, as <c>*</c> does in SQL; the fields read are entries of their own.
+	/// </summary>
+	public bool IsRows => Name == RowsName;
+}
+
 /// <summary>One parameter a query text names, with the type the place it stands in gives it.</summary>
 public sealed class QueryParameterInfo
 {

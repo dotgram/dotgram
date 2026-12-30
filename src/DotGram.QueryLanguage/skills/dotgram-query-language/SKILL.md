@@ -63,7 +63,7 @@ QueryModel<AppDb> model = builder.Build();
 IQueryable<object?[]> data = model.QueryData(db, text, values);          // values in column order
 IQueryable<string>    rows = model.QueryJsonRow(db, text, values);       // one JSON text a row
 string                doc  = await model.ToJsonAsync(db, text, values, cancellationToken: ct);
-QueryInfo           info = model.Describe(text);                       // columns, parameters, warnings
+QueryInfo           info = model.Describe(text);                       // columns, parameters, fields, warnings
 IQueryable<Order>     page = model.QueryRows<Order>(db, filter, values)  // the entity's rows: the host orders and pages
     .OrderBy(o => o.Total).ThenBy(o => o.Id).Skip(skip).Take(take);
 ```
@@ -126,6 +126,9 @@ catch (QueryException e)          // the text or a value: the client's error
   `Error.ToJson()` is `{"status":"error","error":{"code":"…","message":"…","position":N}}`.
 - Everything else — a timeout, a database error, a value the provider cannot read, a host format
   that throws — is the provider's or the host's exception and is not the client's fault.
+- `Describe(text).Fields` lists what the query reads when it runs, to tell which data changes can change
+  the result: first the entity's rows (`Name` `*`, `IsRows`: rows added or removed, not every column), then
+  the fields its columns, filters and sorts read. What only the entity's source reads is not listed.
 - `Describe(text).Warnings` lists names declared and never used (`UnusedName`); they never stop a query.
 
 ## 5. What the language says

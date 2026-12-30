@@ -23,8 +23,13 @@ DotGram.QueryLanguage.QueryErrorCode.Type = 3 -> DotGram.QueryLanguage.QueryErro
 DotGram.QueryLanguage.QueryErrorCode.UnknownName = 2 -> DotGram.QueryLanguage.QueryErrorCode
 DotGram.QueryLanguage.QueryException
 DotGram.QueryLanguage.QueryException.Error.get -> DotGram.QueryLanguage.QueryError!
+DotGram.QueryLanguage.QueryFieldInfo
+DotGram.QueryLanguage.QueryFieldInfo.Entity.get -> string!
+DotGram.QueryLanguage.QueryFieldInfo.IsRows.get -> bool
+DotGram.QueryLanguage.QueryFieldInfo.Name.get -> string!
 DotGram.QueryLanguage.QueryInfo
 DotGram.QueryLanguage.QueryInfo.Columns.get -> System.Collections.Generic.IReadOnlyList<DotGram.QueryLanguage.QueryColumnInfo!>!
+DotGram.QueryLanguage.QueryInfo.Fields.get -> System.Collections.Generic.IReadOnlyList<DotGram.QueryLanguage.QueryFieldInfo!>!
 DotGram.QueryLanguage.QueryInfo.Parameters.get -> System.Collections.Generic.IReadOnlyList<DotGram.QueryLanguage.QueryParameterInfo!>!
 DotGram.QueryLanguage.QueryInfo.ToJson() -> string!
 DotGram.QueryLanguage.QueryInfo.Warnings.get -> System.Collections.Generic.IReadOnlyList<DotGram.QueryLanguage.QueryWarning!>!

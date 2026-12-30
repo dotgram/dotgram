@@ -47,7 +47,9 @@ refusal), `result` last (`"completed"`; a document without it was cut off), and 
 `MaxRows` left rows out.
 
 `QueryData` returns the rows as `object?[]`, `QueryJsonRow` as one JSON string a row, and
-`Describe` says what a text returns and needs without running it. Each returns an
+`Describe` says what a text returns, needs and reads without running it: `Fields` lists the fields the
+query reads, after an entry `*` for the entity's rows themselves (rows added or removed, not "every
+column" as in SQL). The `Query…` methods return an
 `IQueryable` the host executes: synchronously, with `ToListAsync`, or row by row.
 `QueryRows<T>` takes a text without a `select` and returns the entity's own rows, for the host to
 order and page itself (an `order by`, `skip` or `take` the text wrote stays); what that leaves to the host is in the
