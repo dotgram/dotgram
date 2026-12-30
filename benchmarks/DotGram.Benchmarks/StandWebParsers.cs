@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
 
 using DotGram.Web;
 
@@ -61,5 +63,29 @@ static partial class Stand
 					? null
 					: $"  the row says it {(accepted ? "accepts" : "refuses")} the text, and this build's own reading {(own(text) ? "accepts" : "refuses")}, before {b()}, after {a()}");
 		}
+
+		// A Cookie field over a TextReader: the reader form of a host that is not held, which no other row reads. Its pairs are
+		// handed over as they are read; the refused one stops after its first name, which has no '=' (a pair that is not
+		// the first ends the field where it fails to begin, so only the first can refuse).
+		var reader = typeof(SetCookie).Assembly.GetType("DotGram.Web.Rfc6265")!.GetMethod("ParseCookies", BindingFlags.Public | BindingFlags.Static, [typeof(TextReader)])!;
+
+		foreach (var (name, text, pairs) in new[] { ("cookie.pairs.reader", CookiePairs, 4), ("cookie.pairs.reader-refused", CookiePairsRefused, 0) })
+		{
+			if (before.WebCookiesReader(text) is not { } b || after.WebCookiesReader(text) is not { } a)
+				continue;
+
+			yield return new Workload("web", name,
+				[
+					new Reading("control", () => PairedSide.CookiesRead(reader, text)),
+					new Reading("before", b),
+					new Reading("after",  a),
+				],
+				() => PairedSide.CookiesRead(reader, text) == pairs && b() == pairs && a() == pairs
+					? null
+					: $"  the row says {pairs}, and this build's own reading reads {PairedSide.CookiesRead(reader, text)}, before {b()}, after {a()}");
+		}
 	}
+
+	const string CookiePairs        = "sid=38afes7a8; lang=en-US; theme=\"dark\"; seen=1";
+	const string CookiePairsRefused = "sid 38afes7a8; lang=en-US; theme=dark";
 }

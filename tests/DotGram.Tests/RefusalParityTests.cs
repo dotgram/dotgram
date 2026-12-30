@@ -98,6 +98,102 @@ public sealed class RefusalParityTests
 	}
 
 	/// <summary>
+	/// Grammars with a word boundary, which is read as a look behind and ahead of a literal, and with a glue (<c>~</c>), over
+	/// characters: read by every machine through every form over every input of at most five characters, each with the
+	/// outcome and the place the model gives; the messages may only improve on the ratchet, each grammar's under its name.
+	/// </summary>
+	[Theory]
+	[InlineData("word boundary", "wordboundary = ['a'..'c']\ntrivia = { ' '* }\nStart = (\"ab\" | 'c' & Word)* & eof\nWord = { ['a'..'c']+ }\nparse Start\n")]
+	[InlineData("glue", "trivia = { ' '* }\nStart = (Pair | 'c')* & eof\nPair = 'a' ~ 'b' | 'a' & 'a'\nparse Start\n")]
+	public void Grammars_with_a_word_boundary_or_a_glue_answer_as_the_model(string name, string grammar)
+	{
+		var builds = RefusalParityMatrix.Machines.Select(machine => RefusalParityMatrix.Compile(grammar, machine)).ToList();
+
+		Assert.All(builds, static build => Assert.NotNull(build));
+
+		var entry  = new RefusalParityCorpus.Entry("Grammar", "ParseStart", []);
+		var inputs = RefusalParityExhaustive.Inputs(longest: 5);
+		var result = RefusalParityCorpus.Read(
+			name, [.. builds.Select(static build => build!)], [entry], _ => inputs, [null, 1], holdToModel: true, RefusalParityCorpus.Empty());
+
+		if (RefusalParity.ReportDirectory() is { } directory)
+			File.WriteAllLines(Path.Combine(directory, $"RefusalParity.ratchet.{name.Replace(' ', '-')}.tsv"), RefusalParityCorpus.Lines(result.Counts));
+
+		TestContext.Current.TestOutputHelper?.WriteLine($"{result.Cells} cells");
+
+		Assert.True(result.Cells > 0);
+		Assert.True(result.Broken.Count == 0, string.Join("\n", result.Broken));
+
+		var moved = RefusalParityCorpus.Moved(result.Counts);
+
+		Assert.True(moved.Count == 0, string.Join("\n", moved));
+	}
+
+	/// <summary>
+	/// The shape of an expression language over characters, with words of rules one inside the other: a recursive
+	/// <c>Value</c> with words of its own, an <c>Identifier</c> with words inside it, a rule that only forwards a call,
+	/// and a block whose lines have words of their own beside the closing brace. The methods say what the model says in
+	/// every cell, message included: over every input of at most five of the grammar's characters, and over longer
+	/// ones with each of their beginnings. The second grammar's trivia is a call of a rule, spacing or a comment, which
+	/// the grammar also calls outside its trivia: what the trivia begins with is named only where the input ran out,
+	/// never by a place beside it.
+	/// </summary>
+	[Theory]
+	[InlineData("spacing", "{}a;+() ", "'n'", "trivia = { ' '* }")]
+	[InlineData("comment", "{}a;+#%!", "Lexical.Comment", "using Lexical;\nnamespace Lexical\n{\n\ttrivia = none\n\tSeparator = (Comment | ' ')+\n\tComment = '#' & [^ '!']* & '!'\n}\ntrivia = { Separator? }")]
+	public void The_methods_say_as_the_model_words_of_rules_one_inside_the_other(string name, string alphabet, string noted, string trivia)
+	{
+		const string rules = """
+			Start = Head? & Block & eof
+			Head = Signed? & 'k' | 'm' & ';' | 'n' & ';' | 'o' & ';' | 'q' & ';'
+			Signed = '+' & ';'
+			Block = '{' & Line* & '}'
+			Line on fail "Expected a statement or '}'." = Item & ';' | Block | '%' & @NOTED@
+			Item = Value
+			Value on fail "Expected an expression." = Operand & ('+' & Operand)*
+			Operand = Identifier | '(' & Value & ')'
+			Identifier on fail "Expected a name." = { ['a'..'c']+ }
+			parse Start
+			""";
+
+		var grammar = trivia + "\n" + rules.Replace("@NOTED@", noted);
+
+		var builds = new[] { RefusalParityMatrix.Methods, RefusalParityMatrix.Flat }
+			.Select(machine => RefusalParityMatrix.Compile(grammar, machine)).ToList();
+
+		Assert.All(builds, static build => Assert.NotNull(build));
+
+		var inputs = new List<string> { "" };
+		var last   = new List<string> { "" };
+
+		for (var length = 1; length <= 5; length++)
+		{
+			last = last.SelectMany(stem => alphabet.Select(letter => stem + letter)).ToList();
+
+			inputs.AddRange(last);
+		}
+
+		foreach (var longer in new[] { "{ a; (b + c); { a + (a); } }", "{ ((a)) + b; ; }", "{ a + ; }", "{ { a b } }", "{ #x! a; #! b }", "{ a; #x", "{ %#! z", "{ % n }" })
+			for (var length = 6; length <= longer.Length; length++)
+				inputs.Add(longer.Substring(0, length));
+
+		var entry  = new RefusalParityCorpus.Entry("Grammar", "ParseStart", []);
+		var result = RefusalParityCorpus.Read(
+			"expression shape " + name, [.. builds.Select(static build => build!)], [entry], _ => inputs, [null, 1], holdToModel: true,
+			RefusalParityCorpus.Empty());
+
+		var methods = result.Rows.Where(static row => row.Contains("\t" + RefusalParityMatrix.Methods + "\t", StringComparison.Ordinal)).ToList();
+		var unread  = result.Counts.Keys.Where(static key => key.Contains("cannot read", StringComparison.Ordinal) ||
+			key.Contains(RefusalParityMatrix.Methods + "\tforms word otherwise", StringComparison.Ordinal)).ToList();
+
+		Assert.True(result.Cells > 0);
+		Assert.True(result.Broken.Count == 0, string.Join("\n", result.Broken));
+		Assert.True(methods.Count == 0, $"{methods.Count} inputs:\n" + string.Join("\n", methods.Take(30)));
+		Assert.True(unread.Count == 0, string.Join("\n", unread));
+		Assert.Contains(result.Counts, static one => one.Key.EndsWith("\trefused\t", StringComparison.Ordinal) && one.Value > 1000);
+	}
+
+	/// <summary>
 	/// Which rules read one lexeme, as the model tells it from docs/syntax.md §7.5 on its own, beside what the machines ask
 	/// (<c>Machine.ReadsOneLexeme</c>), over every grammar of the repository read over characters. Every rule they tell
 	/// apart is written to <c>CENSUS_REPORT</c> where it is set (<c>lexeme-classification.tsv</c>), and none may be: the

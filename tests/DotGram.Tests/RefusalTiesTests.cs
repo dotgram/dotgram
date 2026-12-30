@@ -28,13 +28,13 @@ public sealed class RefusalTiesTests
 {
 	/// <summary>
 	/// A refusal reached in two to the n ways keeps at most the cap and one mark, and says so only where it
-	/// reached the cap. The engine records every way; the direct readers drop a set said twice in a row,
-	/// so they reach it by shapes whose ways differ.
+	/// reached the cap. The engine records every way; the direct readers, which say the refusal by the rule, keep a
+	/// record of every way up to as many, and say so where they are cut.
 	/// </summary>
 	[Theory]
 	[InlineData(TieShapes.Once, 14, "Expected 'a' or 'b'.", "Expected 'a' or 'b'.")]
-	[InlineData(TieShapes.Once, 15, "Expected 'a' or 'b', among others.", "Expected 'a' or 'b'.")]
-	[InlineData(TieShapes.Once, 22, "Expected 'a' or 'b', among others.", "Expected 'a' or 'b'.")]
+	[InlineData(TieShapes.Once, 15, "Expected 'a' or 'b', among others.", "Expected 'a' or 'b', among others.")]
+	[InlineData(TieShapes.Once, 22, "Expected 'a' or 'b', among others.", "Expected 'a' or 'b', among others.")]
 	[InlineData(TieShapes.Twice, 8, "Expected 'a', \"aa\" or 'b'.", "Expected 'a', \"aa\" or 'b'.")]
 	[InlineData(TieShapes.Twice, 14, "Expected 'a', \"aa\" or 'b', among others.", "Expected 'a', \"aa\" or 'b', among others.")]
 	public void A_refusal_reached_in_many_ways_keeps_the_cap_at_most(string grammar, int length, string engine, string direct)
@@ -45,7 +45,8 @@ public sealed class RefusalTiesTests
 			var first  = TieShapes.Ask(parser, "TryParseR0", new string('a', length) + "c");
 			var again  = TieShapes.Ask(parser, "TryParseR0", new string('a', length) + "c");
 
-			Assert.Equal(TieShapes.Cap, first.Cap);
+			// A class whose readers say refusals by the rule keeps no ties: its recorder has a cap of its own.
+			Assert.Equal(isDirect ? 0 : TieShapes.Cap, first.Cap);
 			Assert.True(first.Tied <= first.Cap + 1, $"{name}: {first.Tied} sets tied");
 			Assert.Equal(isDirect ? direct : engine, first.Said);
 			Assert.Equal(first, again);
@@ -64,8 +65,9 @@ public sealed class RefusalTiesTests
 		var want = new Dictionary<string, string>
 		{
 			["engine"]    = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
-			["tape"]      = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
-			["immediate"] = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+			// The readers say the refusal by the rule: the 'a'* that ran into the '?' as well.
+			["tape"]      = "Expected 'a', 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+			["immediate"] = "Expected 'a', 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
 		};
 
 		foreach (var (name, direct, carrier) in TieShapes.Renderings)
@@ -83,11 +85,12 @@ public sealed class RefusalTiesTests
 	/// <summary>
 	/// A valued reading on the immediate carrier replays what it read once more to build it, and gives back
 	/// the sets the replay recorded (Replayed_DotGram) by the length the list had; the engine records every
-	/// way of the same refusal and is cut where it reaches the cap.
+	/// way of the same refusal and is cut where it reaches the cap. The direct readers say the refusal by the rule:
+	/// the <c>'o'?</c> that ran into the <c>'b'</c> as well, cut sooner, as each way is a record of its own.
 	/// </summary>
 	[Theory]
-	[InlineData(60, "Expected 'a'.", "Expected 'a'.")]
-	[InlineData(100, "Expected 'a', among others.", "Expected 'a'.")]
+	[InlineData(60, "Expected 'a'.", "Expected 'o' or 'a', among others.")]
+	[InlineData(100, "Expected 'a', among others.", "Expected 'o' or 'a', among others.")]
 	public void A_replayed_reading_inside_the_many_ways_is_cut_as_the_others_are(int length, string engine, string direct)
 	{
 		foreach (var (name, isDirect, carrier) in TieShapes.Renderings)

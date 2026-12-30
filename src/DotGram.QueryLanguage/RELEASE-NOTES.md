@@ -6,6 +6,8 @@ Added: QueryInfo.Fields, a list of QueryFieldInfo (Entity, Name, IsRows): what a
 
 Added: QueryModel.DescribeRows(text): Describe for a text passed to QueryRows, held to the same rules. It has no columns, and its Fields list what the text's clauses read.
 
+Changed: what a refusal expects is named by the grammar's rule, so some messages read otherwise: where a name is wanted and the text holds none, as after `from`, it says "Expected a name." where it listed the tokens that begin one. The code, the position and what is accepted are as before.
+
 Changed: a refusal quotes at most 80 characters of a name, a literal or a parameter the text wrote, the last an ellipsis where it is cut, so that a query of one name eight thousand characters long is refused in a message of a hundred; QueryError.Position is exact as before. A message that quoted more changes text.
 
 Changed: the public types are named Query… where they were Ql…, the abbreviation spelled out as the package's own name spells it: QlModelBuilder<TContext> is QueryModelBuilder<TContext>, QlEntityBuilder<TContext, T> is QueryEntityBuilder<TContext, T>, QlModel<TContext> is QueryModel<TContext>, QlOptions is QueryOptions, QlQueryInfo is QueryInfo, QlColumnInfo is QueryColumnInfo, QlParameterInfo is QueryParameterInfo, QlError is QueryError, QlErrorCode is QueryErrorCode, QlException is QueryException, QlWarning is QueryWarning, QlWarningCode is QueryWarningCode, QlUse is QueryUse, QlJsonFormat is QueryJsonFormat, and QlType is QueryValueType, the type of a value in a query (Int, String, TimestampTz and the rest keep their names). Nothing else about them changes.
