@@ -346,6 +346,10 @@ static partial class CSharpEmitter
 		// numbers by its own table, so no two sets become one.
 		var expectedSets = new ExpectedSets();
 
+		// The places the readers by methods record refusals at, one table for the class, where they say refusals by the
+		// rule: everywhere but in a grammar that recovers (Machine.SaysByRule), which keeps the sets of old whole.
+		var saidTables = graph.Recoveries.Count == 0 ? new SaidTables() : null;
+
 		// A machine's tag names everything it writes, and two machines sharing one write the same
 		// names twice. A group's is its rule's identifier, which no other rule has; the two the file
 		// keeps for itself — the second read of a terminal's value and the seam — are told by their
@@ -381,6 +385,7 @@ static partial class CSharpEmitter
 			WordTables            = options.WordTables,
 			ExpectedTables        = expectedTables,
 			ExpectedSets          = expectedSets,
+			Said                  = saidTables,
 			Tracing               = tracing,
 			Reporting             = carriers is not null,
 			CountsRules           = options.CountRules,
@@ -1327,11 +1332,14 @@ static partial class CSharpEmitter
 			file.Line();
 		}
 
+		// Whether some reader of the class says refusals by the rule, whose refusals keep what its recorder holds.
+		var byRule = saidTables is not null && machines.Exists(static compiled => compiled.Direct);
+
 		if (!options.SharedTypes && graph.Publications.Count > 0)
 		{
 			file.Write(OutcomeEnum);
 			file.Line();
-			file.Write(MatchStructOf(graph.LocationsPerCall));
+			file.Write(byRule ? MatchStructSaid(MatchStructOf(graph.LocationsPerCall)) : MatchStructOf(graph.LocationsPerCall));
 			file.Line();
 		}
 
@@ -1339,8 +1347,10 @@ static partial class CSharpEmitter
 		// failure carries and its refusals keep (Refuse_DotGram): the engine's `reach`.
 		var readsRecovery = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsRecovery);
 
-		// Whether a reader by methods holds a positive look, whose refusals inside it say how far they got.
-		var looked = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsPositiveLooks);
+		// Whether a reader by methods holds a positive look, whose refusals inside it say how far they got, or a memo that keeps
+		// what a reading inside a look recorded, which the recorder keeps with its looks: the look the memo answers inside may
+		// be a negative one, in a grammar with no other.
+		var looked = machines.Exists(static compiled => compiled.Direct && (compiled.Machine.ReadsPositiveLooks || compiled.Machine.KeepsLookedRecords));
 
 		// Two of the failure's fields exist only where something writes them, and the trace's helpers
 		// read them only where they exist.
@@ -1353,7 +1363,7 @@ static partial class CSharpEmitter
 
 		if (machines.Count > 0)
 		{
-			file.Write(FailureStructWith(
+			file.Write(Recorded(byRule, FailureStructWith(
 				(graph.Recoveries.Count > 0 && (Streaming(graph, overKinds) || readsRecovery) ? FailureFields.Reach : 0) |
 				// What stood where a turn of a recovering repetition began, where its element is told
 				// what would have fit (Expecting_DotGram).
@@ -1391,7 +1401,7 @@ static partial class CSharpEmitter
 				// The limits a parse began with, carried to every reading of it, where a reader may
 				// carry a reading onto another stack (Machine.Reader.cs, Rec).
 				(machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes) ? FailureFields.Limits : 0) |
-				(tracing is not null ? FailureFields.Trace : 0)));
+				(tracing is not null ? FailureFields.Trace : 0))));
 			file.Line();
 
 			// One counter for the class, beside the failure every machine writes, that the scans of any of them add to
@@ -1416,7 +1426,7 @@ static partial class CSharpEmitter
 
 			if (tracing is not null)
 			{
-				var traced = TraceSupport(tracing, quietField, moreField, lexical is not null);
+				var traced = TraceSupport(tracing, quietField, moreField, lexical is not null, saidTables is { Used: true });
 
 				// A trace says where it is as a line and a column, which over segments are a segment
 				// and an offset in it (SegmentEmitter).
@@ -1459,7 +1469,8 @@ static partial class CSharpEmitter
 				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
 				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0) |
-				(limitsNeeded && limitsShared && limitsBuffered ? SharedNeeds.BufferedLimits : 0);
+				(limitsNeeded && limitsShared && limitsBuffered ? SharedNeeds.BufferedLimits : 0) |
+				(graph.Publications.Count > 0 && byRule ? SharedNeeds.Said : 0);
 
 		if (limitsNeeded && !limitsShared)
 		{
@@ -1771,7 +1782,20 @@ static partial class CSharpEmitter
 		if (expectedSets.Render(utf8) is { Length: > 0 } sets)
 		{
 			file.Line();
-			file.Write(sets);
+			// Kept where a set is still asked for by its number (Unused).
+			file.Write(sets.EndsWith("\n", StringComparison.Ordinal) ? $"\t\t// <used {ExpectedSets.Accessor}>{Lines.Ending}{sets}\t\t// </used>{Lines.Ending}" : sets);
+		}
+
+		// And the recorder the readers that say refusals by the rule record into, with the places of the grammar.
+		if (saidTables is { Used: true })
+		{
+			file.Line();
+
+			// What a quiet reading calls, where some reader reads quietly first and keeps how far it got (Machine.KeepsDoors):
+			// as the old support's own form of it is written.
+			var furthest = (quiets || machines.Exists(static compiled => compiled.Machine.Quiets)) && tracing is null;
+
+			file.Write(RefusalsOf(saidTables, Machine.SaidItem, looked, furthest, tracing is not null, options.CountRules));
 		}
 
 		while (scope.Count > 0)
@@ -1787,11 +1811,16 @@ static partial class CSharpEmitter
 		// suppressions, which are decided by what assigns a field.
 		written = Unwalked(written, separated);
 
+		// The support a reader that says refusals by the rule no longer calls: what only the old sets of what was wanted
+		// needed, where every reader of the file records into the recorder instead, and the recorder's own parts that
+		// no reading of this grammar reaches. Left out with the suppressions below, in the one copy they make.
+		var unused = Unused(written, separated, saidTables is { Used: true });
+
 		// And the suppressions, which could not be decided where the fields were written: a
 		// field is emitted where the capability is present, and its suppression is needed only
 		// where no assignment site was emitted. Observed rather than derived (Assigned), and
 		// answered here because this is the earliest the answer exists.
-		written = Suppressed(written);
+		written = Suppressed(written, unused);
 
 		// A mark stands for a state whose final name was not known when it was written, and
 		// `Settle` puts the name in. One that reaches here would be a control character in
@@ -2793,6 +2822,9 @@ static partial class CSharpEmitter
 		var input       = compiled.Machine.UsesInput;
 		var direct      = compiled.Direct;
 		var probes      = compiled.Direct && compiled.Machine.Probes;
+		// Whether the reader records refusals by place and says them by the rule (Machine.SaysByRule): its reading that
+		// records carries a recorder, and a refusal keeps what the recorder holds at the furthest place.
+		var byRule      = compiled.Direct && compiled.Machine.SaysByRule;
 		var reading     = compiled.Machine.UsesReading ? publication.Reading : (int?)null;
 		var tag         = compiled.Tag;
 		var quietFirst  = ReadsQuietlyFirst(graph);
@@ -2861,6 +2893,25 @@ static partial class CSharpEmitter
 		// probes the stack, the call's limits, which its first reading takes over the class's.
 		string Fresh(bool quiet, bool unasked = false)
 		{
+			if (byRule && !quiet)
+				return Recording(FreshOf(quiet, unasked));
+
+			return FreshOf(quiet, unasked);
+		}
+
+		// A reading that records, given the recorder it records into where the reader says refusals by the rule. After a
+		// quiet reading the recorder keeps nothing behind where that one got (`floor`), which this one gets to too.
+		string Recording(string fresh, string? floor = null)
+		{
+			var recorder = $"Refusals = {SaidTables.Tables}.Recorder({compiled.Machine.SaidPlaces.IndexOf(publication)}{(floor is null ? "" : ", " + floor)})";
+
+			return fresh.EndsWith("()", StringComparison.Ordinal)
+				? fresh.Substring(0, fresh.Length - 2) + " { " + recorder + " }"
+				: fresh.Substring(0, fresh.Length - 2) + ", " + recorder + " }";
+		}
+
+		string FreshOf(bool quiet, bool unasked)
+		{
 			if (probes && limited is not null)
 				return quiet ? $"new {FailureType} {{ Quiet = true, Limits = limits }}" : unasked ? $"new {FailureType} {{ Unasked = true, Limits = limits }}" : $"new {FailureType} {{ Limits = limits }}";
 
@@ -2876,12 +2927,18 @@ static partial class CSharpEmitter
 			var limits = probes ? "Limits = failure.Limits, " : "";
 
 			if (tracing is null)
-				return $"new {FailureType} {{ {limits}{(unasked ? "Unasked = true, " : "")}Doors = failure.Position }}";
+			{
+				var again = $"new {FailureType} {{ {limits}{(unasked ? "Unasked = true, " : "")}Doors = failure.Position }}";
+
+				return byRule ? Recording(again, "failure.Position") : again;
+			}
 
 			if (!probes)
 				return Fresh(false, unasked);
 
-			return $"new {FailureType} {{ Limits = failure.Limits{(unasked ? ", Unasked = true" : "")} }}";
+			var kept = $"new {FailureType} {{ Limits = failure.Limits{(unasked ? ", Unasked = true" : "")} }}";
+
+			return byRule ? Recording(kept) : kept;
 		}
 
 		// A refusal the call answers with, told to the sink on its way out in a trace build.
@@ -3059,6 +3116,7 @@ static partial class CSharpEmitter
 			Probes      = probes,
 			Input       = stringInput,
 			Named       = ElementNamed(compiled.Machine, publication),
+			Said        = byRule ? compiled.Machine.SaidPlaces.IndexOf(publication) : null,
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -3325,7 +3383,8 @@ static partial class CSharpEmitter
 								? "var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);"
 								: "var parserWhole = global::System.MemoryExtensions.AsMemory(input);");
 
-				file.Line($"var failure = {Fresh(quietFirst)};");
+				// The answer is yes or no, and nothing is said: a reading that records is given no recorder.
+				file.Line($"var failure = {FreshOf(quietFirst, unasked: false)};");
 				file.Line();
 				Begun(positional ? begins : "0", windowed);
 				Reads($"{(positional ? reader : WholeOf(publication.Rule))}(text, {(positional ? begins : "0")}{hands})", declare: true);
@@ -3617,7 +3676,7 @@ static partial class CSharpEmitter
 						// from the end of it, where the recording reading refuses too. Were it to, the recording
 						// reading is made once more, its doors no further than where the quiet one got: a turn tried
 						// below that refuses where it stands, so it says what a reading with every door open says.
-						if (direct && tracing is null && compiled.Machine.Gives)
+						if (direct && tracing is null && (compiled.Machine.Gives || compiled.Machine.ReadsAgainGuarded))
 						{
 							file.Line();
 
@@ -3725,12 +3784,24 @@ static partial class CSharpEmitter
 						// beginning, which the character parser next door reported correctly. The
 						// count is the length of the kinds, there being one character a token.
 						(overKinds ? $"{halt}, " : "failure.Position, ") +
-						"failure.Expected, " +
+						// What the recorder holds at the furthest place, said where the message is asked for, where the
+						// reader says refusals by the rule.
+						(byRule
+							? $"Said_DotGram(failure.Refusals, failure.Position, {compiled.Machine.SaidPlaces.IndexOf(publication)}, starved));"
+							: "failure.Expected, " +
 						// The ties go to the match as an array, and the list back to the thread; a trace build
 						// leaves the list as it is, for the sink that is told the reading's end.
-						(flat && !ties ? "null);" : tracing is null ? "Handed_DotGram(failure.ExpectedMore));" : "Tied_DotGram(failure.ExpectedMore));"));
+						(flat && !ties ? "null);" : tracing is null ? "Handed_DotGram(failure.ExpectedMore));" : "Tied_DotGram(failure.ExpectedMore));")));
 				}
 				file.Line();
+
+				// A reader that reads once, recording, gives its recorder back where the reading answered too.
+				if (byRule && !quietFirst)
+				{
+					file.Line($"{SaidTables.Tables}.Return(failure.Refusals);");
+					file.Line();
+				}
+
 				if (overKinds)
 				{
 					// A reading that read the token the text ends inside of read something unfinished:
@@ -6581,7 +6652,9 @@ file.Line("return spare;");
 		{
 			file.Write(OutcomeEnum);
 			file.Line();
-			file.Write(MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0));
+			file.Write((needs & SharedNeeds.Said) != 0
+				? MatchStructSaid(MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0))
+				: MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0));
 			file.Line();
 		}
 
@@ -7618,6 +7691,135 @@ file.Line("return spare;");
 	}
 
 	/// <summary>
+	/// The lines of <paramref name="text"/> to leave out of its support marked <c>// &lt;used Name&gt;</c> …
+	/// <c>// &lt;/used&gt;</c>: the marks, and a part whose <c>Name</c> is named nowhere outside the marks of that name, in
+	/// the text or in the <paramref name="parts"/> written apart from it, followed out: what only a part left out named
+	/// goes with it. Where <paramref name="drop"/> is not set every part is kept, and only the marks go. Each span is whole
+	/// lines, in the order they stand, and none overlaps another.
+	/// </summary>
+	/// <remarks>
+	/// A file of a grammar that recovers keeps all of its support, as it was written before the recorder: it says
+	/// refusals as it did, and its text is held to what it was.
+	/// </remarks>
+	static List<(int Begins, int Ends)> Unused(string text, IReadOnlyList<string> parts, bool drop)
+	{
+		const string opened = "// <used ";
+		const string closed = "// </used>";
+
+		var spans = new List<(int Begins, int Ends)>();
+
+		if (text.IndexOf(opened, StringComparison.Ordinal) < 0)
+			return spans;
+
+		// Each marked part as whole lines: where its mark's line begins, where its body begins and ends, and where the
+		// line after its closing mark begins.
+		var marked = new List<(string Name, int Begins, int Body, int Foot, int Ends)>();
+
+		for (var from = text.IndexOf(opened, StringComparison.Ordinal); from >= 0; from = text.IndexOf(opened, from + 1, StringComparison.Ordinal))
+		{
+			var begins = text.LastIndexOf('\n', from) + 1;
+			var named  = from + opened.Length;
+			var name   = text.Substring(named, text.IndexOf('>', named) - named);
+			var body   = text.IndexOf('\n', from) + 1;
+			var to     = text.IndexOf(closed, body, StringComparison.Ordinal);
+
+			// The constant is ours, so an unclosed mark is a mistake in it and not an input.
+			if (to < 0)
+				throw new InvalidOperationException($"the support's mark of {name} is not closed.");
+
+			var foot = text.LastIndexOf('\n', to) + 1;
+			var ends = text.IndexOf('\n', to);
+
+			marked.Add((name, begins, body, foot, ends < 0 ? text.Length : ends + 1));
+		}
+
+		var dropped = new HashSet<string>(StringComparer.Ordinal);
+
+		if (drop)
+		{
+			var names = marked.Select(static one => one.Name).Distinct(StringComparer.Ordinal).ToList();
+			var whole = names.ToDictionary(static name => name, name => Mentions(text, name, 0, text.Length), StringComparer.Ordinal);
+
+			foreach (var part in parts)
+				foreach (var name in names)
+					whole[name] += Mentions(part, name, 0, part.Length);
+
+			// Until nothing more goes: a name is used where it is named outside its own parts and outside the parts gone.
+			for (var changed = true; changed;)
+			{
+				changed = false;
+
+				foreach (var name in names)
+				{
+					if (dropped.Contains(name))
+						continue;
+
+					var inside = 0;
+
+					foreach (var one in marked)
+						if (one.Name == name || dropped.Contains(one.Name))
+							inside += Mentions(text, name, one.Begins, one.Ends);
+
+					if (whole[name] - inside > 0)
+						continue;
+
+					dropped.Add(name);
+					changed = true;
+				}
+			}
+		}
+
+		foreach (var one in marked)
+		{
+			if (dropped.Contains(one.Name))
+			{
+				spans.Add((one.Begins, one.Ends));
+
+				continue;
+			}
+
+			spans.Add((one.Begins, one.Body));
+			spans.Add((one.Foot, one.Ends));
+		}
+
+		return spans;
+
+		// How often the name stands as a whole identifier between the two offsets, on a line that is not a comment: the
+		// support's comments name what they work with, and are not kept past the end (PublicDocs).
+		static int Mentions(string text, string name, int begins, int ends)
+		{
+			var count = 0;
+
+			for (var found = text.IndexOf(name, begins, ends - begins, StringComparison.Ordinal); found >= 0;
+				found = found + name.Length >= ends ? -1 : text.IndexOf(name, found + name.Length, ends - found - name.Length, StringComparison.Ordinal))
+			{
+				// A mark's name may hold the punctuation it is named with, `.Field` or `Method(`, where the bare word is
+				// also a word of the support's text; a name is held to a word's boundary only on a side that is a letter.
+				var before = found > 0 && Word(name[0]) ? text[found - 1] : ' ';
+				var after  = found + name.Length < text.Length && Word(name[^1]) ? text[found + name.Length] : ' ';
+
+				if (Word(before) || Word(after))
+					continue;
+
+				var line = text.LastIndexOf('\n', found) + 1;
+
+				while (text[line] is ' ' or '\t')
+					line++;
+
+				if (string.CompareOrdinal(text, line, "//", 0, 2) != 0)
+					count++;
+			}
+
+			return count;
+		}
+
+		static bool Word(char one)
+		{
+			return char.IsLetterOrDigit(one) || one == '_';
+		}
+	}
+
+	/// <summary>
 	/// <paramref name="text"/> without the walks of a literal the input ends inside that nothing in it
 	/// or in the <paramref name="parts"/> written apart from it calls, followed out: a walk only an
 	/// uncalled one called goes with it.
@@ -7773,6 +7975,12 @@ file.Line("return spare;");
 
 		/// <summary>What a yield's element is said by where it read nothing (<see cref="ElementNamed"/>), or null.</summary>
 		public string? Named { get; init; }
+
+		/// <summary>
+		/// Where its reader says refusals by the rule (<c>Machine.SaysByRule</c>), the number its tables know the
+		/// publication by; null where the reader records the sets of old.
+		/// </summary>
+		public int? Said { get; init; }
 	}
 
 	/// <summary>
