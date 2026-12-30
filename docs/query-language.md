@@ -102,9 +102,9 @@ JSON document of the refusal.
 ### Rows the host orders and pages
 
 `QueryRows<T>` is for a screen that filters with a text and sorts and pages by itself — a grid whose
-columns the user clicks, a list with pages. The text is a filter: its head, its `where`s, and `let`s
-for them to read. It returns the entity's rows themselves, of the type the entity's source returns,
-and the host appends what it likes:
+columns the user clicks, a list with pages. The text is mostly a filter, though it may order and page
+too. It returns the entity's rows themselves, of the type the entity's source returns, and the host
+appends what it likes:
 
 ```csharp
 var page = model.QueryRows<Order>(db, "from orders where status == @status && total > @low", values)
@@ -116,15 +116,27 @@ var page = model.QueryRows<Order>(db, "from orders where status == @status && to
     .ToList();
 ```
 
-A text with an `order by`, a `skip`, a `take` or a `select` is refused with `QueryErrorCode.Syntax` at
-that clause (``The caller orders the rows: `order by` is not taken here.``) before anything else in it
-is checked, not run without it: the author asked for an order or a page the host would silently not
-give. A text that names an entity whose rows are not `T` is refused as a name the model does not have
-(`UnknownName`), since the text chooses the entity. The other bounds, the uses of the fields and the
-checks of the values are those of every other method, except that the text returns no columns: an
-entity needs no field with `Select`, `MaxColumns` does not count its fields, and a field that has only
-`Filter` may be filtered by, directly or through a `let` a `where` reads. The host reads every member
-of the rows it gets back, so what it returns to the client is its own choice.
+The text's `where`, `let`, `order by`, `skip` and `take` are kept as written. A `select` is refused with
+`QueryErrorCode.Syntax` at its clause (``The rows are the entity's own: `select` is not taken here.``)
+before anything else in the text is checked, since it makes the rows something other than the
+entity: aggregates are a `select`, and so is `select *`, after which the names that follow read its
+columns. A text that names an entity whose rows are not `T` is refused as a name the model does not
+have (`UnknownName`), since the text chooses the entity. The other bounds (`MaxSkip` among them), the
+uses of the fields and the checks of the values are those of every other method, except that the
+text returns no columns: an entity needs no field with `Select`, `MaxColumns` does not count its
+fields, and a `let` needs only what the clauses that read it need, so a field with only `Filter` may
+be filtered by through a `let` a `where` reads. The host reads every member of the rows it gets
+back, so what it returns to the client is its own choice.
+
+The host's calls come after the author's, as LINQ composes them. The host's `OrderBy` replaces the
+author's order as the order of the rows, and the host's `Take` over the author's `take` gives the
+smaller of the two. The host's `Skip` skips on from the author's `skip`, counted in the rows the
+author's page left (`skip 5` and then `Skip(3)` start at the ninth row), and within the author's
+`take` (`take 10` and then `Skip(3)` give rows 4 to 10). Over an author's `take`, the host's order
+sorts the rows that page kept; it does not reach the others. Where the host orders again with no page
+between, ties under the host's keys differ by provider: LINQ to Objects sorts stably and linq2db
+writes the author's keys after the host's, so the author's order breaks them; EF Core drops the
+author's order, and ties come in any order. A unique key last in the host's order makes them agree.
 
 What the host takes on with the order and the page:
 
@@ -137,9 +149,9 @@ What the host takes on with the order and the page:
   every provider, so one statement serves every page. EF Core 10 and linq2db make a parameter of a
   literal `Skip(40)` too; a provider that writes a literal into the statement compiles one, and the
   database plans one, for each page. The text's own `@` values are parameters already.
-- **The host applies `MaxRows` and `MaxSkip` itself.** The returned query has no `Take`: neither bound
-  of `QueryOptions` reaches the order and page the host writes. Clamp the page size and the offset a
-  client asks for before they go into `Skip` and `Take`.
+- **The host applies `MaxRows` and `MaxSkip` itself.** The returned query has no `Take` but the text's,
+  and `MaxSkip` bounds only the text's `skip`s: neither bound reaches the order and page the host
+  writes. Clamp the page size and the offset a client asks for before they go into `Skip` and `Take`.
 - **`nulls first` and `nulls last`** are written as the language writes them, a key that ranks the
   nulls ahead of the value: `OrderBy(o => o.Priority == null ? 0 : 1).ThenBy(o => o.Priority)` is
   `order by priority nulls first`, `? 1 : 0` is `nulls last`, and `ThenByDescending` for `desc`.

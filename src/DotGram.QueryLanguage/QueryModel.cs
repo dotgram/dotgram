@@ -53,21 +53,21 @@ public sealed class QueryModel<TContext>
 		return Translator.QueryData(bound, Source(bound.Entity, context), arguments, Options.MaxRows);
 	}
 
-	/// <summary>The entity's rows the text keeps, as the entity's own type, for the host to order, page and project.</summary>
+	/// <summary>The entity's rows the text keeps, as the entity's own type, for the host to order, page and project further.</summary>
 	/// <remarks>
 	/// <para>
-	/// The text filters and nothing else: its head, its <c>where</c>s, and <c>let</c>s for them to read. A text with
-	/// an <c>order by</c>, a <c>skip</c>, a <c>take</c> or a <c>select</c> is refused (<see cref="QueryErrorCode.Syntax"/>,
-	/// at the clause, before anything else is checked) rather than run without it: the caller orders, pages and
-	/// projects the rows, and a part of the text left out silently would return what its author did not ask for.
+	/// The text's <c>where</c>s, <c>let</c>s, <c>order by</c>s, <c>skip</c>s and <c>take</c>s are kept as written, and the
+	/// host's calls compose after them as LINQ says. A <c>select</c>, <c>select *</c> and aggregates included, is refused
+	/// (<see cref="QueryErrorCode.Syntax"/>, at the clause, before anything else is checked): it makes the rows
+	/// something other than the entity.
 	/// </para>
 	/// <para>
-	/// The element type is the type of the entity the text names, its source's. <see cref="QueryOptions.MaxRows"/> and
-	/// <see cref="QueryOptions.MaxSkip"/> are not applied: the returned query has no <c>Take</c>, and whatever
-	/// <c>Skip</c> and <c>Take</c> the host appends are the host's to bound. The other bounds, the uses of the fields
+	/// The element type is the type of the entity the text names, its source's. <see cref="QueryOptions.MaxRows"/> is
+	/// not applied: the returned query has no <c>Take</c> but the text's, and whatever <c>Skip</c> and <c>Take</c> the
+	/// host appends are the host's to bound. The other bounds, the uses of the fields
 	/// and the checks of the values are those of <see cref="QueryData"/>, except that the text returns no columns: the
 	/// entity needs no field with <see cref="QueryUse.Select"/>, <see cref="QueryOptions.MaxColumns"/> does not count
-	/// its fields, and a <c>let</c> needs only what the <c>where</c>s that read it need.
+	/// its fields, and a <c>let</c> needs only what the clauses that read it need.
 	/// </para>
 	/// </remarks>
 	/// <param name="context">What the entities' sources are called with.</param>

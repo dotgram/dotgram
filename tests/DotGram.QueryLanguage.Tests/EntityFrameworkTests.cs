@@ -217,6 +217,34 @@ public sealed class EntityFrameworkTests : IDisposable
 	}
 
 	/// <summary>
+	/// The author's order and page are kept, and the host's calls after them compose as LINQ says: its Take gives the
+	/// smaller of the two, its Skip skips on from the author's, its order sorts the rows the author's page kept. EF Core
+	/// drops the author's order where the host orders again over no page: the host's keys alone, ties as they come.
+	/// </summary>
+	[Fact]
+	public async Task TheHostsCallsComposeWithTheAuthors()
+	{
+		var ct = TestContext.Current.CancellationToken;
+
+		Task<List<int>> Ids(string text, Func<IQueryable<Customer>, IQueryable<Customer>> host)
+		{
+			return With(c => host(Model().QueryRows<Customer>(c, text)).Select(x => x.Id).ToListAsync(ct));
+		}
+
+		Assert.Equal([3, 2],    await Ids("from customers order by id desc take 2", q => q));
+		Assert.Equal([1],       await Ids("from customers order by id take 2", q => q.Take(1)));
+		Assert.Equal([1, 2],    await Ids("from customers order by id take 2", q => q.Take(5)));
+		Assert.Equal([3],       await Ids("from customers order by id skip 1", q => q.Skip(1)));
+		Assert.Equal([2],       await Ids("from customers order by id take 2", q => q.Skip(1).Take(5)));
+		Assert.Equal([2, 3],    await Ids("from customers order by id desc take 2", q => q.OrderBy(x => x.Id)));
+		Assert.Equal([1, 2, 3], await Ids("from customers order by id desc", q => q.OrderBy(x => x.Id)));
+
+		var sql = await With(c => Task.FromResult(Model().QueryRows<Customer>(c, "from customers order by id desc").OrderBy(x => x.Name).ToQueryString()));
+
+		Assert.DoesNotContain("DESC", sql, StringComparison.Ordinal);
+	}
+
+	/// <summary>
 	/// EF Core 10 makes a parameter of a page however the host writes it, from variables or as literals: one statement
 	/// for every page. The reference says so; a provider that does not is why it advises variables.
 	/// </summary>

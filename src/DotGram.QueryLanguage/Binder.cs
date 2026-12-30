@@ -51,30 +51,16 @@ sealed partial class Binder
 	/// <param name="like">The host's LIKE, <c>(s, p) =&gt; …</c>; null where the model declares none and <c>like</c> is refused.</param>
 	/// <param name="options">The bounds of the query.</param>
 	/// <param name="rows">
-	/// Whether the text is a filter whose result is the entity's own rows, which the caller orders, pages and projects:
-	/// an <c>order by</c>, a <c>skip</c>, a <c>take</c> or a <c>select</c> is refused before anything else, and the text
-	/// returns no columns, so a <c>let</c> needs only what the <c>where</c>s that read it need, and the entity's fields with
-	/// Select are neither required nor counted against <see cref="QueryOptions.MaxColumns"/>.
+	/// Whether the result is the entity's own rows, which the caller may order, page and project further: a
+	/// <c>select</c>, which makes the rows something else, is refused before anything else (its aggregates with it), and
+	/// the text returns no columns, so a <c>let</c> needs only what the clauses that read it need, and the entity's fields
+	/// with Select are neither required nor counted against <see cref="QueryOptions.MaxColumns"/>.
 	/// </param>
 	public static BoundQuery Bind(QuerySyntax query, IReadOnlyDictionary<string, ModelEntity> entities, LambdaExpression? like, QueryOptions options, bool rows)
 	{
-		if (rows)
-		{
-			foreach (var clause in query.Clauses)
-			{
-				var refused = clause switch
-				{
-					OrderClause               => "The caller orders the rows: `order by` is not taken here.",
-					PageClause { Skip: true } => "The caller pages the rows: `skip` is not taken here.",
-					PageClause                => "The caller pages the rows: `take` is not taken here.",
-					SelectClause              => "The rows are the entity's own: `select` is not taken here.",
-					_                         => null,
-				};
-
-				if (refused is not null)
-					throw new QueryException(QueryErrorCode.Syntax, refused, clause.Position);
-			}
-		}
+		// `select *` too: after it the row is its columns, not the entity, and the names that follow read them.
+		if (rows && query.Clauses.FirstOrDefault(c => c is SelectClause) is { } select)
+			throw new QueryException(QueryErrorCode.Syntax, "The rows are the entity's own: `select` is not taken here.", select.Position);
 
 		if (!entities.TryGetValue(query.Root.Text, out var entity))
 			throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{RefusalText.Quoted(query.Root.Text)}`.", query.Root.Position);

@@ -119,19 +119,57 @@ public sealed class QueryRowsTests(Databases databases)
 		Assert.Equal((QueryErrorCode.UnknownName, (int?)5, "Unknown entity `ORDERS`."), (error.Code, error.Position, error.Message));
 	}
 
+	/// <summary>A `select` makes the rows something else than the entity: `*` too, after which names read its columns, and aggregates.</summary>
 	[Theory]
-	[InlineData("from orders where id > 1 order by id",     25, "The caller orders the rows: `order by` is not taken here.")]
-	[InlineData("from orders orderby id descending",        12, "The caller orders the rows: `order by` is not taken here.")]
-	[InlineData("from orders where id > 1 skip 10",         25, "The caller pages the rows: `skip` is not taken here.")]
-	[InlineData("from orders take 10 where id > 1",         12, "The caller pages the rows: `take` is not taken here.")]
-	[InlineData("from orders select id",                    12, "The rows are the entity's own: `select` is not taken here.")]
-	[InlineData("from orders select *",                     12, "The rows are the entity's own: `select` is not taken here.")]
-	[InlineData("from orders where id > 1 select Count(*)", 25, "The rows are the entity's own: `select` is not taken here.")]
-	public void OrderingPagingAndProjectionAreRefusedAtTheirClause(string text, int position, string message)
+	[InlineData("from orders select id",                              12)]
+	[InlineData("from orders select *",                               12)]
+	[InlineData("from orders where id > 1 select Count(*)",           25)]
+	[InlineData("from orders order by id take 5 select * where id > 1", 31)]
+	public void ASelectIsRefusedAtItsClause(string text, int position)
 	{
 		var error = Refused(text);
 
-		Assert.Equal((QueryErrorCode.Syntax, (int?)position, message), (error.Code, error.Position, error.Message));
+		Assert.Equal((QueryErrorCode.Syntax, (int?)position, "The rows are the entity's own: `select` is not taken here."), (error.Code, error.Position, error.Message));
+	}
+
+	/// <summary>The author's order and page are the author's: kept as written, under the uses and bounds of every method.</summary>
+	[Theory]
+	[MemberData(nameof(Providers))]
+	public void TheAuthorsOrderAndPageAreKept(string provider)
+	{
+		var rows = Model.QueryRows<Order>(Context(provider), "from orders where qty > 0 orderby rank descending skip 2 take 3").Select(o => o.Id).ToList();
+
+		Assert.Equal(Mine.Where(o => o.Qty > 0).OrderByDescending(o => o.Rank).Skip(2).Take(3).Select(o => o.Id), rows);
+		Assert.Equal([1, 2, 3], Model.QueryRows<Order>(Context(provider), "from orders let r = rank order by r desc take 3").Select(o => o.Id).ToList());
+		Assert.Equal(QueryErrorCode.UnknownName, Refused("from orders order by salary").Code);
+		Assert.Equal(QueryErrorCode.UnknownName, Refused("from orders let s = salary order by s").Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from orders skip 10", Shop.Model(new QueryOptions { MaxSkip = 5 })).Code);
+	}
+
+	/// <summary>
+	/// The host's calls after the author's: its Take gives the smaller of the two, its Skip skips on from the author's,
+	/// or within the author's page, and its order sorts the rows the author's page kept.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Providers))]
+	public void TheHostsCallsComposeWithTheAuthors(string provider)
+	{
+		var context = Context(provider);
+
+		List<int> Ids(string text, Func<IQueryable<Order>, IQueryable<Order>> host)
+		{
+			return host(Model.QueryRows<Order>(context, text)).Select(o => o.Id).ToList();
+		}
+
+		Assert.Equal([1, 2, 3, 4, 5],                  Ids("from orders order by id take 10", q => q.Take(5)));
+		Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10],  Ids("from orders order by id take 10", q => q.Take(20)));
+		Assert.Equal([9, 10, 11],                      Ids("from orders order by id skip 5", q => q.Skip(3).Take(3)));
+		Assert.Equal([4, 5, 6, 7, 8, 9, 10],           Ids("from orders order by id take 10", q => q.Skip(3).Take(20)));
+		Assert.Equal([16, 17, 18],                     Ids("from orders order by id desc take 5", q => q.OrderBy(o => o.Id).Take(3)));
+		Assert.Equal([.. Enumerable.Range(1, 20)],     Ids("from orders order by id desc", q => q.OrderBy(o => o.Id)));
+
+		// LINQ to Objects sorts stably, and linq2db writes the author's keys after the host's: they break the host's ties.
+		Assert.Equal(Mine.OrderBy(o => o.Customer).ThenByDescending(o => o.Id).Select(o => o.Id), Ids("from orders order by id desc", q => q.OrderBy(o => o.Customer)));
 	}
 
 	/// <summary>The text is read and bound as for every other method: its own errors come first, the uses of fields hold.</summary>
@@ -199,8 +237,8 @@ public sealed class QueryRowsTests(Databases databases)
 	{
 		var model = Shop.Model(new QueryOptions { MaxSkip = 5 });
 
-		Assert.Equal((QueryErrorCode.Syntax, (int?)12), (Refused("from orders skip 10", model).Code, Refused("from orders skip 10", model).Position));
-		Assert.Equal((QueryErrorCode.Syntax, (int?)30), (Refused("from orders where nothing > 1 order by id").Code, Refused("from orders where nothing > 1 order by id").Position));
+		Assert.Equal((QueryErrorCode.Syntax, (int?)20), (Refused("from orders skip 10 select id", model).Code, Refused("from orders skip 10 select id", model).Position));
+		Assert.Equal((QueryErrorCode.Syntax, (int?)30), (Refused("from orders where nothing > 1 select id").Code, Refused("from orders where nothing > 1 select id").Position));
 		Assert.Equal(QueryErrorCode.UnknownName, Assert.Throws<QueryException>(() => Model.QueryRows<Customer>(Shop.InMemory(), "from orders where id > @low")).Error.Code);
 	}
 
