@@ -81,22 +81,25 @@ public sealed class ParseTests
 		Assert.Equal((5, 10), (query.Alias!.Position, query.Root.Position));
 	}
 
+	const string NameWanted   = "Expected a name.";
+	const string ClauseWanted = "Expected an operator, or the next clause: `where`, `let`, `order by`, `select`, `skip` or `take`.";
+
 	[Theory]
-	[InlineData("from orders in",       14)]
-	[InlineData("from b in books b",    16)]
-	[InlineData("from b in books as x", 16)]
-	[InlineData("from orders left",     12)]
-	[InlineData("from orders join",     12)]
-	[InlineData("from orders on",       12)]
-	[InlineData("from orders left join", 12)]
-	[InlineData("from o in",            9)]
-	public void AnInAndAClauseWordAreNotAnAlias(string text, int position)
+	[InlineData("from orders in",       14, NameWanted)]
+	[InlineData("from b in books b",    16, ClauseWanted)]
+	[InlineData("from b in books as x", 16, ClauseWanted)]
+	[InlineData("from orders left",     12, ClauseWanted)]
+	[InlineData("from orders join",     12, ClauseWanted)]
+	[InlineData("from orders on",       12, ClauseWanted)]
+	[InlineData("from orders left join",12, ClauseWanted)]
+	[InlineData("from o in",             9, NameWanted)]
+	public void AnInAndAClauseWordAreNotAnAlias(string text, int position, string message)
 	{
 		var error = Refused(text);
 
 		Assert.Equal(QueryErrorCode.Syntax, error.Code);
 		Assert.Equal(position, error.Position);
-		Assert.DoesNotContain("join", error.Message);
+		Assert.Equal(message, error.Message);
 	}
 
 	[Fact]

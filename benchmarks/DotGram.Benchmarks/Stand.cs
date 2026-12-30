@@ -1403,6 +1403,23 @@ static partial class Stand
 			return () => ((Array)call(text)!).Length;
 		}
 
+		/// <summary>
+		/// FeedReader.TryParseFeed(TextReader) of this side (DotGram.Examples), by a compiled call: 1 where it accepted, 0 where
+		/// it refused.
+		/// </summary>
+		public Func<int> FeedReader(string text)
+		{
+			var owner  = (_stock ?? throw new InvalidOperationException("The side has no DotGram.Examples.dll")).Assembly.GetType("DotGram.Examples.Feeds.FeedReader")
+				?? throw new InvalidOperationException("FeedReader not found");
+			var call   = owner.GetMethod("TryParseFeed", [typeof(TextReader)]) ?? throw new InvalidOperationException("FeedReader.TryParseFeed(TextReader) not found");
+			var input  = System.Linq.Expressions.Expression.Parameter(typeof(string), "text");
+			var reader = System.Linq.Expressions.Expression.New(typeof(StringReader).GetConstructor([typeof(string)])!, input);
+			var read   = System.Linq.Expressions.Expression.Lambda<Func<string, bool>>(
+				System.Linq.Expressions.Expression.Property(System.Linq.Expressions.Expression.Call(call, reader), "IsSuccess"), input).Compile();
+
+			return () => read(text) ? 1 : 0;
+		}
+
 		/// <summary>StreamingFeedReader.Read(TextReader) of this side (DotGram.Examples), walked: how many parts it yielded.</summary>
 		public Func<int> StreamingFeed(string text)
 		{
@@ -1565,6 +1582,36 @@ static partial class Stand
 		public Func<int> WebUrl(string text)
 		{
 			return WebTryParse(_uri, "UriReference", text);
+		}
+
+		/// <summary>
+		/// The pairs of a Cookie field read by this side's RFC 6265 parser over a <see cref="TextReader"/>, by reflection: how
+		/// many it handed over, or -1 where it refused. Null for a side whose parser has no such form.
+		/// </summary>
+		public Func<int>? WebCookiesReader(string text)
+		{
+			var owner = (_uri ?? throw new InvalidOperationException("The side has no DotGram.Web.dll")).Assembly.GetType("DotGram.Web.Rfc6265");
+			var call  = owner?.GetMethod("ParseCookies", BindingFlags.Public | BindingFlags.Static, [typeof(TextReader)]);
+
+			return call is null ? null : () => CookiesRead(call, text);
+		}
+
+		/// <summary>What <see cref="WebCookiesReader"/> counts, with the reading's refusal as 0, as every refused row reads.</summary>
+		internal static int CookiesRead(MethodInfo call, string text)
+		{
+			var count = 0;
+
+			try
+			{
+				foreach (var _ in (System.Collections.IEnumerable)call.Invoke(null, [new StringReader(text)])!)
+					count++;
+			}
+			catch (FormatException)
+			{
+				return 0;
+			}
+
+			return count;
 		}
 
 		/// <summary>

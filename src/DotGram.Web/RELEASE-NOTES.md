@@ -12,6 +12,12 @@ NEW
 
 - JsonValue.DeepClone(), named as System.Text.Json's JsonNode.DeepClone(): a copy of a value that shares no object or array with it, of any depth; a string, number or literal answers itself.
 
+CHANGED
+
+- A refusal names what was wanted by the grammar's rule, in its order: the spacing allowed at the place is named with the rest, as in
+  "Expected ';', ['\t' | ' '] or end of input." of a content type, where it said "Expected ';' or end of input.". What is accepted, the outcome, the position
+  and the value are as before.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.

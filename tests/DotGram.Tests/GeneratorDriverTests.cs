@@ -3858,10 +3858,9 @@ public sealed class GeneratorDriverTests
 	/// parsers read the same either way.
 	/// </para>
 	/// <para>
-	/// But for one thing, stated here: the numbers the sets a refusal names are written in
-	/// (<c>ExpectedSet_DotGram</c>) are a UTF-8 literal from C# 11 and an ordinary string
-	/// below it, where an array would cost the compiler what the lexer's table did. Below C# 11
-	/// the heap holds those strings, and nothing else, more.
+	/// The readers say their refusals by the rule, and the tables of the places they say are ordinary strings at
+	/// every version: the heap holds them at both, and the numbers of the engine's sets
+	/// (<c>ExpectedSet_DotGram</c>), a UTF-8 literal from C# 11 and an ordinary string below it, are not written.
 	/// </para>
 	/// </remarks>
 	[Fact]
@@ -3884,15 +3883,10 @@ public sealed class GeneratorDriverTests
 
 		Assert.True(cells > 4 * 10_000, $"{cells} cells: too few for the heap to show them.");
 
-		// The sets' numbers: a UTF-8 literal in every class at the one, a string at the other,
-		// and those strings are the whole of the difference, each once however many classes
-		// spell it (the heap holds a string once, and is padded to four bytes).
-		Assert.Equal(4, latest.Sources.Count(static source => source.Contains("\"u8;", StringComparison.Ordinal)));
-		Assert.Equal(4, floor.Sources.Count(static source => Sets(source) is not null));
-
-		var sets = floor.Sources.Select(static source => Sets(source)).OfType<string>().Distinct(StringComparer.Ordinal).Sum(static data => Heap(data));
-
-		Assert.InRange(floor.UserStrings - latest.UserStrings, sets - 3, sets + 3);
+		// No set is written by the engine's numbers, at either version: the heap is the same size at both.
+		Assert.DoesNotContain(latest.Sources, static source => source.Contains("\"u8;", StringComparison.Ordinal));
+		Assert.DoesNotContain(floor.Sources, static source => Sets(source) is not null);
+		Assert.InRange(floor.UserStrings - latest.UserStrings, -3, 3);
 
 		for (var grammar = 0; grammar < 4; grammar++)
 		{
@@ -3917,16 +3911,6 @@ public sealed class GeneratorDriverTests
 			var data = System.Text.RegularExpressions.Regex.Match(source, @" Data => ""([^""]*)"";");
 
 			return data.Success ? data.Groups[1].Value : null;
-		}
-
-		// What it takes in the heap of user strings: its length, then two bytes a character, then
-		// one more.
-		static int Heap(string spelled)
-		{
-			var length = System.Text.RegularExpressions.Regex.Replace(spelled, @"\\u[0-9A-F]{4}", "-").Length;
-			var bytes  = length * 2 + 1;
-
-			return bytes + (bytes < 0x80 ? 1 : bytes < 0x4000 ? 2 : 4);
 		}
 
 		// How many cells a table written as a UTF-8 literal holds: the count its decoder is
