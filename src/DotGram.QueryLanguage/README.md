@@ -49,6 +49,9 @@ refusal), `result` last (`"completed"`; a document without it was cut off), and 
 `QueryData` returns the rows as `object?[]`, `QueryJsonRow` as one JSON string a row, and
 `Describe` says what a text returns and needs without running it. Each returns an
 `IQueryable` the host executes: synchronously, with `ToListAsync`, or row by row.
+`QueryRows<T>` takes a text that only filters and returns the entity's own rows, for the host to
+order and page itself; what that leaves to the host is in the
+[reference](https://github.com/dotgram/dotgram/blob/main/docs/query-language.md).
 
 ## A web endpoint
 

@@ -91,6 +91,27 @@ static class Translator
 		return source.Provider.CreateQuery<string>(final);
 	}
 
+	/// <summary>
+	/// The entity's rows the text keeps, over <paramref name="source"/>, with the call's coerced <paramref name="values"/>:
+	/// the chain without a bound on the rows and without a projection. A row that carries the values of <c>let</c>s is
+	/// read back as its entity, so that the caller orders and pages the entity's own members.
+	/// </summary>
+	public static IQueryable QueryRows(BoundQuery query, IQueryable source, object?[] values)
+	{
+		var call  = new Call(values, query.Parameters);
+		var chain = Chain(query, source.Expression, call, null);
+
+		if (query.Final.Kind == ShapeKind.EntityRow)
+		{
+			var row    = Expression.Parameter(RowType(query.Final, query.Entity), "r");
+			var entity = Expression.Lambda(Expression.Field(row, nameof(QlRow<object>.E)), row);
+
+			chain = Expression.Call(SelectMethod.MakeGenericMethod(row.Type, query.Entity.Type), chain, Expression.Quote(entity));
+		}
+
+		return source.Provider.CreateQuery(chain);
+	}
+
 	/// <summary>The source, each clause as written, and <paramref name="maxRows"/> last, where there is one.</summary>
 	static Expression Chain(BoundQuery query, Expression source, Call call, int? maxRows)
 	{

@@ -187,5 +187,49 @@ public sealed class EntityFrameworkTests : IDisposable
 
 		Assert.Equal(3, await With(c => Task.FromResult(Model().QueryJsonRow(c, "from customers").Count())));
 	}
+
+	/// <summary>The text filters; EF Core translates the host's order and page after it into one statement.</summary>
+	[Fact]
+	public async Task TheHostOrdersAndPagesTheRowsTheTextKeeps()
+	{
+		var ct     = TestContext.Current.CancellationToken;
+		var values = new Dictionary<string, object?> { ["low"] = 0 };
+		var skip   = 1;
+		var take   = 1;
+
+		var page = await With(c => Model().QueryRows<Customer>(c, "from customers where id > @low", values)
+			.OrderBy(x => x.Name)
+			.ThenBy(x => x.Id)
+			.Skip(skip)
+			.Take(take)
+			.Select(x => x.Id)
+			.ToListAsync(ct));
+
+		Assert.Equal([2], page);
+
+		var named = await With(c => Model().QueryRows<Customer>(c, "from customers let n = name.Length where n > 9")
+			.OrderByDescending(x => x.Created)
+			.ThenBy(x => x.Id)
+			.Select(x => x.Id)
+			.ToListAsync(ct));
+
+		Assert.Equal([2, 1], named);
+	}
+
+	/// <summary>A page passed as variables is a parameter of the statement, not a literal of it: one statement for every page.</summary>
+	[Fact]
+	public async Task APageInVariablesIsAParameterOfTheStatement()
+	{
+		var skip = 1;
+		var take = 2;
+
+		var sql = await With(c => Task.FromResult(Model().QueryRows<Customer>(c, "from customers where id > 0")
+			.OrderBy(x => x.Id)
+			.Skip(skip)
+			.Take(take)
+			.ToQueryString()));
+
+		Assert.Matches(@"LIMIT @\w+ OFFSET @\w+", sql);
+	}
 }
 #endif

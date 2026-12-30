@@ -1,6 +1,6 @@
 ﻿---
 name: dotgram-query-language
-description: Let users or clients query a .NET application's data with untrusted query text, safely, through DotGram.QueryLanguage — QueryModelBuilder declares the entities and fields a text may name and where, QueryModel.QueryData, QueryJsonRow, ToJsonAsync and Describe turn a text into an IQueryable the host's LINQ provider (linq2db) runs. Use when a project references the DotGram.QueryLanguage package, or when asked to expose filtering, sorting and paging over a database to API clients or end users without letting them write SQL or C#. Not a SQL dialect, not a general expression language, and not an executor: the host runs the query.
+description: Let users or clients query a .NET application's data with untrusted query text, safely, through DotGram.QueryLanguage — QueryModelBuilder declares the entities and fields a text may name and where, QueryModel.QueryData, QueryJsonRow, ToJsonAsync, QueryRows and Describe turn a text into an IQueryable the host's LINQ provider (linq2db) runs. Use when a project references the DotGram.QueryLanguage package, or when asked to expose filtering, sorting and paging over a database to API clients or end users without letting them write SQL or C#. Not a SQL dialect, not a general expression language, and not an executor: the host runs the query.
 ---
 
 # DotGram.QueryLanguage
@@ -64,6 +64,8 @@ IQueryable<object?[]> data = model.QueryData(db, text, values);          // valu
 IQueryable<string>    rows = model.QueryJsonRow(db, text, values);       // one JSON text a row
 string                doc  = await model.ToJsonAsync(db, text, values, cancellationToken: ct);
 QueryInfo           info = model.Describe(text);                       // columns, parameters, warnings
+IQueryable<Order>     page = model.QueryRows<Order>(db, filter, values)  // a filter alone: the host orders and pages
+    .OrderBy(o => o.Total).ThenBy(o => o.Id).Skip(skip).Take(take);
 ```
 
 - **Nothing runs until the host enumerates.** `QueryData` and `QueryJsonRow` return the provider's
@@ -77,7 +79,10 @@ QueryInfo           info = model.Describe(text);                       // column
   an empty result.
 - **Do not add `Where`, `OrderBy` or paging over the returned `IQueryable`.** Filters and orders over
   the JSON text cannot be translated and throw; paging belongs in the text (`skip`, `take`).
-  `Count()` and `Any()` are fine.
+  `Count()` and `Any()` are fine. The one exception is `QueryRows<T>`: its text only filters (an
+  `order by`, `skip`, `take` or `select` in it is refused), and the host appends the order and the page —
+  a unique key last, `Skip` before `Take`, both as variables, bounded by the host, since `MaxRows` and
+  `MaxSkip` do not reach them.
 
 ## 3. Pass values, not text
 

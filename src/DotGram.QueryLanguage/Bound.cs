@@ -13,6 +13,7 @@ namespace DotGram.QueryLanguage;
 /// <summary>A bound text: the entity, the clauses in order, the columns it returns, its parameters and warnings.</summary>
 sealed class BoundQuery(
 	ModelEntity          entity,
+	int                  entityPosition,
 	BoundClause[]        clauses,
 	Shape                final,
 	BoundExpr[]          output,
@@ -21,6 +22,10 @@ sealed class BoundQuery(
 	QueryWarning[]          warnings)
 {
 	public ModelEntity   Entity     { get; } = entity;
+
+	/// <summary>Where the text names the entity.</summary>
+	public int EntityPosition { get; } = entityPosition;
+
 	public BoundClause[] Clauses    { get; } = clauses;
 
 	/// <summary>The shape of a row after the last clause, which <see cref="Output"/> reads.</summary>

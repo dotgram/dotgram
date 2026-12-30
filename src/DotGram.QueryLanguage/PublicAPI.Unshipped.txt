@@ -36,6 +36,8 @@ DotGram.QueryLanguage.QueryModel<TContext>.Describe(string! text) -> DotGram.Que
 DotGram.QueryLanguage.QueryModel<TContext>.Options.get -> DotGram.QueryLanguage.QueryOptions!
 DotGram.QueryLanguage.QueryModel<TContext>.QueryData(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null) -> System.Linq.IQueryable<object?[]!>!
 DotGram.QueryLanguage.QueryModel<TContext>.QueryJsonRow(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null, DotGram.QueryLanguage.QueryJsonFormat format = DotGram.QueryLanguage.QueryJsonFormat.Array) -> System.Linq.IQueryable<string!>!
+DotGram.QueryLanguage.QueryModel<TContext>.QueryRows(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null) -> System.Linq.IQueryable!
+DotGram.QueryLanguage.QueryModel<TContext>.QueryRows<T>(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null) -> System.Linq.IQueryable<T>!
 DotGram.QueryLanguage.QueryModel<TContext>.ToJsonAsync(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null, DotGram.QueryLanguage.QueryJsonFormat format = DotGram.QueryLanguage.QueryJsonFormat.Array, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
 DotGram.QueryLanguage.QueryModelBuilder<TContext>
 DotGram.QueryLanguage.QueryModelBuilder<TContext>.Build(DotGram.QueryLanguage.QueryOptions? options = null) -> DotGram.QueryLanguage.QueryModel<TContext>!

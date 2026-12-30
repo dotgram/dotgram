@@ -95,7 +95,7 @@ sealed partial class Binder
 			if (parameter.Type is null)
 				throw Error(QueryErrorCode.Type, $"The type of `@{RefusalText.Quoted(parameter.Name)}` is not known: compare it with a field.", parameter.Position);
 
-		return new BoundQuery(_entity, [.. clauses], _shape, output, names, [.. _order], warnings);
+		return new BoundQuery(_entity, query.Root.Position, [.. clauses], _shape, output, names, [.. _order], warnings);
 	}
 
 	/// <summary>

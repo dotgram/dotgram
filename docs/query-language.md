@@ -89,6 +89,8 @@ computes every member of the projection for every row.
 | `QueryData(context, text, values)` | `IQueryable<object?[]>`: each row's values in column order, as the provider read them |
 | `QueryJsonRow(context, text, values, format)` | `IQueryable<string>`: each row as JSON text, written while the provider reads it |
 | `ToJsonAsync(context, text, values, format, cancellationToken)` | the whole result as one JSON document |
+| `QueryRows<T>(context, text, values)` | `IQueryable<T>`: the entity's own rows the text's filters keep, for the host to order, page and project (below) |
+| `QueryRows(context, text, values)` | the same as an `IQueryable` of the entity's type, for a host that does not know it |
 | `Describe(text)` | the columns a text returns, the parameters it needs and its warnings; `ToJson()` of it is the same as JSON |
 
 Each call reads and binds the text (the binding is kept, by the exact text, for the next call),
@@ -96,6 +98,54 @@ checks the values, calls the sources with the context and builds a new tree. Not
 the host enumerates what is returned. A text or a value the language refuses throws
 `QueryException`; `ToJsonAsync` returns it through its task, and `QueryException.Error.ToJson()` is the
 JSON document of the refusal.
+
+### Rows the host orders and pages
+
+`QueryRows<T>` is for a screen that filters with a text and sorts and pages by itself — a grid whose
+columns the user clicks, a list with pages. The text is a filter: its head, its `where`s, and `let`s
+for them to read. It returns the entity's rows themselves, of the type the entity's source returns,
+and the host appends what it likes:
+
+```csharp
+var page = model.QueryRows<Order>(db, "from orders where status == @status && total > @low", values)
+    .OrderByDescending(o => o.Total)
+    .ThenBy(o => o.Id)
+    .Skip(skip)
+    .Take(take)
+    .Select(o => new { o.Id, o.Status, o.Total })
+    .ToList();
+```
+
+A text with an `order by`, a `skip`, a `take` or a `select` is refused with `QueryErrorCode.Syntax` at
+that clause (``The caller orders the rows: `order by` is not taken here.``), not run without it: the
+author asked for an order or a page the host would silently not give. A text that names an entity
+whose rows are not `T` is refused as a name the model does not have (`UnknownName`), since the text
+chooses the entity. The other bounds, the uses of the fields and the checks of the values are those
+of every other method. A field that has only `Filter` may be filtered by; the host reads every member
+of the rows it gets back, so what it returns to the client is its own choice.
+
+What the host takes on with the order and the page:
+
+- **Put a unique key last in the ordering.** Rows with equal keys come back in whatever order the
+  database likes, and may change between pages: a row is shown twice, another never. `ThenBy(o => o.Id)`
+  after the user's keys makes the order total.
+- **Call `Skip` before `Take`.** `Take(20).Skip(40)` takes twenty rows and skips forty of them: an
+  empty page.
+- **Pass `Skip` and `Take` as variables, not literals.** `Skip(skip)` with a local is a parameter of the
+  statement; `Skip(40)` is a literal of it, and EF Core compiles and caches a query for each page.
+  The text's own `@` values are parameters already.
+- **The host applies `MaxRows` and `MaxSkip` itself.** The returned query has no `Take`: neither bound
+  of `QueryOptions` reaches the order and page the host writes. Clamp the page size and the offset a
+  client asks for before they go into `Skip` and `Take`.
+- **`nulls first` and `nulls last`** are written as the language writes them, a key that ranks the
+  nulls ahead of the value: `OrderBy(o => o.Priority == null ? 0 : 1).ThenBy(o => o.Priority)` is
+  `order by priority nulls first`, `? 1 : 0` is `nulls last`, and `ThenByDescending` for `desc`.
+  Without the ranking a null sorts where the database puts it: ascending, first in SQL Server, SQLite
+  and LINQ to Objects, last in PostgreSQL and Oracle.
+- **The host checks its own permissions for click-sorting.** A column the user may sort by is the
+  host's decision: the model's `QueryUse.Sort` says what a text may sort by, and a host `OrderBy` is
+  not a text. Sort only by columns the caller may see or rank by, from a list of the host's, and
+  never by a member named in the request without that check.
 
 ## The language
 

@@ -7,6 +7,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using DotGram.Grammar;
+
 namespace DotGram.QueryLanguage;
 
 /// <summary>
@@ -49,6 +51,78 @@ public sealed class QueryModel<TContext>
 		var arguments = Arguments.Bind(bound, values, Options);
 
 		return Translator.QueryData(bound, Source(bound.Entity, context), arguments, Options.MaxRows);
+	}
+
+	/// <summary>The entity's rows the text keeps, as the entity's own type, for the host to order, page and project.</summary>
+	/// <remarks>
+	/// <para>
+	/// The text filters and nothing else: its head, its <c>where</c>s, and <c>let</c>s for them to read. A text with
+	/// an <c>order by</c>, a <c>skip</c>, a <c>take</c> or a <c>select</c> is refused (<see cref="QueryErrorCode.Syntax"/>,
+	/// at the clause) rather than run without it: the caller orders, pages and projects the rows, and a part of the
+	/// text left out silently would return what its author did not ask for.
+	/// </para>
+	/// <para>
+	/// The element type is the type of the entity the text names, its source's. <see cref="QueryOptions.MaxRows"/> and
+	/// <see cref="QueryOptions.MaxSkip"/> are not applied: the returned query has no <c>Take</c>, and whatever
+	/// <c>Skip</c> and <c>Take</c> the host appends are the host's to bound. The other bounds, the uses of the fields
+	/// and the checks of the values are those of <see cref="QueryData"/>.
+	/// </para>
+	/// </remarks>
+	/// <param name="context">What the entities' sources are called with.</param>
+	/// <param name="text">The query.</param>
+	/// <param name="values">The values of the parameters the text names, by name without the <c>@</c>.</param>
+	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
+	public IQueryable QueryRows(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null)
+	{
+		return Rows(context, text, values, out _);
+	}
+
+	/// <summary>The rows of <see cref="QueryRows(TContext, string, IReadOnlyDictionary{string, object?}?)"/>, of an entity whose rows are <typeparamref name="T"/>.</summary>
+	/// <remarks>
+	/// A text that names an entity whose rows are not <typeparamref name="T"/> is refused as a name the model does not
+	/// have (<see cref="QueryErrorCode.UnknownName"/>, at the entity), since the author of the text chooses the entity.
+	/// </remarks>
+	/// <typeparam name="T">The type of the rows, the entity's type or one it converts to as an <see cref="IQueryable{T}"/> does.</typeparam>
+	/// <param name="context">What the entities' sources are called with.</param>
+	/// <param name="text">The query.</param>
+	/// <param name="values">The values of the parameters the text names, by name without the <c>@</c>.</param>
+	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
+	public IQueryable<T> QueryRows<T>(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null)
+	{
+		var rows = Rows(context, text, values, out var bound);
+
+		if (rows is IQueryable<T> typed)
+			return typed;
+
+		// Worded as the text wrote the name, as an entity the model lacks is: the name matches the model's whatever its
+		// case, so it is as long as the model's.
+		var written = text.Substring(bound.EntityPosition, bound.Entity.Name.Length);
+
+		throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{RefusalText.Quoted(written)}`.", bound.EntityPosition);
+	}
+
+	IQueryable Rows(TContext context, string text, IReadOnlyDictionary<string, object?>? values, out BoundQuery bound)
+	{
+		bound = Bind(text);
+
+		foreach (var clause in bound.Clauses)
+		{
+			var refused = clause switch
+			{
+				BoundOrder               => "The caller orders the rows: `order by` is not taken here.",
+				BoundPage { Skip: true } => "The caller pages the rows: `skip` is not taken here.",
+				BoundPage                => "The caller pages the rows: `take` is not taken here.",
+				BoundSelect              => "The rows are the entity's own: `select` is not taken here.",
+				_                        => null,
+			};
+
+			if (refused is not null)
+				throw new QueryException(QueryErrorCode.Syntax, refused, clause.Position);
+		}
+
+		var arguments = Arguments.Bind(bound, values, Options);
+
+		return Translator.QueryRows(bound, Source(bound.Entity, context), arguments);
 	}
 
 	/// <summary>The rows of an entity for this context: its source, called for every query, so that it sees the context as it is now.</summary>
