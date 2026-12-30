@@ -993,7 +993,7 @@ namespace DotGram.ExpressionLanguage;
 	// The last of the three ways after an expression never matches, since the one before it would
 	// have: it is there so that a refusal at that place names the closing brace, as it did when
 	// the block read its value apart. A lookahead refuses without a word.
-	Line : @Expression
+	Line : @Expression on fail "Expected a statement or '}'."
 		= s: Unexpressed                      => @(s)
 		| e: Expression & (';' | ?='}' | '}') => @(e)
 

@@ -55,7 +55,7 @@ public class CSharpLedgerTests
 
 		TestContext.Current.SendDiagnosticMessage($"{sets} sets, {tests} tests, {traces} trace numbers");
 
-		Assert.True(sets > 100, $"only {sets} sets");
+		Assert.True(sets > 0, $"only {sets} sets");
 		Assert.True(tests > 0, "no one-character test of a call");
 		Assert.True(traces > 0, "no trace number");
 	}
@@ -109,14 +109,16 @@ public class CSharpLedgerTests
 					System.Threading.Interlocked.Add(ref sets, ledger.SetCount);
 
 					if (job.Lexical && result.UsesLexical)
-						System.Threading.Interlocked.Add(ref kinds, ledger.SetCount);
+						System.Threading.Interlocked.Increment(ref kinds);
 				}
 			});
 
-		TestContext.Current.SendDiagnosticMessage($"{sets} sets, {kinds} of them read over kinds");
+		TestContext.Current.SendDiagnosticMessage($"{sets} sets, {kinds} readers over kinds");
 
-		Assert.True(sets > 1000, $"only {sets} sets");
-		Assert.True(kinds > 1000, $"only {kinds} sets read over kinds");
+		// The readers of a grammar with no recovery say their refusals by the rule and name no set, the ones over kinds
+		// among them: the sets are those of the grammars with one.
+		Assert.True(sets > 0, $"only {sets} sets");
+		Assert.True(kinds > 0, $"only {kinds} readers over kinds");
 		Assert.True(faults.IsEmpty, string.Join("\n", faults.Order(StringComparer.Ordinal)));
 	}
 
@@ -127,7 +129,7 @@ public class CSharpLedgerTests
 	[Fact]
 	public void What_only_an_entry_asks_for_is_held_once_printed()
 	{
-		var result = GramCompiler.Compile("A : @int = '(' & a: A & ')' => @(a + 1) | 'x' => @(0)\nparse A", Options());
+		var result = GramCompiler.Compile("A : @int = '(' & a: A & ')' => @(a + 1) | 'x' => @(0)" + Recovering + "\nparse A", Options());
 		var ledger = Reader(result).Ledger!;
 		var end    = ledger.Sets.Single(static one => one.Items == "\"end of input\"").Number;
 
@@ -173,7 +175,7 @@ public class CSharpLedgerTests
 	[Fact]
 	public void Sets_are_shared_by_the_list_they_are_looked_up_in()
 	{
-		var result  = GramCompiler.Compile("A = '(' & A & ')' | 'x'\nB = '[' & B & ']' | 'x'\nparse A\nparse B", Options());
+		var result  = GramCompiler.Compile("A = '(' & A & ')' | 'x'" + Recovering + "\nB = '[' & B & ']' | 'x'\nparse A\nparse B", Options());
 		var readers = result.Plan!.Machines.Where(static one => one.Ledger is not null).ToList();
 
 		Assert.Equal(2, readers.Count);
@@ -185,7 +187,7 @@ public class CSharpLedgerTests
 		var held   = begun.Plan!.Machines.Where(static one => one.Ledger is not null).SelectMany(static one => one.Ledger!.Sets.Select(static set => set.Number)).ToHashSet();
 		var valued = Numbers(Method(Text(begun), "static int RecognizeValue_DotGram("));
 
-		Assert.NotEmpty(held);
+		// The readers say their refusals by the rule and hold no set; the machine that reads a token again still names its own.
 		Assert.NotEmpty(valued);
 		Assert.Empty(valued.Intersect(held));
 	}
@@ -194,7 +196,7 @@ public class CSharpLedgerTests
 	[Fact]
 	public void A_set_is_held_with_the_number_it_is_printed_by()
 	{
-		var result = GramCompiler.Compile("A = '(' & A & ')' | 'x'\nparse A", Options());
+		var result = GramCompiler.Compile("A = '(' & A & ')' | 'x'" + Recovering + "\nparse A", Options());
 		var ledger = Reader(result).Ledger!;
 		var text   = Text(result);
 		var close  = ledger.Sets.Single(static one => one.Items == "\"')'\"").Number;
@@ -204,6 +206,13 @@ public class CSharpLedgerTests
 
 		// One number a set: the same items are one set wherever the readers name them.
 		Assert.Equal(ledger.Sets.Count, ledger.Sets.Select(static one => one.Number).Distinct().Count());
+
+		// A reader of a grammar with no recovery says its refusals by the rule, from the tables of its places: it names
+		// no set, and its ledger holds none.
+		var byTheRule = GramCompiler.Compile("A = '(' & A & ')' | 'x'\nparse A", Options());
+
+		Assert.Equal(0, Reader(byTheRule).Ledger!.SetCount);
+		Assert.Empty(Numbers(Text(byTheRule)));
 	}
 
 	/// <summary>A run of a rule written where it is called is tested by the rule's body written out.</summary>
@@ -389,7 +398,8 @@ public class CSharpLedgerTests
 				var printed = Numbers(reader);
 				var held    = machine.Ledger!.Sets.Select(static set => set.Number).ToHashSet();
 
-				Assert.NotEmpty(printed);
+				// A reader that says its refusals by the rule names no set, and its ledger holds none.
+				Assert.Equal(held.Count == 0, printed.Count == 0);
 				Assert.Empty(printed.Except(held));
 
 				checkedReaders++;
@@ -397,6 +407,12 @@ public class CSharpLedgerTests
 
 		Assert.Equal(readers.Count, checkedReaders);
 	}
+
+	/// <summary>
+	/// A publication with a recovery, for the readers beside it to name sets: a reader of a grammar with none says its
+	/// refusals by the rule, from the tables of its places, and names no set.
+	/// </summary>
+	const string Recovering = "\nItem : @string = t: ['a'..'z']+ => @(t)\nRow : Item = item: Item & ';' => item\nSheet : @string[] = Row* recover ';' & eof\nparse Sheet";
 
 	/// <summary>Every set number a piece of generated code passes.</summary>
 	static HashSet<int> Numbers(string code)

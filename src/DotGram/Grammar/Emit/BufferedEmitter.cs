@@ -571,6 +571,15 @@ static partial class CSharpEmitter
 		var tracedArgument = tracing is null ? "" : ", Tracing_DotGram.Value";
 		var machineKind    = compiled.Direct ? "methods" : "engine";
 
+		// Where the reader says refusals by the rule (Machine.SaysByRule), a reading that records carries a recorder,
+		// and a refusal says what it holds at the furthest place. The elements of one enumeration take turns with one
+		// recorder, made new for each (`refusals`, declared before the first).
+		var said     = compiled.Direct && machine.SaysByRule
+			? $"Said_DotGram(failure.Refusals, failure.Position, {machine.SaidPlaces.IndexOf(publication)}, starved)"
+			: null;
+		var recorder = said is null ? "" : $"Refusals = {SaidTables.Tables}.Recorder({machine.SaidPlaces.IndexOf(publication)})";
+		var renewed  = said is null ? "" : $"Refusals = refusals.Reset({machine.SaidPlaces.IndexOf(publication)})";
+
 		IDisposable Lazily(string returns)
 		{
 			var iterator = Named("Iterate", method);
@@ -628,12 +637,16 @@ static partial class CSharpEmitter
 		// What a reading's failure starts as: quiet where nothing reads it (a find's tries), with the call's
 		// limits where the reader probes the stack. A reading that answers records as it reads, its doors open
 		// from the start (Failure.Doors): it is read once, and says what a string's reading that records says.
-		string Fresh(bool quiet)
+		string Fresh(bool quiet, bool yields = false)
 		{
 			var limits = probes ? "Limits = limits" : "";
 
 			if (quiet && machine.Quiets)
 				return $"new {FailureType} {{ Quiet = true{(probes ? ", " : "")}{limits} }}";
+
+			// A try of a find says no refusal, and records nothing where its machine cannot read quietly either.
+			if (said is not null && !quiet)
+				return $"new {FailureType} {{ {(probes ? limits + ", " : "")}{(yields ? renewed : recorder)} }}";
 
 			return probes ? $"new {FailureType} {{ {limits} }}" : $"new {FailureType}()";
 		}
@@ -650,6 +663,9 @@ static partial class CSharpEmitter
 				if (publication.YieldRecovery)
 					file.Line("var ordinal = 0;");
 
+				if (said is not null)
+					file.Line($"var refusals = {SaidTables.Tables}.Recorder({machine.SaidPlaces.IndexOf(publication)});");
+
 				// A collection that must hold an element reads one even from empty input, and so is
 				// refused there as its parse is, by what the element wanted.
 				using (file.Block(publication.YieldMinimum > 0
@@ -664,7 +680,7 @@ static partial class CSharpEmitter
 
 					file.Line(publication.YieldRecovery
 						? $"var failure = new {FailureType}()" + (probes ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { RecoveryOrdinal = ordinal++ };")
-						: $"var failure = {Fresh(quiet: quietly)};");
+						: $"var failure = {Fresh(quiet: quietly, yields: true)};");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
 
 					if (quietly)
@@ -680,6 +696,10 @@ static partial class CSharpEmitter
 								fields.Add("Unasked = true");
 
 							fields.Add("Doors = failure.Position");
+
+							// Nothing behind where the quiet reading got is recorded: this reading gets there too.
+							if (said is not null)
+								fields.Add(renewed.Substring(0, renewed.Length - 1) + ", failure.Position)");
 
 							file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
 							file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
@@ -699,7 +719,7 @@ static partial class CSharpEmitter
 							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
 							publication.YieldMinimum > 0 ? "start > 0" : null,
 							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: tracing is null ? null : "trace",
-							ElementNamed(machine, publication));
+							ElementNamed(machine, publication), said is null ? null : $"{said}?.Invoke()");
 
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
 					file.Line("start = end;");
@@ -772,10 +792,20 @@ static partial class CSharpEmitter
 					// Named, as the string form names it: the two forms of one publication answer
 					// alike or the difference is one we have said out loud (BufferedInputTests).
 					$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", " +
-					$"failure.Position, failure.Expected, {(tracing is null ? "Handed_DotGram" : "Tied_DotGram")}(failure.ExpectedMore))";
+					(said is null
+						? $"failure.Position, failure.Expected, {(tracing is null ? "Handed_DotGram" : "Tied_DotGram")}(failure.ExpectedMore))"
+						: $"failure.Position, {said})");
 
 				file.Line(tracing is null ? $"return {failed};" : $"return Rejected_DotGram({failed});");
 			}
+
+			// The reading that answered is over: its recorder goes back for the next reading on the thread.
+			if (said is not null)
+			{
+				file.Line($"{SaidTables.Tables}.Return(failure.Refusals);");
+				file.Line();
+			}
+
 			// The value of a rule whose value is its extent is cut from where the rule began to where
 			// it ended, which its entry wrote down: the trivia on either side is not the value's (§6).
 			var cut = TrimsWhole(graph, publication, overKinds: false) ? "failure.Began, failure.Ended - failure.Began" : "0, end";
