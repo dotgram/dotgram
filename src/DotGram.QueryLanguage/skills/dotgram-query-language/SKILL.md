@@ -129,6 +129,8 @@ catch (QueryException e)          // the text or a value: the client's error
 - `Describe(text).Fields` lists what the query reads when it runs, to tell which data changes can change
   the result: first the entity's rows (`Name` `*`, `IsRows`: rows added or removed, not every column), then
   the fields its columns, filters and sorts read. What only the entity's source reads is not listed.
+- `DescribeRows(text)` is `Describe` for a text passed to `QueryRows`: no columns, and `Fields` holds only what
+  its clauses read; what the host reads or orders the rows by is the host's to track.
 - `Describe(text).Warnings` lists names declared and never used (`UnusedName`); they never stop a query.
 
 ## 5. What the language says

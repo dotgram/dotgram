@@ -38,6 +38,7 @@ DotGram.QueryLanguage.QueryJsonFormat.Array = 0 -> DotGram.QueryLanguage.QueryJs
 DotGram.QueryLanguage.QueryJsonFormat.Object = 1 -> DotGram.QueryLanguage.QueryJsonFormat
 DotGram.QueryLanguage.QueryModel<TContext>
 DotGram.QueryLanguage.QueryModel<TContext>.Describe(string! text) -> DotGram.QueryLanguage.QueryInfo!
+DotGram.QueryLanguage.QueryModel<TContext>.DescribeRows(string! text) -> DotGram.QueryLanguage.QueryInfo!
 DotGram.QueryLanguage.QueryModel<TContext>.Options.get -> DotGram.QueryLanguage.QueryOptions!
 DotGram.QueryLanguage.QueryModel<TContext>.QueryData(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null) -> System.Linq.IQueryable<object?[]!>!
 DotGram.QueryLanguage.QueryModel<TContext>.QueryJsonRow(TContext context, string! text, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? values = null, DotGram.QueryLanguage.QueryJsonFormat format = DotGram.QueryLanguage.QueryJsonFormat.Array) -> System.Linq.IQueryable<string!>!

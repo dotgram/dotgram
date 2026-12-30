@@ -241,6 +241,19 @@ public sealed class QueryModel<TContext>
 		return Bind(text).Info;
 	}
 
+	/// <summary>Reads and binds <paramref name="text"/> as <see cref="QueryRows(TContext, string, IReadOnlyDictionary{string, object?}?)"/> does, without values.</summary>
+	/// <remarks>
+	/// The text is held to what <c>QueryRows</c> holds it to: a <c>select</c> is refused, and a <c>let</c> needs only what
+	/// the clauses that read it need. <see cref="QueryInfo.Columns"/> is empty, since the rows are the entity's own, and
+	/// <see cref="QueryInfo.Fields"/> lists what the text's clauses read. What the host reads of the rows it gets back,
+	/// and what it orders, pages and projects them by, is the host's own to track.
+	/// </remarks>
+	/// <exception cref="QueryException">The text is refused.</exception>
+	public QueryInfo DescribeRows(string text)
+	{
+		return Bind(text, rows: true).Info;
+	}
+
 	/// <summary>
 	/// How many bound texts are kept. The key is a text somebody sent, so the cache is bounded: past the bound it is
 	/// cleared whole, as the expression language's caches of what a text asked are, and the next calls bind again.
@@ -302,6 +315,10 @@ public sealed class QueryInfo
 	/// column. A <c>let</c> or a column nothing reads is not computed, and its fields are not listed. Nor are those
 	/// only the entity's source reads, which are the host's own.
 	/// </summary>
+	/// <remarks>
+	/// <see cref="QueryModel{TContext}.DescribeRows"/> returns no columns, so its list has only what the clauses read;
+	/// the fields the host reads of the rows, or orders and projects them by, are not in it.
+	/// </remarks>
 	public IReadOnlyList<QueryFieldInfo> Fields { get; }
 
 	/// <summary>What is worth telling whoever wrote the text.</summary>

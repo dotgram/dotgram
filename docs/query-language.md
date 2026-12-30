@@ -116,8 +116,7 @@ declares them.
 - What only the entity's source reads, such as the tenant it filters by, is not listed: the source
   is the host's, and so is knowing what it depends on.
 
-`Describe` reads a text as `QueryData` does. A text written for `QueryRows` is described as the
-query that returns its columns, so its fields include every field with `Select`.
+`Describe` reads a text as `QueryData` does; `DescribeRows` reads one written for `QueryRows` (below).
 
 In this example the fields are in the model's order, `id`, `status`, `total`, not the text's:
 
@@ -154,6 +153,12 @@ text returns no columns: an entity needs no field with `Select`, `MaxColumns` do
 fields, and a `let` needs only what the clauses that read it need, so a field with only `Filter` may
 be filtered by through a `let` a `where` reads. The host reads every member of the rows it gets
 back, so what it returns to the client is its own choice.
+
+`DescribeRows(text)` describes such a text, held to what `QueryRows` holds it to: a `select` is
+refused, and a `let` over a field with only `Filter` may be read by a `where`. Its `columns` are
+empty, and its `fields` are the rows entry and what the text's `where`s, `let`s and `order by`s read.
+What the host reads of the rows it gets back, and what it orders and projects them by, is the host's
+own to track.
 
 The host's calls come after the author's, as LINQ composes them. The host's `OrderBy` replaces the
 author's order as the order of the rows, and the host's `Take` over the author's `take` gives the

@@ -123,7 +123,51 @@ public sealed class FieldsTests
 	[InlineData("from orders let net = qty let unused = big where net > 1",        "qty")]
 	public void ARowsQueryReadsWhatItsClausesRead(string text, string fields)
 	{
-		Assert.Equal(Entries(fields), Read(Model.Bind(text, rows: true).Info));
+		Assert.Equal(Entries(fields), Read(Model.DescribeRows(text)));
+	}
+
+	/// <summary>The list is held to the tree <c>QueryRows</c> builds: the members of the entity its calls read.</summary>
+	[Theory]
+	[InlineData("from orders")]
+	[InlineData("from orders where salary > 1 && customer like status order by rank, total desc take 2")]
+	[InlineData("from orders let net = qty let unused = big where net in (priority, 2)")]
+	[InlineData("from orders let a = total let b = a * 2 order by b skip 1")]
+	public void ARowsQuerysFieldsAreThoseItsTreeReads(string text)
+	{
+		AssertTreeReads(Model.QueryRows<Order>(Shop.InMemory(), text).Expression, Model.DescribeRows(text));
+	}
+
+	[Fact]
+	public void AFilterOnlyFieldReadThroughALetIsDescribedForRows()
+	{
+		const string text = "from orders let pay = salary where pay > 1";
+
+		Assert.Equal(QueryErrorCode.UnknownName, Assert.Throws<QueryException>(() => Model.Describe(text)).Error.Code);
+
+		var info = Model.DescribeRows(text);
+
+		Assert.Empty(info.Columns);
+		Assert.Equal(Entries("salary"), Read(info));
+	}
+
+	[Theory]
+	[InlineData("from orders select id")]
+	[InlineData("from orders where qty > 1 select *")]
+	[InlineData("from orders select Count(*) as c")]
+	public void ASelectIsRefusedAsQueryRowsRefusesIt(string text)
+	{
+		var described = Assert.Throws<QueryException>(() => Model.DescribeRows(text)).Error;
+		var run       = Assert.Throws<QueryException>(() => Model.QueryRows(Shop.InMemory(), text)).Error;
+
+		Assert.Equal((run.Code, run.Position, run.Message), (described.Code, described.Position, described.Message));
+	}
+
+	[Fact]
+	public void ARowsDescriptionAsJson()
+	{
+		Assert.Equal(
+			"""{"status":"started","columns":[],"parameters":[{"name":"low","type":"Int","nullable":true,"list":false}],"fields":[{"entity":"orders","name":"*"},{"entity":"orders","name":"qty"}],"result":"completed"}""",
+			Model.DescribeRows("from orders where qty > @low").ToJson());
 	}
 
 	[Fact]

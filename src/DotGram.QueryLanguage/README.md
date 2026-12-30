@@ -52,7 +52,8 @@ query reads, after an entry `*` for the entity's rows themselves (rows added or 
 column" as in SQL). The `Query…` methods return an
 `IQueryable` the host executes: synchronously, with `ToListAsync`, or row by row.
 `QueryRows<T>` takes a text without a `select` and returns the entity's own rows, for the host to
-order and page itself (an `order by`, `skip` or `take` the text wrote stays); what that leaves to the host is in the
+order and page itself (an `order by`, `skip` or `take` the text wrote stays); `DescribeRows` says what such a
+text needs and reads; what that leaves to the host is in the
 [reference](https://github.com/dotgram/dotgram/blob/main/docs/query-language.md).
 
 ## A web endpoint
