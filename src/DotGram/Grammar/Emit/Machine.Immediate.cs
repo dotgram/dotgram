@@ -517,11 +517,14 @@ sealed partial class Machine
 				// What a loop that reads the attempt that stood once more puts back afterwards:
 				// the failure as it was before, and how many ties it held (Stood_DotGram). One
 				// of each: a replay follows the ways an attempt decided and fails nowhere, so
-				// no loop inside it defers, and a loop around a deferring one is building still.
+				// no loop inside it defers, and a loop around a deferring one is building still. A
+				// reader that says its refusals by the rule writes no ties, and keeps no count of them.
 				if (machine.Replays)
 				{
 					yield return (CSharpEmitter.FailureType, "replayed");
-					yield return ("int", "replayedMore");
+
+					if (!machine.SaysByRule)
+						yield return ("int", "replayedMore");
 				}
 
 				// Where a recovered element is, counted on from the one before (Located_DotGram): the
@@ -618,7 +621,9 @@ sealed partial class Machine
 		/// failure is kept before the replay and put back after it, and the ties the replay added
 		/// are dropped: the message is the attempt's own, said once.
 		/// </remarks>
-		static void ReplayMethods(Writer file)
+		/// <param name="file">Where the methods are written.</param>
+		/// <param name="byRule">Whether the reader says its refusals by the rule: it writes no ties to drop.</param>
+		static void ReplayMethods(Writer file, bool byRule)
 		{
 			file.Line("/// <summary>An attempt stood after this loop gave a way back twice: read unbuilt, it is read once more to be built (3), with the failure kept to be put back; or the reading that built it stood, and the failure is put back (0).</summary>");
 			file.Line(NoInlining);
@@ -628,7 +633,10 @@ sealed partial class Machine
 				using (file.Block("if (u == 2)"))
 				{
 					file.Line("replayed     = failure;");
-					file.Line("replayedMore = failure.ExpectedMore == null ? 0 : failure.ExpectedMore.Count;");
+
+					if (!byRule)
+						file.Line("replayedMore = failure.ExpectedMore == null ? 0 : failure.ExpectedMore.Count;");
+
 					file.Line("unbuilt      = 0;");
 					file.Line("ways.Cursor  = s;");
 					file.Line();
@@ -647,12 +655,17 @@ sealed partial class Machine
 
 			using (file.Block("void Replayed_DotGram()"))
 			{
-				file.Line("var more = failure.ExpectedMore;");
-				file.Line();
-				file.Line("failure = replayed;");
-				file.Line();
-				file.Line("if (more != null && more.Count > replayedMore)");
-				file.Then("Untied_DotGram(more, replayedMore);");
+				if (byRule)
+					file.Line("failure = replayed;");
+				else
+				{
+					file.Line("var more = failure.ExpectedMore;");
+					file.Line();
+					file.Line("failure = replayed;");
+					file.Line();
+					file.Line("if (more != null && more.Count > replayedMore)");
+					file.Then("Untied_DotGram(more, replayedMore);");
+				}
 			}
 
 			file.Line();
@@ -1394,7 +1407,7 @@ sealed partial class Machine
 				var file = new Writer(0);
 
 				if (machine.Replays)
-					ReplayMethods(file);
+					ReplayMethods(file, machine.SaysByRule);
 
 				if (Holds)
 					HoldMethods(file);
