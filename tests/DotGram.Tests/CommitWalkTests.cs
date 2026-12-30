@@ -158,10 +158,11 @@ public sealed class CommitWalkTests
 		var reader = Compiled(Grammar(shape), carrier, direct: true, counts: false);
 		var nest   = Nest(shape, depth);
 
+		// The reader says a refusal by the rule and the automaton still words it as it did: the answers, not the words.
 		foreach (var input in new[] { nest, nest + ")", nest.Substring(0, nest.Length / 2), nest.Replace("x)", "x,)"), nest.Replace(", ", " ") })
 			Assert.Equal(
-				EmittedCode.Match(reader, "Grammar", "TryParseStart", input),
-				EmittedCode.Match(engine, "Grammar", "TryParseStart", input));
+				EmittedCode.Answered(reader, "Grammar", "TryParseStart", input),
+				EmittedCode.Answered(engine, "Grammar", "TryParseStart", input));
 	}
 
 	/// <summary>

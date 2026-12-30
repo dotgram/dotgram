@@ -134,7 +134,7 @@ sealed partial class Machine
 
 		// The cut is a refusal at the entry, naming nothing, as the engine records it (EngineReentering): what the
 		// parse refuses is then said from where the reading got, and not from short of it.
-		var cut = new ReaderWriter(this, rule).Refusal("null", at: "pos");
+		var cut = new ReaderWriter(this, rule).Refusal(Wanted.None, at: "pos");
 
 		if (Counts(rule))
 		{

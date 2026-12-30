@@ -261,6 +261,17 @@ static class EmittedCode
 	}
 
 	/// <summary>
+	/// What <see cref="Match"/> reads, without the message: what two machines answer alike where only one of them says its
+	/// refusal by the rule of the documentation (a reader by methods), and the other still words it as it did (the engine).
+	/// </summary>
+	public static (bool IsSuccess, object? Value, long Position) Answered(Assembly assembly, string className, string method, string input)
+	{
+		var (success, value, _, position) = Match(assembly, className, method, input);
+
+		return (success, value, position);
+	}
+
+	/// <summary>
 	/// The same call begun at <paramref name="at"/> — over the whole input where no
 	/// <paramref name="length"/> is given, and over that window of it where one is.
 	/// </summary>
