@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 
 using DotGram.Grammar;
+using DotGram.Grammar.Model;
 using DotGram.Language;
 using DotGram.ModeDiff;
 
@@ -12,7 +13,7 @@ namespace DotGram.Tests;
 
 /// <summary>
 /// The classes benchmarks/DotGram.ModeDiff puts a pair of readings in, on one grammar compiled over tokens and over
-/// characters, each row read by the model as well.
+/// characters: both read as the tool reads them, and the model, which agrees with the reading over characters.
 /// </summary>
 public sealed class ModeDiffClassesTests
 {
@@ -34,6 +35,8 @@ public sealed class ModeDiffClassesTests
 
 	static readonly Lazy<(Assembly Tokens, Assembly Characters)> Pair = new(static () => (Built(true), Built(false)));
 
+	static readonly Lazy<RecognitionGraph> Graph = new(static () => Graphs.Built(Grammar));
+
 	[Theory]
 	[InlineData("Update", "update t set ;", Classes.Same)]
 	[InlineData("Update", "update t se",    Classes.Kind)]
@@ -44,8 +47,11 @@ public sealed class ModeDiffClassesTests
 	{
 		var tokens     = Read(Pair.Value.Tokens, method, input);
 		var characters = Read(Pair.Value.Characters, method, input);
+		var rule       = Readers.Published(Graph.Value, "Parse" + method);
+		var model      = Readers.Model(Graph.Value, rule, input, characters).Answer;
 
 		Assert.Equal(expected, Classes.Of(tokens, characters));
+		Assert.True(Classes.Agrees(characters, model), $"the model: {model}, over characters: {characters}");
 	}
 
 	[Fact]
@@ -89,18 +95,6 @@ public sealed class ModeDiffClassesTests
 
 	static Answer Read(Assembly assembly, string method, string input)
 	{
-		var type  = assembly.GetType("Grammar", throwOnError: true)!;
-		var match = type.GetMethod("TryParse" + method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!.Invoke(null, [input])!;
-		var of    = match.GetType();
-
-		if ((bool)of.GetProperty("IsSuccess")!.GetValue(match)!)
-			return new Answer("Success", 0, "");
-
-		var outcome = of.GetProperty("Outcome")!.GetValue(match)!.ToString()!;
-
-		return new Answer(
-			outcome == "Incomplete" ? "Starved" : outcome,
-			Convert.ToInt64(of.GetProperty("Position")!.GetValue(match), System.Globalization.CultureInfo.InvariantCulture),
-			(string?)of.GetProperty("Error")!.GetValue(match) ?? "");
+		return Readers.Parser(assembly, "Grammar", "TryParse" + method)(input);
 	}
 }

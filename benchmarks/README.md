@@ -14,13 +14,13 @@ dotnet run -c Release --project benchmarks/DotGram.Benchmarks -- --against 9 200
 dotnet run -c Release --project benchmarks/DotGram.Benchmarks -- --feed
 ```
 
-`DotGram.ModeDiff <checkout> <out>` (not in the solution) is no timing: it lists where a grammar read over tokens
-answers otherwise than the same grammar read over characters, and than the model of a refusal; its `Program.cs`
-says what it reads and writes.
-
 Not run by CI. A number from a shared runner is a number about the runner, and a test
 suite that fails when a machine is busy is a test suite people learn to ignore. The
 project is in the solution so that it has to keep compiling.
+
+`DotGram.ModeDiff <checkout> <out>` (not in the solution) is no timing: it lists where a grammar read over tokens
+answers otherwise than the same grammar read over characters, and than the model of a refusal; its `Program.cs`
+says what it reads and writes.
 
 ## The stand: every generated parser against its hand-written one
 

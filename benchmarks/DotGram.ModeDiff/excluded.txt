@@ -1,5 +1,8 @@
 # Inputs not read over characters: the reading does not end in a usable time (it is exponential on these
 # refused texts). One per line: subject, tab, input id.
+# Found by a run that gave up each reading after ten seconds: these are the inputs it gave up on. Refresh it when a
+# run goes on saying "still reading" for an input (add it), and after a change to how a grammar is read over
+# characters (take the lines out and see which still do not end).
 tsql	Baselines100/CreateIndexStatementTests100.sql#script/60%
 tsql	Baselines100/EventSessionStatementTests.sql#script/60%
 tsql	Baselines110/CreateAlterResourcePoolStatementTests110.sql#script/60%

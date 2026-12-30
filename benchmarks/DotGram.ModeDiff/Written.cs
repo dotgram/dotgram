@@ -35,15 +35,15 @@ static class Written
 				text.Append("null");
 				break;
 
-			case string s:
-				text.Append('"').Append(s).Append('"');
+			case string chars:
+				text.Append('"').Append(chars).Append('"');
 				break;
 
 			case Expression expression:
 				text.Append(expression.ToString());
 				break;
 
-			case MemberInfo or Type:
+			case MemberInfo:
 				text.Append(value.ToString());
 				break;
 
@@ -77,7 +77,17 @@ static class Written
 				foreach (var member in members)
 				{
 					text.Append(member.Name).Append('=');
-					Write(member.GetValue(value), text, depth + 1);
+
+					// A getter that throws is part of the value read, not a throw of the parser that read it.
+					try
+					{
+						Write(member.GetValue(value), text, depth + 1);
+					}
+					catch (TargetInvocationException exception)
+					{
+						text.Append("throws ").Append(exception.InnerException!.GetType().Name);
+					}
+
 					text.Append(';');
 				}
 

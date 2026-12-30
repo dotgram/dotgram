@@ -33,7 +33,7 @@ static class Report
 				Classes.Disagrees(row.Characters, row.Model) ? "yes" : "",
 				Columns(row.Tokens),
 				Columns(row.Characters),
-				row.Model is null ? "model cannot read\t\t" : Columns(row.Model),
+				row.Model is null ? (row.Characters == Answer.Excluded ? "\t\t" : "model cannot read\t\t") : Columns(row.Model),
 				Escape(Apart(row) ?? row.Note)));
 	}
 
@@ -52,7 +52,7 @@ static class Report
 		Line("different: one accepts, one refuses", static row => Classes.Of(row.Tokens, row.Characters) == Classes.Different && row.Tokens.IsSuccess != row.Characters.IsSuccess);
 		Line("different: both accept, other value", static row => Classes.Of(row.Tokens, row.Characters) == Classes.Different && row.Tokens.IsSuccess && row.Characters.IsSuccess);
 		Line(Classes.MachineNotModel, static row => Classes.Disagrees(row.Characters, row.Model));
-		Line("model cannot read", static row => row.Model is null);
+		Line("model cannot read", static row => row.Model is null && row.Characters != Answer.Excluded);
 		Line("loses words", static row => Classes.LosesWords(row.Tokens, row.Characters));
 		Line("loses words, model agrees", static row => Classes.LosesWords(row.Tokens, row.Characters) && Classes.Agrees(row.Characters, row.Model));
 		Line("loses words, model does not", static row => Classes.LosesWords(row.Tokens, row.Characters) && !Classes.Agrees(row.Characters, row.Model));

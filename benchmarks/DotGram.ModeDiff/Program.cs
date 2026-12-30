@@ -13,9 +13,9 @@ using DotGram.ModeDiff;
 // Each subject's package is compiled twice, as it ships (over tokens) and with its grammar read over characters, and
 // read over the subject's inputs; the model reads the same inputs over the grammar over characters. Written to the
 // output directory: <subject>.tsv, one row per input, and summary.txt. --build compiles and stops; --limit reads the
-// first N inputs of each list. The inputs excluded.txt names are not read over characters and are counted as not read,
-// as are those whose reading throws or dies; a throw is written with its stack. The parsers run in --workers processes,
-// and the compiled assemblies are written to the output directory for them.
+// first N inputs of each list. The inputs excluded.txt names are not read over characters, nor asked of the model, and
+// are counted as not read, as are those whose reading throws or dies; a throw is written with its stack. The parsers run
+// in --workers processes, and the compiled assemblies are written to the output directory for them.
 //
 // The sources and inputs are the named checkout's; the generator is the one this tool was built with.
 if (args is ["--worker", var first, var second, var served])
@@ -27,7 +27,7 @@ if (args is ["--worker", var first, var second, var served])
 
 if (args.Length < 2)
 {
-	Console.Error.WriteLine("usage: DotGram.ModeDiff <repository-root> <output-directory> [--subjects=…] [--limit=N] [--build]");
+	Console.Error.WriteLine("usage: DotGram.ModeDiff <repository-root> <output-directory> [--subjects=…] [--limit=N] [--build] [--workers=N]");
 
 	return 2;
 }
@@ -137,7 +137,9 @@ void Subject(string name, string package, string host, (string Method, string? P
 				var input      = taken[at];
 				var only       = excluded.Contains($"{name}\t{input.ID}");
 				var (one, two) = worker.Read(new Request(method, input.Text, only), $"{name} {method} {input.ID}");
-				var (model, note) = rule is null ? (null, "no model for a script cut into batches") : Readers.Model(graph!, rule, input.Text, two);
+				var (model, note) = only         ? (null, "not read over characters, so the model is not asked")
+					: rule is null ? (null, "no model for a script cut into batches")
+					: Readers.Model(graph!, rule, input.Text, two);
 
 				said[at] = new Row(input, one, two, model, note);
 
