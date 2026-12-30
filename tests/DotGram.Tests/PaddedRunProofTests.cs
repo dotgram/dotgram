@@ -137,13 +137,17 @@ public sealed class PaddedRunProofTests
 	/// (docs/syntax.md §7.5), so both renderings say only the rule.
 	/// </para>
 	/// <para>
+	/// The reader says a refusal by the rule: what the look's body wanted, <c>'q'</c>, is said where the look refused it,
+	/// as a positive look's body is said wherever it refuses. The engine still says only the rule.
+	/// </para>
+	/// <para>
 	/// The end of the input written in place, <c>?!any</c>, is no longer such a tail: the reader
 	/// records it as it records <c>eof</c>, and both renderings name it where the engine always did.
 	/// </para>
 	/// </remarks>
 	[Theory]
 	[InlineData(true,  "?!any",       "Expected end of input.",       6)]
-	[InlineData(true,  "?='q' & 'q'", "Input does not match 'Item'.", 6)]
+	[InlineData(true,  "?='q' & 'q'", "Expected 'q'.",                6)]
 	[InlineData(false, "?!any",       "Expected end of input.",       6)]
 	[InlineData(false, "?='q' & 'q'", "Input does not match 'Item'.", 6)]
 	public void A_tail_that_refuses_silently_leaves_the_rule_to_be_named(bool direct, string tail, string error, long position)

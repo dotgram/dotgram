@@ -433,17 +433,18 @@ public sealed class RefusalAgreementTests
 	public void A_refusal_is_one_sentence_in_every_rendering_and_carrier(string name)
 	{
 		var shape    = Shapes[name];
-		var built    = Renderings.Select(rendering => (rendering.Name, Assembly: Build(shape, rendering))).ToArray();
-		var failures = new List<string>();
-		var asked    = 0;
+		var built     = Renderings.Select(rendering => (Rendering: rendering, Assembly: Build(shape, rendering))).ToArray();
+		var byTheRule = !shape.Grammar.Contains("recover", StringComparison.Ordinal);
+		var failures  = new List<string>();
+		var asked     = 0;
 
 		foreach (var input in shape.Inputs)
 		{
-			var answers = new List<(string Read, string Who, Answer Answer)>();
+			var answers = new List<(string Read, string Who, string? Direct, Answer Answer)>();
 
 			foreach (var (rendering, assembly) in built)
 				foreach (var (read, form, answer) in Ask(assembly, input, shape.Segmented))
-					answers.Add((shape.Apart.Contains(read) ? read : "", $"{rendering} {form}", answer));
+					answers.Add((shape.Apart.Contains(read) ? read : "", $"{rendering.Name} {form}", rendering.Direct ? form : null, answer));
 
 			asked += answers.Count;
 
@@ -451,7 +452,17 @@ public sealed class RefusalAgreementTests
 			{
 				var those = one.Select(static each => (each.Who, each.Answer)).ToList();
 
-				Agree(failures, input, those, static each => each.Said, "said");
+				// Where the readers say a refusal by the rule the engine still words it as it did, and a form a recognizer reads
+				// says what it says: the sentence is one across the engine's renderings and one across each form's direct
+				// renderings, and the place one across all. What the readers say is held to the rule by the parity census.
+				if (byTheRule)
+				{
+					foreach (var machine in one.GroupBy(static each => each.Direct))
+						Agree(failures, input, machine.Select(static each => (each.Who, each.Answer)).ToList(), static each => each.Said, "said");
+				}
+				else
+					Agree(failures, input, those, static each => each.Said, "said");
+
 				Agree(failures, input, those.Where(static each => each.Answer.Place is not null && !each.Answer.Lines).ToList(), static each => each.Place, "placed");
 				Agree(failures, input, those.Where(static each => each.Answer.Place is not null && each.Answer.Lines).ToList(), static each => each.Place, "placed by line");
 			}

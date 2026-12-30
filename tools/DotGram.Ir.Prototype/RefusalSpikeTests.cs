@@ -21,21 +21,24 @@ public sealed class RefusalSpikeAlone;
 [Collection(nameof(RefusalSpikeAlone))]
 public sealed class RefusalSpikeTests
 {
-	static (string[]? First, string[][]? Tied, string? Error, int Position, bool Accepted) Theirs(Type parser, string entry, string input)
+	/// <summary>What the generated parser says of an input; <c>ByRule</c> where it says a refusal by the rule, keeping no sets of old.</summary>
+	static (string[]? First, string[][]? Tied, string? Error, int Position, bool Accepted, bool ByRule) Theirs(Type parser, string entry, string input)
 	{
 		var method = parser.GetMethod("Try" + entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
 		object? match = null;
 
 		Twin.Record(() => match = method.Invoke(null, [input]));
 
-		var type = match!.GetType();
+		var type     = match!.GetType();
+		var expected = type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
 
 		return (
-			(string[]?)type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match),
+			expected as string[],
 			(string[][]?)type.GetField("_tied", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match),
 			(string?)type.GetProperty("Error")!.GetValue(match),
 			(int)(long)type.GetProperty("Position")!.GetValue(match)!,
-			(bool)type.GetProperty("IsSuccess")!.GetValue(match)!);
+			(bool)type.GetProperty("IsSuccess")!.GetValue(match)!,
+			expected is not null && expected is not string[]);
 	}
 
 	static string Canon(IEnumerable<string> set)
@@ -132,7 +135,7 @@ public sealed class RefusalSpikeTests
 	{
 		var report = Environment.GetEnvironmentVariable("IR_REPORT");
 		var text   = new StringBuilder();
-		var counts = new SortedDictionary<string, (int Refused, int Naive, int Planned)>(StringComparer.Ordinal);
+		var counts = new SortedDictionary<string, (int Refused, int Kept, int Naive, int Planned)>(StringComparer.Ordinal);
 
 		foreach (var (name, input) in Refused())
 		{
@@ -159,7 +162,10 @@ public sealed class RefusalSpikeTests
 			var plans = string.Join(" ", planned.Said.Select(static one => Canon([one])));
 			var count = counts.GetValueOrDefault(name);
 
-			counts[name] = (count.Refused + 1, count.Naive + (ours == kept ? 1 : 0), count.Planned + (plans == kept ? 1 : 0));
+			// A parser that says the refusal by the rule kept no sets: the tree's are held to nothing there.
+			counts[name] = theirs.ByRule
+				? (count.Refused + 1, count.Kept, count.Naive, count.Planned)
+				: (count.Refused + 1, count.Kept + 1, count.Naive + (ours == kept ? 1 : 0), count.Planned + (plans == kept ? 1 : 0));
 
 			text.Append(name).Append('\t').Append(Twin.Quoted(input.Length > 60 ? input[..60] : input))
 				.Append('\t').Append(theirs.Position).Append('\t').Append(planned.Position)
@@ -167,19 +173,29 @@ public sealed class RefusalSpikeTests
 				.Append('\t').Append(kept)
 				.Append('\t').Append(ours)
 				.Append('\t').Append(plans)
-				.Append('\t').Append(plans == kept ? "=" : "differs")
+				.Append('\t').Append(theirs.ByRule ? "by the rule" : plans == kept ? "=" : "differs")
 				.Append('\n');
 		}
 
-		var summary = string.Join("\n", counts.Select(static one => $"{one.Key}\t{one.Value.Refused}\t{one.Value.Naive}\t{one.Value.Planned}"));
+		var summary = string.Join("\n", counts.Select(static one => $"{one.Key}\t{one.Value.Refused}\t{one.Value.Kept}\t{one.Value.Naive}\t{one.Value.Planned}"));
 
-		// On JSON every refusal is said as the generated parser says it, set for set in its order.
-		Assert.Equal((183, 183), (counts["Json"].Refused, counts["Json"].Planned));
+		// On JSON every refusal the generated parser keeps the sets of is said as it says it, set for set in its order;
+		// a parser that says its refusals by the rule keeps none.
+		Assert.Equal(183, counts["Json"].Refused);
+		Assert.Equal(counts["Json"].Kept, counts["Json"].Planned);
+
+		// How little of this is held now, pinned so that a change is seen: JSON's parser says every refusal by the rule, and
+		// of all the fixtures' refusals only those few whose parsers keep the sets of old hold the tree's sets to anything.
+		var refusals = counts.Values.Sum(static one => one.Refused);
+		var setsKept = counts.Values.Sum(static one => one.Kept);
+
+		Assert.Equal((0, 183), (counts["Json"].Kept, counts["Json"].Refused - counts["Json"].Kept));
+		Assert.Equal((9, 495), (setsKept, refusals));
 
 		if (report is not null)
 		{
 			File.WriteAllText(Path.Combine(report, "refusals.tsv"), text.ToString());
-			File.WriteAllText(Path.Combine(report, "refusals-summary.tsv"), "fixture\trefused\tnaive sets equal\tplanned sets equal\n" + summary + "\n");
+			File.WriteAllText(Path.Combine(report, "refusals-summary.tsv"), "fixture\trefused\tsets kept\tnaive sets equal\tplanned sets equal\n" + summary + "\n");
 		}
 	}
 

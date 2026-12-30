@@ -151,11 +151,12 @@ public sealed class GuardRunHandedOnTests
 		var (type, _) = Compiled(Checked, lexical, carrier);
 
 		// Refused by the guard where the text ends, which is also where the list might have gone on:
-		// what is said there is said by every reader alike.
+		// what is said there is said by every reader alike. The guard is said only where nothing else
+		// is; over characters the trivia that may follow the item is said beside the comma.
 		var refused = Read(type, "a, b, c, d");
 
 		Assert.False(refused.IsSuccess);
-		Assert.Equal("Expected ','.", refused.Error);
+		Assert.Equal(lexical ? "Expected ','." : "Expected ',' or ' '.", refused.Error);
 		Assert.Equal(10, refused.Position);
 
 		// What the refused reading gathered is not the next one's: the stack went back to its mark.
