@@ -18,27 +18,25 @@ namespace DotGram.Tests;
 
 public sealed class ExpectedTablesTests
 {
+	/// <summary>
+	/// Two publications of one class share its sets, and each says what it said alone.
+	/// </summary>
+	/// <remarks>
+	/// The sets are the engine's, and the methods' where a recovery keeps the class saying refusals as before; a class
+	/// whose methods say refusals by the rule has none, and says the same.
+	/// </remarks>
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
 	public void Sibling_publications_share_diagnostics_without_changing_failures(bool buffered)
 	{
-		var compiled = GramCompiler.Compile("""
-			First = 'a' & when @(true) & 'x'
-			Second = 'b' & when @(true) & 'x'
-			parse First
-			parse Second
-			""", new GramCompilerOptions
-		{
-			BufferedInput = buffered, BufferedBytes = buffered, CSharpScanner = RoslynCSharpScanner.Instance,
-		});
-		EmittedCode.Quiet(compiled.Diagnostics);
 		var members = """
 			public static string ErrorOf(string input, int root)
 			{
 				return root == 0 ? TryParseFirst(input).Error : TryParseSecond(input).Error;
 			}
 			""";
+
 		if (buffered)
 			members += """
 			public static string ReaderError(string input, int root)
@@ -52,26 +50,48 @@ public sealed class ExpectedTablesTests
 					return root == 0 ? TryParseFirst(stream).Error : TryParseSecond(stream).Error;
 			}
 			""";
-		var source = Assert.Single(compiled.Sources).Text;
-		var assembly = EmittedCode.Compile(source, declarationMembers: members);
-		var type = assembly.GetType("Grammar")!;
-		// Each set is built the first time a refusal asks for it (D17), by its number.
-		var sets = SetsOf(source);
-		var tables = Enumerable.Range(0, sets.Count)
-			.Where(id => sets[id] is not null)
-			.Select(id => Set(type, id))
-			.ToArray();
 
-		Assert.Single(tables, table => table.SequenceEqual(new[] { "'x'" }));
-		Assert.Equal(tables.Length, tables.Select(table => string.Join("\0", table)).Distinct(StringComparer.Ordinal).Count());
-
-		foreach (var method in buffered ? new[] { "ErrorOf", "ReaderError", "ByteError" } : new[] { "ErrorOf" })
-		for (var repeat = 0; repeat < 2; repeat++)
+		foreach (var direct in new[] { false, true })
 		{
-			Assert.Equal("Expected 'x'.", type.GetMethod(method)!.Invoke(null, ["az", 0]));
-			Assert.Equal("Expected 'x'.", type.GetMethod(method)!.Invoke(null, ["bz", 1]));
-			Assert.Null(type.GetMethod(method)!.Invoke(null, ["ax", 0]));
-			Assert.Null(type.GetMethod(method)!.Invoke(null, ["bx", 1]));
+			var compiled = GramCompiler.Compile("""
+				First = 'a' & when @(true) & 'x'
+				Second = 'b' & when @(true) & 'x'
+				parse First
+				parse Second
+				""", new GramCompilerOptions
+			{
+				Direct = direct, BufferedInput = buffered, BufferedBytes = buffered, CSharpScanner = RoslynCSharpScanner.Instance,
+			});
+
+			EmittedCode.Quiet(compiled.Diagnostics);
+
+			var source   = Assert.Single(compiled.Sources).Text;
+			var assembly = EmittedCode.Compile(source, declarationMembers: members);
+			var type     = assembly.GetType("Grammar")!;
+
+			// Each set is built the first time a refusal asks for it (D17), by its number.
+			var sets   = SetsOf(source);
+			var tables = Enumerable.Range(0, sets.Count)
+				.Where(id => sets[id] is not null)
+				.Select(id => Set(type, id))
+				.ToArray();
+
+			if (direct)
+				Assert.Empty(tables);
+			else
+			{
+				Assert.Single(tables, table => table.SequenceEqual(new[] { "'x'" }));
+				Assert.Equal(tables.Length, tables.Select(table => string.Join("\0", table)).Distinct(StringComparer.Ordinal).Count());
+			}
+
+			foreach (var method in buffered ? new[] { "ErrorOf", "ReaderError", "ByteError" } : new[] { "ErrorOf" })
+			for (var repeat = 0; repeat < 2; repeat++)
+			{
+				Assert.Equal("Expected 'x'.", type.GetMethod(method)!.Invoke(null, ["az", 0]));
+				Assert.Equal("Expected 'x'.", type.GetMethod(method)!.Invoke(null, ["bz", 1]));
+				Assert.Null(type.GetMethod(method)!.Invoke(null, ["ax", 0]));
+				Assert.Null(type.GetMethod(method)!.Invoke(null, ["bx", 1]));
+			}
 		}
 	}
 
@@ -84,14 +104,16 @@ public sealed class ExpectedTablesTests
 	/// at the same place go, and keeps a second set with the same items as a tie of its own. The
 	/// sets were properties of each machine, so a token's second reading (the machine that reads a
 	/// terminal's value from its text) and the syntax over the tokens named the end of the input
-	/// with two arrays. One list of items for the whole class must not make them one.
+	/// with two arrays. One list of items for the whole class must not make them one. A class whose
+	/// methods say refusals by the rule records none of them, and has no <c>Refuse_DotGram</c>; a
+	/// recovery keeps the class saying refusals as before, which is where a refusal is asked here.
 	/// </remarks>
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
 	public void A_set_is_one_array_and_two_machines_keep_two(bool utf8)
 	{
-		var compiled = GramCompiler.Compile("""
+		const string grammar = """
 			wordboundary = ['a'..'z']
 			trivia = { ' '* }
 			namespace Token
@@ -101,57 +123,78 @@ public sealed class ExpectedTablesTests
 			}
 			Program : @string = b: Token.Bool & ("yes"i | "no"i) & eof => @(b)
 			parse Program
-			""", new GramCompilerOptions
+
+			""";
+		const string recovering = """
+			Answer = Token.Bool & ';'
+			Answers = Answer* recover ';'
+			parse Answers
+			""";
+
+		foreach (var held in new[] { false, true })
 		{
-			Lexical = true, Utf8Literals = utf8, CSharpScanner = RoslynCSharpScanner.Instance,
-		});
-		EmittedCode.Quiet(compiled.Diagnostics);
-
-		var source = Assert.Single(compiled.Sources).Text;
-
-		Assert.Equal(utf8, source.Contains("\"u8;", StringComparison.Ordinal));
-
-		var type = EmittedCode.Compile(source, utf8Literals: utf8).GetType("Grammar")!;
-		var sets = SetsOf(source);
-		var ends = Enumerable.Range(0, sets.Count)
-			.Where(id => sets[id] is { } set && set.SequenceEqual(new[] { "end of input" }))
-			.ToArray();
-
-		// The syntax's and the second reading's: the same items, two numbers.
-		Assert.Equal(2, ends.Length);
-
-		// What each number is built into is what the source says it names, and the same array
-		// however often it is asked for.
-		for (var id = 0; id < sets.Count; id++)
-			if (sets[id] is { } set)
+			var compiled = GramCompiler.Compile(held ? grammar + recovering : grammar, new GramCompilerOptions
 			{
-				var built = Set(type, id);
+				Lexical = true, Utf8Literals = utf8, CSharpScanner = RoslynCSharpScanner.Instance,
+			});
 
-				Assert.Equal(set, built);
-				Assert.Same(built, Set(type, id));
+			// The recovering publication's syntax runs on the engine (GRAM5005); the class keeps its sets as it did.
+			EmittedCode.Quiet(compiled.Diagnostics, held ? ["GRAM5005"] : []);
+
+			var source = Assert.Single(compiled.Sources).Text;
+
+			Assert.Equal(utf8, source.Contains("\"u8;", StringComparison.Ordinal));
+
+			var type = EmittedCode.Compile(source, utf8Literals: utf8).GetType("Grammar")!;
+			var sets = SetsOf(source);
+			var ends = Enumerable.Range(0, sets.Count)
+				.Where(id => sets[id] is { } set && set.SequenceEqual(new[] { "end of input" }))
+				.ToArray();
+
+			// The syntax's and the second reading's: the same items, two numbers.
+			Assert.Equal(2, ends.Length);
+
+			// What each number is built into is what the source says it names, and the same array
+			// however often it is asked for.
+			for (var id = 0; id < sets.Count; id++)
+				if (sets[id] is { } set)
+				{
+					var built = Set(type, id);
+
+					Assert.Equal(set, built);
+					Assert.Same(built, Set(type, id));
+				}
+
+			var first  = Set(type, ends[0]);
+			var second = Set(type, ends[1]);
+
+			Assert.NotSame(first, second);
+
+			var refuse = type.GetMethod("Refuse_DotGram", BindingFlags.Static | BindingFlags.NonPublic);
+
+			if (!held)
+			{
+				Assert.Null(refuse);
+
+				continue;
 			}
 
-		var first  = Set(type, ends[0]);
-		var second = Set(type, ends[1]);
+			// And a refusal holds them apart as it did: the same set again at one place is one
+			// thing wanted, the other set with the same items a tie of its own.
+			var failure = Activator.CreateInstance(type.GetNestedType("Failure", BindingFlags.Public | BindingFlags.NonPublic)!)!;
+			object?[] call = [failure, 3, first];
 
-		Assert.NotSame(first, second);
+			refuse!.Invoke(null, call);
+			refuse.Invoke(null, call);
 
-		// And a refusal holds them apart as it did: the same set again at one place is one
-		// thing wanted, the other set with the same items a tie of its own.
-		var refuse  = type.GetMethod("Refuse_DotGram", BindingFlags.Static | BindingFlags.NonPublic)!;
-		var failure = Activator.CreateInstance(type.GetNestedType("Failure", BindingFlags.Public | BindingFlags.NonPublic)!)!;
-		object?[] call = [failure, 3, first];
+			Assert.Equal(0, More(call[0]!));
 
-		refuse.Invoke(null, call);
-		refuse.Invoke(null, call);
+			call[2] = second;
+			refuse.Invoke(null, call);
+			refuse.Invoke(null, call);
 
-		Assert.Equal(0, More(call[0]!));
-
-		call[2] = second;
-		refuse.Invoke(null, call);
-		refuse.Invoke(null, call);
-
-		Assert.Equal(1, More(call[0]!));
+			Assert.Equal(1, More(call[0]!));
+		}
 
 		static int More(object failure)
 		{

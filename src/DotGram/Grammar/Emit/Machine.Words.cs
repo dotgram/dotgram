@@ -68,8 +68,10 @@ sealed partial class Machine
 	/// Whether the look stands after the choice, <c>(…) &amp; ?!WordChar</c>, rather than in every
 	/// alternative: what refuses a word there refuses the choice, unless a way comes back to it.
 	/// </param>
+	/// <param name="Refusing">The look after the words, or the first word's: where the reader says refusals by the rule, what it records where it refuses a word, a place that names nothing.</param>
 	internal sealed record WordPlan(
-		string Table, int[] Groups, bool Ways, bool Fold, Node.Element Continues, (Node.Element Test, string Set)? Behind, bool Before);
+		string Table, int[] Groups, bool Ways, bool Fold, Node.Element Continues, (Node.Element Test, Wanted Set)? Behind, bool Before,
+		Node.Lookahead Refusing);
 
 	/// <summary>
 	/// The word an alternative is: the literal, where it is one of the table's.
@@ -143,6 +145,35 @@ sealed partial class Machine
 		return name;
 	}
 
+	readonly Dictionary<string, string> _refusedItems = new(StringComparer.Ordinal);
+
+	/// <summary>
+	/// The method that picks what a place names by the item it stands at, where a look refuses some items
+	/// (<see cref="RecordSite.Refused"/>): written once for the machine and shared by every place that asks about the
+	/// same items.
+	/// </summary>
+	string RefusedPick(IReadOnlyList<CharRange> ranges)
+	{
+		var items = new StringBuilder();
+
+		foreach (var range in ranges)
+			for (int one = range.From; one <= range.To; one++)
+				items.Append((char)one);
+
+		if (_refusedItems.TryGetValue(items.ToString(), out var name))
+			return name;
+
+		name = Tag.Named("Refused", _refusedItems.Count);
+
+		_extra.Add($"static int {name}({InputType} text, int p, int refused, int otherwise)");
+		_extra.Add("{");
+		_extra.Add($"	return !({RawPast("p")}) && {Escaped(items.ToString())}.IndexOf((char){ReadAt("p")}) >= 0 ? refused : otherwise;");
+		_extra.Add("}");
+		_refusedItems.Add(items.ToString(), name);
+
+		return name;
+	}
+
 	/// <summary>
 	/// A string literal of any characters, everything outside printable ASCII written as an escape.
 	/// </summary>
@@ -182,13 +213,18 @@ sealed partial class Machine
 
 		_wordReader = Tag.Named("RecognizeWord");
 
-		var record = KeepsDoors
-			? $"{ExpectedSets.Refused}(ref failure, at, id);"
+		// Where the reader says refusals by the rule, the table holds the code of each word's place, not its set.
+		var refused = SaysByRule ? RefusedAt : ExpectedSets.Refused;
+		var refuse  = SaysByRule ? RefuseAt : ExpectedSets.Refuse;
+		var record  = KeepsDoors
+			? $"{refused}(ref failure, at, id);"
 			: Quiets
-			? $"if (!failure.Quiet) {ExpectedSets.Refuse}(ref failure, at, id);"
-			: $"{ExpectedSets.Refuse}(ref failure, at, id);";
+			? $"if (!failure.Quiet) {refuse}(ref failure, at, id);"
+			: $"{refuse}(ref failure, at, id);";
 
-		if (KeepsDoors)
+		if (SaysByRule)
+			SaidPlaces.Used = true;
+		else if (KeepsDoors)
 			_expectedSets.CallsRefused = true;
 		else
 			_expectedSets.CallsRefuse = true;
@@ -278,8 +314,9 @@ sealed partial class Machine
 
 			var fold = first.IgnoreCase;
 
-			(Node.Element Test, string Set)? behind = null;
+			(Node.Element Test, Wanted Set)? behind = null;
 			Node.Element? continues;
+			Node.Lookahead? refusing = look;
 
 			if (look is not null)
 			{
@@ -304,6 +341,7 @@ sealed partial class Machine
 					{
 						behind    = (test, set);
 						continues = after;
+						refusing  = beyond;
 					}
 					else if (!SameCharacters(behind!.Value.Test, test) || behind.Value.Set != set || !SameCharacters(continues, after))
 						return null;
@@ -340,10 +378,15 @@ sealed partial class Machine
 					var literal = WordOf(member, look)!;
 					var set     = Expected(literal, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(literal)) });
 
-					machine._expectedUsed.Add(set);
+					machine._expectedUsed.Add(set.Set);
 
-					// The table holds the number of the set in one character.
-					if (!ExpectedSets.TryId(set, out var id) || id > 0xFFFF)
+					// The table holds the number of the set in one character, or the code of the word's place.
+					var id = -1;
+
+					if (machine.SaysByRule ? !int.TryParse(set.Code, NumberStyles.None, CultureInfo.InvariantCulture, out id) : !ExpectedSets.TryId(set.Set, out id))
+						return null;
+
+					if (id < 0 || id > 0xFFFF)
 						return null;
 
 					var compared = fold ? Folded(literal.Text) : literal.Text;
@@ -355,7 +398,7 @@ sealed partial class Machine
 			if (tabled < LeastWords)
 				return null;
 
-			return new WordPlan(machine.WordTable(table.ToString()), offsets, ways, fold, continues!, behind, look is not null);
+			return new WordPlan(machine.WordTable(table.ToString()), offsets, ways, fold, continues!, behind, look is not null, refusing!);
 		}
 
 		/// <summary>
@@ -457,7 +500,7 @@ sealed partial class Machine
 					// Each word as its alternative read it: the look behind, the literal, the look after.
 					if (words.Behind is { } behind)
 					{
-						machine._expectedUsed.Add(behind.Set);
+						machine._expectedUsed.Add(behind.Set.Set);
 
 						code.Line($"var {read} = -1;");
 						code.Line($"var {stops} = false;");
@@ -489,7 +532,7 @@ sealed partial class Machine
 
 							using (code.Block($"if ({CSharpEmitter.Test(words.Continues, machine.Tabulate)})"))
 							{
-								code.Line(Refusal("null", at: read));
+								code.Line(Refusal(machine.SaysByRule ? Wanting(Site(words.Refusing, 0, static () => new SilentSite())) : Wanted.None, at: read));
 
 								// A look after the choice refuses the choice, but where a way comes back
 								// to the next word.
