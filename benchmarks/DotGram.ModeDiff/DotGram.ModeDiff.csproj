@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- What a grammar read over tokens answers beside what the same grammar answers read over characters, and beside
+	     the model of a refusal (DiagnosticModel), per input. It reads the outcome, the position and the message of a
+	     parser's answer and nothing else. Not part of the solution, as DotGram.MessageDiff is not. See Program.cs. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<IsPackable>false</IsPackable>
+		<ServerGarbageCollection>true</ServerGarbageCollection>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\DotGram\DotGram.csproj"
+		                  OutputItemType="AnalyzerReference" ReferenceOutputAssembly="true" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The model the tests hold the machines to, the same file, not a copy of it. -->
+		<Compile Include="..\..\tests\DotGram.Tests\DiagnosticModel.cs" Link="DiagnosticModel.cs" />
+	</ItemGroup>
+
+</Project>
