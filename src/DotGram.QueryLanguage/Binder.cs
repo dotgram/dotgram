@@ -16,17 +16,22 @@ namespace DotGram.QueryLanguage;
 /// </summary>
 sealed partial class Binder
 {
-	Binder(ModelEntity entity, LambdaExpression? like, QueryOptions options)
+	Binder(ModelEntity entity, LambdaExpression? like, QueryOptions options, bool rows)
 	{
 		_entity  = entity;
 		_like    = like;
 		_options = options;
+		_rows    = rows;
 		_shape   = new Shape(ShapeKind.Entity, []);
 	}
 
 	readonly ModelEntity                    _entity;
 	readonly LambdaExpression?              _like;
 	readonly QueryOptions                      _options;
+
+	/// <summary>Whether the text is a filter of the entity's own rows, which returns no columns of its own.</summary>
+	readonly bool _rows;
+
 	readonly Dictionary<string, Parameter>  _parameters = new(Names.Comparer);
 	readonly List<Parameter>                _order      = [];
 	readonly List<Column>                   _declared   = [];
@@ -45,12 +50,36 @@ sealed partial class Binder
 	/// <param name="entities">The model's entities by name.</param>
 	/// <param name="like">The host's LIKE, <c>(s, p) =&gt; …</c>; null where the model declares none and <c>like</c> is refused.</param>
 	/// <param name="options">The bounds of the query.</param>
-	public static BoundQuery Bind(QuerySyntax query, IReadOnlyDictionary<string, ModelEntity> entities, LambdaExpression? like, QueryOptions options)
+	/// <param name="rows">
+	/// Whether the text is a filter whose result is the entity's own rows, which the caller orders, pages and projects:
+	/// an <c>order by</c>, a <c>skip</c>, a <c>take</c> or a <c>select</c> is refused before anything else, and the text
+	/// returns no columns, so a <c>let</c> needs only what the <c>where</c>s that read it need, and the entity's fields with
+	/// Select are neither required nor counted against <see cref="QueryOptions.MaxColumns"/>.
+	/// </param>
+	public static BoundQuery Bind(QuerySyntax query, IReadOnlyDictionary<string, ModelEntity> entities, LambdaExpression? like, QueryOptions options, bool rows)
 	{
+		if (rows)
+		{
+			foreach (var clause in query.Clauses)
+			{
+				var refused = clause switch
+				{
+					OrderClause               => "The caller orders the rows: `order by` is not taken here.",
+					PageClause { Skip: true } => "The caller pages the rows: `skip` is not taken here.",
+					PageClause                => "The caller pages the rows: `take` is not taken here.",
+					SelectClause              => "The rows are the entity's own: `select` is not taken here.",
+					_                         => null,
+				};
+
+				if (refused is not null)
+					throw new QueryException(QueryErrorCode.Syntax, refused, clause.Position);
+			}
+		}
+
 		if (!entities.TryGetValue(query.Root.Text, out var entity))
 			throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{RefusalText.Quoted(query.Root.Text)}`.", query.Root.Position);
 
-		return new Binder(entity, like, options).BindQuery(query);
+		return new Binder(entity, like, options, rows).BindQuery(query);
 	}
 
 	static QueryException Error(QueryErrorCode code, string message, int position)
@@ -61,7 +90,7 @@ sealed partial class Binder
 	BoundQuery BindQuery(QuerySyntax query)
 	{
 		_qualifier = query.Alias?.Text ?? _entity.Name;
-		_needs     = RightsPlan.Of(query, _qualifier, name => _entity.Find(name) is not null, _entity.Fields.Where(f => (f.Use & QueryUse.Select) != 0).Select(f => f.Name), out _star);
+		_needs     = RightsPlan.Of(query, _qualifier, name => _entity.Find(name) is not null, _entity.Fields.Where(f => (f.Use & QueryUse.Select) != 0).Select(f => f.Name), !_rows, out _star);
 
 		var clauses = new List<BoundClause>();
 		var nodes   = 1L;
@@ -95,15 +124,19 @@ sealed partial class Binder
 			if (parameter.Type is null)
 				throw Error(QueryErrorCode.Type, $"The type of `@{RefusalText.Quoted(parameter.Name)}` is not known: compare it with a field.", parameter.Position);
 
-		return new BoundQuery(_entity, query.Root.Position, [.. clauses], _shape, output, names, [.. _order], warnings);
+		return new BoundQuery(_entity, query.Root, [.. clauses], _shape, output, names, [.. _order], warnings);
 	}
 
 	/// <summary>
 	/// The columns a row returns: the row as the last clause that made one leaves it, as <c>select *</c> would give it — the
 	/// columns of the last <c>select</c>, or the entity's fields with <see cref="QueryUse.Select"/>, and the <c>let</c>s after it.
+	/// None where the text is a filter of the entity's rows, which returns the rows themselves.
 	/// </summary>
 	(BoundExpr[] Output, string[] Names) Output(QuerySyntax query)
 	{
+		if (_rows)
+			return ([], []);
+
 		var output = new List<BoundExpr>();
 		var names  = new List<string>();
 

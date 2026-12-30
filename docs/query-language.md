@@ -117,11 +117,13 @@ var page = model.QueryRows<Order>(db, "from orders where status == @status && to
 ```
 
 A text with an `order by`, a `skip`, a `take` or a `select` is refused with `QueryErrorCode.Syntax` at
-that clause (``The caller orders the rows: `order by` is not taken here.``), not run without it: the
-author asked for an order or a page the host would silently not give. A text that names an entity
-whose rows are not `T` is refused as a name the model does not have (`UnknownName`), since the text
-chooses the entity. The other bounds, the uses of the fields and the checks of the values are those
-of every other method. A field that has only `Filter` may be filtered by; the host reads every member
+that clause (``The caller orders the rows: `order by` is not taken here.``) before anything else in it
+is checked, not run without it: the author asked for an order or a page the host would silently not
+give. A text that names an entity whose rows are not `T` is refused as a name the model does not have
+(`UnknownName`), since the text chooses the entity. The other bounds, the uses of the fields and the
+checks of the values are those of every other method, except that the text returns no columns: an
+entity needs no field with `Select`, `MaxColumns` does not count its fields, and a field that has only
+`Filter` may be filtered by, directly or through a `let` a `where` reads. The host reads every member
 of the rows it gets back, so what it returns to the client is its own choice.
 
 What the host takes on with the order and the page:
@@ -131,9 +133,10 @@ What the host takes on with the order and the page:
   after the user's keys makes the order total.
 - **Call `Skip` before `Take`.** `Take(20).Skip(40)` takes twenty rows and skips forty of them: an
   empty page.
-- **Pass `Skip` and `Take` as variables, not literals.** `Skip(skip)` with a local is a parameter of the
-  statement; `Skip(40)` is a literal of it, and EF Core compiles and caches a query for each page.
-  The text's own `@` values are parameters already.
+- **Pass `Skip` and `Take` as variables.** `Skip(skip)` with a local is a parameter of the statement on
+  every provider, so one statement serves every page. EF Core 10 and linq2db make a parameter of a
+  literal `Skip(40)` too; a provider that writes a literal into the statement compiles one, and the
+  database plans one, for each page. The text's own `@` values are parameters already.
 - **The host applies `MaxRows` and `MaxSkip` itself.** The returned query has no `Take`: neither bound
   of `QueryOptions` reaches the order and page the host writes. Clamp the page size and the offset a
   client asks for before they go into `Skip` and `Take`.

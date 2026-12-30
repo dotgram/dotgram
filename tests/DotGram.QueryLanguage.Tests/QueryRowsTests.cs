@@ -140,18 +140,80 @@ public sealed class QueryRowsTests(Databases databases)
 	{
 		Assert.Equal(QueryErrorCode.UnknownName, Refused("from orders where rank > 3").Code);
 		Assert.Equal(QueryErrorCode.UnknownName, Refused("from orders where note == 'n1'").Code);
-		Assert.Equal(QueryErrorCode.UnknownName, Refused("from orders where nothing > 1 order by id").Code);
 		Assert.Equal(QueryErrorCode.Limit, Refused("from orders where id > 1", Shop.Model(new QueryOptions { MaxTextLength = 10 })).Code);
 		Assert.Equal(QueryErrorCode.Parameter, Assert.Throws<QueryException>(() => Model.QueryRows<Order>(Shop.InMemory(), "from orders where id > @low")).Error.Code);
 	}
 
-	/// <summary>The salary is Filter alone: a text filters by it, and only the host reads it from the rows it returns.</summary>
-	[Fact]
-	public void AFieldTheTextMayFilterByFilters()
+	/// <summary>The salary is Filter alone: a text filters by it, directly or through a `let`, and only the host reads it from the rows it returns.</summary>
+	[Theory]
+	[InlineData("from orders where salary > 1015")]
+	[InlineData("from orders let s = salary where s > 1015")]
+	[InlineData("from orders let s = salary let t = s - 15 where t > 1000")]
+	public void AFieldTheTextMayFilterByFilters(string text)
 	{
-		var rows = Model.QueryRows<Order>(Shop.InMemory(), "from orders where salary > 1015").Select(o => o.Id).OrderBy(id => id);
+		var rows = Model.QueryRows<Order>(Shop.InMemory(), text).Select(o => o.Id).OrderBy(id => id);
 
 		Assert.Equal([16, 17, 18, 19, 20], rows);
+	}
+
+	/// <summary>The text returns no columns: an entity with no field to return is a filter all the same.</summary>
+	[Fact]
+	public void AnEntityWithNoFieldWithSelectIsFiltered()
+	{
+		var builder = new QueryModelBuilder<Shop>();
+
+		builder.Entity("orders", s => s.AllOrders.Where(o => o.TenantId == s.Tenant))
+			.Column("id",     o => o.Id,     QueryUse.Filter)
+			.Column("salary", o => o.Salary, QueryUse.Filter);
+
+		var model = builder.Build();
+
+		Assert.Equal(QueryErrorCode.Type, Assert.Throws<QueryException>(() => model.QueryData(Shop.InMemory(), "from orders where id > 18")).Error.Code);
+		Assert.Equal([19, 20], model.QueryRows<Order>(Shop.InMemory(), "from orders where id > 18").Select(o => o.Id).OrderBy(id => id));
+		Assert.Equal([20], model.QueryRows<Order>(Shop.InMemory(), "from orders let s = salary where s > 1019").Select(o => o.Id));
+	}
+
+	/// <summary>More fields than MaxColumns are not counted: none of them is returned by the text.</summary>
+	[Theory]
+	[MemberData(nameof(Providers))]
+	public void AnEntityWiderThanMaxColumnsIsFiltered(string provider)
+	{
+		var model = Shop.Model(new QueryOptions { MaxColumns = 5 });
+
+		Assert.Equal(QueryErrorCode.Limit, Assert.Throws<QueryException>(() => model.QueryData(Context(provider), "from orders where id > 18")).Error.Code);
+		Assert.Equal([19, 20], model.QueryRows<Order>(Context(provider), "from orders where id > 18").OrderBy(o => o.Id).Select(o => o.Id).ToList());
+	}
+
+	/// <summary>A `let` read by a `where` needs only Filter, and still every bit of it: a field with Select or Sort alone is not there.</summary>
+	[Theory]
+	[InlineData("from orders let n = note where n == 'n1'")]
+	[InlineData("from orders let r = rank where r > 3")]
+	public void ALetTheWheresReadNeedsFilter(string text)
+	{
+		Assert.Equal((QueryErrorCode.UnknownName, (int?)20), (Refused(text).Code, Refused(text).Position));
+	}
+
+	/// <summary>The clause is refused before the rest of the text is checked, and the entity's type before the values.</summary>
+	[Fact]
+	public void TheRefusalsOfThisMethodComeFirst()
+	{
+		var model = Shop.Model(new QueryOptions { MaxSkip = 5 });
+
+		Assert.Equal((QueryErrorCode.Syntax, (int?)12), (Refused("from orders skip 10", model).Code, Refused("from orders skip 10", model).Position));
+		Assert.Equal((QueryErrorCode.Syntax, (int?)30), (Refused("from orders where nothing > 1 order by id").Code, Refused("from orders where nothing > 1 order by id").Position));
+		Assert.Equal(QueryErrorCode.UnknownName, Assert.Throws<QueryException>(() => Model.QueryRows<Customer>(Shop.InMemory(), "from orders where id > @low")).Error.Code);
+	}
+
+	/// <summary>The same text binds as a filter here and as a query elsewhere: the two bindings are cached apart.</summary>
+	[Fact]
+	public void TheBindingOfAFilterIsNotTheBindingOfAQuery()
+	{
+		var model = Shop.Model(new QueryOptions { MaxColumns = 5 });
+		var text  = "from orders let s = salary where s > 1015";
+
+		Assert.Equal(5, model.QueryRows<Order>(Shop.InMemory(), text).Count());
+		Assert.Throws<QueryException>(() => model.QueryData(Shop.InMemory(), text));
+		Assert.Equal(5, model.QueryRows<Order>(Shop.InMemory(), text).Count());
 	}
 
 	/// <summary>

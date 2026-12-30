@@ -81,8 +81,8 @@ IQueryable<Order>     page = model.QueryRows<Order>(db, filter, values)  // a fi
   the JSON text cannot be translated and throw; paging belongs in the text (`skip`, `take`).
   `Count()` and `Any()` are fine. The one exception is `QueryRows<T>`: its text only filters (an
   `order by`, `skip`, `take` or `select` in it is refused), and the host appends the order and the page —
-  a unique key last, `Skip` before `Take`, both as variables, bounded by the host, since `MaxRows` and
-  `MaxSkip` do not reach them.
+  a unique key last, `Skip` before `Take`, both from variables (a parameter on every provider), bounded by
+  the host, since `MaxRows` and `MaxSkip` do not reach them.
 
 ## 3. Pass values, not text
 

@@ -58,14 +58,16 @@ public sealed class QueryModel<TContext>
 	/// <para>
 	/// The text filters and nothing else: its head, its <c>where</c>s, and <c>let</c>s for them to read. A text with
 	/// an <c>order by</c>, a <c>skip</c>, a <c>take</c> or a <c>select</c> is refused (<see cref="QueryErrorCode.Syntax"/>,
-	/// at the clause) rather than run without it: the caller orders, pages and projects the rows, and a part of the
-	/// text left out silently would return what its author did not ask for.
+	/// at the clause, before anything else is checked) rather than run without it: the caller orders, pages and
+	/// projects the rows, and a part of the text left out silently would return what its author did not ask for.
 	/// </para>
 	/// <para>
 	/// The element type is the type of the entity the text names, its source's. <see cref="QueryOptions.MaxRows"/> and
 	/// <see cref="QueryOptions.MaxSkip"/> are not applied: the returned query has no <c>Take</c>, and whatever
 	/// <c>Skip</c> and <c>Take</c> the host appends are the host's to bound. The other bounds, the uses of the fields
-	/// and the checks of the values are those of <see cref="QueryData"/>.
+	/// and the checks of the values are those of <see cref="QueryData"/>, except that the text returns no columns: the
+	/// entity needs no field with <see cref="QueryUse.Select"/>, <see cref="QueryOptions.MaxColumns"/> does not count
+	/// its fields, and a <c>let</c> needs only what the <c>where</c>s that read it need.
 	/// </para>
 	/// </remarks>
 	/// <param name="context">What the entities' sources are called with.</param>
@@ -74,7 +76,7 @@ public sealed class QueryModel<TContext>
 	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
 	public IQueryable QueryRows(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null)
 	{
-		return Rows(context, text, values, out _);
+		return Rows(context, Bind(text, rows: true), values);
 	}
 
 	/// <summary>The rows of <see cref="QueryRows(TContext, string, IReadOnlyDictionary{string, object?}?)"/>, of an entity whose rows are <typeparamref name="T"/>.</summary>
@@ -89,37 +91,18 @@ public sealed class QueryModel<TContext>
 	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
 	public IQueryable<T> QueryRows<T>(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null)
 	{
-		var rows = Rows(context, text, values, out var bound);
+		var bound = Bind(text, rows: true);
+		var type  = bound.Entity.Type;
 
-		if (rows is IQueryable<T> typed)
-			return typed;
+		// As an IQueryable<T> converts: the type itself, or a class of a reference type's.
+		if (type != typeof(T) && (type.IsValueType || !typeof(T).IsAssignableFrom(type)))
+			throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{RefusalText.Quoted(bound.Root.Text)}`.", bound.Root.Position);
 
-		// Worded as the text wrote the name, as an entity the model lacks is: the name matches the model's whatever its
-		// case, so it is as long as the model's.
-		var written = text.Substring(bound.EntityPosition, bound.Entity.Name.Length);
-
-		throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{RefusalText.Quoted(written)}`.", bound.EntityPosition);
+		return (IQueryable<T>)Rows(context, bound, values);
 	}
 
-	IQueryable Rows(TContext context, string text, IReadOnlyDictionary<string, object?>? values, out BoundQuery bound)
+	IQueryable Rows(TContext context, BoundQuery bound, IReadOnlyDictionary<string, object?>? values)
 	{
-		bound = Bind(text);
-
-		foreach (var clause in bound.Clauses)
-		{
-			var refused = clause switch
-			{
-				BoundOrder               => "The caller orders the rows: `order by` is not taken here.",
-				BoundPage { Skip: true } => "The caller pages the rows: `skip` is not taken here.",
-				BoundPage                => "The caller pages the rows: `take` is not taken here.",
-				BoundSelect              => "The rows are the entity's own: `select` is not taken here.",
-				_                        => null,
-			};
-
-			if (refused is not null)
-				throw new QueryException(QueryErrorCode.Syntax, refused, clause.Position);
-		}
-
 		var arguments = Arguments.Bind(bound, values, Options);
 
 		return Translator.QueryRows(bound, Source(bound.Entity, context), arguments);
@@ -267,24 +250,31 @@ public sealed class QueryModel<TContext>
 
 	readonly ConcurrentDictionary<string, BoundQuery> _bound = new(StringComparer.Ordinal);
 
+	/// <summary>The texts bound as filters of the entity's rows, for <see cref="QueryRows(TContext, string, IReadOnlyDictionary{string, object?}?)"/>: the same text binds otherwise there.</summary>
+	readonly ConcurrentDictionary<string, BoundQuery> _boundRows = new(StringComparer.Ordinal);
+
 	internal int CacheCount => _bound.Count;
 
 	/// <summary>The text read and bound, from the cache where it was bound before.</summary>
-	internal BoundQuery Bind(string text)
+	/// <param name="text">The query.</param>
+	/// <param name="rows">Whether the text is a filter of the entity's own rows (<see cref="Binder.Bind"/>).</param>
+	internal BoundQuery Bind(string text, bool rows = false)
 	{
 		if (text is null)
 			throw new ArgumentNullException(nameof(text));
 
-		if (_bound.TryGetValue(text, out var bound))
+		var cache = rows ? _boundRows : _bound;
+
+		if (cache.TryGetValue(text, out var bound))
 			return bound;
 
-		bound = Binder.Bind(Reader.Read(text, Options), Entities, Like, Options);
+		bound = Binder.Bind(Reader.Read(text, Options), Entities, Like, Options, rows);
 
 		// Asked only on a miss: Count takes every lock of the dictionary.
-		if (_bound.Count >= CacheSize)
-			_bound.Clear();
+		if (cache.Count >= CacheSize)
+			cache.Clear();
 
-		return _bound.GetOrAdd(text, bound);
+		return cache.GetOrAdd(text, bound);
 	}
 }
 

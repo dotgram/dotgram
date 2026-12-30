@@ -36,9 +36,10 @@ static class RightsPlan
 	/// The rights each field occurrence of <paramref name="query"/> needs, by its name in the text; and in
 	/// <paramref name="star"/> those each field a <c>*</c> before any <c>select</c> takes needs, by the <c>select</c> and
 	/// the field's name. <paramref name="selectable"/> are the names of the entity's fields with Select, which that
-	/// <c>*</c> takes.
+	/// <c>*</c> takes. <paramref name="returnsRow"/> is false where the text returns no columns of its own, and so its
+	/// row's <c>let</c>s need no Select.
 	/// </summary>
-	public static Dictionary<NameSyntax, QueryUse> Of(QuerySyntax query, string qualifier, Func<string, bool> isField, IEnumerable<string> selectable, out Dictionary<(SelectClause, string), QueryUse> star)
+	public static Dictionary<NameSyntax, QueryUse> Of(QuerySyntax query, string qualifier, Func<string, bool> isField, IEnumerable<string> selectable, bool returnsRow, out Dictionary<(SelectClause, string), QueryUse> star)
 	{
 		var stars    = new List<(SelectClause Select, string Field, Declared Column)>();
 		var fields   = new List<(NameSyntax Name, Place Place)>();
@@ -259,8 +260,9 @@ static class RightsPlan
 			column.Needs |= QueryUse.Select;
 
 		// The row is returned with the `let`s made since the last `select`, as `*` would spread it.
-		foreach (var column in row)
-			column.Needs |= QueryUse.Select;
+		if (returnsRow)
+			foreach (var column in row)
+				column.Needs |= QueryUse.Select;
 
 		// A column reads only columns declared before it: from the last back, each passes on what it needs.
 		for (var i = declared.Count - 1; i >= 0; i--)

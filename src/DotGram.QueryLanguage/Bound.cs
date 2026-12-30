@@ -4,6 +4,8 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 
+using DotGram.QueryLanguage.Syntax;
+
 namespace DotGram.QueryLanguage;
 
 // What the binder makes of a text: every name resolved against the model, every value typed, every use of a
@@ -13,7 +15,7 @@ namespace DotGram.QueryLanguage;
 /// <summary>A bound text: the entity, the clauses in order, the columns it returns, its parameters and warnings.</summary>
 sealed class BoundQuery(
 	ModelEntity          entity,
-	int                  entityPosition,
+	NameSyntax           root,
 	BoundClause[]        clauses,
 	Shape                final,
 	BoundExpr[]          output,
@@ -22,10 +24,7 @@ sealed class BoundQuery(
 	QueryWarning[]          warnings)
 {
 	public ModelEntity   Entity     { get; } = entity;
-
-	/// <summary>Where the text names the entity.</summary>
-	public int EntityPosition { get; } = entityPosition;
-
+	public NameSyntax    Root       { get; } = root;
 	public BoundClause[] Clauses    { get; } = clauses;
 
 	/// <summary>The shape of a row after the last clause, which <see cref="Output"/> reads.</summary>

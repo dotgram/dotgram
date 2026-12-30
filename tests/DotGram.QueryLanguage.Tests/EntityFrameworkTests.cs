@@ -216,20 +216,31 @@ public sealed class EntityFrameworkTests : IDisposable
 		Assert.Equal([2, 1], named);
 	}
 
-	/// <summary>A page passed as variables is a parameter of the statement, not a literal of it: one statement for every page.</summary>
+	/// <summary>
+	/// EF Core 10 makes a parameter of a page however the host writes it, from variables or as literals: one statement
+	/// for every page. The reference says so; a provider that does not is why it advises variables.
+	/// </summary>
 	[Fact]
-	public async Task APageInVariablesIsAParameterOfTheStatement()
+	public async Task APageIsAParameterOfTheStatementWrittenEitherWay()
 	{
 		var skip = 1;
 		var take = 2;
 
-		var sql = await With(c => Task.FromResult(Model().QueryRows<Customer>(c, "from customers where id > 0")
+		var variables = await With(c => Task.FromResult(Model().QueryRows<Customer>(c, "from customers where id > 0")
 			.OrderBy(x => x.Id)
 			.Skip(skip)
 			.Take(take)
 			.ToQueryString()));
 
-		Assert.Matches(@"LIMIT @\w+ OFFSET @\w+", sql);
+		var literals = await With(c => Task.FromResult(Model().QueryRows<Customer>(c, "from customers where id > 0")
+			.OrderBy(x => x.Id)
+			.Skip(40)
+			.Take(20)
+			.ToQueryString()));
+
+		Assert.Matches(@"LIMIT @\w+ OFFSET @\w+", variables);
+		Assert.Matches(@"LIMIT @\w+ OFFSET @\w+", literals);
+		Assert.DoesNotContain("40", literals[literals.IndexOf("SELECT", StringComparison.Ordinal)..], StringComparison.Ordinal);
 	}
 }
 #endif
