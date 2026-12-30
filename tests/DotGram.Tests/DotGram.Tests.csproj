@@ -41,6 +41,10 @@
 	<ItemGroup>
 		<!-- How a ratio of two timings is read so that a loaded machine cannot decide it: written for the scaling classes. -->
 		<Compile Include="..\DotGram.Tests.Slow\ScalingClock.cs" Link="Shared\ScalingClock.cs" />
+
+		<!-- The classifier of benchmarks/DotGram.ModeDiff, held here on a grammar of its own. -->
+		<Compile Include="..\..\benchmarks\DotGram.ModeDiff\Answer.cs"  Link="ModeDiff\Answer.cs" />
+		<Compile Include="..\..\benchmarks\DotGram.ModeDiff\Classes.cs" Link="ModeDiff\Classes.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

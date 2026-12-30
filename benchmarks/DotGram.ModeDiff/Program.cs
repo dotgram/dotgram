@@ -112,8 +112,7 @@ void Subject(string name, string package, string host, (string Method, string? P
 
 	foreach (var (method, publication, inputs) in readings)
 	{
-		var graph = characters.Graphs[host];
-		var rule  = publication is null ? null : Readers.Published(graph, publication);
+		var text  = Graphs.Text(root, package, host);
 		var taken = inputs.Take(limit).ToList();
 		var said  = new Row[taken.Count];
 		var next  = -1;
@@ -126,11 +125,14 @@ void Subject(string name, string package, string host, (string Method, string? P
 		{
 			using var worker = new Worker(tokens.Path, characters.Path, host, seconds);
 
+			var graph = publication is null ? null : Graphs.Built(text);
+			var rule  = graph is null ? null : Readers.Published(graph, publication!);
+
 			while (Interlocked.Increment(ref next) is var at && at < taken.Count)
 			{
 				var input      = taken[at];
 				var (one, two) = worker.Read(new Request(method, input.Text));
-				var (model, note) = rule is null ? (null, "no model for a script cut into batches") : Readers.Model(graph, rule, input.Text, two);
+				var (model, note) = rule is null ? (null, "no model for a script cut into batches") : Readers.Model(graph!, rule, input.Text, two);
 
 				said[at] = new Row(input, one, two, model, note);
 

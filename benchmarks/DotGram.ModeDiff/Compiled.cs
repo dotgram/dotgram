@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 
 using DotGram.Generation;
-using DotGram.Grammar.Model;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -40,9 +39,6 @@ sealed class Compiled
 	/// <summary>The assembly compiled, on disk, for the workers to load.</summary>
 	public required string Path { get; init; }
 
-	/// <summary>The graph each host's grammar compiled to, by the host's full name.</summary>
-	public required IReadOnlyDictionary<string, RecognitionGraph> Graphs { get; init; }
-
 	public static Compiled Package(string root, string directory, IReadOnlyCollection<string> overCharacters, string into)
 	{
 		var project = System.IO.Path.Combine(root, directory);
@@ -55,7 +51,6 @@ sealed class Compiled
 			.Order(StringComparer.Ordinal)
 			.Select(static path => (AdditionalText)new GrammarFile(path))
 			.ToArray();
-		var graphs  = new Dictionary<string, RecognitionGraph>(StringComparer.Ordinal);
 		var turned  = new HashSet<string>(StringComparer.Ordinal);
 		var name    = System.IO.Path.GetFileName(directory) + (overCharacters.Count == 0 ? ".Tokens" : ".Characters");
 
@@ -81,14 +76,7 @@ sealed class Compiled
 				lock (turned)
 					turned.Add(options.ClassName);
 			},
-			(options, compiled) =>
-			{
-				var host = string.IsNullOrEmpty(options.Namespace) ? options.ClassName : $"{options.Namespace}.{options.ClassName}";
-
-				lock (graphs)
-					if (compiled.Graph is { } graph)
-						graphs[host] = graph;
-			});
+			null);
 
 		try
 		{
@@ -109,7 +97,7 @@ sealed class Compiled
 
 			File.WriteAllBytes(file, stream.ToArray());
 
-			return new Compiled { Path = file, Graphs = graphs };
+			return new Compiled { Path = file };
 		}
 		finally
 		{

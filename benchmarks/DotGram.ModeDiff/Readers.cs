@@ -65,15 +65,6 @@ static class Readers
 	/// </summary>
 	public static (Answer? Answer, string Note) Model(RecognitionGraph graph, RuleSymbol rule, string text, Answer characters)
 	{
-		// One at a time on a graph: the model keeps what it works out about a grammar's rules beside the graph, unguarded.
-		lock (graph)
-		{
-			return Read(graph, rule, text, characters);
-		}
-	}
-
-	static (Answer? Answer, string Note) Read(RecognitionGraph graph, RuleSymbol rule, string text, Answer characters)
-	{
 		try
 		{
 			return (Said(DiagnosticModel.Read(graph, rule, text)), "");
