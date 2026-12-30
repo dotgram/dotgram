@@ -96,8 +96,8 @@ public sealed class SpentRetryTests
 	const long Besides = 256;
 
 	/// <summary>
-	/// A refusal 1,000, 2,000, 4,000 and 8,000 levels deep, by methods and by the engine: the same verdict, place and
-	/// message from both, and work that grows as the depth does. Each doubling adds about twice what the one before did.
+	/// A refusal 1,000, 2,000, 4,000 and 8,000 levels deep, by methods and by the engine: the same verdict and place
+	/// from both, and work that grows as the depth does. Each doubling adds about twice what the one before did.
 	/// </summary>
 	/// <remarks>
 	/// The work is every counter of the generated code, the host's calls, and by methods the ways the retries looked at.
@@ -121,8 +121,9 @@ public sealed class SpentRetryTests
 			var (answer, work)         = Worked(methods, input, stack: 64 << 20);
 			var (expected, engineWork) = Worked(engine, input, stack: 64 << 20);
 
+			// Where and how the input was refused, not the words: methods say a refusal by the rule, the engine as it did.
 			Assert.StartsWith("no@", answer, StringComparison.Ordinal);
-			Assert.Equal(expected, answer);
+			Assert.Equal(Refused(expected), Refused(answer));
 
 			Assert.True(
 				work <= PerLevel * depth + Besides && engineWork <= PerLevel * depth + Besides,
@@ -412,5 +413,13 @@ public sealed class SpentRetryTests
 			foreach (var input in level)
 				yield return input;
 		}
+	}
+
+	/// <summary>An answer's outcome and place, before its message.</summary>
+	static string Refused(string answer)
+	{
+		var parts = answer.Split(' ', 3);
+
+		return parts.Length < 2 ? answer : parts[0] + " " + parts[1];
 	}
 }

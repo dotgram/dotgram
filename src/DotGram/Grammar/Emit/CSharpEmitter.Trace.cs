@@ -141,11 +141,12 @@ static partial class CSharpEmitter
 	/// <param name="quiet">Whether the failure has a <c>Quiet</c> field to say a reading records nothing.</param>
 	/// <param name="more">Whether the failure has <c>ExpectedMore</c>, the sets that tied.</param>
 	/// <param name="lexical">Whether a lexer can stop a call before any rule is read.</param>
-	static string TraceSupport(TraceTables tables, bool quiet, bool more, bool lexical)
+	/// <param name="said">Whether a reader of the class says refusals by the rule, and its readings' ends tell what its recorder held.</param>
+	static string TraceSupport(TraceTables tables, bool quiet, bool more, bool lexical, bool said)
 	{
 		var text = new StringBuilder();
 
-		text.Append(Lines.Normalize(TraceApi)
+		text.Append(Region(Lines.Normalize(TraceApi), "said", said)
 			.Replace("{{quiet}}", quiet ? "failure.Quiet" : "false")
 			.Replace("{{more}}", more ? "failure.ExpectedMore" : "null")
 			.Replace("{{match}}", MatchType));
