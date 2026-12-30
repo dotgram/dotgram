@@ -134,22 +134,29 @@ public sealed class RefusalParityTests
 	/// <c>Value</c> with words of its own, an <c>Identifier</c> with words inside it, a rule that only forwards a call,
 	/// and a block whose lines have words of their own beside the closing brace. The methods say what the model says in
 	/// every cell, message included: over every input of at most five of the grammar's characters, and over longer
-	/// ones with each of their beginnings.
+	/// ones with each of their beginnings. The second grammar's trivia is a call of a rule, spacing or a comment, which
+	/// the grammar also calls outside its trivia: what the trivia begins with is named only where the input ran out,
+	/// never by a place beside it.
 	/// </summary>
-	[Fact]
-	public void The_methods_say_as_the_model_words_of_rules_one_inside_the_other()
+	[Theory]
+	[InlineData("spacing", "{}a;+() ", "'n'", "trivia = { ' '* }")]
+	[InlineData("comment", "{}a;+#%!", "Lexical.Comment", "using Lexical;\nnamespace Lexical\n{\n\ttrivia = none\n\tSeparator = (Comment | ' ')+\n\tComment = '#' & [^ '!']* & '!'\n}\ntrivia = { Separator? }")]
+	public void The_methods_say_as_the_model_words_of_rules_one_inside_the_other(string name, string alphabet, string noted, string trivia)
 	{
-		const string grammar = """
-			trivia = { ' '* }
-			Start = Block & eof
+		const string rules = """
+			Start = Head? & Block & eof
+			Head = Signed? & 'k' | 'm' & ';' | 'n' & ';' | 'o' & ';' | 'q' & ';'
+			Signed = '+' & ';'
 			Block = '{' & Line* & '}'
-			Line on fail "Expected a statement or '}'." = Item & ';' | Block
+			Line on fail "Expected a statement or '}'." = Item & ';' | Block | '%' & @NOTED@
 			Item = Value
 			Value on fail "Expected an expression." = Operand & ('+' & Operand)*
 			Operand = Identifier | '(' & Value & ')'
 			Identifier on fail "Expected a name." = { ['a'..'c']+ }
 			parse Start
 			""";
+
+		var grammar = trivia + "\n" + rules.Replace("@NOTED@", noted);
 
 		var builds = new[] { RefusalParityMatrix.Methods, RefusalParityMatrix.Flat }
 			.Select(machine => RefusalParityMatrix.Compile(grammar, machine)).ToList();
@@ -161,18 +168,18 @@ public sealed class RefusalParityTests
 
 		for (var length = 1; length <= 5; length++)
 		{
-			last = last.SelectMany(static stem => "{}a;+() ".Select(letter => stem + letter)).ToList();
+			last = last.SelectMany(stem => alphabet.Select(letter => stem + letter)).ToList();
 
 			inputs.AddRange(last);
 		}
 
-		foreach (var longer in new[] { "{ a; (b + c); { a + (a); } }", "{ ((a)) + b; ; }", "{ a + ; }", "{ { a b } }" })
+		foreach (var longer in new[] { "{ a; (b + c); { a + (a); } }", "{ ((a)) + b; ; }", "{ a + ; }", "{ { a b } }", "{ #x! a; #! b }", "{ a; #x", "{ %#! z", "{ % n }" })
 			for (var length = 6; length <= longer.Length; length++)
 				inputs.Add(longer.Substring(0, length));
 
 		var entry  = new RefusalParityCorpus.Entry("Grammar", "ParseStart", []);
 		var result = RefusalParityCorpus.Read(
-			"expression shape", [.. builds.Select(static build => build!)], [entry], _ => inputs, [null, 1], holdToModel: true,
+			"expression shape " + name, [.. builds.Select(static build => build!)], [entry], _ => inputs, [null, 1], holdToModel: true,
 			RefusalParityCorpus.Empty());
 
 		var methods = result.Rows.Where(static row => row.Contains("\t" + RefusalParityMatrix.Methods + "\t", StringComparison.Ordinal)).ToList();

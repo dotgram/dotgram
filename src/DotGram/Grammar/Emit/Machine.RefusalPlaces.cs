@@ -636,7 +636,8 @@ sealed partial class Machine
 					Add(own);
 				else if (_part.TryGetValue(one.Rule!, out var part))
 					foreach (var inside in Closure(part))
-						Add(inside);
+						if (Entered(one.Rule!, inside))
+							Add(inside);
 			}
 
 			return places;
@@ -651,6 +652,16 @@ sealed partial class Machine
 				if (seen.Add(place))
 					places.Add(place);
 			}
+		}
+
+		/// <summary>
+		/// Whether a place of an entered rule is one of the entry's. Of the trivia, only a place that is the trivia's
+		/// alone is: it is named only where the input ran out (§7.5). A place the grammar reaches outside its trivia too
+		/// would be named with input present, so it is left to the trivia's own reading.
+		/// </summary>
+		bool Entered(RuleSymbol rule, RefusalPlace place)
+		{
+			return place.Trivia || !_woven.Contains(rule);
 		}
 
 		/// <summary>What an attempt of a part records where it begins: its members' own places and every part they enter.</summary>
@@ -673,7 +684,8 @@ sealed partial class Machine
 						Add(place);
 					else if (_part[one.Rule!] != part)
 						foreach (var inside in Closure(_part[one.Rule!]))
-							Add(inside);
+							if (Entered(one.Rule!, inside))
+								Add(inside);
 				}
 
 			_closed[part] = places;
