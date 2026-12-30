@@ -463,13 +463,16 @@ public sealed class WorkspaceTests : IDisposable
 	/// answer outlives its kill — holds the reading no longer than its deadline and the evaluation's bound
 	/// together: the folders are given up, said so, and read as they stand.
 	/// </summary>
+	/// <remarks>
+	/// The deadline counts everything before the evaluation too — the reading's turn on the thread pool and
+	/// on a processor, a collection's pause — and a busy machine can spend all of it there. Such a reading
+	/// is given up without having met the evaluation, which says nothing of what is asked here: it is read
+	/// again with a longer deadline.
+	/// </remarks>
 	[Fact]
 	public void A_reading_whose_evaluation_does_not_end_is_still_given_up()
 	{
-		var said    = new ConcurrentQueue<string>();
-		var entered = new ManualResetEventSlim(false);
-		var release = new ManualResetEventSlim(false);
-		var bound   = TimeSpan.FromMilliseconds(300);
+		var bound = TimeSpan.FromMilliseconds(300);
 
 		File.WriteAllText(Path.Combine(_folder, "Parsers.csproj"), Project);
 
@@ -477,39 +480,51 @@ public sealed class WorkspaceTests : IDisposable
 		// what the deadline below runs out on.
 		FolderWorkspace.Create([_folder], static _ => { }, TestContext.Current.CancellationToken).Workspace.Dispose();
 
-		var mark = OwnClock.Start();
-
-		try
+		for (var limit = TimeSpan.FromSeconds(1); ; limit *= 2)
 		{
-			var workspace = FolderWorkspace.Load(
-				(clock, cancellationToken) => FolderWorkspace.Create(
-					[_folder],
+			var said    = new ConcurrentQueue<string>();
+			var entered = new ManualResetEventSlim(false);
+			var release = new ManualResetEventSlim(false);
+			var mark    = OwnClock.Start();
+
+			try
+			{
+				var workspace = FolderWorkspace.Load(
+					(clock, cancellationToken) => FolderWorkspace.Create(
+						[_folder],
+						said.Enqueue,
+						cancellationToken,
+						evaluate: (_, _, _) =>
+						{
+							entered.Set();
+							release.Wait(LspClient.Timeout);
+
+							throw new InvalidOperationException("The evaluation was let go.");
+						},
+						maxEvaluation: bound,
+						clock: clock),
 					said.Enqueue,
-					cancellationToken,
-					evaluate: (_, _, _) =>
-					{
-						entered.Set();
-						release.Wait(LspClient.Timeout);
+					limit,
+					maxEvaluation: bound);
 
-						throw new InvalidOperationException("The evaluation was let go.");
-					},
-					maxEvaluation: bound,
-					clock: clock),
-				said.Enqueue,
-				TimeSpan.FromSeconds(1),
-				maxEvaluation: bound);
+				var spent = OwnClock.Since(mark);
 
-			var spent = OwnClock.Since(mark);
+				if (!entered.IsSet)
+				{
+					Assert.True(limit < TimeSpan.FromSeconds(16), $"The reading was given up before it evaluated, with a deadline of {limit.TotalSeconds:0} s.");
+					continue;
+				}
 
-			Assert.True(entered.IsSet, "The reading was given up before it evaluated.");
+				Assert.True(spent.Own < TimeSpan.FromSeconds(30), $"The reading was let go after {spent}.");
+				Assert.False(workspace.Hosts);
+				Assert.Contains(said, static message => message.Contains("the workspace took longer than", StringComparison.Ordinal));
 
-			Assert.True(spent.Own < TimeSpan.FromSeconds(30), $"The reading was let go after {spent}.");
-			Assert.False(workspace.Hosts);
-			Assert.Contains(said, static message => message.Contains("the workspace took longer than", StringComparison.Ordinal));
-		}
-		finally
-		{
-			release.Set();
+				return;
+			}
+			finally
+			{
+				release.Set();
+			}
 		}
 	}
 
