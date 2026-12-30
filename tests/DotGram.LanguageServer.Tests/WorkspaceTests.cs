@@ -394,9 +394,6 @@ public sealed class WorkspaceTests : IDisposable
 	public void A_slow_evaluation_keeps_the_folders()
 	{
 		var grammar = Path.Combine(_folder, "Base.gram");
-		var said    = new ConcurrentQueue<string>();
-		var limit   = TimeSpan.FromSeconds(1);
-		var slow    = false;
 
 		File.WriteAllText(Path.Combine(_folder, "Parsers.csproj"), Project);
 		File.WriteAllText(grammar, "Word = ['a'..'z']+\n");
@@ -405,25 +402,38 @@ public sealed class WorkspaceTests : IDisposable
 		// what the deadline below runs out on.
 		FolderWorkspace.Create([_folder], static _ => { }, TestContext.Current.CancellationToken).Workspace.Dispose();
 
-		var workspace = FolderWorkspace.Create(
-			[_folder],
-			said.Enqueue,
-			TestContext.Current.CancellationToken,
-			evaluate: (projects, _, _) =>
-			{
-				if (Volatile.Read(ref slow))
-					Thread.Sleep(limit * 5);
+		WithLongerDeadlines(limit =>
+		{
+			var said = new ConcurrentQueue<string>();
+			var slow = false;
 
-				return projects.ToDictionary(static item => item, item => new ProjectEvaluation(item, [], [grammar], [], []), FolderWorkspace.PathComparer);
-			});
+			var workspace = FolderWorkspace.Create(
+				[_folder],
+				said.Enqueue,
+				TestContext.Current.CancellationToken,
+				evaluate: (projects, _, _) =>
+				{
+					if (Volatile.Read(ref slow))
+						Thread.Sleep(limit * 5);
 
-		Volatile.Write(ref slow, true);
-		workspace.Reload(null, limit: limit);
+					return projects.ToDictionary(static item => item, item => new ProjectEvaluation(item, [], [grammar], [], []), FolderWorkspace.PathComparer);
+				});
 
-		Assert.Empty(said);
-		Assert.True(workspace.Hosts);
-		Assert.True(workspace.Evaluated);
-		Assert.Contains(workspace.Workspace.CurrentSolution.Projects.SelectMany(static project => project.AdditionalDocuments), document => document.FilePath == grammar);
+			Volatile.Write(ref slow, true);
+			workspace.Reload(null, limit: limit);
+
+			// Given up: the rest of the reading spent the deadline, or the evaluation is counted in it —
+			// which a longer deadline does not mend, the evaluation taking several times as long.
+			if (said.Any(static message => message.Contains("the workspace took longer than", StringComparison.Ordinal)))
+				return false;
+
+			Assert.Empty(said);
+			Assert.True(workspace.Hosts);
+			Assert.True(workspace.Evaluated);
+			Assert.Contains(workspace.Workspace.CurrentSolution.Projects.SelectMany(static project => project.AdditionalDocuments), document => document.FilePath == grammar);
+
+			return true;
+		});
 	}
 
 	/// <summary>
@@ -463,12 +473,6 @@ public sealed class WorkspaceTests : IDisposable
 	/// answer outlives its kill — holds the reading no longer than its deadline and the evaluation's bound
 	/// together: the folders are given up, said so, and read as they stand.
 	/// </summary>
-	/// <remarks>
-	/// The deadline counts everything before the evaluation too — the reading's turn on the thread pool and
-	/// on a processor, a collection's pause — and a busy machine can spend all of it there. Such a reading
-	/// is given up without having met the evaluation, which says nothing of what is asked here: it is read
-	/// again with a longer deadline.
-	/// </remarks>
 	[Fact]
 	public void A_reading_whose_evaluation_does_not_end_is_still_given_up()
 	{
@@ -480,7 +484,7 @@ public sealed class WorkspaceTests : IDisposable
 		// what the deadline below runs out on.
 		FolderWorkspace.Create([_folder], static _ => { }, TestContext.Current.CancellationToken).Workspace.Dispose();
 
-		for (var limit = TimeSpan.FromSeconds(1); ; limit *= 2)
+		WithLongerDeadlines(limit =>
 		{
 			var said    = new ConcurrentQueue<string>();
 			var entered = new ManualResetEventSlim(false);
@@ -509,23 +513,34 @@ public sealed class WorkspaceTests : IDisposable
 
 				var spent = OwnClock.Since(mark);
 
+				// Given up before it met the evaluation, which says nothing of what is asked here.
 				if (!entered.IsSet)
-				{
-					Assert.True(limit < TimeSpan.FromSeconds(16), $"The reading was given up before it evaluated, with a deadline of {limit.TotalSeconds:0} s.");
-					continue;
-				}
+					return false;
 
 				Assert.True(spent.Own < TimeSpan.FromSeconds(30), $"The reading was let go after {spent}.");
 				Assert.False(workspace.Hosts);
 				Assert.Contains(said, static message => message.Contains("the workspace took longer than", StringComparison.Ordinal));
 
-				return;
+				return true;
 			}
 			finally
 			{
 				release.Set();
 			}
-		}
+		});
+	}
+
+	/// <summary>
+	/// Runs a test of a reading's deadline, from a second on, until the deadline was long enough for what
+	/// the test asks about. The deadline counts all the reading does besides MSBuild's evaluation — its
+	/// turn on the thread pool and on a processor, a collection's pause — and a busy machine can spend the
+	/// whole of it there.
+	/// </summary>
+	/// <param name="read">Reads with the deadline given; false where the deadline was spent before anything could be asserted.</param>
+	static void WithLongerDeadlines(Func<TimeSpan, bool> read)
+	{
+		for (var limit = TimeSpan.FromSeconds(1); !read(limit); limit *= 2)
+			Assert.True(limit < TimeSpan.FromSeconds(16), $"The reading was given up with a deadline of {limit.TotalSeconds:0} s.");
 	}
 
 	/// <summary>
