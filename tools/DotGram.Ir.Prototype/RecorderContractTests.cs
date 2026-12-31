@@ -96,15 +96,19 @@ public sealed class RecorderContractTests
 	}
 
 	/// <summary>What the generated C# parser says of it, in the same words, and whether it starved.</summary>
-	static (string Head, bool Starved) Generated(Cases.Fixture fixture, string input)
+	/// <remarks>Of a parser that says by the rule, the head is where it refused and no sets (<see cref="Upto"/>).</remarks>
+	static (string Head, bool Starved, bool ByRule) Generated(Cases.Fixture fixture, string input)
 	{
 		var (outcome, _, _) = Reading.Generated(fixture.Parser, fixture.Entry, input);
 
 		if (outcome.Accepted)
-			return ("A", false);
+			return ("A", false, false);
 
-		var (first, tied, _) = RecordSiteParityTests.Theirs(fixture.Parser, fixture.Entry, input);
-		var sets             = new List<string>();
+		var (first, tied, _, byRule, _) = RecordSiteParityTests.Theirs(fixture.Parser, fixture.Entry, input);
+		var sets                        = new List<string>();
+
+		if (byRule)
+			return ("R " + outcome.Position.ToString(CultureInfo.InvariantCulture), outcome.Starved, true);
 
 		if (first is not null)
 			sets.Add(Set(first));
@@ -112,7 +116,13 @@ public sealed class RecorderContractTests
 		foreach (var one in tied ?? [])
 			sets.Add(Set(one));
 
-		return ("R " + outcome.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", sets), outcome.Starved);
+		return ("R " + outcome.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", sets), outcome.Starved, false);
+	}
+
+	/// <summary>As much of a reading's head as a C# parser's can be held to: all of it, or the verdict and the place.</summary>
+	static string Upto(string head, bool byRule)
+	{
+		return byRule && head.StartsWith('R') ? string.Join(" ", head.Split(' ').Take(2)) : head;
 	}
 
 	/// <summary>What a printed parser says of it, in the same words.</summary>
@@ -128,6 +138,11 @@ public sealed class RecorderContractTests
 		var sets     = answer.Said.Length == 0 ? [] : answer.Said.Split(',').Select(one => Set(program, int.Parse(one, CultureInfo.InvariantCulture)));
 
 		return "R " + position + " " + string.Join(" ¦ ", sets);
+	}
+
+	static int[] Numbers(string? said)
+	{
+		return string.IsNullOrEmpty(said) ? [] : [.. said.Split(',').Select(static one => int.Parse(one, CultureInfo.InvariantCulture))];
 	}
 
 	public static TheoryData<string> Fixtures()
@@ -188,7 +203,7 @@ public sealed class RecorderContractTests
 			var expected = evaluated[i].Head;
 			var starved  = evaluated[i].Starved;
 
-			var (theirs, theirsStarved) = Generated(fixture, inputs[i]);
+			var (theirs, theirsStarved, byRule) = Generated(fixture, inputs[i]);
 
 			if (FlatMachineSaysOtherwise.TryGetValue((name, inputs[i]), out var otherwise))
 			{
@@ -197,7 +212,7 @@ public sealed class RecorderContractTests
 				if (theirs != otherwise || theirs == expected)
 					faults.Add($"{Twin.Quoted(inputs[i])}: C# {theirs}, pinned as {otherwise}, evaluator {expected}");
 			}
-			else if (theirs != expected)
+			else if (theirs != Upto(expected, byRule))
 				faults.Add($"{Twin.Quoted(inputs[i])}: C# {theirs}, evaluator {expected}");
 
 			foreach (var (target, read) in targets)
@@ -258,14 +273,19 @@ public sealed class RecorderContractTests
 
 		for (var i = 0; i < inputs.Count; i++)
 		{
-			if (!printed[i].Head.StartsWith('R') || Printed(program, printed[i]) != Generated(fixture, inputs[i]).Head)
+			var (theirs, starved, byRule) = Generated(fixture, inputs[i]);
+
+			if (!printed[i].Head.StartsWith('R') || Upto(Printed(program, printed[i]), byRule) != theirs)
 				continue;
 
 			object? match = null;
 
 			Twin.Record(() => match = method.Invoke(null, [inputs[i]]));
 
-			var error = (string?)match!.GetType().GetProperty("Error")!.GetValue(match);
+			// A parser that says by the rule lists other things: its renderer is asked over the sets the printed parser said.
+			var error = byRule
+				? TargetRuntimeTests.CSharpWords(starved, rule, TargetRuntimeTests.SetsOf(program, Numbers(printed[i].Said)))
+				: (string?)match!.GetType().GetProperty("Error")!.GetValue(match);
 
 			said++;
 
@@ -399,7 +419,9 @@ public sealed class RecorderContractTests
 		Assert.Equal(1 + IrEvaluator.TieCap + 1, expected.Split(" ¦ ").Length);
 
 		Assert.Equal("reader", RecordSiteParityTests.Strategy(fixture));
-		Assert.True(Generated(fixture, input).Head == expected, "C# and the evaluator differ");
+		var (theirs, _, byRule) = Generated(fixture, input);
+
+		Assert.True(theirs == Upto(expected, byRule), "C# and the evaluator differ");
 
 		Assert.True(Printed(program, Slices.TypeScript("Cap-" + name, program, fixture.Entry, [input], guardAnswers: answers, frames: SliceFrames.None, said: true)[0]) == expected,
 			"TypeScript and the evaluator differ");

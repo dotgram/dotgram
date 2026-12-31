@@ -310,10 +310,12 @@ public sealed class TargetRuntimeTests
 	static readonly MethodInfo Failed =
 		typeof(JsonValue).Assembly.GetTypes().First(static type => type.Name == "Match`1" && type.Namespace == "DotGram.Web")
 			.MakeGenericType(typeof(object))
-			.GetMethod("Failed", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+			// The factory over sets: beside it stands the one over what a parser that says by the rule keeps.
+			.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+			.Single(static one => one.Name == "Failed" && one.GetParameters().Length == 5);
 
 	/// <summary>What the C# parser's <c>Match&lt;T&gt;.Error</c> says over sets as its tables write them, said in this order.</summary>
-	static string CSharpWords(bool starved, string rule, IEnumerable<string[]> sets)
+	internal static string CSharpWords(bool starved, string rule, IEnumerable<string[]> sets)
 	{
 		var outcome = Enum.Parse(Failed.GetParameters()[0].ParameterType, starved ? "Incomplete" : "NoMatch");
 		var match   = Failed.Invoke(null, [outcome, starved ? "Expected more input." : "Input does not match '" + rule + "'.", 0L, null, sets.ToArray()])!;
@@ -322,7 +324,7 @@ public sealed class TargetRuntimeTests
 	}
 
 	/// <summary>The sets a reading said, by number in the program's table, as the C# parser's tables write them.</summary>
-	static IEnumerable<string[]> SetsOf(IrProgram program, int[] said)
+	internal static IEnumerable<string[]> SetsOf(IrProgram program, int[] said)
 	{
 		return said.Select(one => one == -3 ? ["\u0001"] : program.ExpectedItems[one].ToArray());
 	}
@@ -376,13 +378,11 @@ public sealed class TargetRuntimeTests
 
 	/// <summary>
 	/// How many refusals of the corpus the prototype's lowering words otherwise than the shipped parser, every
-	/// one in the words alone: the tree records sets where the C# parser names a rule that reads one lexeme
-	/// (StringText, NumberText, Hexdig) and keeps quiet about trivia and a lexeme's optional tail. The
-	/// decisions that word it are the C# printer's (its reader and engine machines) and reach the tree with
-	/// the reader printed through it and the first families printed from it; then this goes to 0. Until then
-	/// these words are held to the C# parser's renderer over the tree's sets, and the count is pinned.
+	/// one in the words alone: the C# parser records a refusal by its place and says it by the grammar's rule,
+	/// naming what the rule says is wanted there, and the tree records the sets of old. Until the tree records
+	/// by place too, these words are held to the C# parser's renderer over the tree's sets, and the count is pinned.
 	/// </summary>
-	const int WordedOtherwise = 134;
+	const int WordedOtherwise = 113;
 
 	/// <summary>The JavaScript answers, read once for both tests: the C runtime's words are held to them.</summary>
 	static readonly Lazy<List<(Answer Answer, int[]? Said)>> JavaScript = new(ReadInJavaScript);
