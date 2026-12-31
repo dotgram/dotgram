@@ -74,8 +74,7 @@ public sealed class RecordSiteParityTests
 		var type = match!.GetType();
 
 		return (
-			// A parser that says its refusals by the rule keeps what says it in the field, and no sets of old.
-			type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match) as string[],
+			(string[]?)type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match),
 			(string[][]?)type.GetField("_tied", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match),
 			(bool)type.GetProperty("IsSuccess")!.GetValue(match)!);
 	}

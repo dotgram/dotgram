@@ -227,9 +227,8 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 
 	/// <summary>
 	/// A refusal where any statement could have begun names the first hundred things that would have fit and counts
-	/// the rest: the message once named every word a T-SQL statement begins with, 19,590 characters. Said by the rule,
-	/// it names what the places where the parse stopped name, under a hundred things, and the cut is not reached; it is
-	/// bounded either way. The position is exact.
+	/// the rest: the message once named every word a T-SQL statement begins with, 19,590 characters. The position is
+	/// exact.
 	/// </summary>
 	[Fact]
 	public void A_refusal_where_any_statement_could_begin_is_bounded()
@@ -239,7 +238,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 
 		Assert.False(match.IsSuccess);
 		Assert.Equal(text.Length - 1, match.Position);
-		Assert.Matches(@"^Expected .+(, \u2026 and [0-9]+ more)?\.$", match.Error);
+		Assert.Matches(@"^Expected .+, \u2026 and [0-9]+ more\.$", match.Error);
 		Assert.True(match.Error!.Length < 4000, match.Error.Length + " characters");
 	}
 

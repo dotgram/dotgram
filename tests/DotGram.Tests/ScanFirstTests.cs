@@ -231,9 +231,8 @@ public sealed class ScanFirstTests
 
 			foreach (var input in Inputs(row))
 			{
-				// The reader says a refusal by the rule and the engine still words it as it did: the answers, not the words.
-				var expected = Answer(engine, input) with { Error = null };
-				var actual   = Answer(reader, input) with { Error = null };
+				var expected = Answer(engine, input);
+				var actual   = Answer(reader, input);
 
 				Assert.True(
 					expected.Equals(actual) || !row.Engine && expected.IsSuccess == actual.IsSuccess,

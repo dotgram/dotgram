@@ -70,7 +70,7 @@ public sealed class LexemeSplitShapeTests
 		("Guarded", "abc=", true, "ab|c", 0),
 		("Guarded", "abcd=", true, "ab|cd", 0),
 		("Guarded", "a=", false, "Expected NameText.", 2),
-		("Guarded", "ab", false, "Expected NameText or '='.", 2),
+		("Guarded", "ab", false, "Expected '=' or NameText.", 2),
 		("Guarded", "abc", false, "Expected '='.", 3),
 		("Guarded", "ab=", true, "a|b", 0),
 		("Guarded", "=", false, "Expected NameText.", 0),

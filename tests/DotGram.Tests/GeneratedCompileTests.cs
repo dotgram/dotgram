@@ -586,8 +586,7 @@ public sealed class GeneratedCompileTests
 	/// Two shapes are held to the outcome and the position only: a rule with <c>on fail</c> refused at
 	/// its first character where another alternative, or what follows a repetition of it, refuses at
 	/// the same place. The engine says the rule's sentence there, as §7.5 has it; the methods and the
-	/// reader say what was expected. The methods say a refusal by the rule and the engine still words it as it did: the
-	/// words are held across the forms of each, and across the two the outcome, the position and the value.
+	/// reader say what was expected.
 	/// </summary>
 	[Theory]
 	[InlineData("Inner on fail \"Expected an inner.\" = 'a' | 'b' & 'c'\nStart = Inner & Inner & eof", true, "", "a", "x", "ab", "bx", "aa")]
@@ -630,27 +629,15 @@ public sealed class GeneratedCompileTests
 						answer = string.Join(" ", answer.Split(' ').Take(3));
 
 					if (said.TryGetValue(input, out var first))
-						Assert.True(first.Answer == Answered(answer), $"\"{input}\": {first.Form} {first.Answer}, {here} {answer}");
+						Assert.True(first.Answer == answer, $"\"{input}\": {first.Form} {first.Answer}, {here} {answer}");
 					else
-						said[input] = (here, Answered(answer));
-
-					if (said.TryGetValue($"{input}, direct {direct}", out var worded))
-						Assert.True(worded.Answer == answer, $"\"{input}\": {worded.Form} {worded.Answer}, {here} {answer}");
-					else
-						said[$"{input}, direct {direct}"] = (here, answer);
+						said[input] = (here, answer);
 				}
 			}
 		}
 
 		if (messages && grammar.Contains("on fail", StringComparison.Ordinal) && !grammar.Contains("?", StringComparison.Ordinal))
 			Assert.Contains(said.Values, static one => one.Answer.Contains("Expected inner", StringComparison.Ordinal) || one.Answer.Contains("Expected an inner", StringComparison.Ordinal) || one.Answer.Contains("Expected start", StringComparison.Ordinal));
-
-		static string Answered(string answer)
-		{
-			var parts = answer.Split(' ');
-
-			return string.Join(" ", parts.Take(3)) + " " + parts[^1];
-		}
 
 		static string Answer(object match)
 		{

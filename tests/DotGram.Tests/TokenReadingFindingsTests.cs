@@ -251,50 +251,28 @@ public sealed class TokenReadingFindingsTests
 	/// is printed as the class it is read as there, <c>['z']</c>, but by the engine where the end
 	/// is written in place, which is not what this holds.
 	/// </para>
-	/// <para>
-	/// The direct readers say the refusal by the rule: the <c>'a'*</c> that ran into what refused as well, which over
-	/// tokens is the token the end refused, and over characters where no space ended the run first. The engine
-	/// still words it as it did.
-	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData("a b",   null, null, "NoMatch at 2: Expected 'z' or end of input.", null, true, false)]
-	[InlineData("a b",   0,    null, "NoMatch at 2: Expected 'z' or end of input.", null, true, false)]
-	[InlineData("a b",   0,    3,    "NoMatch at 2: Expected 'z' or end of input.", null, true, false)]
-	[InlineData("a b",   1,    null, "NoMatch at 2: Expected 'z' or end of input.", null, true, true)]
-	[InlineData("a b",   1,    2,    "NoMatch at 2: Expected 'z' or end of input.", null, true, true)]
-	[InlineData("a b",   0,    2,    "accepted",                                    null, false, false)]
-	[InlineData("a a b", 0,    null, "NoMatch at 4: Expected 'z' or end of input.", "NoMatch at 2: Expected 'z' or end of input.", true, false)]
-	[InlineData("a c b", 2,    null, "NoMatch at 2: Expected 'z' or end of input.", null, true, true)]
-	[InlineData("ab z",  null, null, "NoMatch at 1: Expected 'z' or end of input.", null, true, true)]
-	public void A_refusal_at_the_end_over_tokens_is_said_alike_in_every_rendering(
-		string input, int? at, int? length, string said, string? saidOverCharacters, bool runOverTokens, bool runOverCharacters)
+	[InlineData("a b",   null, null, "NoMatch at 2: Expected 'z' or end of input.", null)]
+	[InlineData("a b",   0,    null, "NoMatch at 2: Expected 'z' or end of input.", null)]
+	[InlineData("a b",   0,    3,    "NoMatch at 2: Expected 'z' or end of input.", null)]
+	[InlineData("a b",   1,    null, "NoMatch at 2: Expected 'z' or end of input.", null)]
+	[InlineData("a b",   1,    2,    "NoMatch at 2: Expected 'z' or end of input.", null)]
+	[InlineData("a b",   0,    2,    "accepted",                                    null)]
+	[InlineData("a a b", 0,    null, "NoMatch at 4: Expected 'z' or end of input.", "NoMatch at 2: Expected 'z' or end of input.")]
+	[InlineData("a c b", 2,    null, "NoMatch at 2: Expected 'z' or end of input.", null)]
+	[InlineData("ab z",  null, null, "NoMatch at 1: Expected 'z' or end of input.", null)]
+	public void A_refusal_at_the_end_over_tokens_is_said_alike_in_every_rendering(string input, int? at, int? length, string said, string? saidOverCharacters)
 	{
 		foreach (var end in new[] { "eof", "?!any" })
 		{
 			var grammar = $"trivia = {{ ' '* }}\nStart = 'a'* & ('z' | 'z' & 'q')? & {end}\nOther = 'c' & 'b'\npositional parse Start\npositional parse Other\n";
-			var engine  = true;
 
 			foreach (var assembly in OverTokens(grammar))
-			{
-				Assert.Equal(!engine && runOverTokens ? ByTheRule(said) : said, Refusal(assembly, input, at, length));
-				engine = false;
-			}
-
-			engine = true;
+				Assert.Equal(said, Refusal(assembly, input, at, length));
 
 			foreach (var assembly in OverCharacters(grammar))
-			{
-				var overCharacters = saidOverCharacters ?? said;
-
-				Assert.Equal(!engine && runOverCharacters ? ByTheRule(overCharacters) : overCharacters, Refusal(assembly, input, at, length).Replace("['z']", "'z'"));
-				engine = false;
-			}
-		}
-
-		static string ByTheRule(string said)
-		{
-			return said.Replace("Expected 'z'", "Expected 'a', 'z'", StringComparison.Ordinal);
+				Assert.Equal(saidOverCharacters ?? said, Refusal(assembly, input, at, length).Replace("['z']", "'z'"));
 		}
 	}
 
@@ -433,15 +411,10 @@ public sealed class TokenReadingFindingsTests
 		const string grammar = "Start = ('a' & ?=('b' & 'c' & 'd'))? & 'a' & ('z' & 'y')? & 'x'\npositional parse Start\n";
 
 		// `Start` is a lexeme the publication reads from the top, where nothing called it and it is said by what its body
-		// wanted: the turn of the second optional, refused where it began, is named. The engine names nothing of the look;
-		// the direct readers say the refusal by the rule, and the look's literal, refused at the same place, is part of it.
-		var engine = true;
-
+		// wanted: the turn of the second optional, refused where it began, is named, and the look names nothing — the
+		// engine named the look's own literal there, `"bcd"`, as it would inside a lexeme a rule had called.
 		foreach (var assembly in OverCharacters(grammar))
-		{
-			Assert.Equal(engine ? "NoMatch at 1: Expected \"zy\" or 'x'." : "NoMatch at 1: Expected \"bcd\", \"zy\" or 'x'.", Refusal(assembly, "abz", null, null));
-			engine = false;
-		}
+			Assert.Equal("NoMatch at 1: Expected \"zy\" or 'x'.", Refusal(assembly, "abz", null, null));
 	}
 
 	/// <summary>

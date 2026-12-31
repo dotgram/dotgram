@@ -21,11 +21,6 @@ NEW
 - CHANGED. Warning GRAM5016 no longer calls the deferred carrier the safer one where constructions share context with a when, a switch selector or a recognizer: neither is, since each reads its own way (the deferred carrier misreads FIX's length and data pair). The message now says what each carrier does there, and keeps "for untrusted input keep it deferred" for a refused input that rebuilds a list on every turn given back, where the deferred carrier is the safer. The title is now "A grammar left to the generator is carried as Immediate, and the carrier changes what it answers or what a refused input costs".
 - CHANGED. Warning GRAM4018 is no longer said of the rules of an included or inherited grammar ([GramInclude], or a class derived from one with a grammar) that the grammar built on it does not reach: an included grammar is a library, and its own build says what nothing in it reaches where it publishes something. It now does what the other warnings already do for an included grammar (GRAM4052 among them): each is said where that grammar is compiled. A grammar that moved a find into a grammar of its own including the rest was told of every rule of the rest the find does not read, at the rest's text, and could quiet that only by quieting the rest's own build.
 
-- CHANGED. What a refusal of a generated parser expects (Error, parserExpected, a trace's path) is named by the rule of docs/syntax.md section 7.5: what was
-  wanted at the furthest place, each item once, in the order the grammar first names it, and a rule's own words (on fail) in place of what its insides wanted.
-  Messages differ from 0.4.x in the items they name and in their order, and spacing is named where the input ran out in it. What is accepted, the outcome, the
-  position and the value do not differ.
-
 FIXED (each takes effect once the parser is generated again)
 
 - A switch whose selector answers that no case matches no longer ends the retries of what stands before it: a choice or an optional before the switch was not tried again, so (y: ("ab" | "a")) & 'b'? & switch @(y) { case "a": 'z' } refused "abz" in a reader that reads the rule direct, where the same grammar written with when @(y == "a") read it. The engine (Direct = false) read it right.

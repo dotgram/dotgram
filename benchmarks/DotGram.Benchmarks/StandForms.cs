@@ -158,14 +158,6 @@ static partial class Stand
 			var feed = "H|2026-08-13|ACME" + (char)10 + string.Concat(Enumerable.Repeat("R|AAPL|100|2026-08-12" + (char)10, 1000)) + "T|1000" + (char)10;
 
 			yield return PairedFormRow("feeds", "streaming.1000", "control", () => StreamingFeedReader.Read(new StringReader(feed)).Count(), before.StreamingFeed(feed), after.StreamingFeed(feed));
-
-			// A whole feed over a TextReader, read into a string and parsed by methods that say a refusal by the rule: the
-			// re-readable form of a grammar that is not held, which no other row reads. The refused one breaks its last row.
-			var whole   = "H|2026-08-13|ACME" + (char)10 + string.Concat(Enumerable.Repeat("R|AAPL|100|2026-08-12" + (char)10, 20)) + "T|20" + (char)10;
-			var broken  = whole.Replace("R|AAPL|100|2026-08-12" + (char)10 + "T|", "R|AAPL|100|2026-8-12" + (char)10 + "T|", StringComparison.Ordinal);
-
-			foreach (var (name, text) in new[] { ("feed.reader", whole), ("feed.reader-refused", broken) })
-				yield return PairedFormRow("feeds", name, "control", () => FeedReader.TryParseFeed(new StringReader(text)).IsSuccess ? 1 : 0, before.FeedReader(text), after.FeedReader(text));
 		}
 	}
 

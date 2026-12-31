@@ -96,21 +96,18 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// <summary>
 	/// The places of the fixtures that record a refusal, those the plan has no answer for or the lowering does not
 	/// read, and of these the kinds: none. A call of a rule that reads one lexeme is counted where the plan names
-	/// it there (<c>LexemeSite</c>), as a call of a rule that says its own words is, and a call of a rule
+	/// it there (<c>LexemeSite</c>, 146 of them), as a call of a rule that says its own words is, and a call of a rule
 	/// the engine scans first, where the plan says what it gives back (<c>GaveSite</c>).
 	/// </summary>
-	const int    SitesAsked  = 846;
+	const int    SitesAsked  = 845;
 	const int    SitesMissed = 0;
 	const string SitesUnread = "";
 
 	/// <summary>
 	/// Every kind of place the plan's readers record at is read by the lowering of some fixture, and so held to
-	/// the C# parser by the parity of the refusals (<see cref="RecordSiteParityTests"/>) — but four, pinned here
+	/// the C# parser by the parity of the refusals (<see cref="RecordSiteParityTests"/>) — but two, pinned here
 	/// as not reached, by kind:
 	/// <list type="bullet">
-	/// <item><c>NamedSite</c> and <c>OverSite</c>, the end of the input a rule the engine scans names, and a dispatched
-	/// group's set said over its call's refusal: a reader that says its refusals by the rule records neither (it says
-	/// the end of the input there, and says no set over another), and the fixtures that reached them are read so.</item>
 	/// <item><c>TailsSite</c>, what a fold's loop could have gone on with: no fixture here recurses on its left;
 	/// the folds and the calculator are read, and the place held, by <see cref="FoldTests"/>.</item>
 	/// <item><c>OptionalSite</c>, a choice ending in an empty alternative read behind a door: the reader prints
@@ -135,7 +132,7 @@ public sealed class PlanTests(ITestOutputHelper output)
 			.Append("DoorSite short")
 			.Order(StringComparer.Ordinal);
 
-		Assert.Equal("NamedSite, OptionalSite, OverSite, TailsSite", string.Join(", ", all.Except(kinds)));
+		Assert.Equal("OptionalSite, TailsSite", string.Join(", ", all.Except(kinds)));
 	}
 
 	/// <summary>

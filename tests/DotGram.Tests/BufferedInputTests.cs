@@ -330,8 +330,7 @@ public sealed partial class BufferedInputTests
 
 	/// <summary>
 	/// A buffered reading says what the string one says about what it expected, where a repetition
-	/// inside a called rule could have turned again: the rule matched, so neither names the turn it
-	/// could have taken, and both name what was wanted after it.
+	/// inside a called rule could have turned again: both name what that turn would have accepted.
 	/// </summary>
 	/// <remarks>
 	/// A repetition whose turn begins with a known character is read through a door: the character
@@ -356,13 +355,13 @@ public sealed partial class BufferedInputTests
 
 		var assembly = EmittedCode.Compile(Assert.Single(compilation.Sources).Text);
 
-		// The turn that could have followed was named by one and not by the other, at the end of the
+		// The turn that could have followed is named by one and not by the other, at the end of the
 		// input and away from it alike.
 		foreach (var input in new[] { "ab.cd", "ab.cdX" })
 		{
 			var whole = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
 
-			Assert.Equal("Expected '!' or '?'.", whole.Error);
+			Assert.Equal("Expected '.', '!' or '?'.", whole.Error);
 
 			for (var split = 1; split <= input.Length + 1; split++)
 			{

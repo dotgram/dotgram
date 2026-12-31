@@ -710,21 +710,6 @@ static partial class CSharpEmitter
 		/// <summary>A reading ends: the sink is told where, and what the failure recorded.</summary>
 		static void Ended_DotGram(ref Failure failure, GramRead? read, int end)
 		{
-			// <said>
-			// A reading that said its refusal by the rule tells the arrays of the places it said, in the message's order.
-			var told = read == null ? null : RefusalPlaces_DotGram.Tables.Told(failure.Refusals, failure.Position);
-
-			if (told != null)
-			{
-				var ties = new string[told.Length - 1][];
-
-				global::System.Array.Copy(told, 1, ties, 0, ties.Length);
-				read!.Sink.End(read, read.Absolute(end), read.Absolute(failure.Position), told[0], ties.Length == 0 ? null : ties);
-
-				return;
-			}
-
-			// </said>
 			if (read != null)
 				read.Sink.End(read, read.Absolute(end), read.Absolute(failure.Position), Told_DotGram(failure.Expected), ToldTies_DotGram({{more}}));
 		}

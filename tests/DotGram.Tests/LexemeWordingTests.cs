@@ -225,7 +225,7 @@ public sealed class LexemeWordingTests
 			Start : @int = b: Body & "--" => @(b.Length)
 			      | '(' & inner: Start & ')' => @(inner)
 			""",
-			[("", "Expected Body or '('."), ("--", "Expected Body or '('."), ("(", "Expected Body, \"--\" or '('.")]),
+			[("", "Expected Body or '('."), ("--", "Expected '('."), ("(", "Expected any, \"--\", Body or '('.")]),
 
 		new("an until scan, looped",
 			"""
@@ -233,7 +233,7 @@ public sealed class LexemeWordingTests
 			Start : @int = b: Body & "--" => @(b.Length)
 			      | '(' & inner: Start & ')' => @(inner)
 			""",
-			[("", "Expected Body or '('."), ("--", "Expected Body or '('."), ("(", "Expected Body, \"--\" or '('.")]),
+			[("", "Expected Body or '('."), ("--", "Expected '('."), ("(", "Expected any, \"--\", Body or '('.")]),
 	];
 
 	public static TheoryData<string> RowNames
@@ -253,13 +253,16 @@ public sealed class LexemeWordingTests
 	/// What one way of reading says otherwise than the others, pinned. A rule too large to be read in place, which a
 	/// method lowered into one reads by a scan (it makes no calls; the engine's own states call the rule): past
 	/// where it began the scan tells how far it read and not what it wanted, and the rule is named there. An until
-	/// scan at the end of the input: the reader says refusals by the rule, and a rule whose look let the end through
-	/// is named by it; the engine words it as it did, naming what the rule's insides wanted too.
+	/// scan refused by its look at its first
+	/// character. The engine reads the rule by a scan, which comes back refused where it began and cannot tell a
+	/// look that refused in silence from a character it wanted, and says the rule; the reader says nothing for a
+	/// call that named nothing, and what else was wanted there is the answer. The same before the rule was named
+	/// as a lexeme: the scan said the rule's name there already.
 	/// </summary>
 	static readonly Dictionary<(string Row, string Input, bool Direct), string> ReadingSaysOtherwise = new()
 	{
-		[("an until scan", "(", false)]         = "Expected any, \"--\", Body or '('.",
-		[("an until scan, looped", "(", false)] = "Expected any, \"--\", Body or '('.",
+		[("an until scan", "--", false)]         = "Expected Body or '('.",
+		[("an until scan, looped", "--", false)] = "Expected Body or '('.",
 		[("under its own name, no record, called", "P1.;", true)]   = "Expected Price.",
 		[("under its own name, no record, called", "Q1.5;", true)]  = "Expected Price.",
 		[("under its own name, no record, called", "P1.;", false)]  = "Expected Price.",

@@ -96,12 +96,9 @@ internal static class TieShapes
 	/// <summary>What a parse says: the sets that tied (the length of the list the match keeps), the cap the parser holds, and the message or the value.</summary>
 	internal static (int Tied, int Cap, string Said) Ask(Type grammar, string method, string input)
 	{
-		var match  = grammar.GetMethod(method, [typeof(string)])!.Invoke(null, [input])!;
-		var tied   = (Array?)match.GetType().GetField("_tied", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
-		var capped = grammar.GetField("TieCap_DotGram", BindingFlags.NonPublic | BindingFlags.Static);
-
-		// A class whose readers say refusals by the rule keeps no ties, and has no cap on them.
-		var cap   = capped is null ? 0 : (int)capped.GetRawConstantValue()!;
+		var match = grammar.GetMethod(method, [typeof(string)])!.Invoke(null, [input])!;
+		var tied  = (Array?)match.GetType().GetField("_tied", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
+		var cap   = (int)grammar.GetField("TieCap_DotGram", BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
 		var value = match.GetType().GetProperty("Value")!.GetValue(match);
 		var said  = (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!
 			? "accepted"

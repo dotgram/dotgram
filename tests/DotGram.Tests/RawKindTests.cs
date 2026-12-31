@@ -92,24 +92,18 @@ public sealed class RawKindTests
 
 	/// <summary>
 	/// Every item of the sets a parser's refusals name, as the strings they are: the literals of the array the items are
-	/// declared in, one to a line, from the line that declares it to the brace that closes it — the engine's items, and
-	/// the pool the tables of a reader that says its refusals by the rule read theirs from.
+	/// declared in, one to a line, from the line that declares it to the brace that closes it.
 	/// </summary>
 	static IEnumerable<string> Items(string text)
 	{
 		var inside = false;
-		var pool   = false;
 
 		foreach (var line in text.Split('\n'))
 		{
 			var trimmed = line.Trim();
 
-			if (trimmed.Contains("static string[] Pool()", StringComparison.Ordinal))
-				pool = true;
-
-			if (trimmed.Contains("string[] Items = new string[]", StringComparison.Ordinal) || pool && trimmed == "return new string[]")
+			if (trimmed.Contains("string[] Items = new string[]", StringComparison.Ordinal))
 			{
-				pool   = false;
 				inside = true;
 
 				continue;

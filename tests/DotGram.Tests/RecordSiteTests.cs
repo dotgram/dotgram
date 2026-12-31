@@ -4,7 +4,6 @@ using System.Linq;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
-using DotGram.Grammar.Emit;
 using DotGram.Grammar.Model;
 using DotGram.Grammar.Plan;
 using DotGram.Language;
@@ -284,75 +283,6 @@ public class RecordSiteTests
 		Assert.Equal(2, other.Count);
 	}
 
-	/// <summary>
-	/// Each published rule with words of its own has the place of the entry's call of it, and the look at the character
-	/// behind records at the one place that names nothing: places of their own, standing for no node, whose identities
-	/// follow every place a publication's walk reaches, however the rules are ordered; and the entry's call of the rule
-	/// and the look behind are read at those places and no other.
-	/// </summary>
-	[Theory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public void The_places_of_no_node_follow_every_walked_place(bool reversed)
-	{
-		var a = "A on fail \"wanted A\" = \"ab\" & 'x'";
-		var b = "B on fail \"wanted B\" = 'b' & A";
-		var grammar = "trivia = none\nwordboundary = ['a'..'z']\n" + (reversed ? b + "\n" + a : a + "\n" + b) + "\nparse B\nparse A";
-
-		RecordSites.CheckedWhilePrinting = true;
-
-		try
-		{
-			var result = GramCompiler.Compile(grammar, RefusalParityMatrix.Options(RefusalParityMatrix.Methods));
-
-			Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
-
-			var graph  = result.Graph!;
-			var facts  = new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings()).RefusalPlaces();
-			var walked = facts.Places.Where(static one => one.Node is not null).Max(static one => one.ID);
-			var rules  = graph.Publications.Select(static one => one.Rule).Distinct().ToDictionary(static one => one.Name);
-
-			Assert.Equal(["A", "B"], rules.Keys.Order(StringComparer.Ordinal));
-
-			foreach (var (name, rule) in rules)
-			{
-				var top = facts.Tops[rule];
-
-				Assert.Equal(RefusalPlaceKind.Words, top.Kind);
-				Assert.Equal([Machine.Spoken("wanted " + name)], top.Items);
-				Assert.Null(top.Node);
-				Assert.True(top.ID > walked, $"the place of the entry's call of {name} is {top.ID}, a walked place {walked}");
-				Assert.Same(top, facts.Places[top.ID]);
-			}
-
-			Assert.Equal(RefusalPlaceKind.Nameless, facts.Nameless.Kind);
-			Assert.Empty(facts.Nameless.Items);
-			Assert.Null(facts.Nameless.Node);
-			Assert.True(facts.Nameless.ID > walked, $"the place that names nothing is {facts.Nameless.ID}, a walked place {walked}");
-
-			var sites = result.Plan!.Machines.SelectMany(static one => one.Sites?.All() ?? []).ToList();
-
-			foreach (var (name, rule) in rules)
-			{
-				var entries = sites.Where(one => one.Site is MessageSite && one.Owner.Equals(rule) && one.Node is Node.Call(var called, _) &&
-					called.Equals(rule) && facts.Of(graph, one.Node) is null).ToList();
-
-				Assert.True(entries.Count > 0, $"no entry's call of {name} among {result.Plan.Machines.Count} machines' {sites.Count} places:\n" +
-					string.Join("\n", sites.Select(static one => $"{one.Owner.Name} {one.Node}: {one.Site}")));
-				Assert.All(entries, entry => Assert.Equal([facts.Tops[rule].ID], entry.Site.Places));
-			}
-
-			var behind = sites.Where(static one => one.Node is Node.Behind).ToList();
-
-			Assert.NotEmpty(behind);
-			Assert.All(behind, one => Assert.Equal([facts.Nameless.ID], one.Site.Places));
-		}
-		finally
-		{
-			RecordSites.CheckedWhilePrinting = false;
-		}
-	}
-
 	/// <summary>Each place said by the rule it stands in, the child indexes down to its node, its kind and what it records.</summary>
 	static List<string> Keys(IEnumerable<(RuleSymbol Owner, Node Node, int Count, RecordSite Site)> sites, RecognitionGraph graph)
 	{
@@ -426,5 +356,5 @@ public class RecordSiteTests
 
 	/// <summary>The places of the snapshot readers, by kind.</summary>
 	const string ExpectedKinds =
-		"DispatchSite 55, DoorSite 78, EndSite 41, GaveSite 3, LexemeSite 133, PredictedSite 3, RunMemberSite 4, RunSite 2, SilentSite 11, TailsSite 2, TerminalSite 325";
+		"DispatchSite 55, DoorSite 78, EndSite 38, GaveSite 3, LexemeSite 90, NamedSite 3, OverSite 40, PredictedSite 3, RunMemberSite 4, RunSite 2, SilentSite 11, TailsSite 2, TerminalSite 325";
 }

@@ -49,28 +49,12 @@ class RecordSite
 
 	IReadOnlyList<int>? _places;
 
-	/// <summary>
-	/// What the place names where it records after an alternative it entered has failed, where that is not
-	/// <see cref="Places"/>: what was wanted past a look of the alternative recorded itself where the look let it be
-	/// tried. Null where the two are one.
-	/// </summary>
-	public IReadOnlyList<int>? AfterFailure { get; private set; }
-
-	/// <summary>
-	/// The items at the place on which the place names something other than <see cref="Places"/>, because a look
-	/// refuses them: one entry a set of looks. Empty where no item changes what is named.
-	/// </summary>
-	public IReadOnlyList<RefusedBegin> Refused { get; private set; } = [];
-
 	/// <summary>The same place, with the places of the grammar that would name what it names.</summary>
-	internal RecordSite At(
-		IReadOnlyList<int>? places, IReadOnlyList<int>? afterFailure = null, IReadOnlyList<RefusedBegin>? refused = null)
+	internal RecordSite At(IReadOnlyList<int>? places)
 	{
 		var site = (RecordSite)MemberwiseClone();
 
-		site._places     = places;
-		site.AfterFailure = afterFailure;
-		site.Refused      = refused ?? [];
+		site._places = places;
 
 		return site;
 	}
@@ -90,11 +74,6 @@ class RecordSite
 			(Places is null ? " no place worked out" : Places.Count == 0 ? " naming no place" : $" at {string.Join(" ", Places)}");
 	}
 }
-
-/// <summary>Items that negative looks refuse where a place stands, and what the place names on them.</summary>
-/// <param name="Ranges">The items, as the dispatch tells them apart.</param>
-/// <param name="Places">The places of the grammar it names there, by identity: nothing behind a look that refuses.</param>
-sealed record RefusedBegin(IReadOnlyList<CharRange> Ranges, IReadOnlyList<int> Places);
 
 /// <summary>A literal, a set of characters, a look behind or a text read again: what it accepts.</summary>
 sealed class TerminalSite : RecordSite;

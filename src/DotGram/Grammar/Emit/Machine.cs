@@ -76,30 +76,6 @@ sealed partial class Machine
 	public bool Quiets => _settings.Quiets;
 
 	/// <summary>
-	/// Whether the reader by methods records each refusal by the place of the grammar that made it, into the recorder
-	/// every reading that records carries, and says a refusal by the one rule for what it names: what each place names,
-	/// once, in the order of the places. Where it does not, it records the sets of old, and says them as they tie.
-	/// </summary>
-	/// <remarks>
-	/// Not in a grammar that recovers: a recovering turn is told what its element wanted from those sets, and the whole
-	/// grammar keeps them until the turn is told it from the recorder.
-	/// </remarks>
-	internal bool SaysByRule => _settings.Said is not null && _graph.Recoveries.Count == 0;
-
-	/// <summary>The tables a reader that says refusals by the rule records into (<see cref="SaysByRule"/>).</summary>
-	internal SaidTables SaidPlaces
-	{
-		get
-		{
-			var said = _settings.Said ?? throw new InvalidOperationException("A machine that records the sets of old has no refusal tables.");
-
-			said.Facts ??= RefusalPlaces();
-
-			return said;
-		}
-	}
-
-	/// <summary>
 	/// Whether the quiet reading writes down how far it got, for the reading that records after it
 	/// to try no turn behind a shut door below there (<c>Failure.Doors</c>).
 	/// </summary>
@@ -9060,16 +9036,10 @@ sealed partial class Machine
 	/// <c>expected</c> to the ones still agreeing there. The reader calls it too, so that the
 	/// renderings refuse a run of literals at one place.
 	/// </summary>
-	/// <param name="places">
-	/// Where the reader says refusals by the rule, each text's place, whose code the walk narrows to the places still
-	/// agreeing (<see cref="SaidTables.Code"/>); an empty list where it narrows nothing and only moves the position;
-	/// null where it narrows the set of old.
-	/// </param>
-	string Sharpening(IReadOnlyList<string> texts, IReadOnlyList<string> displays, IReadOnlyList<int>? places = null)
+	string Sharpening(IReadOnlyList<string> texts, IReadOnlyList<string> displays)
 	{
 		// One walk for one set of texts, whichever rendering asked for it first.
-		var key = string.Concat(texts.Select(text => text.Length + ":" + text)) +
-			(places is null ? "" : "@" + string.Join(",", places));
+		var key = string.Concat(texts.Select(text => text.Length + ":" + text));
 
 		if (_sharpenings.TryGetValue(key, out var written))
 			return written;
@@ -9082,11 +9052,9 @@ sealed partial class Machine
 		var method = Tag.Named("RecognizeSharpen", _sharpens++);
 		var helper = new Writer(0);
 
-		var coded = places is { Count: > 0 };
-
 		helper.Line(
-			$"static int {method}({InputType} text, int p" +
-			(places is null ? ", ref string[]? expected)" : coded ? ", ref int said)" : ")"));
+			$"static int {method}({InputType} text, int p, " +
+			"ref string[]? expected)");
 
 		using (helper.Block(""))
 		{
@@ -9130,9 +9098,7 @@ sealed partial class Machine
 					// a reader is told. Written only where the walk has actually narrowed
 					// the set: naming the same texts again would be one more assignment for
 					// nothing.
-					if (branch.Count() < here.Count && coded)
-						writer.Line($"said = {SaidPlaces.Code([.. branch.Select(one => places![one])]).ToString(CultureInfo.InvariantCulture)};");
-					else if (branch.Count() < here.Count && places is null)
+					if (branch.Count() < here.Count)
 					{
 						var narrowed = DeclareExpected([.. branch.Select(one => displays[one])]);
 
@@ -11372,12 +11338,6 @@ sealed partial class Machine
 	/// treats as a newline inside a string literal and would otherwise break the file
 	/// this lands in.
 	/// </summary>
-	/// <summary>An item of what was expected as a refusal says it, escaped for a string literal (<see cref="SaidTables"/>).</summary>
-	internal static string SaidItem(string display)
-	{
-		return EscapeExpected(Said(display));
-	}
-
 	static string EscapeExpected(string value)
 	{
 		// Almost everything expected is a rule's name or a keyword, which needs nothing

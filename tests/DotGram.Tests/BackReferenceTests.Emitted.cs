@@ -65,9 +65,7 @@ public sealed partial class BackReferenceTests
 		}
 
 		Agree(row, engines);
-
-		// The reader says a refusal by the rule and the engine still words it as it did: the answers and the places, not the words.
-		Agree(row, [("reader, Tape", Unworded(Comparable(row, reader))), .. engines.Select(one => (one.Item1, Unworded(Comparable(row, one.Item2))))]);
+		Agree(row, [("reader, Tape", Comparable(row, reader)), .. engines.Select(one => (one.Item1, Comparable(row, one.Item2)))]);
 	}
 
 	/// <summary>
@@ -118,11 +116,6 @@ public sealed partial class BackReferenceTests
 	];
 
 	/// <summary>The readings with only what both back ends say alike about the row: <see cref="WordedApart"/>, <see cref="PlacedApart"/>.</summary>
-	static Reading[] Unworded(Reading[] readings)
-	{
-		return [.. readings.Select(static one => one with { Error = null })];
-	}
-
 	static Reading[] Comparable(Row row, Reading[] readings)
 	{
 		return

@@ -28,7 +28,6 @@ FIXED
 
 CHANGED
 
-- A refusal where the next line of a block was wanted says "Expected a statement or '}'.", where it named the closing brace, and "else", "case" or "default" beside it, as in "Expected '}'.".
 - The tree of conditionals nested in the branch taken more than 32 deep - a ?: in the first branch of another, an if in an if, a chain of ?. that ends in a call giving nothing, a block that ends in one of them - holds a node of its own type at every 32nd level, so that no node's type is asked across more than 32 others: a Convert to that type where it gives a value, and where it gives nothing, which has no conversion, a block that ends in an empty expression. It compiles to the same code and answers the same; code that walks the tree meets the node.
 - A word with => after it is no longer told as a name nothing declares, since it may be the parameter of a lambda. A switch arm whose pattern ends in such a word and is not that word alone, -limit => 1 or 1 + limit => 1 with no limit declared, is refused where the parse gave up, with "Expected a name." after the arm, where it said "nothing named 'limit' is declared here." at the word; with limit declared it was refused so already. A pattern that is one name, limit => 1, is told as before.
 

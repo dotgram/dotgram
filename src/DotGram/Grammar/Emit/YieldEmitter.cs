@@ -46,15 +46,6 @@ static partial class CSharpEmitter
 			? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
 			: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";";
 
-		// Where the reader says refusals by the rule, an element is read recording, and its refusal says what the recorder
-		// holds at the furthest place. The elements of one enumeration take turns with one recorder, made new for each.
-		var said = text.Said is { } number ? $"Said_DotGram(failure.Refusals, failure.Position, {number}, starved)?.Invoke()" : null;
-
-		if (said is not null)
-			fresh = fresh == ";"
-				? $" {{ Refusals = refusals.Reset({text.Said}) }};"
-				: fresh.Substring(0, fresh.Length - " };".Length) + $", Refusals = refusals.Reset({text.Said}) }};";
-
 		if (tracing is not null)
 		{
 			using (Form(file, publication, type, EmittedNameOf(publication), $"{text.Input}{takes}", limited, reads: true))
@@ -69,7 +60,6 @@ static partial class CSharpEmitter
 			: file.Block($"static {type} {TracedOf(EmittedNameOf(publication))}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
-			if (said is not null) file.Line($"var refusals = {SaidTables.Tables}.Recorder({text.Said});");
 			using (file.Block($"for (var start = 0; {more}; )"))
 			{
 				if (tracing is null)
@@ -78,7 +68,7 @@ static partial class CSharpEmitter
 					file.Line($"var end = {MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands});");
 
 					using (file.Block("if (end <= start)"))
-						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Handed_DotGram" : null, sink: null, text.Named, said);
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Handed_DotGram" : null, sink: null, text.Named);
 				}
 				else
 				{
@@ -87,7 +77,7 @@ static partial class CSharpEmitter
 					TracedRead(file, $"{MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands})", built, declare: true, sink: "trace");
 
 					using (file.Block("if (end <= start)"))
-						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Tied_DotGram" : null, sink: "trace", text.Named, said);
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Tied_DotGram" : null, sink: "trace", text.Named);
 				}
 
 				file.Line(publication.YieldBatch ? "foreach (var item in recognized) yield return item;" : "yield return recognized;");

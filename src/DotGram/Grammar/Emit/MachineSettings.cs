@@ -130,12 +130,6 @@ sealed record MachineSettings
 	public ExpectedSets? ExpectedSets { get; init; }
 
 	/// <summary>
-	/// The places of the parser class's grammar its readers by methods record refusals at, where they record them so
-	/// (<see cref="Machine.SaysByRule"/>); null where they record the sets of old.
-	/// </summary>
-	public SaidTables? Said { get; init; }
-
-	/// <summary>
 	/// Whether the quiet reading writes down how far it got (<see cref="Machine.KeepsDoors"/>);
 	/// null for wherever the machine quiets outside a trace build. Told outright by a machine
 	/// written into a trace build without tracing itself (the one that reads a terminal again).

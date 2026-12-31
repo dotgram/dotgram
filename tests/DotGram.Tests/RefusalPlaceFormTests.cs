@@ -93,13 +93,7 @@ public sealed partial class RefusalPlaceFormTests
 				var yielded  = Thrown(() => Call(overString, "Lazy", typeof(string), input));
 				var buffered = Thrown(() => Call(overReader, "Lazy", typeof(TextReader), new StringReader(input)));
 
-				// A direct buffered yield says its refusal by the rule, where the forms over a string are read by a recognizer
-				// that words it as it did: the same place, not the same words.
-				var alike = direct
-					? buffered.StartsWith("Expected ", StringComparison.Ordinal) && Offset().Match(buffered).Value == Offset().Match(whole).Value
-					: buffered == whole;
-
-				if (!whole.StartsWith("Expected ", StringComparison.Ordinal) || yielded != whole || !alike)
+				if (!whole.StartsWith("Expected ", StringComparison.Ordinal) || yielded != whole || buffered != whole)
 					wrong.Add($"{shape}, {input}: parse {whole} | yield {yielded} | buffered yield {buffered}");
 			}
 		}

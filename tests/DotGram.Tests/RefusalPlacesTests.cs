@@ -64,15 +64,10 @@ public sealed class RefusalPlacesTests
 						wrong.Add($"{grammar.Name} {publication.MethodName}: {node} is {numbers[place.ID]}, the model's walk {number}");
 				}
 
-				// Besides the places the walk meets, a publication numbers the end of the input wanted after its rule, the
-				// entry's call of a rule with words of its own and the place that names nothing, after every walked place.
-				var met     = walked.Keys.Select(node => places.Of(graph, node)?.ID ?? -1).ToHashSet();
-				var reached = Enumerable.Range(1, numbers.Count - 1)
-					.Where(id => numbers[id] >= 0 && id != places.Nameless.ID && !places.Tops.Values.Any(top => top.ID == id))
-					.ToHashSet();
+				var reached = numbers.Skip(1).Count(static one => one >= 0);
 
-				if (!reached.SetEquals(met))
-					wrong.Add($"{grammar.Name} {publication.MethodName}: numbered and not met {string.Join(", ", reached.Except(met))}; met and not numbered {string.Join(", ", met.Except(reached))}");
+				if (reached != walked.Count)
+					wrong.Add($"{grammar.Name} {publication.MethodName}: {reached} places numbered, the model's walk {walked.Count}");
 			}
 
 			foreach (var place in places.Places.Skip(1))

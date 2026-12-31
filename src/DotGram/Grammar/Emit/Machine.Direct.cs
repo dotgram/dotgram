@@ -746,13 +746,6 @@ sealed partial class Machine
 	internal bool Gives => _given.Count > 0;
 
 	/// <summary>
-	/// Whether a call of a rule the engine scans first was written where a reader that does not say refusals by the rule
-	/// writes it through <see cref="GivenOf"/>: the entry keeps the guard it is read under where the quiet reading got
-	/// further, whichever of the two the reader is.
-	/// </summary>
-	internal bool ReadsAgainGuarded { get; set; }
-
-	/// <summary>
 	/// Each rule's method that gives back what a call of it recorded where it matched (<see cref="GivenOf"/>). The
 	/// three numbers kept are those a call written in place keeps (EmitCall), and live only in this method's frame,
 	/// so that the quiet reading, which calls the reader itself, carries none of them.

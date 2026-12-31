@@ -45,9 +45,8 @@ sealed class RefusalPlaces
 		IReadOnlyList<RefusalPlace> places, IReadOnlyDictionary<Node, RefusalPlace> byNode,
 		Func<IReadOnlyDictionary<Publication, IReadOnlyList<int>>> numbers, IReadOnlyDictionary<Node, IReadOnlyList<RefusalPlace>> nextTurns,
 		IReadOnlyDictionary<Node, LexemeScope> scopes, IReadOnlyCollection<RuleSymbol> beginNothing,
-		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun,
-		Func<IReadOnlyList<Node>, Func<Node, bool>, string, IReadOnlyList<RefusalPlace>> stopped, RefusalPlace nameless,
-		IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops, Func<RefusalWalks> walks)
+		Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> begun, RefusalPlace nameless,
+		IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
 	{
 		Places       = places;
 		Nameless     = nameless;
@@ -58,17 +57,11 @@ sealed class RefusalPlaces
 		Scopes       = scopes;
 		BeginNothing = beginNothing;
 		_begun       = begun;
-		_stopped     = stopped;
-		_walks       = new Lazy<RefusalWalks>(walks);
 	}
 
 	readonly Lazy<IReadOnlyDictionary<Publication, IReadOnlyList<int>>> _numbers;
 
-	readonly Lazy<RefusalWalks> _walks;
-
 	readonly Func<IReadOnlyList<Node>, IReadOnlyList<RefusalPlace>> _begun;
-
-	readonly Func<IReadOnlyList<Node>, Func<Node, bool>, string, IReadOnlyList<RefusalPlace>> _stopped;
 
 	/// <summary>
 	/// For a test: whether a place asked for where the walk of the publications did not reach it throws, rather than
@@ -129,13 +122,6 @@ sealed class RefusalPlaces
 	public IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers => _numbers.Value;
 
 	/// <summary>
-	/// The walk <see cref="Numbers"/> is worked out of, as a parser keeps it to number a publication's places where one
-	/// of its refusals is first said: each body's places in the order the walk meets them, and what each publication
-	/// begins its walk with. Worked out the first time it is asked.
-	/// </summary>
-	public RefusalWalks Walks => _walks.Value;
-
-	/// <summary>
 	/// For each repetition (<see cref="Node.Repeat"/>, <see cref="Node.Counted"/>), the places an attempt of a next
 	/// turn records at the place the repetition stopped: what it would have taken there. Not the body's first set: a
 	/// negative look records a place and names nothing, a positive look records what it looks for, a guard is the
@@ -179,22 +165,8 @@ sealed class RefusalPlaces
 		return _begun(nodes);
 	}
 
-	/// <summary>
-	/// <see cref="Begun"/> where some negative looks refuse: the walk goes no further than one of them, so that nothing
-	/// behind it is recorded where the walk began.
-	/// </summary>
-	/// <param name="refuses">Whether a negative look refuses, by its node.</param>
-	/// <param name="key">What tells one such question from another: the same key asks the same looks.</param>
-	public IReadOnlyList<RefusalPlace> Begun(IReadOnlyList<Node> nodes, Func<Node, bool> refuses, string key)
-	{
-		return _stopped(nodes, refuses, key);
-	}
-
 	/// <summary>Where two workings-out of one graph's facts differ, said for a message; null where they agree.</summary>
-	/// <remarks>
-	/// Places by identity, their kinds, what they name and their nodes; the identity of the place that names nothing; each
-	/// published rule's place for the entry's call of it, by rule; the next turns; the scopes; what begins nothing.
-	/// </remarks>
+	/// <remarks>Places by identity, their kinds, what they name and their nodes; the next turns; the scopes; what begins nothing.</remarks>
 	public string? Differs(RefusalPlaces other)
 	{
 		if (other.Places.Count != Places.Count)
@@ -205,16 +177,10 @@ sealed class RefusalPlaces
 			var one = Places[i];
 			var two = other.Places[i];
 
-			if (one.Kind != two.Kind || one.Spacing != two.Spacing || one.Trivia != two.Trivia || !ReferenceEquals(one.Node, two.Node) ||
+			if (one.Kind != two.Kind || one.Spacing != two.Spacing || !ReferenceEquals(one.Node, two.Node) ||
 				!one.Items.SequenceEqual(two.Items, StringComparer.Ordinal))
 				return $"place {i}: {one} against {two}";
 		}
-
-		if (Nameless.ID != other.Nameless.ID)
-			return $"the place that names nothing: {Nameless.ID} against {other.Nameless.ID}";
-
-		if (Tops.Count != other.Tops.Count || Tops.Any(one => !other.Tops.TryGetValue(one.Key, out var top) || top.ID != one.Value.ID))
-			return "the places of the entries' calls of the published rules";
 
 		if (NextTurns.Count != other.NextTurns.Count)
 			return $"{NextTurns.Count} repetitions against {other.NextTurns.Count}";
@@ -232,25 +198,6 @@ sealed class RefusalPlaces
 		return null;
 	}
 }
-
-/// <summary>
-/// The walk that numbers each publication's places (<see cref="RefusalPlaces.Numbers"/>), cut into what a parser can
-/// keep: each walked body once, as the places it meets in order, a call with the body it goes into first; and for each
-/// publication, the body of its trivia, of its rule and the place of the entry's call of the rule.
-/// </summary>
-/// <param name="Bodies">
-/// Each body the walks go through, by index: the bodies of the rules the publications reach, then the trivia of each.
-/// A step is a place and, for a call of a rule with a body, the index of that body; -1 for any other step.
-/// </param>
-/// <param name="Publications">
-/// Each publication, in the order of their names (the order the identities follow): its trivia's body or -1, its rule's
-/// body, and the place of the entry's call of its rule or -1.
-/// </param>
-/// <param name="Order">The publications in that order, for an entry to find its own index by.</param>
-sealed record RefusalWalks(
-	IReadOnlyList<IReadOnlyList<(int Place, int Called)>> Bodies,
-	IReadOnlyList<(int Trivia, int Rule, int Top)> Publications,
-	IReadOnlyList<Publication> Order);
 
 /// <summary>How many steps each walk that works <see cref="RefusalPlaces"/> out took, by walk.</summary>
 sealed class RefusalSteps
@@ -287,11 +234,7 @@ sealed class RefusalSteps
 /// <param name="Kind">What records there.</param>
 /// <param name="Items">What the place names where it refuses, as a refusal says it; empty where it names nothing.</param>
 /// <param name="Spacing">Whether what it names can begin only with a space, a tab or a line break.</param>
-/// <param name="Trivia">
-/// Whether it stands in a rule only the trivia reads: what it refuses is said only where the input ran out, as a refusal
-/// inside the trivia is recorded, however the reading came to name it.
-/// </param>
-sealed record RefusalPlace(int ID, Node? Node, RefusalPlaceKind Kind, IReadOnlyList<string> Items, bool Spacing, bool Trivia = false);
+sealed record RefusalPlace(int ID, Node? Node, RefusalPlaceKind Kind, IReadOnlyList<string> Items, bool Spacing);
 
 /// <summary>What records at a place.</summary>
 enum RefusalPlaceKind

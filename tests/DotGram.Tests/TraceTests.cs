@@ -341,12 +341,9 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 		var why = Probe<string>(assembly, "Explained", () => Read(assembly, "TryParseValue", "((1"));
 
-		output.WriteLine(why);
-
 		Assert.Equal(
-			"Expected ')' or ['0'..'9'] at 1:4." + Environment.NewLine +
+			"Expected ')' at 1:4." + Environment.NewLine +
 			"The rules below were reading there, each wanting what it names." + Environment.NewLine +
-			"  wanted ['0'..'9'] in Value 1:1 > Value 1:2 > Value 1:3" + Environment.NewLine +
 			"  wanted ')' in Value 1:1 > Value 1:2",
 			why);
 	}

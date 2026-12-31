@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 
 using DotGram.Grammar.Binding;
 using DotGram.Grammar.Model;
@@ -1014,11 +1014,26 @@ public sealed class DslRecognitionTraceTests
 	static void AgreesWithGeneratedParser(string grammar, string[] inputs, bool sayings)
 	{
 		var (graph, publication) = Compile(grammar);
-		var generated            = Generated(graph, direct: true);
+		var generated = EmittedCode.Compile(
+			DotGram.Grammar.Emit.CSharpEmitter.Emit(
+				graph,
+				new DotGram.Grammar.GramCompilerOptions { Carrier = DotGram.Grammar.CarrierKind.Deferred, MemoiseFailures = false })!,
+			declarationMembers: """
+				static bool Yes()
+				{
+					return true;
+				}
 
-		// The interpreter words a refusal as the engine does: the readers say it by the rule, and name what ran into the
-		// end of the input beside a guard that said no there. What each says is held to the engine's.
-		var worded   = sayings ? Generated(graph, direct: false) : generated;
+				static bool No()
+				{
+					return false;
+				}
+
+				static bool Nope()
+				{
+					return false;
+				}
+				""");
 		var contract = new Answers();
 
 		// A repetition that recovers is not read as the generated parser reads it: a refusal past one
@@ -1051,8 +1066,7 @@ public sealed class DslRecognitionTraceTests
 			// anything else is named, both name something. What they name is said in two vocabularies
 			// (the generated parser folds characters into one class, and leaves out a turn a repetition
 			// could do without), so it is held to naming something, not to the same names.
-			var said     = EmittedCode.Match(worded, "Grammar", "Try" + publication.MethodName, input);
-			var sentence = said.Error is { } error && !error.StartsWith("Expected ", System.StringComparison.Ordinal)
+			var sentence = expected.Error is { } error && !error.StartsWith("Expected ", System.StringComparison.Ordinal)
 				? error
 				: null;
 
@@ -1063,33 +1077,8 @@ public sealed class DslRecognitionTraceTests
 			else
 				Assert.True(
 					actual.Refusal is null && actual.Expected.Count > 0,
-					$"'{input}': the generated parser says {said.Error}, the interpreter {actual.Refusal ?? "nothing"}");
+					$"'{input}': the generated parser says {expected.Error}, the interpreter {actual.Refusal ?? "nothing"}");
 		}
-	}
-
-	/// <summary>The grammar's parser on the tape, by its readers or by the engine, with the guards the grammars here call.</summary>
-	static System.Reflection.Assembly Generated(RecognitionGraph graph, bool direct)
-	{
-		return EmittedCode.Compile(
-			DotGram.Grammar.Emit.CSharpEmitter.Emit(
-				graph,
-				new DotGram.Grammar.GramCompilerOptions { Carrier = DotGram.Grammar.CarrierKind.Deferred, MemoiseFailures = false, Direct = direct })!,
-			declarationMembers: """
-				static bool Yes()
-				{
-					return true;
-				}
-
-				static bool No()
-				{
-					return false;
-				}
-
-				static bool Nope()
-				{
-					return false;
-				}
-				""");
 	}
 
 	/// <summary>The tooling contract's answers for the guards the comparison's grammars ask: Yes() holds, No() and Nope() do not.</summary>

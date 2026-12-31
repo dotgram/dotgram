@@ -77,7 +77,7 @@ namespace DotGram.Snapshots
 
 				if (end < 0)
 				{
-					failure = new Failure { Unasked = true, Doors = failure.Position, Refusals = RefusalPlaces_DotGram.Tables.Recorder(0, failure.Position) };
+					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = RecWhole_DotGram_Program(text, 0, ref failure, out recognized, source, starts, lengths);
 				}
 
@@ -100,7 +100,7 @@ namespace DotGram.Snapshots
 
 					Recycle_DotGram(tokens);
 
-					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, at, Said_DotGram(failure.Refusals, failure.Position, 0, starved));
+					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				if (tokens.Cut && end == count)
@@ -149,7 +149,7 @@ namespace DotGram.Snapshots
 
 				if (end < 0)
 				{
-					failure = new Failure { Unasked = true, Doors = failure.Position, Refusals = RefusalPlaces_DotGram.Tables.Recorder(0, failure.Position) };
+					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = RecWhole_DotGram_Program(text, 0, ref failure, out recognized, source, starts, lengths);
 				}
 
@@ -172,7 +172,7 @@ namespace DotGram.Snapshots
 
 					Recycle_DotGram(tokens);
 
-					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, at, Said_DotGram(failure.Refusals, failure.Position, 0, starved));
+					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				if (tokens.Cut && end == count)
@@ -314,7 +314,7 @@ namespace DotGram.Snapshots
 
 				if (end < 0)
 				{
-					failure = new Failure { Unasked = true, Doors = failure.Position, Refusals = RefusalPlaces_DotGram.Tables.Recorder(0, failure.Position) };
+					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Program(text, from, ref failure, out recognized, source, starts, lengths);
 				}
 
@@ -340,7 +340,7 @@ namespace DotGram.Snapshots
 					var halted = failure.Position < count ? starts[failure.Position] : source.Length;
 
 
-					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, Said_DotGram(failure.Refusals, failure.Position, 0, starved));
+					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				if (tokens.Cut && end == count)
@@ -389,7 +389,7 @@ namespace DotGram.Snapshots
 
 				if (end < 0)
 				{
-					failure = new Failure { Unasked = true, Doors = failure.Position, Refusals = RefusalPlaces_DotGram.Tables.Recorder(0, failure.Position) };
+					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Program(text, from, ref failure, out recognized, source, starts, lengths);
 				}
 
@@ -415,7 +415,7 @@ namespace DotGram.Snapshots
 					var halted = failure.Position < count ? starts[failure.Position] : source.Length;
 
 
-					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, Said_DotGram(failure.Refusals, failure.Position, 0, starved));
+					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				if (tokens.Cut && end == count)
@@ -572,7 +572,7 @@ namespace DotGram.Snapshots
 
 				if (end < 0)
 				{
-					failure = new Failure { Unasked = true, Doors = failure.Position, Refusals = RefusalPlaces_DotGram.Tables.Recorder(0, failure.Position) };
+					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Program(text, 0, ref failure, out recognized, source, starts, lengths);
 				}
 
@@ -597,7 +597,7 @@ namespace DotGram.Snapshots
 
 					Recycle_DotGram(tokens);
 
-					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, Said_DotGram(failure.Refusals, failure.Position, 0, starved));
+					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				if (tokens.Cut && end == count)
@@ -649,7 +649,7 @@ namespace DotGram.Snapshots
 
 				if (end < 0)
 				{
-					failure = new Failure { Unasked = true, Doors = failure.Position, Refusals = RefusalPlaces_DotGram.Tables.Recorder(0, failure.Position) };
+					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Program(text, 0, ref failure, out recognized, source, starts, lengths);
 				}
 
@@ -674,7 +674,7 @@ namespace DotGram.Snapshots
 
 					Recycle_DotGram(tokens);
 
-					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, Said_DotGram(failure.Refusals, failure.Position, 0, starved));
+					return Match<string[]>.Failed(starved ? Outcome.Incomplete : Outcome.NoMatch, otherwise, halted, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 				}
 
 				if (tokens.Cut && end == count)
@@ -877,17 +877,15 @@ namespace DotGram.Snapshots
 						p = q0;
 					}
 					var rr1_1 = values.Count1;
-					var lr1 = Look_DotGram(ref failure, p, false);
 					failure.Looking++;
 					var q1 = ReadPart1_Program(p, rb_1);
 					failure.Looking--;
-					Looked_DotGram(ref failure, lr1, false, q1 >= 0);
 
 					values.Count1 = rr1_1;
 
 					if (q1 >= 0)
 					{
-						RefusedAt_DotGram(ref failure, p, 11);
+						RefusedSet_DotGram(ref failure, p, 0);
 						{ values.Count1 = rb_1; return -1; }
 					}
 					if (unbuilt == 0) last0 = New_DotGram_Program(values.Take1(rb_1)!); else { values.Count1 = rb_1; }
@@ -912,7 +910,7 @@ namespace DotGram.Snapshots
 					var text = this.text;
 					if ((uint)p >= (uint)text.Length)
 					{
-						RefusedAt_DotGram(ref failure, p, 12);
+						RefusedSet_DotGram(ref failure, p, 1);
 						return -1;
 					}
 					c = text[p];
@@ -930,39 +928,39 @@ namespace DotGram.Snapshots
 					string r1;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 					{
-						RefusedAt_DotGram(ref failure, p, 2);
+						RefusedSet_DotGram(ref failure, p, 6);
 						return -1;
 					}
 					p += 1;
 					a0 = p;
 					if ((uint)p >= (uint)text.Length)
 					{
-						RefusedAt_DotGram(ref failure, p, 3);
+						RefusedSet_DotGram(ref failure, p, 5);
 						return -1;
 					}
 					c = text[p];
 					if (!(((c >= '\u0001' && c <= '\u0002'))))
 					{
-						RefusedAt_DotGram(ref failure, p, 3);
+						RefusedSet_DotGram(ref failure, p, 5);
 						return -1;
 					}
 					p++;
 					b0 = p;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0004')
 					{
-						RefusedAt_DotGram(ref failure, p, 4);
+						RefusedSet_DotGram(ref failure, p, 4);
 						return -1;
 					}
 					p += 1;
-					var mq0 = Enter_DotGram(ref failure, true, false, out var oq0);
+					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 					var q0 = Read_Expression(p);
-					Left_DotGram(ref failure, oq0, mq0, p, q0, 5, false);
+					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_NamedKinds(ref failure, p, ExpectedSet_DotGram(3), nq0, false);
 					if (q0 < 0) return -1;
 					p = q0;
 					r1 = last1;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0005')
 					{
-						RefusedAt_DotGram(ref failure, p, 10);
+						RefusedSet_DotGram(ref failure, p, 2);
 						return -1;
 					}
 					p += 1;
@@ -982,7 +980,7 @@ namespace DotGram.Snapshots
 					var b2 = -1;
 					if ((uint)p >= (uint)text.Length)
 					{
-						RefusedAt_DotGram(ref failure, p, 14);
+						RefusedSet_DotGram(ref failure, p, 9);
 						return -1;
 					}
 					c = text[p];
@@ -1022,7 +1020,7 @@ namespace DotGram.Snapshots
 								break;
 							}
 						default:
-							RefusedAt_DotGram(ref failure, p, 14);
+							RefusedSet_DotGram(ref failure, p, 9);
 							return -1;
 					}
 					return p;
@@ -1037,14 +1035,14 @@ namespace DotGram.Snapshots
 					int b1;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0006')
 					{
-						RefusedAt_DotGram(ref failure, p, 7);
+						RefusedSet_DotGram(ref failure, p, 8);
 						return -1;
 					}
 					p += 1;
 					a1 = p;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0003')
 					{
-						RefusedAt_DotGram(ref failure, p, 8);
+						RefusedSet_DotGram(ref failure, p, 7);
 						return -1;
 					}
 					p += 1;
@@ -1063,7 +1061,7 @@ namespace DotGram.Snapshots
 					p = q0;
 					if (p != text.Length)
 					{
-						RefusedAt_DotGram(ref failure, p, 0);
+						RefusedSet_DotGram(ref failure, p, 0);
 						return -1;
 					}
 					return p;
@@ -1211,21 +1209,11 @@ namespace DotGram.Snapshots
 			/// <summary>What a publication answers with: the value, or why there is none.</summary>
 			public readonly struct Match<T>
 			{
-				private readonly object? _expected;
+				private readonly string[]? _expected;
 
 				private readonly string[][]? _tied;
 
 				private readonly string? _otherwise;
-
-				private Match(Outcome outcome, long position, string otherwise, global::System.Func<string[]>? said)
-				{
-					this       = default(Match<T>);
-					Outcome    = outcome;
-					Value      = default!;
-					Position   = position;
-					_otherwise = otherwise;
-					_expected  = said;
-				}
 
 				private Match(
 					Outcome outcome, T value, long position, int length,
@@ -1269,7 +1257,7 @@ namespace DotGram.Snapshots
 						if (IsSuccess)
 							return null;
 
-						var expected = _expected is global::System.Func<string[]> said ? said() : (string[]?)_expected;
+						var expected = _expected;
 
 						if (_tied != null)
 						{
@@ -1405,11 +1393,6 @@ namespace DotGram.Snapshots
 					return new Match<T>(Outcome.Success, value, position, length, null, null, null);
 				}
 
-				internal static Match<T> Failed(Outcome outcome, string otherwise, long position, global::System.Func<string[]>? said)
-				{
-					return new Match<T>(outcome, position, otherwise, said);
-				}
-
 				internal static Match<T> Failed(
 					Outcome outcome, string otherwise, long position, string[]? expected,
 					string[][]? tied)
@@ -1419,10 +1402,7 @@ namespace DotGram.Snapshots
 
 				internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 				{
-					if (_expected is global::System.Func<string[]> said)
-						return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, said);
-
-					return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, (string[]?)_expected, _tied);
+					return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
 				}
 
 				internal Refusal_DotGram? Held_DotGram()
@@ -1438,11 +1418,11 @@ namespace DotGram.Snapshots
 			{
 				private readonly string _otherwise;
 
-				private readonly object? _expected;
+				private readonly string[]? _expected;
 
 				private readonly string[][]? _tied;
 
-				internal Refusal_DotGram(string said, object? expected, string[][]? tied)
+				internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
 				{
 					_otherwise = said;
 					_expected  = expected;
@@ -1453,9 +1433,7 @@ namespace DotGram.Snapshots
 				{
 					get
 					{
-						return _expected is global::System.Func<string[]> said
-							? Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, said).Error!
-							: Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, (string[]?)_expected, _tied).Error!;
+						return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
 					}
 				}
 
@@ -1605,8 +1583,6 @@ namespace DotGram.Snapshots
 			{
 				public int Position;
 
-				public Refusals_DotGram? Refusals;
-
 				// Nothing assigns this here: every test in this grammar wants one character.
 				// A field nothing assigns is CS0649 in somebody else's build, which for one
 				// that treats warnings as errors is a broken compilation of a file they did
@@ -1614,6 +1590,10 @@ namespace DotGram.Snapshots
 				#pragma warning disable 0649
 				public int OutOfInput;
 				#pragma warning restore 0649
+
+				public string[]? Expected;
+
+				public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 
 				public int Looking;
 
@@ -1624,23 +1604,201 @@ namespace DotGram.Snapshots
 				public int Doors;
 			}
 
+			[global::System.ThreadStatic]
+			private static global::System.Collections.Generic.List<string[]>? _spareTies;
 
+			private static global::System.Collections.Generic.List<string[]> Ties_DotGram()
+			{
+				var ties = _spareTies;
 
+				if (ties == null)
+					return new TieList_DotGram();
 
+				_spareTies = null;
 
+				return ties;
+			}
 
+			private const int TieCap_DotGram = 16384;
 
+			private static readonly string[] Truncated_DotGram = new string[] { "\u0001" };
 
+			private const int TiesCounted_DotGram = 32;
 
+			private sealed class TieList_DotGram : global::System.Collections.Generic.List<string[]>
+			{
+				internal bool Counted;
 
+				internal global::System.Collections.Generic.Dictionary<string[], int>? Held;
 
+				internal int Worded;
+			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			private static bool Counting_DotGram(global::System.Collections.Generic.List<string[]> more)
+			{
+				if (more.Count < TiesCounted_DotGram || !(more is TieList_DotGram list))
+					return false;
 
+				if (list.Counted)
+					return true;
 
+				return Count_DotGram(list);
+			}
 
+			private static bool Count_DotGram(TieList_DotGram list)
+			{
+				var held = list.Held ??= new global::System.Collections.Generic.Dictionary<string[], int>();
 
+				held.Clear();
+				list.Worded = 0;
+				list.Counted = true;
 
+				foreach (var one in list)
+					Tally_DotGram(list, one, 1);
 
+				return true;
+			}
+
+			private static void Tally_DotGram(TieList_DotGram list, string[] set, int by)
+			{
+				var held = list.Held!;
+
+				held.TryGetValue(set, out var times);
+
+				times += by;
+
+				if (times == 0)
+					held.Remove(set);
+				else
+					held[set] = times;
+
+				if (Spoke_DotGram(set))
+					list.Worded += by;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			private static bool HoldsTie_DotGram(global::System.Collections.Generic.List<string[]> more, string[] set)
+			{
+				if (Counting_DotGram(more))
+					return ((TieList_DotGram)more).Held!.ContainsKey(set);
+
+				return more.Contains(set);
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			private static void Added_DotGram(global::System.Collections.Generic.List<string[]> more, string[] set)
+			{
+				if (more is TieList_DotGram { Counted: true } list)
+				{
+					if (list.Count == 0)
+						list.Counted = false;
+					else
+						Tally_DotGram(list, set, 1);
+				}
+
+				more.Add(set);
+			}
+
+			private static void Removed_DotGram(global::System.Collections.Generic.List<string[]> more, int at)
+			{
+				if (more is TieList_DotGram { Counted: true } list)
+					Tally_DotGram(list, list[at], -1);
+
+				more.RemoveAt(at);
+			}
+
+			private static void Untied_DotGram(global::System.Collections.Generic.List<string[]> more, int from)
+			{
+				if (more is TieList_DotGram { Counted: true } list)
+					for (var at = from; at < list.Count; at++)
+						Tally_DotGram(list, list[at], -1);
+
+				more.RemoveRange(from, more.Count - from);
+			}
+
+			private static void Untie_DotGram(global::System.Collections.Generic.List<string[]> more, string[] set)
+			{
+				if (Counting_DotGram(more) && !((TieList_DotGram)more).Held!.ContainsKey(set))
+					return;
+
+				var at = more.IndexOf(set);
+
+				if (at >= 0)
+					Removed_DotGram(more, at);
+			}
+
+			static bool Spoke_DotGram(string[]? expected)
+			{
+				if (expected != null)
+					foreach (var one in expected)
+						if (one.Length > 0 && one[0] == '\u0000')
+							return true;
+
+				return false;
+			}
+
+			private static void Tie_DotGram(ref Failure failure, string[] expected)
+			{
+				var more = failure.ExpectedMore;
+
+				if (more == null)
+					failure.ExpectedMore = more = Ties_DotGram();
+
+				if (Guarding_DotGram(expected))
+				{
+					if (more.Count < TieCap_DotGram && !ReferenceEquals(failure.Expected, expected) && !HoldsTie_DotGram(more, expected))
+						Added_DotGram(more, expected);
+
+					return;
+				}
+
+				if (more.Count < TieCap_DotGram)
+				{
+					Added_DotGram(more, expected);
+
+					return;
+				}
+
+				// Past the cap the list holds no guard, and a tie there is dropped without a search: a guard
+				// enters only below the cap, and the mark of the cut is appended only at the cap, once a search
+				// found none. Only this method appends to the list (through Added_DotGram); everything else
+				// takes sets out of it, and whatever comes to append elsewhere has to keep this so. A search on
+				// every tie past the cap was the whole list per way, seconds for a refusal reached a few hundred
+				// thousand ways.
+				if (more.Count > TieCap_DotGram)
+					return;
+
+				for (var at = more.Count - 1; at >= 0; at--)
+					if (Guarding_DotGram(more[at]))
+					{
+						Removed_DotGram(more, at);
+						Added_DotGram(more, expected);
+
+						return;
+					}
+
+				if (more.Count == TieCap_DotGram)
+					Added_DotGram(more, Truncated_DotGram);
+			}
+
+			private static bool Guarding_DotGram(string[] set)
+			{
+				return set.Length == 1 && set[0].Length > 0 && set[0][0] == '\u0002';
+			}
+
+			private static string[][]? Handed_DotGram(global::System.Collections.Generic.List<string[]>? ties)
+			{
+				if (ties == null)
+					return null;
+
+				var tied = ties.Count == 0 ? null : ties.ToArray();
+
+				ties.Clear();
+				_spareTies = ties;
+
+				return tied;
+			}
 
 			/// <summary>
 			/// The limits every parse of this grammar holds its input to; <see cref="ParserLimits.Default"/>
@@ -2644,13 +2802,173 @@ namespace DotGram.Snapshots
 				}
 			}
 
+			static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
+			{
+				if (failure.Looking > 0)
+					return;
 
+				if (at > failure.Position)
+				{
+					failure.Position     = at;
+					failure.Expected     = expected;
+					failure.ExpectedMore?.Clear();
+				}
+				else if (at == failure.Position && expected != null && !ReferenceEquals(expected, failure.Expected))
+				{
+					// The same set said twice is one thing wanted, not two. A rule refused at the
+					// furthest position by several of its alternatives says the same set from
+					// each, and a message listing it once is the message; a list holding it
+					// several times is a list that grew on a parse that went on to succeed.
+					var more = failure.ExpectedMore;
 
+					if (more != null && more.Count > 0 && ReferenceEquals(more[more.Count - 1], expected))
+						return;
 
+					Tie_DotGram(ref failure, expected);
+				}
+			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			static void Refused_DotGram(ref Failure failure, int at, string[]? expected)
+			{
+				if (!failure.Quiet)
+					Refuse_DotGram(ref failure, at, expected);
+				else if (failure.Looking == 0 && at > failure.Position)
+					failure.Position = at;
+			}
 
+			static void Refuse_DotGram_Over(ref Failure failure, int at, string[] expected, string[] covered, int stood)
+			{
+				if (failure.Looking > 0)
+					return;
 
+				if (at == failure.Position && !Spoke_DotGram(failure.Expected) && !Spoke_DotGram(failure.ExpectedMore))
+				{
+					if (stood < 0)
+					{
+						failure.Expected = expected;
+						failure.ExpectedMore?.Clear();
 
+						return;
+					}
+
+					var more = failure.ExpectedMore;
+
+					if (more != null && more.Count > stood)
+						Untied_DotGram(more, stood);
+				}
+
+				if (at == failure.Position)
+				{
+					if (ReferenceEquals(failure.Expected, covered))
+						failure.Expected = expected;
+
+					var tied = failure.ExpectedMore;
+
+					if (tied != null)
+						Untie_DotGram(tied, covered);
+				}
+
+				Refuse_DotGram(ref failure, at, expected);
+			}
+
+			static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood, bool words)
+			{
+				if (failure.Looking > 0 || at != failure.Position)
+					return;
+
+				var more = failure.ExpectedMore;
+
+				if (words)
+				{
+					if (stood < 0 && Spoke_DotGram(failure.Expected))
+						return;
+
+					if (more != null)
+						for (var own = stood < 0 ? 0 : stood; own < more.Count; own++)
+							if (Spoke_DotGram(more[own]))
+								return;
+				}
+
+				// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
+				if (stood < 0)
+				{
+					if (failure.Expected == null && (more == null || more.Count == 0))
+						return;
+
+						failure.Expected = expected;
+					more?.Clear();
+
+					return;
+				}
+
+				if (more == null || more.Count <= stood)
+					return;
+
+				Untied_DotGram(more, stood);
+				Refuse_DotGram(ref failure, at, expected);
+			}
+
+			static void Refuse_DotGram_NamedKinds(ref Failure failure, int at, string[] expected, int stood, bool words)
+			{
+				if (stood >= 0 && at == failure.Position && failure.ExpectedMore is { } more && more.Count > stood && HeldTies_DotGram(failure.Expected, more, stood))
+					return;
+
+				Refuse_DotGram_Named(ref failure, at, expected, stood, words);
+			}
+
+			static bool HeldTies_DotGram(string[]? first, global::System.Collections.Generic.List<string[]> more, int stood)
+			{
+				for (var at = stood; at < more.Count; at++)
+				{
+					var set = more[at];
+
+					if (ReferenceEquals(set, first))
+						continue;
+
+					var same = false;
+
+					for (var before = 0; !same && before < stood; before++)
+						same = ReferenceEquals(more[before], set);
+
+					if (same)
+						continue;
+
+					foreach (var item in set)
+					{
+						var held = first != null && global::System.Array.IndexOf(first, item) >= 0;
+
+						for (var before = 0; !held && before < stood; before++)
+							held = global::System.Array.IndexOf(more[before], item) >= 0;
+
+						if (!held)
+							return false;
+					}
+				}
+
+				return true;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			static int TiedHere_DotGram(ref Failure failure)
+			{
+				return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+			}
+
+			static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
+			{
+				if (tied == null)
+					return false;
+
+				if (Counting_DotGram(tied))
+					return ((TieList_DotGram)tied).Worded > 0;
+
+				foreach (var one in tied)
+					if (Spoke_DotGram(one))
+						return true;
+
+				return false;
+			}
 
 			sealed class ImmediateValues_DotGram
 			{
@@ -2843,931 +3161,94 @@ namespace DotGram.Snapshots
 			}
 
 
-
-			internal sealed class Refusals_DotGram
-			{
-				internal const byte Spacing = 1;
-
-				internal const byte Guard = 2;
-
-				internal const byte Words = 4;
-
-				internal const byte End = 8;
-
-				internal const byte Trivia = 16;
-
-				internal const int Cap = 16384;
-
-				private const bool Collapsing = true;
-
-				private struct Record_DotGram
-				{
-					private const int QuietBit   = 1 << 30;
-					private const int StarvedBit = 1 << 31;
-
-					private int _place;
-
-					public int  Scope;
-					public long Made;
-
-					public Record_DotGram(int place, int scope, long made, bool quiet, bool starved)
-					{
-						_place = place | (quiet ? QuietBit : 0) | (starved ? StarvedBit : 0);
-						Scope  = scope;
-						Made   = made;
-					}
-
-					public int Place
-					{
-						get { return _place & ~(QuietBit | StarvedBit); }
-					}
-
-					public bool Quiet
-					{
-						get { return (_place & QuietBit) != 0; }
-					}
-
-					public bool Starved
-					{
-						get { return (_place & StarvedBit) != 0; }
-					}
-
-					public void Starve(bool starved)
-					{
-						if (starved)
-							_place |= StarvedBit;
-					}
-				}
-
-				public long Furthest = -1;
-
-				public bool Starved;
-
-				public int Quiet;
-
-				public int Negative;
-
-				public int Publication;
-
-				public bool Cut;
-
-				private readonly byte[]? _kinds;
-
-				private Record_DotGram[]? _records;
-				private int _count;
-
-
-				private long _kept = -1;
-
-				private long _made;
-				private long _marked;
-				private int _scope;
-				private int _opened;
-
-				public Refusals_DotGram(byte[] kinds)
-				{
-					_kinds = kinds;
-				}
-
-				internal bool Uses(byte[] kinds)
-				{
-					return ReferenceEquals(_kinds, kinds);
-				}
-
-				internal Refusals_DotGram Reset(int publication, long floor = -1)
-				{
-					Furthest    = -1;
-					_kept       = floor;
-					Starved     = false;
-					Cut         = false;
-					Quiet       = 0;
-					Negative    = 0;
-					Publication = publication;
-					_count      = 0;
-					_made       = 0;
-					_marked     = 0;
-					_scope      = 0;
-					_opened     = 0;
-
-					return this;
-				}
-
-				internal void Release()
-				{
-					if (_records != null && _records.Length > 256)
-						_records = null;
-				}
-
-				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-				public void Record(long at, int place, bool starved = false)
-				{
-					// A record behind the furthest place, or behind where the reading gets at least, is never said: outside a look
-					// it costs a compare and no call. Inside one the look's end places what was recorded.
-					if (at >= _kept
-						)
-						Recorded(at, place, starved);
-				}
-
-				private void Recorded(long at, int place, bool starved)
-				{
-					if (Negative > 0)
-						return;
-
-					var quiet = Quiet > 0;
-
-					if (at > Furthest)
-					{
-						Furthest = at;
-						_kept    = at;
-						Starved  = starved;
-						Cut      = false;
-						_count   = 0;
-					}
-					else if (at < Furthest)
-						return;
-					else
-					{
-						Starved |= starved;
-
-						// The record said again keeps that the input ran out, for a call that names what it recorded.
-						if (Again(_records, _count, place, quiet))
-						{
-							_records![_count - 1].Starve(starved);
-
-							return;
-						}
-					}
-
-					Stand(new Record_DotGram(place, _scope, ++_made, quiet, starved));
-				}
-
-				private bool Again(Record_DotGram[]? records, int count, int place, bool quiet)
-				{
-					if (!Collapsing || count == 0)
-						return false;
-
-					var last = records![count - 1];
-
-					return last.Made > _marked && last.Place == place && last.Scope == _scope && last.Quiet == quiet;
-				}
-
-				private void Stand(Record_DotGram record)
-				{
-					if (_count >= Cap)
-					{
-						if (Guards(record.Place))
-							return;
-
-						if (Guards(_records![_count - 1].Place))
-							_records[_count - 1] = record;
-						else
-							Cut = true;
-
-						return;
-					}
-
-					Add(ref _records, ref _count, record);
-				}
-
-				private bool Guards(int place)
-				{
-					return _kinds != null && place < _kinds.Length && (_kinds[place] & Guard) != 0;
-				}
-
-				private static void Add(ref Record_DotGram[]? records, ref int count, Record_DotGram record)
-				{
-					if (records == null)
-						records = new Record_DotGram[8];
-					else if (count == records.Length)
-						global::System.Array.Resize(ref records, count * 2);
-
-					records[count++] = record;
-				}
-
-				public int Open()
-				{
-					if (_scope != 0)
-						return 0;
-
-					_scope = ++_opened;
-
-					return _scope;
-				}
-
-				public void Matched(int scope, long end)
-				{
-					if (scope == 0)
-						return;
-
-					if (Furthest <= end)
-						Drop(_records, ref _count, scope);
-
-					_scope  = 0;
-					_marked = _made;
-				}
-
-
-				public void Refused(int scope)
-				{
-					if (scope != 0)
-					{
-						_scope  = 0;
-						_marked = _made;
-					}
-				}
-
-				private static void Drop(Record_DotGram[]? records, ref int count, int scope)
-				{
-					var kept = 0;
-
-					for (var i = 0; i < count; i++)
-						if (records![i].Scope != scope || records[i].Quiet)
-							records[kept++] = records[i];
-
-					count = kept;
-				}
-
-				public long Mark()
-				{
-					return _marked = _made;
-				}
-
-				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-				public void Unread(long mark, long at, int place)
-				{
-					// Nothing recorded since the call began: nothing to name.
-					if (_made == mark)
-						return;
-					if (Furthest == at)
-						Name(ref _records, ref _count, mark, place);
-				}
-
-				private void Name(ref Record_DotGram[]? records, ref int count, long mark, int place)
-				{
-					// Records stand in the order they were made, so the call's own are the last.
-					var first = count;
-
-					while (first > 0 && records![first - 1].Made > mark)
-						first--;
-
-					if (first == count)
-						return;
-
-					// The call's one record, named where it stands: what the loop below makes of it, without moving anything.
-					if (first == count - 1 && !records![first].Quiet)
-					{
-						records[first] = new Record_DotGram(place, _scope, ++_made, Quiet > 0, records[first].Starved);
-						_marked        = _made;
-
-						return;
-					}
-
-					var kept    = first;
-					var named   = false;
-					var starved = false;
-
-					for (var i = first; i < count; i++)
-						if (!records![i].Quiet)
-						{
-							named    = true;
-							starved |= records[i].Starved;
-						}
-						else
-							records[kept++] = records[i];
-
-					if (!named)
-						return;
-
-					count = kept;
-
-					Add(ref records, ref count, new Record_DotGram(place, _scope, ++_made, Quiet > 0, starved));
-
-					_marked = _made;
-				}
-
-				public int[]? Places()
-				{
-					if (_count == 0)
-						return null;
-
-					var places = new int[_count];
-					var kept   = 0;
-
-					for (var i = 0; i < _count; i++)
-					{
-						if (_records![i].Quiet)
-							continue;
-
-						var place = _records[i].Place;
-						var seen  = false;
-
-						// Records repeat places only where the reading came back to one by another way: short lists are searched.
-						for (var j = 0; j < kept && kept <= 16 && !seen; j++)
-							seen = places[j] == place;
-
-						if (!seen)
-							places[kept++] = place;
-					}
-
-					if (kept == 0)
-						return null;
-
-					if (kept < places.Length)
-						global::System.Array.Resize(ref places, kept);
-
-					return places;
-				}
-
-
-
-				internal static string[] Ordered(
-					int[] places, string[][] items, byte[] kinds, int[] numbers, int[][]? sets, bool starved, out bool whole, out bool guards)
-				{
-					whole  = false;
-					guards = false;
-
-					var words  = -1;
-					var others = false;
-
-					for (var i = 0; i < places.Length; i++)
-					{
-						var place = places[i];
-
-						if (place < kinds.Length)
-							Weigh(place, items, kinds, numbers, starved, ref words, ref others);
-						else
-							foreach (var one in sets![place - kinds.Length])
-								Weigh(one, items, kinds, numbers, starved, ref words, ref others);
-					}
-
-					if (words >= 0)
-					{
-						whole = true;
-
-						return new[] { items[words][0] };
-					}
-
-					guards = !others;
-
-					var said  = new global::System.Collections.Generic.List<string>();
-					var keys  = new global::System.Collections.Generic.List<long>();
-					var space = new global::System.Collections.Generic.List<bool>();
-					var at    = (global::System.Collections.Generic.Dictionary<string, int>?)null;
-
-					for (var i = 0; i < places.Length; i++)
-					{
-						var place = places[i];
-
-						if (place < kinds.Length)
-							Gather(place, items, kinds, numbers, starved, others, said, keys, space, ref at);
-						else
-							foreach (var one in sets![place - kinds.Length])
-								Gather(one, items, kinds, numbers, starved, others, said, keys, space, ref at);
-					}
-
-					var ordered = said.ToArray();
-
-					// Guards are said in the order they said no; anything else by its place, spacing after, the end last.
-					if (guards)
-						return ordered;
-
-					var order = new long[ordered.Length];
-
-					for (var i = 0; i < order.Length; i++)
-						order[i] = ((keys[i] == long.MaxValue ? 1L << 41 : space[i] ? keys[i] + (1L << 40) : keys[i]) << 20) + i;
-
-					global::System.Array.Sort(order, ordered);
-
-					return ordered;
-				}
-
-				private static void Weigh(int place, string[][] items, byte[] kinds, int[] numbers, bool starved, ref int words, ref bool others)
-				{
-					if (items[place].Length == 0 || !starved && (kinds[place] & Trivia) != 0)
-						return;
-
-					if ((kinds[place] & Words) != 0)
-					{
-						if (words < 0 || (uint)numbers[place] < (uint)numbers[words])
-							words = place;
-					}
-					else if ((kinds[place] & Guard) == 0)
-						others = true;
-				}
-
-				private static void Gather(
-					int place, string[][] items, byte[] kinds, int[] numbers, bool starved, bool others,
-					global::System.Collections.Generic.List<string> said, global::System.Collections.Generic.List<long> keys,
-					global::System.Collections.Generic.List<bool> space, ref global::System.Collections.Generic.Dictionary<string, int>? at)
-				{
-					if (((kinds[place] & Guard) != 0) == others || !starved && (kinds[place] & Trivia) != 0)
-						return;
-
-					var number = (kinds[place] & End) != 0 ? long.MaxValue : (uint)numbers[place];
-
-					foreach (var item in items[place])
-					{
-
-						var found = -1;
-
-						if (at != null)
-						{
-							if (!at.TryGetValue(item, out found))
-								found = -1;
-						}
-						else
-						{
-							for (var i = 0; i < said.Count && found < 0; i++)
-								if (string.Equals(said[i], item, global::System.StringComparison.Ordinal))
-									found = i;
-						}
-
-						if (found < 0)
-						{
-							if (at != null)
-								at[item] = said.Count;
-
-							said.Add(item);
-							keys.Add(number);
-							space.Add((kinds[place] & Spacing) != 0);
-
-							// Past a few items a search of them costs more than a set of them.
-							if (at == null && said.Count > 16)
-							{
-								at = new global::System.Collections.Generic.Dictionary<string, int>(global::System.StringComparer.Ordinal);
-
-								for (var i = 0; i < said.Count; i++)
-									at[said[i]] = i;
-							}
-						}
-						else
-						{
-							keys[found]   = global::System.Math.Min(keys[found], number);
-							space[found] &= (kinds[place] & Spacing) != 0;
-						}
-					}
-				}
-
-			}
-
-			internal sealed class RefusalTables_DotGram
-			{
-				private readonly global::System.Func<string[]> _pool;
-				private readonly string _items;
-				private readonly string _kinds;
-				private readonly string _sets;
-				private readonly string _walks;
-				private readonly string _publications;
-
-				private string[][]? _decodedItems;
-				private byte[]? _decodedKinds;
-				private int[][]? _decodedSets;
-				private bool _setsDecoded;
-				// A slot for each publication and more: each is three numbers of a character or more in its table.
-				private readonly int[]?[] _numbers;
-
-				internal RefusalTables_DotGram(global::System.Func<string[]> pool, string items, string kinds, string sets, string walks, string publications)
-				{
-					_pool         = pool;
-					_items        = items;
-					_kinds        = kinds;
-					_sets         = sets;
-					_walks        = walks;
-					_publications = publications;
-					_numbers      = new int[publications.Length / 3][];
-				}
-
-				private static int Read(string table, ref int at)
-				{
-					var value = 0;
-					var shift = 0;
-
-					while (true)
-					{
-						var c = table[at++];
-						var digit = c <= '-' ? 62 : c <= '9' ? c - '0' : c <= 'Z' ? c - 'A' + 10 : c == '_' ? 63 : c - 'a' + 36;
-
-						value |= (digit & 31) << shift;
-
-						if ((digit & 32) == 0)
-							return value;
-
-						shift += 5;
-					}
-				}
-
-				private static int Signed(int value)
-				{
-					return (value >> 1) ^ -(value & 1);
-				}
-
-				internal string[][] Items
-				{
-					get
-					{
-						var items = global::System.Threading.Volatile.Read(ref _decodedItems);
-
-						if (items != null)
-							return items;
-
-						var pool = _pool();
-						var at   = 0;
-						var made = new string[_kinds.Length][];
-
-						for (var place = 0; place < made.Length; place++)
-						{
-							var count = Read(_items, ref at);
-							var named = count == 0 ? Empty : new string[count];
-
-							for (var i = 0; i < count; i++)
-								named[i] = pool[Read(_items, ref at)];
-
-							made[place] = named;
-						}
-
-						return global::System.Threading.Interlocked.CompareExchange(ref _decodedItems, made, null) ?? made;
-					}
-				}
-
-				private static readonly string[] Empty = new string[0];
-
-				internal byte[] Kinds
-				{
-					get
-					{
-						var kinds = global::System.Threading.Volatile.Read(ref _decodedKinds);
-
-						if (kinds != null)
-							return kinds;
-
-						var made = new byte[_kinds.Length];
-
-						for (var place = 0; place < made.Length; place++)
-						{
-							var at = place;
-
-							made[place] = (byte)Read(_kinds, ref at);
-						}
-
-						return global::System.Threading.Interlocked.CompareExchange(ref _decodedKinds, made, null) ?? made;
-					}
-				}
-
-				internal int[][]? Sets
-				{
-					get
-					{
-						if (global::System.Threading.Volatile.Read(ref _setsDecoded))
-							return _decodedSets;
-
-						var made = (int[][]?)null;
-
-						if (_sets.Length > 0)
-						{
-							var list = new global::System.Collections.Generic.List<int[]>();
-							var at   = 0;
-
-							while (at < _sets.Length)
-							{
-								var count  = Read(_sets, ref at);
-								var places = new int[count];
-								var last   = 0;
-
-								for (var i = 0; i < count; i++)
-									places[i] = last += Signed(Read(_sets, ref at));
-
-								list.Add(places);
-							}
-
-							made = list.ToArray();
-						}
-
-						global::System.Threading.Interlocked.CompareExchange(ref _decodedSets, made, null);
-						global::System.Threading.Volatile.Write(ref _setsDecoded, true);
-
-						return _decodedSets;
-					}
-				}
-
-				[global::System.ThreadStatic]
-				private static Refusals_DotGram? _spare;
-
-				internal Refusals_DotGram Recorder(int publication, long floor = -1)
-				{
-					var spare = _spare;
-
-					if (spare == null || !spare.Uses(Kinds))
-						return new Refusals_DotGram(Kinds).Reset(publication, floor);
-
-					_spare = null;
-
-					return spare.Reset(publication, floor);
-				}
-
-				internal void Return(Refusals_DotGram? refusals)
-				{
-					if (refusals == null)
-						return;
-
-					refusals.Release();
-					_spare = refusals;
-				}
-
-
-				internal int[] Numbers(int publication)
-				{
-					var known = global::System.Threading.Volatile.Read(ref _numbers[publication]);
-
-					if (known != null)
-						return known;
-
-					var made = Walk(publication);
-
-					return global::System.Threading.Interlocked.CompareExchange(ref _numbers[publication], made, null) ?? made;
-				}
-
-				private int[] Walk(int publication)
-				{
-					var at = 0;
-
-					for (var i = 0; i < publication; i++)
-					{
-						Read(_publications, ref at);
-						Read(_publications, ref at);
-						Read(_publications, ref at);
-					}
-
-					var trivia = Read(_publications, ref at) - 1;
-					var rule   = Read(_publications, ref at);
-					var top    = Read(_publications, ref at) - 1;
-
-					// Where each body's walk begins in the table.
-					var starts = new global::System.Collections.Generic.List<int>();
-
-					for (var begins = 0; begins < _walks.Length;)
-					{
-						starts.Add(begins);
-
-						var tokens = Read(_walks, ref begins);
-
-						for (var i = 0; i < tokens; i++)
-							if ((Read(_walks, ref begins) & 1) != 0)
-								Read(_walks, ref begins);
-					}
-
-					var numbers = new int[_kinds.Length];
-
-					for (var i = 0; i < numbers.Length; i++)
-						numbers[i] = -1;
-
-					var visited = new bool[starts.Count];
-					var stack   = new global::System.Collections.Generic.Stack<int>();
-					var number  = 0;
-
-					visited[rule] = true;
-
-					// The rule's body is walked once the trivia's is, with all it reaches: it waits on the stack below it, as the
-					// rest of a body waits while the body of a rule it calls is walked. Three numbers a body that waits: where
-					// it goes on in the table, how many of its tokens are left, and the place its last token named.
-					var from = starts[rule];
-					var left = Read(_walks, ref from);
-					var last = 0;
-
-					if (trivia >= 0)
-					{
-						stack.Push(from);
-						stack.Push(left);
-						stack.Push(0);
-
-						from = starts[trivia];
-						left = Read(_walks, ref from);
-					}
-
-					while (true)
-					{
-						if (left == 0)
-						{
-							if (stack.Count == 0)
-								break;
-
-							last = stack.Pop();
-							left = stack.Pop();
-							from = stack.Pop();
-
-							continue;
-						}
-
-						left--;
-
-						var token = Read(_walks, ref from);
-						var place = last += Signed(token >> 1);
-
-						if (numbers[place] < 0)
-							numbers[place] = number++;
-
-						if ((token & 1) == 0)
-							continue;
-
-						var called = Read(_walks, ref from) - 1;
-
-						if (called < 0 || visited[called])
-							continue;
-
-						visited[called] = true;
-						stack.Push(from);
-						stack.Push(left);
-						stack.Push(last);
-
-						from = starts[called];
-						left = Read(_walks, ref from);
-						last = 0;
-					}
-
-					numbers[0] = number;
-
-					if (top >= 0)
-						numbers[top] = number + 1;
-
-					return numbers;
-				}
-			}
-
-			internal sealed class RefusalSaid_DotGram
-			{
-				private readonly int[] _places;
-				private readonly bool _cut;
-				private readonly RefusalTables_DotGram _tables;
-				private readonly int _publication;
-				private readonly bool _starved;
-
-				internal RefusalSaid_DotGram(int[] places, bool cut, RefusalTables_DotGram tables, int publication, bool starved)
-				{
-					_places      = places;
-					_cut         = cut;
-					_tables      = tables;
-					_publication = publication;
-					_starved     = starved;
-				}
-
-				internal string[] Items()
-				{
-					bool whole, guards;
-
-					var said = Refusals_DotGram.Ordered(_places, _tables.Items, _tables.Kinds, _tables.Numbers(_publication), _tables.Sets, _starved, out whole, out guards);
-
-					if (!_cut || whole)
-						return said;
-
-					var cut = new string[said.Length + 1];
-
-					said.CopyTo(cut, 0);
-					cut[said.Length] = "\u0001";
-
-					return cut;
-				}
-
-				internal static RefusalSaid_DotGram? Of(Refusals_DotGram? refusals, long furthest, RefusalTables_DotGram tables, int publication, bool starved)
-				{
-
-					if (refusals == null || refusals.Furthest != furthest)
-						return null;
-
-					var places = refusals.Places();
-
-					return places == null ? null : new RefusalSaid_DotGram(places, refusals.Cut, tables, publication, starved);
-				}
-			}
-
-			static void RefuseAt_DotGram(ref Failure failure, int at, int said)
-			{
-				if (failure.Looking > 0)
-				{
-				}
-				else
-				{
-					if (at > failure.Position)
-						failure.Position = at;
-				}
-
-				if (said >= 0 && failure.Refusals != null)
-					failure.Refusals.Record(at, said);
-			}
-
+			// A refusal of a numbered set: the set is built only where the refusal records it, so that a
+			// parse that succeeds, which records next to nothing, never decodes a set.
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-			static void RefusedAt_DotGram(ref Failure failure, int at, int said)
+			static void RefusedSet_DotGram(ref Failure failure, int at, int id)
 			{
-				if (!failure.Quiet)
-					RefuseAt_DotGram(ref failure, at, said);
-				else if (failure.Looking == 0 && at > failure.Position)
-					failure.Position = at;
+				Refused_DotGram(ref failure, at, failure.Quiet || failure.Looking > 0 || at < failure.Position ? null : ExpectedSet_DotGram(id));
 			}
 
-
-			static long Enter_DotGram(ref Failure failure, bool opens, bool quiet, out int scope)
+			// The sets a refusal names, by number: built the first time a refusal asks for one, never in the
+			// parser class's initializer, and then the same array for as long as the process lives, because
+			// refusals tell sets apart by reference.
+			static string[] ExpectedSet_DotGram(int id)
 			{
-				var refusals = failure.Refusals;
+				return ExpectedSets_DotGram.Built[id] ?? ExpectedDecoded_DotGram(id);
+			}
 
-				if (refusals == null)
+			static string[] ExpectedDecoded_DotGram(int id)
+			{
+				var data  = ExpectedSets_DotGram.Data;
+				var items = ExpectedSets_DotGram.Items;
+				var at    = ExpectedSets_DotGram.Starts[id];
+				int value;
+
+				value = 0;
+				while (data[at] >= 0x60)
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
+
+				var set = new string[value];
+
+				for (var i = 0; i < set.Length; i++)
 				{
-					scope = 0;
-
-					return 0;
+					value = 0;
+					while (data[at] >= 0x60)
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
+					set[i] = items[value];
 				}
 
-				scope = opens ? refusals.Open() : 0;
-
-				if (quiet)
-					refusals.Quiet++;
-
-				return refusals.Mark();
+				// Atomic, so that two threads decoding one number leave with the same array.
+				return global::System.Threading.Interlocked.CompareExchange(ref ExpectedSets_DotGram.Built[id], set, null) ?? set;
 			}
 
-			static void Left_DotGram(ref Failure failure, int scope, long mark, int at, int end, int place, bool quiet)
+			// What the sets are built from and in: initialized by the runtime once, on the first use, which
+			// is a parser's first recorded refusal. With no static constructor the class is beforefieldinit,
+			// which lets the runtime initialize it earlier in principle; CoreCLR and NativeAOT do not here.
+			private static class ExpectedSets_DotGram
 			{
-				var refusals = failure.Refusals;
+				public static string Data => "BDJLNPRTVXbAbCbECBGCDEFGCFCHCECCCICDCGDCDCJCKDJK";
 
-				if (refusals == null)
-					return;
+				public static readonly string[]?[] Built = new string[]?[13];
 
-				if (quiet)
-					refusals.Quiet--;
-
-				// A call that opened no scope has none to close: where the call site says so, nothing is called.
-				if (end >= 0)
+				public static readonly string[] Items = new string[]
 				{
-					if (scope != 0)
-						refusals.Matched(scope, end);
+					"end of input",
+					"Name",
+					"Number",
+					"'='",
+					"';'",
+					"'+'",
+					"Expression",
+					"\"let\"",
+					"['\\t'..'\\n' | '\\r' | ' ']",
+					"\"--\"",
+				};
 
-					return;
-				}
+				public static readonly int[] Starts = DecodedStarts();
 
-				if (scope != 0)
-					refusals.Refused(scope);
-
-				if (place >= 0)
+				private static int[] DecodedStarts()
 				{
-					refusals.Unread(mark, at, place);
-				}
-			}
+					var data   = Data;
+					var starts = new int[13];
+					var at     = 0;
+					int value;
 
-
-			static long Look_DotGram(ref Failure failure, int at, bool positive)
-			{
-				var refusals = failure.Refusals;
-
-				if (refusals == null)
-					return 0;
-
-				refusals.Negative++;
-
-				return 0;
-			}
-
-			static void Looked_DotGram(ref Failure failure, long mark, bool positive, bool seen)
-			{
-				var refusals = failure.Refusals;
-
-				if (refusals == null)
-					return;
-
-					refusals.Negative--;
-			}
-
-			static global::System.Func<string[]>? Said_DotGram(Refusals_DotGram? refusals, int furthest, int publication, bool starved)
-			{
-				var said = RefusalSaid_DotGram.Of(refusals, furthest, RefusalPlaces_DotGram.Tables, publication, starved);
-
-				// What the recorder holds is copied out, and the reading is over: the next one on the thread takes the recorder.
-				RefusalPlaces_DotGram.Tables.Return(refusals);
-
-				return said == null ? null : new global::System.Func<string[]>(said.Items);
-			}
-
-			// The places of the grammar a refusal is recorded at, what each says and how each publication numbers them:
-			// read the first time a refusal is recorded or said, and never by a parse that succeeds.
-			private static class RefusalPlaces_DotGram
-			{
-				internal static readonly RefusalTables_DotGram Tables = new RefusalTables_DotGram(
-					Pool,
-					"100111213141516151217105253760",
-					"80000000000800",
-					"2C6",
-					"352e14584453K4O444",
-					"000");
-
-				private static string[] Pool()
-				{
-					return new string[]
+					for (var i = 0; i < starts.Length; i++)
 					{
-						"end of input",
-						"\"let\"",
-						"Name",
-						"'='",
-						"Expression",
-						"Number",
-						"'+'",
-						"';'",
-					};
+						value = 0;
+						while (data[at] >= 0x60)
+							value = value * 26 + data[at++] - 'a';
+						value = value * 26 + data[at++] - 'A' - 1;
+						starts[i] = value;
+					}
+
+					for (var i = 0; i < starts.Length; i++)
+						starts[i] += at;
+
+					return starts;
 				}
 			}
 		}

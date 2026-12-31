@@ -191,7 +191,7 @@ public sealed class DeepDescentTests
 	[InlineData("Split",     "((bbb))",            "refused at 7: Expected '!'.")]
 	[InlineData("Split",     "((bbb)",             "refused at 6: Expected ')'.")]
 	[InlineData("Open",      "((bbb!",             "accepted 0..6")]
-	[InlineData("Open",      "((bbb",              "refused at 5: Expected 'b' or '!'.")]
+	[InlineData("Open",      "((bbb",              "refused at 5: Expected '!'.")]
 	[InlineData("Vary",      "((bbb))",            "refused at 7: Expected '!'.")]
 	[InlineData("Built",     "1(2(bbbbb)2)1!",     "accepted 503")]
 	[InlineData("Built",     "1(2(bbbb)2)1",       "throws split 3/1")]

@@ -39,7 +39,7 @@
 "hy-Latn-IT-areve" | accepted hy [] Latn IT [areve] [] [] -
 "y-Latn-IT-arevela" | NoMatch at 1: Expected Alpha.
 "hy-Lan-IT-arevela" | accepted hy [Lan] - IT [arevela] [] [] -
-"hy-Latn-ITarevela" | NoMatch at 16: Input does not match 'LanguageTag'.
+"hy-Latn-ITarevela" | NoMatch at 16: Expected End.
 "hy-Latn-IT-arevla" | accepted hy [] Latn IT [arevla] [] [] -
 "zh-yue-HK" | accepted zh [yue] - HK [] [] [] -
 "zh-y" | Incomplete at 4: Expected Alpha, Alphanum or '-'.
@@ -65,9 +65,9 @@
 "en-a-bbb-x-a-cc" | accepted en [] - - [] [a:bbb] [a,cc] -
 "en-a-abc-b-def-ghij-x-private" | accepted en [] - - [] [a:abc,b:def,ghij] [private] -
 "en-a-ab" | accepted en [] - - [] [a:ab] [] -
-"en-a-abc-b" | Incomplete at 10: Expected '-' or Alphanum.
+"en-a-abc-b" | Incomplete at 10: Expected Alphanum or '-'.
 "en-a-abc-b-de" | accepted en [] - - [] [a:abc,b:de] [] -
-"en-a-abc-b-def-g" | Incomplete at 16: Expected '-' or Alphanum.
+"en-a-abc-b-def-g" | Incomplete at 16: Expected Alphanum or '-'.
 "en-a-abc-b-def-ghij" | accepted en [] - - [] [a:abc,b:def,ghij] [] -
 "en-a-abc-b-def-ghij-x-" | Incomplete at 22: Expected Alphanum.
 "en-a-abc-b-def-ghij-x-pri" | accepted en [] - - [] [a:abc,b:def,ghij] [pri] -
@@ -76,7 +76,7 @@
 "en-a-bc-b-def-ghij-x-private" | accepted en [] - - [] [a:bc,b:def,ghij] [private] -
 "en-a-abc-bdef-ghij-x-private" | accepted en [] - - [] [a:abc,bdef,ghij] [private] -
 "en-a-abc-b-def-hij-x-private" | accepted en [] - - [] [a:abc,b:def,hij] [private] -
-"en-a-abc-b-def-ghij--private" | NoMatch at 20: Expected ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'], Alphanum or ['X' | 'x'].
+"en-a-abc-b-def-ghij--private" | NoMatch at 20: Expected Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-a-abc-b-def-ghij-x-priate" | accepted en [] - - [] [a:abc,b:def,ghij] [priate] -
 "en-Latn-US-valencia-a-abc-12-u-ca-gregory-co-phonebk" | accepted en [] Latn US [valencia] [a:abc,12,u:ca,gregory,co,phonebk] [] -
 "en-L" | Incomplete at 4: Expected Alpha, Alphanum or '-'.
@@ -89,15 +89,15 @@
 "en-Latn-US-valencia-a-abc" | accepted en [] Latn US [valencia] [a:abc] [] -
 "en-Latn-US-valencia-a-abc-12" | accepted en [] Latn US [valencia] [a:abc,12] [] -
 "en-Latn-US-valencia-a-abc-12-u-" | Incomplete at 31: Expected Alphanum.
-"en-Latn-US-valencia-a-abc-12-u-ca-" | Incomplete at 34: Expected ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'], Alphanum or ['X' | 'x'].
+"en-Latn-US-valencia-a-abc-12-u-ca-" | Incomplete at 34: Expected Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-Latn-US-valencia-a-abc-12-u-ca-gre" | accepted en [] Latn US [valencia] [a:abc,12,u:ca,gre] [] -
 "en-Latn-US-valencia-a-abc-12-u-ca-gregor" | accepted en [] Latn US [valencia] [a:abc,12,u:ca,gregor] [] -
-"en-Latn-US-valencia-a-abc-12-u-ca-gregory-c" | Incomplete at 43: Expected '-' or Alphanum.
-"en-Latn-US-valencia-a-abc-12-u-ca-gregory-co-p" | Incomplete at 46: Expected '-' or Alphanum.
+"en-Latn-US-valencia-a-abc-12-u-ca-gregory-c" | Incomplete at 43: Expected Alphanum or '-'.
+"en-Latn-US-valencia-a-abc-12-u-ca-gregory-co-p" | Incomplete at 46: Expected Alphanum or '-'.
 "en-Latn-US-valencia-a-abc-12-u-ca-gregory-co-phon" | accepted en [] Latn US [valencia] [a:abc,12,u:ca,gregory,co,phon] [] -
 "n-Latn-US-valencia-a-abc-12-u-ca-gregory-co-phonebk" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-Lan-US-valencia-a-abc-12-u-ca-gregory-co-phonebk" | accepted en [Lan] - US [valencia] [a:abc,12,u:ca,gregory,co,phonebk] [] -
-"en-Latn-USvalencia-a-abc-12-u-ca-gregory-co-phonebk" | NoMatch at 16: Input does not match 'LanguageTag'.
+"en-Latn-USvalencia-a-abc-12-u-ca-gregory-co-phonebk" | NoMatch at 16: Expected End.
 "en-Latn-US-valecia-a-abc-12-u-ca-gregory-co-phonebk" | accepted en [] Latn US [valecia] [a:abc,12,u:ca,gregory,co,phonebk] [] -
 "en-Latn-US-valencia--abc-12-u-ca-gregory-co-phonebk" | NoMatch at 20: Expected Alphanum, Digit, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-Latn-US-valencia-a-abc12-u-ca-gregory-co-phonebk" | accepted en [] Latn US [valencia] [a:abc12,u:ca,gregory,co,phonebk] [] -
@@ -113,7 +113,7 @@
 "de-Latn-DE-19" | Incomplete at 13: Expected Alphanum.
 "de-Latn-DE-1996-" | Incomplete at 16: Expected Alphanum, Digit, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "de-Latn-DE-1996-u-c" | Incomplete at 19: Expected Alphanum.
-"de-Latn-DE-1996-u-co-p" | Incomplete at 22: Expected '-' or Alphanum.
+"de-Latn-DE-1996-u-co-p" | Incomplete at 22: Expected Alphanum or '-'.
 "de-Latn-DE-1996-u-co-phon" | accepted de [] Latn DE [1996] [u:co,phon] [] -
 "de-Latn-DE-1996-u-co-phonebk" | accepted de [] Latn DE [1996] [u:co,phonebk] [] -
 "de-Latn-DE-1996-u-co-phonebk-x-" | Incomplete at 31: Expected Alphanum.
@@ -124,7 +124,7 @@
 "de-Lan-DE-1996-u-co-phonebk-x-priv1-priv2" | accepted de [Lan] - DE [1996] [u:co,phonebk] [priv1,priv2] -
 "de-Latn-DE1996-u-co-phonebk-x-priv1-priv2" | accepted de [] Latn - [DE1996] [u:co,phonebk] [priv1,priv2] -
 "de-Latn-DE-1996u-co-phonebk-x-priv1-priv2" | NoMatch at 19: Expected Alphanum.
-"de-Latn-DE-1996-u-cophonebk-x-priv1-priv2" | NoMatch at 26: Input does not match 'LanguageTag'.
+"de-Latn-DE-1996-u-cophonebk-x-priv1-priv2" | NoMatch at 26: Expected End.
 "de-Latn-DE-1996-u-co-phonbk-x-priv1-priv2" | accepted de [] Latn DE [1996] [u:co,phonbk] [priv1,priv2] -
 "de-Latn-DE-1996-u-co-phonebk-xpriv1-priv2" | accepted de [] Latn DE [1996] [u:co,phonebk,xpriv1,priv2] [] -
 "de-Latn-DE-1996-u-co-phonebk-x-priv-priv2" | accepted de [] Latn DE [1996] [u:co,phonebk] [priv,priv2] -
@@ -137,7 +137,7 @@
 "x-whatever-it" | accepted - [] - - [] [] [whatever,it] -
 "-whatever-it-is" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "x-whaever-it-is" | accepted - [] - - [] [] [whaever,it,is] -
-"x-whateverit-is" | NoMatch at 10: Input does not match 'LanguageTag'.
+"x-whateverit-is" | NoMatch at 10: Expected End.
 "x-whatever-it-i" | accepted - [] - - [] [] [whatever,it,i] -
 "i-klingon" | accepted - [] - - [] [] [] i-klingon
 "i" | Incomplete at 1: Expected "i-ami"i, "i-bnn"i, "i-default"i, "i-enochian"i, "i-hak"i, "i-klingon"i, "i-lux"i, "i-mingo"i, "i-navajo"i, "i-pwn"i, "i-tao"i, "i-tay"i, "i-tsu"i or Alpha.
@@ -177,18 +177,18 @@
 "qaa-Qaaa-Q-x-southern" | NoMatch at 12: Expected Alphanum.
 "qaa-Qaaa-QM-x-suthern" | accepted qaa [] Qaaa QM [] [] [suthern] -
 "qaa-Qaaa-QM-x-southen" | accepted qaa [] Qaaa QM [] [] [southen] -
-"en-a-abc-a-abc-a-abc-a" | Incomplete at 22: Expected '-' or Alphanum.
-"en-a-abc-a" | Incomplete at 10: Expected '-' or Alphanum.
+"en-a-abc-a-abc-a-abc-a" | Incomplete at 22: Expected Alphanum or '-'.
+"en-a-abc-a" | Incomplete at 10: Expected Alphanum or '-'.
 "en-a-abc-a-ab" | accepted en [] - - [] [a:abc,a:ab] [] -
-"en-a-abc-a-abc-a" | Incomplete at 16: Expected '-' or Alphanum.
+"en-a-abc-a-abc-a" | Incomplete at 16: Expected Alphanum or '-'.
 "en-a-abc-a-abc-a-ab" | accepted en [] - - [] [a:abc,a:abc,a:ab] [] -
 "n-a-abc-a-abc-a-abc-a" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
-"en-a-bc-a-abc-a-abc-a" | Incomplete at 21: Expected '-' or Alphanum.
-"en-a-abc-aabc-a-abc-a" | Incomplete at 21: Expected '-' or Alphanum.
-"en-a-abc-a-abc--abc-a" | NoMatch at 15: Expected ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'], Alphanum or ['X' | 'x'].
+"en-a-bc-a-abc-a-abc-a" | Incomplete at 21: Expected Alphanum or '-'.
+"en-a-abc-aabc-a-abc-a" | Incomplete at 21: Expected Alphanum or '-'.
+"en-a-abc-a-abc--abc-a" | NoMatch at 15: Expected Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-a-abc-a-abc-a-abca" | accepted en [] - - [] [a:abc,a:abc,a:abca] [] -
 "n-a-abc-a" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
-"en-a-bc-a" | Incomplete at 9: Expected '-' or Alphanum.
+"en-a-bc-a" | Incomplete at 9: Expected Alphanum or '-'.
 "n-a" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-a-" | Incomplete at 5: Expected Alphanum.
 "n-a-" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
@@ -207,7 +207,7 @@
 "en-u-ca" | accepted en [] - - [] [u:ca] [] -
 "en-u-ca-gr" | accepted en [] - - [] [u:ca,gr] [] -
 "en-u-ca-grego" | accepted en [] - - [] [u:ca,grego] [] -
-"en-u-ca-gregory-" | Incomplete at 16: Expected ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'], Alphanum or ['X' | 'x'].
+"en-u-ca-gregory-" | Incomplete at 16: Expected Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "n-u-ca-gregory-x" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-u-a-gregory-x" | NoMatch at 6: Expected Alphanum.
 "en-u-ca-grgory-x" | Incomplete at 16: Expected Alphanum or '-'.
@@ -222,7 +222,7 @@
 "en-1245-abcde-abc" | Incomplete at 17: Expected Alphanum.
 "en-12345-acde-abc" | NoMatch at 13: Expected Alphanum.
 "en-12345-abcde-bc" | Incomplete at 17: Expected Alphanum.
-"en-Latn-US-abcde-abcde-abcdefghi" | NoMatch at 31: Input does not match 'LanguageTag'.
+"en-Latn-US-abcde-abcde-abcdefghi" | NoMatch at 31: Expected End.
 "en-Latn-US-ab" | Incomplete at 13: Expected Alphanum.
 "en-Latn-US-abcde" | accepted en [] Latn US [abcde] [] [] -
 "en-Latn-US-abcde-ab" | Incomplete at 19: Expected Alphanum.
@@ -231,50 +231,50 @@
 "en-Latn-US-abcde-abcde-abcde" | accepted en [] Latn US [abcde,abcde,abcde] [] [] -
 "en-Latn-US-abcde-abcde-abcdefgh" | accepted en [] Latn US [abcde,abcde,abcdefgh] [] [] -
 "n-Latn-US-abcde-abcde-abcdefghi" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
-"en-Lan-US-abcde-abcde-abcdefghi" | NoMatch at 30: Input does not match 'LanguageTag'.
-"en-Latn-USabcde-abcde-abcdefghi" | NoMatch at 30: Input does not match 'LanguageTag'.
+"en-Lan-US-abcde-abcde-abcdefghi" | NoMatch at 30: Expected End.
+"en-Latn-USabcde-abcde-abcdefghi" | NoMatch at 30: Expected End.
 "en-Latn-US-abcd-abcde-abcdefghi" | NoMatch at 15: Expected Alphanum.
 "en-Latn-US-abcde-abce-abcdefghi" | NoMatch at 21: Expected Alphanum.
 "en-Latn-US-abcde-abcde-abdefghi" | accepted en [] Latn US [abcde,abcde,abdefghi] [] [] -
 "en-Latn-US-abcde-abcde-abcdefgi" | accepted en [] Latn US [abcde,abcde,abcdefgi] [] [] -
-"en-a-abcdefghi" | NoMatch at 13: Input does not match 'LanguageTag'.
+"en-a-abcdefghi" | NoMatch at 13: Expected End.
 "en-a-abcde" | accepted en [] - - [] [a:abcde] [] -
 "en-a-abcdefgh" | accepted en [] - - [] [a:abcdefgh] [] -
 "n-a-abcdefghi" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-a-bcdefghi" | accepted en [] - - [] [a:bcdefghi] [] -
 "en-a-abcdeghi" | accepted en [] - - [] [a:abcdeghi] [] -
-"en-x-abcdefghi" | NoMatch at 13: Input does not match 'LanguageTag'.
+"en-x-abcdefghi" | NoMatch at 13: Expected End.
 "en-x-ab" | accepted en [] - - [] [] [ab] -
 "en-x-abcde" | accepted en [] - - [] [] [abcde] -
 "en-x-abcdefgh" | accepted en [] - - [] [] [abcdefgh] -
 "n-x-abcdefghi" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-x-bcdefghi" | accepted en [] - - [] [] [bcdefghi] -
 "en-x-abcdeghi" | accepted en [] - - [] [] [abcdeghi] -
-"enabcdefghi" | NoMatch at 8: Input does not match 'LanguageTag'.
+"enabcdefghi" | NoMatch at 8: Expected End.
 "enab" | accepted enab [] - - [] [] [] -
 "enabcde" | accepted enabcde [] - - [] [] [] -
-"enabcdefgh" | NoMatch at 8: Input does not match 'LanguageTag'.
-"nabcdefghi" | NoMatch at 8: Input does not match 'LanguageTag'.
-"enabcefghi" | NoMatch at 8: Input does not match 'LanguageTag'.
+"enabcdefgh" | NoMatch at 8: Expected End.
+"nabcdefghi" | NoMatch at 8: Expected End.
+"enabcefghi" | NoMatch at 8: Expected End.
 "" | Incomplete at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "-" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "1234" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "1" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "234" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
-"en_US" | NoMatch at 2: Expected "en-GB-oed"i, Alpha, '-' or end of input.
-"en_U" | NoMatch at 2: Expected "en-GB-oed"i, Alpha, '-' or end of input.
+"en_US" | NoMatch at 2: Expected "en-GB-oed"i, '-', end of input or Alpha.
+"en_U" | NoMatch at 2: Expected "en-GB-oed"i, '-', end of input or Alpha.
 "n_US" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-US-u-ca-gregory-u-nu-latn" | accepted en [] - US [] [u:ca,gregory,u:nu,latn] [] -
 "en-US-u" | Incomplete at 7: Expected Alphanum or '-'.
 "en-US-u-ca" | accepted en [] - US [] [u:ca] [] -
 "en-US-u-ca-gr" | accepted en [] - US [] [u:ca,gr] [] -
 "en-US-u-ca-grego" | accepted en [] - US [] [u:ca,grego] [] -
-"en-US-u-ca-gregory-" | Incomplete at 19: Expected ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'], Alphanum or ['X' | 'x'].
+"en-US-u-ca-gregory-" | Incomplete at 19: Expected Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-US-u-ca-gregory-u-n" | Incomplete at 22: Expected Alphanum.
-"en-US-u-ca-gregory-u-nu-l" | Incomplete at 25: Expected '-' or Alphanum.
+"en-US-u-ca-gregory-u-nu-l" | Incomplete at 25: Expected Alphanum or '-'.
 "n-US-u-ca-gregory-u-nu-latn" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-USu-ca-gregory-u-nu-latn" | accepted en [USu] - ca [gregory] [u:nu,latn] [] -
-"en-US-u-cagregory-u-nu-latn" | NoMatch at 16: Input does not match 'LanguageTag'.
+"en-US-u-cagregory-u-nu-latn" | NoMatch at 16: Expected End.
 "en-US-u-ca-gregry-u-nu-latn" | accepted en [] - US [] [u:ca,gregry,u:nu,latn] [] -
 "en-US-u-ca-gregory-unu-latn" | accepted en [] - US [] [u:ca,gregory,unu,latn] [] -
 "en-US-u-ca-gregory-u-nu-ltn" | accepted en [] - US [] [u:ca,gregory,u:nu,ltn] [] -

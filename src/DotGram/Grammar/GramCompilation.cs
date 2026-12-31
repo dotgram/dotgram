@@ -111,12 +111,6 @@ enum SharedNeeds
 	/// reads: one of the readings that share the limits does.
 	/// </summary>
 	BufferedLimits = 256,
-
-	/// <summary>
-	/// The match of a reading whose readers say refusals by the rule: it keeps what the recorder held at the furthest
-	/// place, said where the message is asked for.
-	/// </summary>
-	Said = 512,
 }
 
 /// <summary>

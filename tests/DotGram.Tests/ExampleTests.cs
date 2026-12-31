@@ -305,9 +305,8 @@ public sealed class ExampleTests
 
 		// Every alternative that could follow `*` is out of input to try, at that same
 		// furthest position — a predictive dispatch, and its display is the union of what
-		// each alternative could have begun with (docs/status.md), and the spacing the input ran
-		// out in.
-		Assert.StartsWith("Expected '-', '(', IntNumber or ['\\t'..'\\n' | '\\r' | ' '].", Calculator.Explain("2*"));
+		// each alternative could have begun with (docs/status.md).
+		Assert.StartsWith("Expected '-', '(' or IntNumber.", Calculator.Explain("2*"));
 		Assert.Throws<FormatException>(static () => Calculator.EvaluateInt("2*"));
 	}
 

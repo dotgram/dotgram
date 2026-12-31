@@ -4725,8 +4725,7 @@ where the reader does not, and say "among others" after the same things. A lexem
 not scan — one that keeps a capture for its value, one too large for a scan, one that reaches a
 rule's own `on fail`, one spelled in literals alone, or any lexeme of a grammar read from a
 buffer — still says, where it matched, what it would have taken next, in every way of reading
-alike. Where rules with words of their own refuse one inside the other at one place, the engine
-may say an inner one's words.
+alike.
 
 **However many things could have stood there, `Error` names at most 100.** Past 100 it names the
 first of them, in the order above, and how many more there were, once each:
@@ -4746,8 +4745,6 @@ wanted there is the better answer. Where one applies, it is the whole of `Error`
 author took the wording, and nothing is appended to it. Being part of `Error`, the sentence
 is held to what `Error` is held to above, not to the outcome's standard: a form may name what
 it expected where another says the sentence ([`status.md`](status.md) lists where this version does).
-Where rules with words of their own were entered one inside the other at one place and read nothing
-there, the outermost one's words are said.
 
 **A guard that said no is named where nothing else is.** A `when` refused at the furthest place is
 recorded there like a terminal, as the guard the grammar wrote, and it is the weakest thing that

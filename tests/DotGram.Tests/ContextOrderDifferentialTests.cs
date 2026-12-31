@@ -156,13 +156,7 @@ public sealed class ContextOrderDifferentialTests
 			answers.Add((string)explain.Invoke(null, [program])!);
 		}
 
-		// The methods say a refusal by the rule, the engine as it found it until it does too: the value, or where the
-		// program was refused, is what the two are held to.
-		var answered = answers
-			.Select(one => one.StartsWith(program + " = ", StringComparison.Ordinal) ? one : one[one.LastIndexOf(" at ", StringComparison.Ordinal)..])
-			.ToList();
-
-		Assert.Equal(answered[0], answered[1]);
+		Assert.Equal(answers[0], answers[1]);
 	}
 
 	[Theory]

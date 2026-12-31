@@ -23,9 +23,7 @@ static class RefusalTiesCap
 	/// <summary>
 	/// Past the cap the same choice whose widest group is a call refused over the ties ends "among others",
 	/// in every form, the same on two readings, and the list stays within the cap and its mark. Below it
-	/// (12 levels) the engine's text is what it was. The direct readers say the refusal by the rule, the <c>'a'*</c>
-	/// that ran into the <c>'?'</c> as well; each way is a record of their own, so they reach their recorder's cap
-	/// sooner, at both sizes, and say so.
+	/// (12 levels) the text is what it was.
 	/// </summary>
 	public static void Run(int levels)
 	{
@@ -33,14 +31,14 @@ static class RefusalTiesCap
 			? new Dictionary<string, string>
 			{
 				["engine"]    = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
-				["tape"]      = "Expected 'a', 'b', 'c' or 'd', among others.",
-				["immediate"] = "Expected 'a', 'b', 'c' or 'd', among others.",
+				["tape"]      = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+				["immediate"] = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
 			}
 			: new Dictionary<string, string>
 			{
 				["engine"]    = "Expected 'b', 'c' or 'd', among others.",
-				["tape"]      = "Expected 'a', 'b', 'c' or 'd', among others.",
-				["immediate"] = "Expected 'a', 'b', 'c' or 'd', among others.",
+				["tape"]      = "Expected 'b', 'c' or 'd', among others.",
+				["immediate"] = "Expected 'b', 'c' or 'd', among others.",
 			};
 
 		foreach (var (name, direct, carrier) in TieShapes.Renderings)
@@ -49,7 +47,7 @@ static class RefusalTiesCap
 			var first  = TieShapes.Ask(parser, "TryParseStart", "aaa?");
 
 			Assert.True(first.Tied <= first.Cap + 1, $"{name}: {first.Tied} sets tied");
-			Assert.True(want[name] == first.Said, $"{name}: {first.Said}");
+			Assert.Equal(want[name], first.Said);
 			Assert.Equal(first, TieShapes.Ask(parser, "TryParseStart", "aaa?"));
 		}
 	}
