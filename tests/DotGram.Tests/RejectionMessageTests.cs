@@ -732,6 +732,8 @@ public sealed class RejectionMessageTests
 	/// <summary>
 	/// What the calculator of the README says where an operator or the end was wanted: each
 	/// operator, and not the spaces the seam before one would have taken, in every rendering.
+	/// The reader says refusals by the rule: in the order the grammar writes them, and where the
+	/// input ran out, the spaces the seam could still have read there.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Renderings))]
@@ -739,15 +741,16 @@ public sealed class RejectionMessageTests
 	{
 		var host = Compiled(Calculator, direct, carrier, "static int Raise(int left, int right) { return (int)System.Math.Pow(left, right); }");
 
-		foreach (var (input, position, error) in new[]
+		foreach (var (input, position, engine, reader) in new[]
 		{
-			("1.5", 1, "Expected '+', '-', '*', '/', '^' or end of input."),
-			("(1", 2, "Expected '+', '-', '*', '/', '^' or ')'."),
-			("(1 x", 3, "Expected '+', '-', '*', '/', '^' or ')'."),
-			("1 x", 2, "Expected '+', '-', '*', '/', '^' or end of input."),
+			("1.5", 1, "Expected '+', '-', '*', '/', '^' or end of input.", "Expected '+', '-', '*', '/', '^' or end of input."),
+			("(1", 2, "Expected '+', '-', '*', '/', '^' or ')'.", "Expected ')', '+', '-', '*', '/', '^' or ['\\t'..'\\n' | '\\r' | ' ']."),
+			("(1 x", 3, "Expected '+', '-', '*', '/', '^' or ')'.", "Expected ')', '+', '-', '*', '/' or '^'."),
+			("1 x", 2, "Expected '+', '-', '*', '/', '^' or end of input.", "Expected '+', '-', '*', '/', '^' or end of input."),
 		})
 		{
 			var match = EmittedCode.Match(host, "Grammar", "TryParseStart", input);
+			var error = direct ? reader : engine;
 
 			Assert.False(match.IsSuccess, rendering + ": " + input);
 			Assert.True(match.Position == position && match.Error == error, $"{rendering} {input}: {match.Position}: {match.Error}");

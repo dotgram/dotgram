@@ -64,8 +64,6 @@ public sealed class RefusalRecorderTests
 
 		void Negative(int by);
 
-		void Trivia(int by);
-
 		string Message(string rule, string[][] items, byte[] kinds, int[] numbers);
 	}
 
@@ -75,7 +73,9 @@ public sealed class RefusalRecorderTests
 		const string probe = """
 			public sealed class Probe : global::DotGram.Tests.RefusalRecorderTests.IRecorder
 			{
-				private readonly Refusals_DotGram _refusals = new Refusals_DotGram();
+				private readonly Refusals_DotGram _refusals;
+
+				public Probe(byte[] kinds) { _refusals = new Refusals_DotGram(kinds); }
 
 				public long Furthest { get { return _refusals.Furthest; } }
 
@@ -103,9 +103,7 @@ public sealed class RefusalRecorderTests
 
 				public void Negative(int by) { _refusals.Negative += by; }
 
-				public void Trivia(int by) { _refusals.Trivia += by; }
-
-				public string Message(string rule, string[][] items, byte[] kinds, int[] numbers) { return _refusals.Message(rule, items, kinds, numbers); }
+				public string Message(string rule, string[][] items, byte[] kinds, int[] numbers) { return _refusals.Message(rule, items, kinds, numbers, null); }
 			}
 			""";
 
@@ -130,9 +128,10 @@ public sealed class RefusalRecorderTests
 	});
 
 	/// <summary>A recorder of its own, for one reading.</summary>
-	static IRecorder Recorder()
+	/// <summary>A recorder told what each place is, as a parser's tables tell it: whether a call's insides spoke is known by the kinds.</summary>
+	static IRecorder Recorder(byte[] kinds)
 	{
-		return (IRecorder)Activator.CreateInstance(Compiled.Value)!;
+		return (IRecorder)Activator.CreateInstance(Compiled.Value, [kinds])!;
 	}
 
 	/// <summary>What a grammar's places are, and how the model words each, for the renderer.</summary>
@@ -160,19 +159,34 @@ public sealed class RefusalRecorderTests
 		var kinds   = new byte[places.Places.Count];
 
 		foreach (var place in places.Places)
-			(items[place.ID], kinds[place.ID]) = Said(place.Node);
+			(items[place.ID], kinds[place.ID]) = Said(place);
 
 		return new Wording { Graph = graph, Places = places, Items = items, Kinds = kinds };
 
-		// As the model words a place where it refuses (DiagnosticModel.Reading), with the kinds the renderer orders by.
-		(string[] Items, byte Kind) Said(Node? node)
+		// As the model words a place where it refuses (DiagnosticModel.Reading), with the kinds the renderer orders by: the
+		// places that stand for no node by what they are, the others by their node.
+		(string[] Items, byte Kind) Said(RefusalPlace place)
 		{
 			const byte spacing = 1, guard = 2, words = 4, end = 8;
 
-			switch (node)
+			switch (place.Kind)
+			{
+				case RefusalPlaceKind.End when place.Node is null:
+					return (["end of input"], end);
+
+				case RefusalPlaceKind.Nameless:
+					return ([], 0);
+
+				case RefusalPlaceKind.Words when place.Node is null:
+					var published = places.Tops.Single(one => one.Value.ID == place.ID).Key;
+
+					return ([published.OnFail ?? graph.Says[published]], words);
+			}
+
+			switch (place.Node)
 			{
 				case null:
-					return (["end of input"], end);
+					throw new InvalidOperationException($"a place of kind {place.Kind} stands for no node");
 
 				case Node.Literal literal:
 					return ([DiagnosticModel.Display(literal)], DiagnosticModel.Lexemes.Spacing(literal) ? spacing : (byte)0);
@@ -205,17 +219,27 @@ public sealed class RefusalRecorderTests
 	/// <summary>The model's reading told to a recorder, by the places the generator numbers.</summary>
 	sealed class Replay(Wording wording, IRecorder recorder) : DiagnosticModel.ITrace
 	{
+		/// <summary>How many readings of the trivia the model is inside.</summary>
+		int trivia;
+
 		int Place(Node? node)
 		{
 			if (node is null)
 				return 0;
 
+			// The entry's call of a published rule with words of its own is no node of a body: it has a place of its own.
 			return wording.Places.Of(wording.Graph, node)?.ID ??
-				throw new InvalidOperationException($"no publication's walk reaches {node}");
+				(node is Node.Call(var published, _) && wording.Places.Tops.TryGetValue(published, out var top) ? top.ID :
+				throw new InvalidOperationException($"no publication's walk reaches {node}"));
 		}
 
 		public void Record(long at, Node? place, bool starved)
 		{
+			// Inside the trivia only where the input ran out: a generated reader records nothing else there, the generator
+			// having written no record where the trivia is read past.
+			if (trivia > 0 && !starved)
+				return;
+
 			recorder.Record(at, Place(place), starved);
 		}
 
@@ -271,7 +295,7 @@ public sealed class RefusalRecorderTests
 
 		public void Trivia(int by)
 		{
-			recorder.Trivia(by);
+			trivia += by;
 		}
 	}
 
@@ -281,7 +305,7 @@ public sealed class RefusalRecorderTests
 	/// </summary>
 	static string? Held(Wording wording, RuleSymbol rule, string input, bool guardsHold)
 	{
-		var recorder = Recorder();
+		var recorder = Recorder(wording.Kinds);
 
 		DiagnosticModel.Answer model;
 
