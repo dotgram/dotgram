@@ -48,9 +48,10 @@ sealed partial class Machine
 	/// identity; null where the reader's place stands at a node the facts know no place of.
 	/// </summary>
 	/// <param name="site">What the reader's place records.</param>
+	/// <param name="owner">The rule whose reader the place is in, a settled copy as the rule it was copied from.</param>
 	/// <param name="node">The node it stands at, as the rule's own body holds it (<see cref="RecognitionGraph.Original"/>).</param>
 	/// <param name="named">The nodes whose beginnings a merged place names; null for any other place.</param>
-	internal IReadOnlyList<int>? PlacesOf(RecordSite site, Node node, IReadOnlyList<Node>? named)
+	internal IReadOnlyList<int>? PlacesOf(RecordSite site, RuleSymbol owner, Node node, IReadOnlyList<Node>? named)
 	{
 		var facts = RefusalPlaces();
 
@@ -96,8 +97,11 @@ sealed partial class Machine
 		if (facts.Of(_graph, node) is { } place)
 			return [place.ID];
 
-		// The call of a published rule the entry makes, which no rule's body holds, where the rule has words of its own.
-		if (site is MessageSite && node is Node.Call { Rule: var published } && facts.Tops.TryGetValue(published, out var top))
+		// The call of a published rule the entry makes, which no rule's body holds, where the rule has words of its own: the
+		// one call read in the rule's own reader that is the rule itself and no node of a body. Any other call no body holds
+		// is a node the facts were not told of, and stays none, so that a test finds it.
+		if (site is MessageSite && node is Node.Call { Rule: var published } && published.Equals(owner) &&
+			facts.Tops.TryGetValue(published, out var top))
 			return [top.ID];
 
 		// A choice of classes read as one test of a character names what its alternatives begin with.
@@ -109,6 +113,100 @@ sealed partial class Machine
 		static IReadOnlyList<int> Identities(IReadOnlyList<RefusalPlace> places)
 		{
 			return [.. places.Select(static one => one.ID)];
+		}
+	}
+
+	/// <summary>The most characters a test of the items a look refuses is written for.</summary>
+	const int MostRefused = 512;
+
+	readonly Dictionary<Node, IReadOnlyList<CharRange>?> _refusedByLook = new(NodeIdentity.Instance);
+
+	/// <summary>
+	/// The items on which a negative look is taken to refuse where a place records without entering what stands behind
+	/// it: those its body begins with. For a look for one item that is the answer itself; for a longer one the item can
+	/// only begin what it looks for, and what stands behind it is left to be named where it is tried. Null where the
+	/// body begins with anything or with nothing, or the items are too many to test for.
+	/// </summary>
+	/// <remarks>
+	/// A known limit of taking a longer look so: on an item its body begins with, where the input then does not go on as
+	/// the body does, the look holds and the reading tries what stands behind it, which the place did not name:
+	/// <c>?!('j' &amp; 'g') &amp; Name</c> before <c>j</c> and anything but <c>g</c> says what stands around the name and
+	/// not the name. It names too little, never what the grammar would not want.
+	/// </remarks>
+	IReadOnlyList<CharRange>? RefusedByLook(Node look)
+	{
+		if (_refusedByLook.TryGetValue(look, out var known))
+			return known;
+
+		IReadOnlyList<CharRange>? refused = null;
+
+		if (look is Node.Lookahead(false, var body) &&
+			FirstSets.Of(body, _graph) is { Anything: false, Nothing: false, Ends: false, Stops: false } first &&
+			first.Ranges.Sum(static range => range.To - range.From + 1) <= MostRefused)
+			refused = first.Ranges;
+
+		_refusedByLook[look] = refused;
+
+		return refused;
+	}
+
+	/// <summary>
+	/// The items on which a place that merges what <paramref name="named"/> begin with names something else than
+	/// <paramref name="places"/>: those a negative look among those beginnings refuses, grouped by which looks do.
+	/// </summary>
+	IReadOnlyList<RefusedBegin> RefusedBegins(IReadOnlyList<Node> named, IReadOnlyList<int> places)
+	{
+		var facts = RefusalPlaces();
+		var sets  = new SortedDictionary<string, IReadOnlyList<CharRange>>(StringComparer.Ordinal);
+
+		foreach (var id in places)
+			if (facts.Places[id] is { Trivia: false, Node: Node.Lookahead { IsPositive: false } look } && RefusedByLook(look) is { } ranges)
+				sets[Keyed(ranges)] = ranges;
+
+		if (sets.Count == 0)
+			return [];
+
+		// The items fall into runs on which the same looks refuse.
+		var cuts = sets.Values.SelectMany(static ranges => ranges)
+			.SelectMany(static range => new[] { (int)range.From, range.To + 1 })
+			.Distinct().OrderBy(static cut => cut).ToList();
+
+		var groups = new SortedDictionary<string, (List<string> Looks, List<CharRange> Ranges)>(StringComparer.Ordinal);
+
+		for (var i = 0; i + 1 < cuts.Count; i++)
+		{
+			var at    = cuts[i];
+			var looks = sets.Where(one => one.Value.Any(range => range.From <= at && at <= range.To)).Select(static one => one.Key).ToList();
+
+			if (looks.Count == 0)
+				continue;
+
+			var key = string.Join(";", looks);
+
+			if (!groups.TryGetValue(key, out var group))
+				groups[key] = group = (looks, []);
+
+			group.Ranges.Add(new CharRange((char)at, (char)(cuts[i + 1] - 1)));
+		}
+
+		var refused = new List<RefusedBegin>();
+
+		foreach (var pair in groups)
+		{
+			var refusing = new HashSet<string>(pair.Value.Looks, StringComparer.Ordinal);
+
+			var stopped = facts.Begun(named, look => RefusedByLook(look) is { } ranges && refusing.Contains(Keyed(ranges)), pair.Key)
+				.Select(static one => one.ID).ToList();
+
+			if (!stopped.SequenceEqual(places))
+				refused.Add(new RefusedBegin(pair.Value.Ranges, stopped));
+		}
+
+		return refused;
+
+		static string Keyed(IReadOnlyList<CharRange> ranges)
+		{
+			return string.Join(",", ranges.Select(static range => $"{(int)range.From}-{(int)range.To}"));
 		}
 	}
 
@@ -147,6 +245,12 @@ sealed partial class Machine
 
 		readonly Dictionary<Node, RefusalPlace> _byNode = new(NodeIdentity.Instance);
 
+		/// <summary>
+		/// The place of each call a forwarding rule's collapse wrote, by the rule called and the forwarding rule whose body
+		/// holds the call as written: the calls written at each call of the forwarding rule are that one call.
+		/// </summary>
+		readonly Dictionary<(RuleSymbol Called, RuleSymbol Forwarder), RefusalPlace> _forwarded = [];
+
 		readonly RefusalSteps _steps = new();
 
 		/// <summary>The rules the trivia is a call of: a call of one is the seam.</summary>
@@ -160,20 +264,36 @@ sealed partial class Machine
 
 		readonly List<RuleSymbol> _order = [];
 
-		/// <summary>Whether an attempt of each reached rule can record nothing where it begins and go on (<see cref="Begin"/>).</summary>
-		readonly Dictionary<RuleSymbol, bool> _empty = [];
+		/// <summary>What the walk of where an attempt begins has worked out, for the looks it was told refuse.</summary>
+		sealed class Beginnings(Func<Node, bool>? refuses)
+		{
+			/// <summary>Whether a negative look refuses, so that the walk goes no further; null where every look holds.</summary>
+			public readonly Func<Node, bool>? Refuses = refuses;
 
-		/// <summary>What each reached rule's body records where it begins: its own places and the rules it begins by entering.</summary>
-		readonly Dictionary<RuleSymbol, List<Begun>> _begins = [];
+			/// <summary>Whether an attempt of each reached rule can record nothing where it begins and go on (<see cref="Begin"/>).</summary>
+			public readonly Dictionary<RuleSymbol, bool> Empty = [];
 
-		/// <summary>For each reached rule, the strongly connected part of the rules entered where a body begins it stands in.</summary>
-		readonly Dictionary<RuleSymbol, int> _part = [];
+			/// <summary>What each reached rule's body records where it begins: its own places and the rules it begins by entering.</summary>
+			public readonly Dictionary<RuleSymbol, List<Begun>> Begins = [];
 
-		/// <summary>The members of each part, in the order the walk reached them.</summary>
-		readonly List<List<RuleSymbol>> _members = [];
+			/// <summary>For each reached rule, the strongly connected part of the rules entered where a body begins it stands in.</summary>
+			public readonly Dictionary<RuleSymbol, int> Part = [];
 
-		/// <summary>What an attempt of each part records where it begins, the places of every part it enters included.</summary>
-		readonly Dictionary<int, IReadOnlyList<RefusalPlace>> _closed = [];
+			/// <summary>The members of each part, in the order the walk reached them.</summary>
+			public readonly List<List<RuleSymbol>> Members = [];
+
+			/// <summary>What an attempt of each part records where it begins, the places of every part it enters included.</summary>
+			public readonly Dictionary<int, IReadOnlyList<RefusalPlace>> Closed = [];
+		}
+
+		/// <summary>The walk in which every look holds.</summary>
+		readonly Beginnings _holding = new(null);
+
+		/// <summary>The walks in which some looks refuse, by the key they were asked with.</summary>
+		readonly Dictionary<string, Beginnings> _refusing = new(StringComparer.Ordinal);
+
+		/// <summary>The walk being worked out or read.</summary>
+		Beginnings _walk = null!;
 
 		readonly object _asking = new();
 
@@ -233,6 +353,8 @@ sealed partial class Machine
 
 			var scopes = Scopes(publications);
 
+			_walk = _holding;
+
 			Empties();
 
 			var turns = new Dictionary<Node, IReadOnlyList<RefusalPlace>>(NodeIdentity.Instance);
@@ -253,7 +375,9 @@ sealed partial class Machine
 
 			_machine = null;
 
-			return new RefusalPlaces(_places, _byNode, () => Numbers(publications), turns, scopes, _beginNothing, Asked, nameless, tops)
+			return new RefusalPlaces(
+				_places, _byNode, () => Numbers(publications, nameless, tops), turns, scopes, _beginNothing, Asked, AskedRefusing, nameless, tops,
+				() => Walks(publications, tops))
 			{
 				BeginNothingSteps = _steps.BeginNothing,
 				Steps             = _steps,
@@ -280,14 +404,32 @@ sealed partial class Machine
 					Visit(trivia);
 
 				if (reached && _graph.Bodies.TryGetValue(publication.Rule, out var body))
-					Visit(body);
+				{
+					Into(publication.Rule, body);
+					Walk();
+				}
 			}
 
-			// A walk as deep as the grammar nests, kept on a stack of its own (DeepStack would do as well; this is cheaper).
 			void Visit(Node top)
 			{
 				pending.Push(top);
+				Walk();
+			}
 
+			// A rule's body, and after it, with all it reaches, each settled copy of the rule: what a copy holds is the rule's,
+			// so the rule's places come where they come without the copies, and the copy adds only what is its own.
+			void Into(RuleSymbol rule, Node body)
+			{
+				foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key).Reverse())
+					if (_graph.Bodies.TryGetValue(copy, out var copied) && Reach(copy))
+						pending.Push(copied);
+
+				pending.Push(body);
+			}
+
+			// A walk as deep as the grammar nests, kept on a stack of its own (DeepStack would do as well; this is cheaper).
+			void Walk()
+			{
 				while (pending.Count > 0)
 				{
 					DeepStack.Poll();
@@ -304,10 +446,22 @@ sealed partial class Machine
 						pending.Push(children[i]);
 
 					// The called body comes before the call's own arguments and before the rest of the calling body.
-					if (node is Node.Call(var called, _) && _graph.Bodies.TryGetValue(called, out var body) && Reach(called))
-						pending.Push(body);
+					if (node is Node.Call(var called, _) && Walked(called) is var rule && _graph.Bodies.TryGetValue(rule, out var body) && Reach(rule))
+						Into(rule, body);
 				}
 			}
+		}
+
+		/// <summary>
+		/// The rule a walk goes into at a call of <paramref name="called"/>: for a settled copy, the rule it was copied from
+		/// where the graph still has it, so that the rule's places come where they come without the copies; the copy where
+		/// every call of the rule went to it.
+		/// </summary>
+		RuleSymbol Walked(RuleSymbol called)
+		{
+			var rule = _graph.Counted(called);
+
+			return _graph.Bodies.ContainsKey(rule) ? rule : called;
 		}
 
 		/// <summary>Notes a rule reached by the walk; false where it was reached before.</summary>
@@ -324,10 +478,16 @@ sealed partial class Machine
 
 		/// <summary>
 		/// For each publication, the number of each place by its identity, in the publication's own walk: the order
-		/// <see cref="Mint"/> walks in, with nothing shared between publications. Asked by tests, and worked out once
-		/// where they ask.
+		/// <see cref="Mint"/> walks in, with nothing shared between publications. The end of the input wanted after the
+		/// rule comes after every walked place, the entry's call of the rule after that, and the place that names nothing
+		/// last. Asked by tests, and worked out once where they ask.
 		/// </summary>
-		IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers(IReadOnlyList<Publication> publications)
+		/// <remarks>
+		/// The entry's call of a rule with words of its own is numbered after everything the walk meets: a call's own words
+		/// replace what its insides recorded where it began, and the number only settles the words said there before the call.
+		/// </remarks>
+		IReadOnlyDictionary<Publication, IReadOnlyList<int>> Numbers(
+			IReadOnlyList<Publication> publications, RefusalPlace nameless, IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
 		{
 			var numbers = new Dictionary<Publication, IReadOnlyList<int>>();
 			var pending = new Stack<Node>();
@@ -341,15 +501,35 @@ sealed partial class Machine
 				if (_graph.Trivia.TryGetValue(publication.Rule, out var trivia))
 					Visit(trivia);
 
-				Visit(_graph.Bodies[publication.Rule]);
+				Into(publication.Rule, _graph.Bodies[publication.Rule]);
+				Walk();
 
-				numbered[0]          = count;
-				numbers[publication] = numbered;
+				numbered[0] = count++;
+
+				if (tops.TryGetValue(publication.Rule, out var top))
+					numbered[top.ID] = count++;
+
+				numbered[nameless.ID] = count;
+				numbers[publication]  = numbered;
 
 				void Visit(Node top)
 				{
 					pending.Push(top);
+					Walk();
+				}
 
+				// A rule's body, then each settled copy of it, as the walk that makes the places goes (Mint).
+				void Into(RuleSymbol rule, Node body)
+				{
+					foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key).Reverse())
+						if (_graph.Bodies.TryGetValue(copy, out var copied) && visited.Add(copy))
+							pending.Push(copied);
+
+					pending.Push(body);
+				}
+
+				void Walk()
+				{
 					while (pending.Count > 0)
 					{
 						var node = pending.Pop();
@@ -362,13 +542,87 @@ sealed partial class Machine
 						for (var i = children.Count - 1; i >= 0; i--)
 							pending.Push(children[i]);
 
-						if (node is Node.Call(var called, _) && visited.Add(called) && _graph.Bodies.TryGetValue(called, out var body))
-							pending.Push(body);
+						if (node is Node.Call(var called, _) && Walked(called) is var rule && _graph.Bodies.TryGetValue(rule, out var body) && visited.Add(rule))
+							Into(rule, body);
 					}
 				}
 			}
 
 			return numbers;
+		}
+
+		/// <summary>
+		/// The walk <see cref="Numbers"/> takes, as a parser keeps it (<see cref="RefusalWalks"/>): each rule's body the
+		/// publications reach, then each trivia, as the places it meets in order, a call with the body it goes into.
+		/// </summary>
+		RefusalWalks Walks(IReadOnlyList<Publication> publications, IReadOnlyDictionary<RuleSymbol, RefusalPlace> tops)
+		{
+			var bodies  = new List<IReadOnlyList<(int Place, int Called)>>();
+			var indices = new Dictionary<RuleSymbol, int>();
+			var trivias = new Dictionary<Node, int>(NodeIdentity.Instance);
+			var pending = new Stack<Node>();
+
+			foreach (var rule in _order)
+				if (_graph.Bodies.ContainsKey(rule))
+					indices[rule] = indices.Count;
+
+			foreach (var rule in _order)
+				if (_graph.Bodies.TryGetValue(rule, out var body))
+				{
+					var steps = Steps(body);
+
+					// After a rule's body, with all it reaches, the walk goes into each settled copy of the rule (Mint): a step
+					// at a place the body numbered already, the first. A body with no places has none to step at, and the
+					// copy is left out: the walk at compile time enters it (Into), and the two agree only while a copy holds
+					// no place its body does not. A place the walk at run time missed would have no number, and a build that
+					// counts throws where one is said (Refusals_DotGram.Gather).
+					foreach (var copy in _graph.Settled.Where(pair => pair.Value.Equals(rule)).Select(static pair => pair.Key))
+						if (steps.Count > 0 && indices.TryGetValue(copy, out var index))
+							steps.Add((steps[0].Place, index));
+
+					bodies.Add(steps);
+				}
+
+			var made = new List<(int Trivia, int Rule, int Top)>();
+
+			foreach (var publication in publications)
+			{
+				var trivia = -1;
+
+				if (_graph.Trivia.TryGetValue(publication.Rule, out var seam) && !trivias.TryGetValue(seam, out trivia))
+				{
+					trivia = bodies.Count;
+					trivias[seam] = trivia;
+					bodies.Add(Steps(seam));
+				}
+
+				made.Add((trivia, indices[publication.Rule], tops.TryGetValue(publication.Rule, out var top) ? top.ID : -1));
+			}
+
+			return new RefusalWalks(bodies, made, publications);
+
+			// One body's places in the order the walk meets them, a called rule's body left to its own steps.
+			List<(int Place, int Called)> Steps(Node top)
+			{
+				var steps = new List<(int Place, int Called)>();
+
+				pending.Push(top);
+
+				while (pending.Count > 0)
+				{
+					var node = pending.Pop();
+
+					if (Place(node) is { } place)
+						steps.Add((place.ID, node is Node.Call(var called, _) && indices.TryGetValue(Walked(called), out var index) ? index : -1));
+
+					var children = node.Children.ToList();
+
+					for (var i = children.Count - 1; i >= 0; i--)
+						pending.Push(children[i]);
+				}
+
+				return steps;
+			}
 		}
 
 		/// <summary>
@@ -385,6 +639,18 @@ sealed partial class Machine
 
 			if (_byNode.TryGetValue(original, out var known))
 				return known;
+
+			// One place, numbered where a walk first meets the call, as a walk of the grammar as written meets it.
+			(RuleSymbol Called, RuleSymbol Forwarder)? forwarded = original is Node.Call collapsed && _graph.Forwarded.TryGetValue(collapsed, out var frames)
+				? (collapsed.Rule, frames[^1])
+				: null;
+
+			if (forwarded is { } written && _forwarded.TryGetValue(written, out var same))
+			{
+				_byNode[original] = same;
+
+				return same;
+			}
 
 			if (_minted)
 			{
@@ -412,6 +678,12 @@ sealed partial class Machine
 				Node.Call call => Called(machine, call, _places.Count),
 				_              => throw new InvalidOperationException($"{original.GetType().Name} is no place"),
 			};
+
+			if (machine.InSeam(original) && !machine.SharedNode(original))
+				place = place with { Trivia = true };
+
+			if (forwarded is { } first)
+				_forwarded[first] = place;
 
 			_places.Add(place);
 			_byNode[original] = place;
@@ -452,7 +724,32 @@ sealed partial class Machine
 		IReadOnlyList<RefusalPlace> Asked(IReadOnlyList<Node> nodes)
 		{
 			lock (_asking)
+			{
+				_walk = _holding;
+
 				return Closed(nodes, counted: true);
+			}
+		}
+
+		/// <summary>The same where some looks refuse: what <see cref="RefusalPlaces.Begun(IReadOnlyList{Node}, Func{Node, bool}, string)"/> answers.</summary>
+		IReadOnlyList<RefusalPlace> AskedRefusing(IReadOnlyList<Node> nodes, Func<Node, bool> refuses, string key)
+		{
+			lock (_asking)
+			{
+				if (!_refusing.TryGetValue(key, out var walk))
+				{
+					walk = new Beginnings(refuses);
+
+					_refusing.Add(key, walk);
+					_walk = walk;
+
+					Empties();
+				}
+
+				_walk = walk;
+
+				return Closed(nodes, counted: true);
+			}
 		}
 
 		/// <summary>
@@ -472,11 +769,12 @@ sealed partial class Machine
 
 			foreach (var one in begun)
 			{
-				if (one.Place is { } place)
-					Add(place);
-				else if (_part.TryGetValue(one.Rule!, out var part))
+				if (one.Place is { } own)
+					Add(own);
+				else if (_walk.Part.TryGetValue(one.Rule!, out var part))
 					foreach (var inside in Closure(part))
-						Add(inside);
+						if (Entered(one.Rule!, inside))
+							Add(inside);
 			}
 
 			return places;
@@ -493,10 +791,20 @@ sealed partial class Machine
 			}
 		}
 
+		/// <summary>
+		/// Whether a place of an entered rule is one of the entry's. Of the trivia, only a place that is the trivia's
+		/// alone is: it is named only where the input ran out (§7.5). A place the grammar reaches outside its trivia too
+		/// would be named with input present, so it is left to the trivia's own reading.
+		/// </summary>
+		bool Entered(RuleSymbol rule, RefusalPlace place)
+		{
+			return place.Trivia || !_woven.Contains(rule);
+		}
+
 		/// <summary>What an attempt of a part records where it begins: its members' own places and every part they enter.</summary>
 		IReadOnlyList<RefusalPlace> Closure(int part)
 		{
-			if (_closed.TryGetValue(part, out var known))
+			if (_walk.Closed.TryGetValue(part, out var known))
 				return known;
 
 			// Follows the parts the members enter, so it is as deep as rules begin by calling others (DeepStack).
@@ -506,17 +814,18 @@ sealed partial class Machine
 			var places = new List<RefusalPlace>();
 			var seen   = new HashSet<RefusalPlace>();
 
-			foreach (var member in _members[part])
-				foreach (var one in _begins[member])
+			foreach (var member in _walk.Members[part])
+				foreach (var one in _walk.Begins[member])
 				{
 					if (one.Place is { } place)
 						Add(place);
-					else if (_part[one.Rule!] != part)
-						foreach (var inside in Closure(_part[one.Rule!]))
-							Add(inside);
+					else if (_walk.Part[one.Rule!] != part)
+						foreach (var inside in Closure(_walk.Part[one.Rule!]))
+							if (Entered(one.Rule!, inside))
+								Add(inside);
 				}
 
-			_closed[part] = places;
+			_walk.Closed[part] = places;
 
 			return places;
 
@@ -546,7 +855,7 @@ sealed partial class Machine
 
 			foreach (var rule in _order)
 			{
-				_empty[rule] = false;
+				_walk.Empty[rule] = false;
 				callers[rule] = [];
 				callees[rule] = [];
 			}
@@ -579,13 +888,13 @@ sealed partial class Machine
 				queued.Remove(rule);
 				scratch.Clear();
 
-				if (_empty[rule] || !Begin(_graph.Bodies[rule], scratch, counted: false))
+				if (_walk.Empty[rule] || !Begin(_graph.Bodies[rule], scratch, counted: false))
 					continue;
 
-				_empty[rule] = true;
+				_walk.Empty[rule] = true;
 
 				foreach (var caller in callers[rule])
-					if (!_empty[caller] && queued.Add(caller))
+					if (!_walk.Empty[caller] && queued.Add(caller))
 						pending.Enqueue(caller);
 			}
 
@@ -595,7 +904,7 @@ sealed partial class Machine
 
 				Begin(_graph.Bodies[rule], begun, counted: false);
 
-				_begins[rule] = begun;
+				_walk.Begins[rule] = begun;
 			}
 
 			Parts();
@@ -623,7 +932,7 @@ sealed partial class Machine
 
 					var (rule, next) = walk.Pop();
 
-					var begun = _begins[rule];
+					var begun = _walk.Begins[rule];
 
 					// The next rule this one enters, gone into where it is new.
 					while (next < begun.Count && begun[next].Rule is null)
@@ -654,13 +963,13 @@ sealed partial class Machine
 						{
 							member = stack.Pop();
 							onStack.Remove(member);
-							_part[member] = _members.Count;
+							_walk.Part[member] = _walk.Members.Count;
 							members.Add(member);
 						}
 						while (!ReferenceEquals(member, rule));
 
 						members.Sort((one, two) => _reached[one].CompareTo(_reached[two]));
-						_members.Add(members);
+						_walk.Members.Add(members);
 					}
 
 					if (walk.Count > 0)
@@ -722,13 +1031,13 @@ sealed partial class Machine
 				case Node.Lookahead { IsPositive: false }:
 					Record(node);
 
-					return true;
+					// Where the look refuses, nothing after it is tried.
+					return _walk.Refuses?.Invoke(node) != true;
 
-				// A positive look records what it looks for where it began, and holds or not.
+				// A positive look records what it looks for where it began, and holds or not; one that only asks for a
+				// negative look refuses where that does.
 				case Node.Lookahead(_, var looked):
-					Begin(looked, begun, counted);
-
-					return true;
+					return Begin(looked, begun, counted) || _walk.Refuses is null || looked is not Node.Lookahead { IsPositive: false };
 
 				case Node.Sequence(var parts):
 					foreach (var part in parts)
@@ -783,7 +1092,7 @@ sealed partial class Machine
 						return FirstSets.Nullable(call, _graph);
 					}
 
-					if (!_empty.TryGetValue(called, out var empty))
+					if (!_walk.Empty.TryGetValue(called, out var empty))
 						return FirstSets.Nullable(call, _graph);
 
 					begun.Add(new Begun(null, called));
