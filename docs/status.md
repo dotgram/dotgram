@@ -359,6 +359,15 @@ parse abandons is never seen.
 `DecimalCalculator.Evaluate("1 . 5")` in the examples throws `FormatException` out of a
 `decimal.Parse` in a `=>`, and a test asserts exactly that.
 
+**The JavaScript and C runtimes are not held to these messages yet, so no JavaScript or C
+target ships.** The C# parser records a refusal by its place and says it by the grammar's
+rule; the recognition tree that the printed JavaScript and C parsers are made from still
+records the sets of expected items. The contract tests (`tools/DotGram.Ir.Prototype`)
+therefore hold the two to the C# parser in verdict, position and starvation only, and hold
+their words to the C# renderer over their own sets. A target ships only after the tree
+records by place too and its sets and words are compared with the generated C# parser's
+again.
+
 ## Associativity
 
 Direct left recursion works and means left-associative, as §4.3 says. `R = left: R & op

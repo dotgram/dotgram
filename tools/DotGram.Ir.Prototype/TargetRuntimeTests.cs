@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 
 using DotGram.Web;
@@ -380,9 +381,23 @@ public sealed class TargetRuntimeTests
 	/// How many refusals of the corpus the prototype's lowering words otherwise than the shipped parser, every
 	/// one in the words alone: the C# parser records a refusal by its place and says it by the grammar's rule,
 	/// naming what the rule says is wanted there, and the tree records the sets of old. Until the tree records
-	/// by place too, these words are held to the C# parser's renderer over the tree's sets, and the count is pinned.
+	/// by place too, these words are held to the C# parser's renderer over the tree's sets, and which rows of the
+	/// corpus differ is pinned.
 	/// </summary>
 	const int WordedOtherwise = 113;
+
+	/// <summary>SHA-256 of the names of those rows, in ordinal order, one a line.</summary>
+	const string WordedOtherwiseRows = "0993488FCC92B7930597C10109DCB8BFF62492D4D892394D385A7251616A1507";
+
+	static void AreWordedOtherwise(List<string> names)
+	{
+		var rows = string.Join("\n", names.Order(StringComparer.Ordinal));
+		var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rows)));
+
+		Assert.True(
+			names.Count == WordedOtherwise && hash == WordedOtherwiseRows,
+			$"{names.Count} rows are worded otherwise, {hash}:\n{rows}");
+	}
 
 	/// <summary>The JavaScript answers, read once for both tests: the C runtime's words are held to them.</summary>
 	static readonly Lazy<List<(Answer Answer, int[]? Said)>> JavaScript = new(ReadInJavaScript);
@@ -471,7 +486,7 @@ public sealed class TargetRuntimeTests
 		var otherwise = Enumerable.Range(0, corpus.Count).Where(i => answers[i].Answer.Error != expected[i].Error).ToList();
 
 		Same(corpus, expected, [.. answers.Select(static one => one.Answer)], "JavaScript", i => !otherwise.Contains(i));
-		Assert.Equal(WordedOtherwise, otherwise.Count);
+		AreWordedOtherwise([.. otherwise.Select(i => corpus[i].Name)]);
 	}
 
 	/// <summary>
@@ -575,7 +590,7 @@ public sealed class TargetRuntimeTests
 
 		// The corpus through both forms: the shipped parser's answers, in units through UTF-16 and in bytes through
 		// UTF-8; the words the JavaScript runtime's over the same sets; replacing, on well-formed text, as refusing.
-		var otherwise = 0;
+		var otherwise = new List<string>();
 
 		for (var i = 0; i < corpus.Count; i++)
 		{
@@ -593,10 +608,10 @@ public sealed class TargetRuntimeTests
 				$"{name}: replacing, well-formed text is read as refusing reads it");
 
 			if (words != reference[i].Error)
-				otherwise++;
+				otherwise.Add(name);
 		}
 
-		Assert.Equal(WordedOtherwise, otherwise);
+		AreWordedOtherwise(otherwise);
 
 		// A string cut by a byte that begins nothing: refused there; replacing, read as the C# parser reads it replaced.
 		var cutAnswer = answers[corpus.Count];

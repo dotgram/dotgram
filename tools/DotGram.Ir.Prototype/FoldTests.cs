@@ -163,7 +163,7 @@ public sealed class FoldTests(ITestOutputHelper output)
 				: error;
 
 			if (message != renderer)
-				apart.Add($"{Twin.Quoted(input)}: the parser says {Twin.Quoted(renderer ?? "null")}, the tree {Twin.Quoted(message)}");
+				apart.Add($"{Twin.Quoted(input)}: {(byRule ? "the C# renderer over the tree's sets says" : "the parser says")} {Twin.Quoted(renderer ?? "null")}, the tree {Twin.Quoted(message)}");
 		}
 
 		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"refused {refused}, apart {apart.Count}"));
