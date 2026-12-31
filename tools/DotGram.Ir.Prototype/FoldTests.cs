@@ -140,7 +140,7 @@ public sealed class FoldTests(ITestOutputHelper output)
 			if (theirs.Accepted)
 				continue;
 
-			var (first, tied, _) = RecordSiteParityTests.Theirs(fixture.Parser, fixture.Entry, input);
+			var (first, tied, _, byRule, _) = RecordSiteParityTests.Theirs(fixture.Parser, fixture.Entry, input);
 			var ours             = new IrEvaluator(program, new RecordingHost()).ParseQuietlyFirst(fixture.Entry, input).Outcome;
 
 			refused++;
@@ -148,7 +148,8 @@ public sealed class FoldTests(ITestOutputHelper output)
 			var kept = RecordSiteParityTests.Kept(first, tied).ToString();
 			var said = new RecordSiteParityTests.Sets([.. ours.SaidSets.Select(index => new[] { RecorderContractTests.Set(program, index) })]).ToString();
 
-			if (ours.Accepted || ours.Position != theirs.Position || kept != said)
+			// A parser that says by the rule lists nothing of the sets of old: it is held to the verdict and the place.
+			if (ours.Accepted || ours.Position != theirs.Position || !byRule && kept != said)
 			{
 				apart.Add($"{Twin.Quoted(input)}: the parser at {theirs.Position} lists {kept}, the tree {(ours.Accepted ? "reads it" : "at " + ours.Position.ToString(CultureInfo.InvariantCulture) + " lists " + said)}");
 
@@ -157,8 +158,12 @@ public sealed class FoldTests(ITestOutputHelper output)
 
 			var message = Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Starved));
 
-			if (message != error)
-				apart.Add($"{Twin.Quoted(input)}: the parser says {Twin.Quoted(error ?? "null")}, the tree {Twin.Quoted(message)}");
+			var renderer = byRule
+				? TargetRuntimeTests.CSharpWords(ours.Starved, rule, TargetRuntimeTests.SetsOf(program, [.. ours.SaidSets]))
+				: error;
+
+			if (message != renderer)
+				apart.Add($"{Twin.Quoted(input)}: the parser says {Twin.Quoted(renderer ?? "null")}, the tree {Twin.Quoted(message)}");
 		}
 
 		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"refused {refused}, apart {apart.Count}"));

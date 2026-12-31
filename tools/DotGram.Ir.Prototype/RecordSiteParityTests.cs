@@ -64,7 +64,11 @@ public sealed class RecordSiteParityTests
 
 	static readonly ConcurrentDictionary<(string, string, string), string> _strategies = new();
 
-	internal static (string[]? First, string[][]? Tied, bool Accepted) Theirs(Type parser, string entry, string input)
+	/// <remarks>
+	/// A parser that says its refusals by the rule (<c>ByRule</c>) keeps what says it in the field, and no sets of old:
+	/// only its verdict and where it refuses can be held to the tree, which records the sets of old.
+	/// </remarks>
+	internal static (string[]? First, string[][]? Tied, bool Accepted, bool ByRule, long Position) Theirs(Type parser, string entry, string input)
 	{
 		var method = parser.GetMethod("Try" + entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
 		object? match = null;
@@ -73,11 +77,14 @@ public sealed class RecordSiteParityTests
 
 		var type = match!.GetType();
 
+		var expected = type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match);
+
 		return (
-			// A parser that says its refusals by the rule keeps what says it in the field, and no sets of old.
-			type.GetField("_expected", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match) as string[],
+			expected as string[],
 			(string[][]?)type.GetField("_tied", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(match),
-			(bool)type.GetProperty("IsSuccess")!.GetValue(match)!);
+			(bool)type.GetProperty("IsSuccess")!.GetValue(match)!,
+			ShippedParityTests.SaysByRule(method, expected),
+			(long)type.GetProperty("Position")!.GetValue(match)!);
 	}
 
 	static string Item(string one)
@@ -239,8 +246,8 @@ public sealed class RecordSiteParityTests
 			var kept          = Kept(theirs.First, theirs.Tied);
 			var ours          = Said(naive);
 			var plans         = Said(lowered);
-			var naiveEqual    = Canon(ours) == kept.ToString();
-			var loweredEqual  = Canon(plans) == kept.ToString();
+			var naiveEqual    = theirs.ByRule ? !naive.Accepted && naive.Position == theirs.Position : Canon(ours) == kept.ToString();
+			var loweredEqual  = theirs.ByRule ? !lowered.Accepted && lowered.Position == theirs.Position : Canon(plans) == kept.ToString();
 			var residual      = loweredEqual ? Residual.None : Classify(kept, plans, names);
 			var strategy      = Strategy(fixture);
 			var tally         = counts.GetValueOrDefault(name) ?? (counts[name] = new Tally(strategy));
@@ -363,7 +370,12 @@ public sealed class RecordSiteParityTests
 
 				var kept = Kept(theirs.First, theirs.Tied).ToString();
 
-				if (Canon(Said(ours)) != kept)
+				if (theirs.ByRule)
+				{
+					if (ours.Position != theirs.Position)
+						faults.Enqueue($"{member.Name} {Quote(input)}: C# refuses at {theirs.Position}, evaluator at {ours.Position}");
+				}
+				else if (Canon(Said(ours)) != kept)
 					faults.Enqueue($"{member.Name} {Quote(input)}: C# {kept}, evaluator {Canon(Said(ours))}");
 			}
 		});

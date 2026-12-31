@@ -436,7 +436,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	/// nothing, its class carries the recorder. A class that keeps the old support beside it for some publications has
 	/// those refusals that name nothing counted here too.
 	/// </summary>
-	static bool SaysByRule(MethodInfo method, object? expected)
+	internal static bool SaysByRule(MethodInfo method, object? expected)
 	{
 		return expected is not null and not string[] ||
 			expected is null && method.DeclaringType!.GetNestedType("Refusals_DotGram", BindingFlags.NonPublic) is not null;
