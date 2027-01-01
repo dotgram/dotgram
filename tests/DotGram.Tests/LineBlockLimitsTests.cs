@@ -3,6 +3,7 @@ using System.Linq;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
+using DotGram.Grammar.Emit;
 using DotGram.Grammar.Model;
 using DotGram.Language;
 
@@ -209,6 +210,74 @@ public sealed class LineBlockLimitsTests
 
 		Assert.Equal(GrammarBinder.LineBlocksNotCompiled, Assert.Single(Compile(grammar, false, false).Diagnostics).Id);
 	}
+
+	/// <summary>
+	/// What the memo keeps by position — the failures and successes of the recursion's entries, the cells of a look, the
+	/// units — is kept for no rule that reaches a line step or a block binding: the reason the machine asks of every rule
+	/// it keeps anything for, and the units the analysis finds under it. A rule beside them that reaches neither is kept
+	/// as it would be anywhere.
+	/// </summary>
+	[Fact]
+	public void The_memo_keeps_nothing_by_position_for_a_rule_that_reaches_line_blocks()
+	{
+		var graph  = Graph(MemoGrammar);
+		var framed = new[] { "Doc", "Item", "Para" }.Select(name => Rule(graph, name)).ToList();
+		var plain  = Rule(graph, "Plain");
+
+		Assert.All(framed, rule => Assert.Equal("line blocks", Machine.FramedWhy(graph, rule)));
+		Assert.Null(Machine.FramedWhy(graph, plain));
+
+		var units = Machine.MemoUnits.Analyse(graph, graph.Rules, new Machine.MemoUnits.Facts
+		{
+			Entry     = static rule => rule.Name is "Item" or "Plain",
+			EntryWhy  = rule => Machine.FramedWhy(graph, rule),
+			InPlace   = static _ => false,
+			RuleWhy   = rule => Machine.FramedWhy(graph, rule),
+			NodeWhy   = static (_, _) => null,
+			CalledWhy = rule => Machine.FramedWhy(graph, rule),
+			ReadsFold = static (_, _) => false,
+		});
+
+		Assert.Contains(units, unit => framed.Contains(unit.Rule) && unit.Kind != Machine.UnitKind.Entry);
+		Assert.All(units.Where(unit => framed.Contains(unit.Rule)), static unit => Assert.Equal((Machine.UnitKey.None, "line blocks"), (unit.Key, unit.Why)));
+		Assert.Contains(units, unit => ReferenceEquals(unit.Rule, plain) && unit.Kind != Machine.UnitKind.Entry && unit.Key == Machine.UnitKey.Plain);
+	}
+
+	/// <summary>
+	/// The same, asked of a machine that reads kinds and keeps every answer it can: nothing of the rules that reach line
+	/// blocks is remembered, and the rule beside them is.
+	/// </summary>
+	[Fact(Skip = "Enabled with the reader of line blocks: the machine compiles no block yet.")]
+	public void A_machine_keeps_nothing_by_position_for_a_rule_that_reaches_line_blocks()
+	{
+		var graph   = Graph(MemoGrammar);
+		var machine = new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings
+		{
+			OverKinds            = true,
+			MemoisesFailures     = true,
+			MemoisesSuccesses    = true,
+			MemoisesWhileLooking = true,
+			UnitBudget           = 0,
+		});
+
+		machine.Settle(graph.Publications);
+
+		var framed = new[] { "Doc", "Item", "Para" }.Select(name => Rule(graph, name)).ToList();
+
+		Assert.Contains(Rule(graph, "Plain"), machine.Memoised);
+		Assert.DoesNotContain(machine.Memoised, framed.Contains);
+		Assert.DoesNotContain(machine.LookedRules, framed.Contains);
+		Assert.All(machine.Units.Where(unit => framed.Contains(unit.Rule)), static unit => Assert.Equal(Machine.UnitKey.None, unit.Key));
+	}
+
+	/// <summary>A recursion through a block, and one beside it that reaches no line block.</summary>
+	const string MemoGrammar =
+		"Doc = Item & eof\n" +
+		"Item = '(' & Item & ')' | use '>' as prefix in Para | 'x'\n" +
+		"Para = Item & (blockline & Item)*\n" +
+		"Plain = '[' & Plain & ']' | 'y'\n" +
+		"parse Doc\n" +
+		"parse Plain";
 
 	static GramCompilation Compile(string grammar, bool lexical, bool buffered)
 	{
