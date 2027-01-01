@@ -970,8 +970,8 @@ sealed partial class GrammarNormalizer
 			var braced  = new List<Node.Capture>();
 			var pending = new Stack<Node>([body]);
 
-			// Through what Replaced rebuilds, and not into a lookahead: a capture inside one is refused in every rule
-			// (GRAM4006), and is left to be.
+			// Through what Replaced rebuilds, a block's opener and body included, and not into a lookahead: a capture inside
+			// one is refused in every rule (GRAM4006), and is left to be.
 			while (pending.Count > 0)
 			{
 				var node = pending.Pop();
@@ -980,7 +980,7 @@ sealed partial class GrammarNormalizer
 					braced.Add(capture);
 
 				if (node is Node.Sequence or Node.Choice or Node.Repeat or Node.Counted or Node.Capture or Node.Atomic or
-					Node.Marked or Node.Construct or Node.Bind)
+					Node.Marked or Node.Construct or Node.Bind or Node.Block)
 					foreach (var child in node.Children)
 						pending.Push(child);
 			}

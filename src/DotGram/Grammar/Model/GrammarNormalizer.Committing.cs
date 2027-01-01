@@ -1040,6 +1040,14 @@ sealed partial class GrammarNormalizer
 				Reads(seen, FollowSets.Continuation.Sealed, seam, graph, proved, read);
 
 				return;
+
+			// Not proved through a block, as Committable is not: whatever stands after a call in its opener or its body
+			// is taken to begin a turn, so no call there is braced and no rule called there is sealed.
+			case Node.Block block:
+				Reads(block.Opener, FollowSets.Continuation.All, seam, graph, proved, read);
+				Reads(block.Body,   FollowSets.Continuation.All, seam, graph, proved, read);
+
+				return;
 		}
 	}
 
