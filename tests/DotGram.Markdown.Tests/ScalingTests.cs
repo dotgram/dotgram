@@ -52,6 +52,14 @@ public sealed class Alone;
 /// attribute loop that gave its attributes back one at a time failed it in work quadratic in their
 /// number, which the rule entries count.
 /// </para>
+/// <para>
+/// Links are the bracket pass's shapes: brackets nested deep, openers that no closer ends, closers
+/// that no opener begins, <c>[a](</c> again and again, labels of almost the most characters a label
+/// may have, tails whose last character is also the first of a token read again from there,
+/// emphasis inside and around links, and titles that never close. An opener is looked at once when
+/// it is pushed and once when a closer takes it, and a label is folded once, so none may cost more
+/// than the brackets and labels it reads.
+/// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
 public sealed class ScalingTests(ITestOutputHelper output)
@@ -100,16 +108,27 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
+	[InlineData("nested brackets")]
+	[InlineData("nested images")]
+	[InlineData("many [")]
+	[InlineData("[a]( repeated")]
+	[InlineData("many unmatched ]")]
+	[InlineData("long reference labels")]
+	[InlineData("links whose tails are read again")]
+	[InlineData("emphasis inside and around links")]
+	[InlineData("titles never closed in link tails")]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
 	{
 		var shorter = Counted(what, Shape(what, Size));
 		var longer  = Counted(what, Shape(what, 2 * Size));
 
 		output.WriteLine(
-			$"{what}: emphasis {shorter.EmphasisSteps} -> {longer.EmphasisSteps}, mapping {shorter.MappingSteps} -> {longer.MappingSteps}, " +
+			$"{what}: emphasis {shorter.EmphasisSteps} -> {longer.EmphasisSteps}, brackets {shorter.BracketSteps} -> {longer.BracketSteps}, " +
+			$"mapping {shorter.MappingSteps} -> {longer.MappingSteps}, " +
 			$"rendering {shorter.RenderSteps} -> {longer.RenderSteps}, searching {shorter.SearchSteps} -> {longer.SearchSteps}");
 
 		Within(what, "the emphasis pass's steps", shorter.EmphasisSteps, longer.EmphasisSteps);
+		Within(what, "the bracket pass's steps", shorter.BracketSteps, longer.BracketSteps);
 		Within(what, "the span mapping's steps", shorter.MappingSteps, longer.MappingSteps);
 		Within(what, "the renderer's steps", shorter.RenderSteps, longer.RenderSteps);
 		Within(what, "the searches' steps", shorter.SearchSteps, longer.SearchSteps);
@@ -144,6 +163,12 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
+	[InlineData("nested brackets")]
+	[InlineData("many [")]
+	[InlineData("[a]( repeated")]
+	[InlineData("many unmatched ]")]
+	[InlineData("long reference labels")]
+	[InlineData("links whose tails are read again")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(what, Shape(what, Size));
@@ -152,6 +177,21 @@ public sealed class ScalingTests(ITestOutputHelper output)
 		output.WriteLine($"{what}: {shorter} -> {longer} bytes, {(double)longer / shorter:F2} times");
 
 		Within(what, "the bytes allocated", shorter, longer);
+	}
+
+	/// <summary>
+	/// The link rows whose bytes are not yet a measure of the bracket pass: each reads a whole leaf
+	/// with the generated parser and then a link tail's parts from many positions, and the small
+	/// reads release the store the whole leaf's read keeps, so whether the next read builds it again
+	/// depends on whether a collection came between the two.
+	/// </summary>
+	[Theory(Skip = "The generated parser lets the whole leaf's store go after eight small reads of link tails, so the bytes depend on when the collector runs.")]
+	[InlineData("nested images")]
+	[InlineData("emphasis inside and around links")]
+	[InlineData("titles never closed in link tails")]
+	public void The_parse_allocates_in_proportion_to_the_input_where_tails_are_read_apart(string what)
+	{
+		The_parse_allocates_in_proportion_to_the_input(what);
 	}
 
 	[Theory]
@@ -183,6 +223,15 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
+	[InlineData("nested brackets")]
+	[InlineData("nested images")]
+	[InlineData("many [")]
+	[InlineData("[a]( repeated")]
+	[InlineData("many unmatched ]")]
+	[InlineData("long reference labels")]
+	[InlineData("links whose tails are read again")]
+	[InlineData("emphasis inside and around links")]
+	[InlineData("titles never closed in link tails")]
 	public void The_generated_parsers_enter_and_scan_in_proportion_to_the_input(string what)
 	{
 		var shorter = Entered(what, Shape(what, Size));
@@ -268,6 +317,15 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);
 			case "a line that is an open tag of many attributes": return "<x" + Repeated(" k='v'", count);
+			case "nested brackets":                   return Repeated("[a", count) + Repeated("](b)", count);
+			case "nested images":                     return Repeated("![a", count) + Repeated("](b)", count);
+			case "many [":                            return Repeated("[a ", count);
+			case "[a]( repeated":                     return Repeated("[a](", count);
+			case "many unmatched ]":                  return Repeated("a] ", count);
+			case "long reference labels":             return LongLabels(count);
+			case "links whose tails are read again":  return Repeated("[a](b)c ", count);
+			case "emphasis inside and around links":  return Repeated("*[*a* _b](c)_ ", count);
+			case "titles never closed in link tails": return Repeated("[a](b \"c ", count) + Repeated("[a](b 'c ", count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}
@@ -281,6 +339,22 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			text.Append('e').Append('`', length);
 
 		return text.ToString();
+	}
+
+	/// <summary>
+	/// A label of almost the most characters a label may have, of both cases and runs of whitespace to
+	/// fold, defined once and named by a full and by a shortcut reference a hundredth of a count times.
+	/// </summary>
+	static string LongLabels(int count)
+	{
+		var label = new StringBuilder();
+
+		while (label.Length < 990)
+			label.Append("Ab  \u00DFc\t\u1E9E ");
+
+		var piece = $"[x][{label}] [{label}] ";
+
+		return $"[{label}]: /u\n\n" + Repeated(piece, count / 100);
 	}
 
 	static string Repeated(string piece, int count)
