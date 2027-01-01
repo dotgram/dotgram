@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace DotGram.Markdown;
 
@@ -25,6 +24,7 @@ enum NodeKind
 	HtmlInline,
 	SoftBreak,
 	LineBreak,
+	Image,
 }
 
 /// <summary>
@@ -140,40 +140,8 @@ sealed class LinkReferenceDefinition(int start, int length, string label, string
 	/// <summary>The title, its escapes and character references resolved; <c>null</c> where there is none.</summary>
 	public string? Title { get; } = title;
 
-	/// <summary>
-	/// The label's common form, which two labels that match share: every run of whitespace one
-	/// space, none at either end, and the letters' case folded.
-	/// </summary>
-	/// <remarks>
-	/// The case is folded a character at a time, through upper case and back to lower, which
-	/// leaves out the few foldings that change a character's length (<c>ß</c> and <c>SS</c>).
-	/// </remarks>
-	public string Key { get; } = NormalizedLabel(label);
-
-	static string NormalizedLabel(string label)
-	{
-		var key   = new StringBuilder(label.Length);
-		var space = false;
-
-		foreach (var character in label)
-		{
-			if (character is ' ' or '\t' or '\n' or '\r')
-			{
-				space = key.Length > 0;
-
-				continue;
-			}
-
-			if (space)
-				key.Append(' ');
-
-			space = false;
-
-			key.Append(char.ToLowerInvariant(char.ToUpperInvariant(character)));
-		}
-
-		return key.ToString();
-	}
+	/// <summary>The label's common form, which two labels that match share (<see cref="LinkLabels"/>).</summary>
+	public string Key { get; } = LinkLabels.Normalized(label);
 }
 
 /// <summary>Text, its escapes and references resolved.</summary>
@@ -192,10 +160,17 @@ sealed class Emphasis(int start, int length) : ParentNode(NodeKind.Emphasis, sta
 
 sealed class Strong(int start, int length) : ParentNode(NodeKind.Strong, start, length);
 
-/// <summary>A link, its destination as written once escapes and references are resolved, before it is encoded for a URL.</summary>
-sealed class Link(int start, int length, string destination) : ParentNode(NodeKind.Link, start, length)
+/// <summary>
+/// A link, its destination as written once escapes and references are resolved, before it is
+/// encoded for a URL: an autolink, whose text is what stands between its angle brackets, or a link
+/// of brackets, whose text is what stands between them.
+/// </summary>
+sealed class Link(int start, int length, string destination, string? title) : ParentNode(NodeKind.Link, start, length)
 {
 	public string Destination { get; } = destination;
+
+	/// <summary>The title, its escapes and character references resolved; <c>null</c> where there is none.</summary>
+	public string? Title { get; } = title;
 }
 
 /// <summary>Raw HTML in a paragraph or a heading: a tag, a comment, an instruction, a declaration or a CDATA section, written out as it stands.</summary>
@@ -207,3 +182,23 @@ sealed class HtmlInline(int start, int length, string literal) : Node(NodeKind.H
 sealed class SoftBreak(int start, int length) : Node(NodeKind.SoftBreak, start, length);
 
 sealed class LineBreak(int start, int length) : Node(NodeKind.LineBreak, start, length);
+
+/// <summary>
+/// An image: its source, as a link's destination is, its title, and its description, the inlines
+/// between its brackets, which the HTML gives as the image's text alternative.
+/// </summary>
+/// <remarks>
+/// The description is its children, but not its content to write: written, an image is one element
+/// whose attribute holds the description's plain text.
+/// </remarks>
+sealed class Image(int start, int length, string destination, string? title) : Node(NodeKind.Image, start, length)
+{
+	public string Destination { get; } = destination;
+
+	/// <summary>The title, its escapes and character references resolved; <c>null</c> where there is none.</summary>
+	public string? Title { get; } = title;
+
+	public List<Node> Description { get; } = [];
+
+	public override IReadOnlyList<Node> Children => Description;
+}

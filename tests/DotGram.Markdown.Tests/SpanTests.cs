@@ -80,7 +80,7 @@ public sealed class SpanTests
 				source.Append(example.Markdown, segments[index].Start, segments[index].Length).Append("\r\n");
 			}
 
-			var gapped = InlinePhase.Read(source.ToString(), shifted, null);
+			var gapped = InlinePhase.Read(source.ToString(), shifted, plain.Definitions, null);
 
 			Compare(example.Number, segments, paragraph.Content, shifted, gapped);
 			leaves++;
@@ -113,7 +113,16 @@ public sealed class SpanTests
 				Assert.Equal(plainHtml.Literal, gappedHtml.Literal);
 
 			if (one is Link { } plainLink && other is Link { } gappedLink)
+			{
 				Assert.Equal(plainLink.Destination, gappedLink.Destination);
+				Assert.Equal(plainLink.Title, gappedLink.Title);
+			}
+
+			if (one is Image { } plainImage && other is Image { } gappedImage)
+			{
+				Assert.Equal(plainImage.Destination, gappedImage.Destination);
+				Assert.Equal(plainImage.Title, gappedImage.Title);
+			}
 
 			Compare(number, segments, [.. one.Children], shifted, [.. other.Children]);
 		}
@@ -182,8 +191,20 @@ public sealed class SpanTests
 					break;
 
 				// An autolink covers its angle brackets, and its text what stands between them.
+				case Link when covered[0] == '<':
+					Assert.True(covered[^1] == '>' && node.Children is [Text { } inner] && inner.Start == node.Start + 1 && inner.End == node.End - 1, $"An autolink covers '{covered}'.");
+					break;
+
+				// A link of brackets covers them and what follows them, a destination and a title
+				// between parentheses or a label between brackets; its text lies between the first two.
 				case Link:
-					Assert.True(covered[0] == '<' && covered[^1] == '>' && node.Children is [Text { } inner] && inner.Start == node.Start + 1 && inner.End == node.End - 1, $"An autolink covers '{covered}'.");
+					Assert.True(covered[0] == '[' && covered[^1] is ')' or ']', $"A link covers '{covered}'.");
+					Assert.True(node.Children.Count == 0 || node.Children[0].Start > node.Start, $"A link's text begins at its bracket, in '{covered}'.");
+					break;
+
+				case Image:
+					Assert.True(covered.StartsWith("![", StringComparison.Ordinal) && covered[^1] is ')' or ']', $"An image covers '{covered}'.");
+					Assert.True(node.Children.Count == 0 || node.Children[0].Start > node.Start + 1, $"An image's description begins at its bracket, in '{covered}'.");
 					break;
 
 				// Raw HTML on one line is the characters it covers; over several, its lines as the leaf joins them.

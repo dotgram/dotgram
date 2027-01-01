@@ -62,6 +62,7 @@ static class HtmlRenderer
 			case HtmlInline inline:    html.Append(inline.Literal);                  break;
 			case SoftBreak:            WriteSoftBreak(html);                         break;
 			case LineBreak:            WriteLineBreak(html);                         break;
+			case Image image:          WriteImage(html, image);                      break;
 
 			// A definition writes nothing; the links that name it will write what it says.
 			case LinkReferenceDefinition: break;
@@ -136,7 +137,67 @@ static class HtmlRenderer
 
 		html.Append("<a href=\"");
 		WriteUrl(html, link.Destination);
-		html.Append("\">");
+		html.Append('"');
+		WriteTitle(html, link.Title);
+		html.Append('>');
+	}
+
+	static void WriteTitle(StringBuilder html, string? title)
+	{
+		if (title is null)
+			return;
+
+		html.Append(" title=\"");
+		Escape(html, title);
+		html.Append('"');
+	}
+
+	/// <summary>
+	/// An image, one element: its description is written as the plain text of its inlines, in the
+	/// attribute of its text alternative.
+	/// </summary>
+	/// <remarks>
+	/// The plain text is what the text, code spans and raw HTML of the description say, escaped, and
+	/// a space for each line break, as cmark writes it; emphasis, links and images inside give their
+	/// own inlines' text. The description is walked here with a stack of its own, and no image inside
+	/// it is written again, so the text of nested images is walked once, by the outermost.
+	/// </remarks>
+	static void WriteImage(StringBuilder html, Image image)
+	{
+		html.Append("<img src=\"");
+		WriteUrl(html, image.Destination);
+		html.Append("\" alt=\"");
+
+		var pending = new List<Node>();
+
+		for (var index = image.Description.Count - 1; index >= 0; index--)
+			pending.Add(image.Description[index]);
+
+		while (pending.Count > 0)
+		{
+			var node = pending[^1];
+
+			pending.RemoveAt(pending.Count - 1);
+
+			switch (node)
+			{
+				case Text text:         Escape(html, text.Literal);   break;
+				case Code code:         Escape(html, code.Literal);   break;
+				case HtmlInline inline: Escape(html, inline.Literal); break;
+				case SoftBreak:         html.Append(' ');             break;
+				case LineBreak:         html.Append(' ');             break;
+
+				default:
+					for (var index = node.Children.Count - 1; index >= 0; index--)
+						pending.Add(node.Children[index]);
+
+					break;
+			}
+		}
+
+		html.Append('"');
+		WriteTitle(html, image.Title);
+		html.Append(" />");
 	}
 
 	static void WriteSoftBreak(StringBuilder html)

@@ -164,6 +164,42 @@ static partial class MarkdownInlines
 
 		return false;
 	}
+
+	/// <summary>Whether what a reference was read as is a character: a name that is none is read as nothing.</summary>
+	static bool IsReference(string value)
+	{
+		return value.Length > 0;
+	}
+
+	/// <summary>What the body of a reference stands for, or nothing where it names no character.</summary>
+	static string Referenced(string body)
+	{
+		return Entities.Reference(body) ?? "";
+	}
+
+	/// <summary>What the body of a reference stands for, or the reference as written where it names no character.</summary>
+	static string ReferencedOrWritten(string body)
+	{
+		return Entities.Reference(body) ?? "&" + body;
+	}
+
+	/// <summary>What a backslash stands for: the punctuation after it, or itself where none follows.</summary>
+	static string Escaped(string punctuation)
+	{
+		return punctuation.Length == 0 ? "\\" : punctuation;
+	}
+
+	/// <summary>The pieces of a destination, a title or a literal, one after another.</summary>
+	static string Joined(string[] parts)
+	{
+		return string.Concat(parts);
+	}
+
+	/// <summary>A label of a domain in an email address is at most 63 characters long.</summary>
+	static bool IsDomainLabel(string label)
+	{
+		return label.Length <= 63;
+	}
 }
 
 /// <summary>
@@ -451,6 +487,15 @@ enum InlineKind
 
 	/// <summary>Raw HTML, written out as it stands.</summary>
 	Html,
+
+	/// <summary>A <c>[</c>, which may open a link.</summary>
+	LinkOpener,
+
+	/// <summary>A <c>![</c>, which may open an image.</summary>
+	ImageOpener,
+
+	/// <summary>A <c>]</c>, which may close a link or an image.</summary>
+	Closer,
 }
 
 /// <summary>
@@ -464,9 +509,39 @@ readonly struct InlineToken(InlineKind kind, int start, int length, string? lite
 	public readonly int        Length  = length;
 	public readonly string?    Literal = literal;
 
-	public static InlineToken Of(InlineKind kind, int start, int length)
+	public static InlineToken SoftBreak(int start, int length)
 	{
-		return new InlineToken(kind, start, length, null);
+		return new InlineToken(InlineKind.SoftBreak, start, length, null);
+	}
+
+	public static InlineToken LineBreak(int start, int length)
+	{
+		return new InlineToken(InlineKind.LineBreak, start, length, null);
+	}
+
+	public static InlineToken Delimiters(int start, int length)
+	{
+		return new InlineToken(InlineKind.Delimiters, start, length, null);
+	}
+
+	public static InlineToken Html(int start, int length)
+	{
+		return new InlineToken(InlineKind.Html, start, length, null);
+	}
+
+	public static InlineToken LinkOpener(int start)
+	{
+		return new InlineToken(InlineKind.LinkOpener, start, 1, null);
+	}
+
+	public static InlineToken ImageOpener(int start)
+	{
+		return new InlineToken(InlineKind.ImageOpener, start, 2, null);
+	}
+
+	public static InlineToken Closer(int start)
+	{
+		return new InlineToken(InlineKind.Closer, start, 1, null);
 	}
 
 	/// <summary>Text that is the characters it covers.</summary>
@@ -485,6 +560,12 @@ readonly struct InlineToken(InlineKind kind, int start, int length, string? lite
 	public static InlineToken Autolink(int start, int length, string destination)
 	{
 		return new InlineToken(InlineKind.Autolink, start, length, destination);
+	}
+
+	/// <summary>An autolink to the email <paramref name="address"/>, whose destination is the address as a <c>mailto:</c> URI.</summary>
+	public static InlineToken EmailAutolink(int start, int length, string address)
+	{
+		return new InlineToken(InlineKind.Autolink, start, length, "mailto:" + address);
 	}
 
 	/// <summary>

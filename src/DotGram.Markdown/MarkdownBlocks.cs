@@ -250,7 +250,7 @@ static partial class MarkdownBlocks
 	/// <summary>
 	/// Past the spaces and tabs at <paramref name="position"/>, at most one line ending among them.
 	/// </summary>
-	static int Whitespace(string text, int position)
+	internal static int Whitespace(string text, int position)
 	{
 		while (position < text.Length && text[position] is ' ' or '\t')
 			position++;

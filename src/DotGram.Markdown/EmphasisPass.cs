@@ -23,23 +23,32 @@ namespace DotGram.Markdown;
 /// for its kind to itself, so the runs below are not looked at again by a closer of that kind.
 /// <see cref="ParseCounters.EmphasisSteps"/> counts the runs visited.
 /// </para>
+/// <para>
+/// The list and the stack are the bracket pass's (<see cref="BracketPass"/>), which makes them as it
+/// walks the tokens, and pairs the runs inside a link's or an image's text when that text is known,
+/// and the rest at the end: no run inside a link pairs with one outside it.
+/// </para>
 /// </remarks>
 static class EmphasisPass
 {
-	/// <summary>A node of the leaf's inline list while it is being paired: siblings linked both ways, children as a sublist.</summary>
-	sealed class Item(NodeKind kind, int start, int length, string? literal)
+	/// <summary>
+	/// A node of the leaf's inline list while its brackets and runs are paired: siblings linked both
+	/// ways, children as a sublist, and a link's or an image's destination and title.
+	/// </summary>
+	internal sealed class Item(NodeKind kind, int start, int length, string? literal)
 	{
 		public NodeKind Kind     = kind;
 		public int      Start    = start;
 		public int      Length   = length;
 		public string?  Literal  = literal;
+		public string?  Title;
 		public int      Previous = -1;
 		public int      Next     = -1;
 		public int      First    = -1;
 	}
 
 	/// <summary>A run of <c>*</c> or <c>_</c> on the stack, its item's length what is left of it.</summary>
-	sealed class Delimiter(int item, char character, int original, bool canOpen, bool canClose)
+	internal sealed class Delimiter(int item, char character, int original, bool canOpen, bool canClose)
 	{
 		public readonly int  Item      = item;
 		public readonly char Character = character;
@@ -50,61 +59,8 @@ static class EmphasisPass
 		public int           Next      = -1;
 	}
 
-	/// <summary>The inline nodes of a leaf whose text is <paramref name="text"/>, their spans in that text.</summary>
-	public static List<Node> Run(string text, InlineToken[] tokens, ParseCounters? counters)
-	{
-		var items      = new List<Item>(tokens.Length);
-		var delimiters = new List<Delimiter>();
-
-		for (var index = 0; index < tokens.Length; index++)
-		{
-			var token = tokens[index];
-			var item  = new Item(KindOf(token.Kind), token.Start, token.Length, token.Literal);
-
-			item.Previous = index - 1;
-			item.Next     = index + 1 < tokens.Length ? index + 1 : -1;
-
-			items.Add(item);
-
-			if (token.Kind == InlineKind.Delimiters)
-			{
-				var delimiter = Classified(text, index, token);
-
-				delimiter.Previous = delimiters.Count - 1;
-
-				if (delimiters.Count > 0)
-					delimiters[^1].Next = delimiters.Count;
-
-				delimiters.Add(delimiter);
-			}
-		}
-
-		var head  = items.Count > 0 ? 0 : -1;
-		var steps = 0L;
-
-		head = Pair(items, delimiters, head, ref steps);
-
-		if (counters is not null)
-			counters.EmphasisSteps += steps;
-
-		return Built(text, items, head);
-	}
-
-	static NodeKind KindOf(InlineKind kind)
-	{
-		return kind switch
-		{
-			InlineKind.Code      => NodeKind.Code,
-			InlineKind.SoftBreak => NodeKind.SoftBreak,
-			InlineKind.LineBreak => NodeKind.LineBreak,
-			InlineKind.Autolink  => NodeKind.Link,
-			InlineKind.Html      => NodeKind.HtmlInline,
-			_                    => NodeKind.Text,
-		};
-	}
-
 	/// <summary>Whether a run may open and whether it may close, from the characters on either side of it.</summary>
-	static Delimiter Classified(string text, int item, InlineToken token)
+	public static Delimiter Classified(string text, int item, InlineToken token)
 	{
 		var character = text[token.Start];
 		var before    = token.Start - 1;
@@ -157,18 +113,32 @@ static class EmphasisPass
 		}
 	}
 
-	/// <summary>Pairs the runs, wrapping what stands between an opener and its closer; returns the list's new head.</summary>
-	static int Pair(List<Item> items, List<Delimiter> delimiters, int head, ref long steps)
+	/// <summary>
+	/// Pairs the runs above <paramref name="stackBottom"/> on the stack whose top is <paramref name="top"/>,
+	/// wrapping what stands between an opener and its closer; returns the list's new head.
+	/// </summary>
+	/// <remarks>
+	/// <paramref name="stackBottom"/> is the run below the first that may pair, -1 for the bottom of the
+	/// stack: a run made before a link's opening bracket is below the runs of the link's text. The
+	/// runs above it are found from the top down, once: the caller takes them all off the stack after.
+	/// </remarks>
+	public static int Pair(List<Item> items, List<Delimiter> delimiters, int stackBottom, int top, int head, ref long steps)
 	{
 		// The bottom per kind of closer: its character, its original length modulo 3 and whether it
 		// may open too, which is what the rule of three reads. An opener is looked for only above it,
-		// that is among the runs made after the one it names; -1 is the bottom of the stack.
+		// that is among the runs made after the one it names.
 		var bottoms = new int[2 * 3 * 2];
 
 		for (var index = 0; index < bottoms.Length; index++)
-			bottoms[index] = -1;
+			bottoms[index] = stackBottom;
 
-		var current = delimiters.Count > 0 ? 0 : -1;
+		var current = -1;
+
+		for (var run = top; run > stackBottom; run = delimiters[run].Previous)
+		{
+			current = run;
+			steps++;
+		}
 
 		while (current >= 0)
 		{
@@ -303,7 +273,7 @@ static class EmphasisPass
 	}
 
 	/// <summary>The nodes of the paired list, walked with a stack of its own: emphasis may nest as deep as the text is long.</summary>
-	static List<Node> Built(string text, List<Item> items, int head)
+	public static List<Node> Built(string text, List<Item> items, int head)
 	{
 		var result  = new List<Node>();
 		var pending = new List<(int Item, List<Node> Into)> { (head, result) };
@@ -343,12 +313,18 @@ static class EmphasisPass
 					into.Add(new LineBreak(item.Start, item.Length));
 					break;
 
-				// An autolink's text is what stands between its angle brackets, as written.
 				case NodeKind.Link:
-					var link = new Link(item.Start, item.Length, item.Literal!);
+					var link = new Link(item.Start, item.Length, item.Literal!, item.Title);
 
-					link.Content.Add(new Text(item.Start + 1, item.Length - 2, text.Substring(item.Start + 1, item.Length - 2)));
 					into.Add(link);
+					pending.Add((item.First, link.Content));
+					break;
+
+				case NodeKind.Image:
+					var image = new Image(item.Start, item.Length, item.Literal!, item.Title);
+
+					into.Add(image);
+					pending.Add((item.First, image.Description));
 					break;
 
 				case NodeKind.HtmlInline:
