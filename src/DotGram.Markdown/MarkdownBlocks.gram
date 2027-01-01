@@ -194,7 +194,7 @@ Table : @Node = ?=TableStart & header: ParagraphLine & delimiter: TableDelimiter
 TableStart = ?!CodeIndent & header: ParagraphLine & delimiter: TableDelimiter
              & when @(SameWidth(parserText, parserSpan.Start, header, delimiter))
 
-// Cells of '-', each with a ':' on either side or both, between pipes. A line that is a setext
+// Cells of '-', each with or without a ':' on either side, between pipes. A line that is a setext
 // underline is one, whatever it is to a table, and a line that begins as a list item does will be
 // one when lists are read.
 TableDelimiter : @SourceSpan = ?!CodeIndent & ?!SetextUnderlineLine & { Std.Space* } & ?!('-' & Std.Space) & text: DelimiterText & LineEnd => text
