@@ -55,7 +55,12 @@ sealed partial class IrLowering
 	/// there (<see cref="RecordSites"/>): the set and how, a repetition's door, a choice told apart by the
 	/// next item. Otherwise each terminal says itself and no door is shut.
 	/// </param>
-	public sealed record Options(bool AllResumable = false, bool OmitResets = false, bool KeepsPartsWhole = false, bool ReopensInstead = false, bool AsRecorded = false);
+	/// <param name="Supplied">
+	/// A probe's reading of what the tree lacks: a fragment naming <c>parserSpan</c> is handed where the rule began and the
+	/// position, an operand among several members is the one its captures name, and what the compiler wrote — <c>null</c>,
+	/// <c>parserSpan</c>, a sequence of several operands, a join — is a host function of its own (<see cref="Synthetic"/>).
+	/// </param>
+	public sealed record Options(bool AllResumable = false, bool OmitResets = false, bool KeepsPartsWhole = false, bool ReopensInstead = false, bool AsRecorded = false, bool Supplied = false);
 
 	readonly RecognitionGraph _graph;
 	readonly Options          _options;
@@ -1253,10 +1258,29 @@ sealed partial class IrLowering
 			case Construction.Expression expression:
 				var fragment = Fragment(expression.Text, expression.At, isGuard: false);
 
+				if (fragment is null && _options.Supplied && expression.At < 0)
+					fragment = Synthetic("written: " + expression.Text, expression.Text == "parserSpan" ? [SpanStart, SpanEnd] : []);
+
 				if (fragment is null)
 					return Unsupported(construct, "a construction the compiler wrote");
 
 				build = new IrStmt.Construct(fragment, Arguments(fragment), _result);
+				break;
+
+			case Construction.Operand operand when _options.Supplied && _graph.Results[_rule].Count != 1:
+				var named = operand.Captures.FirstOrDefault(_members.ContainsKey);
+
+				if (named is null)
+					return Unsupported(construct, "an operand whose captures are no member");
+
+				build = new IrStmt.Assign(_result, Read(_members[named]));
+				break;
+
+			case Construction.Sequence { Taken: { Count: > 0 } taken } when _options.Supplied &&
+				(taken.Count > 1 || !_graph.Results[_rule].Any(one => one.Name == taken[0] && one.IsSequence)):
+				var sequence = Synthetic("sequence", [.. taken]);
+
+				build = new IrStmt.Construct(sequence, Arguments(sequence), _result);
 				break;
 
 			case Construction.Sequence or Construction.Operand:
@@ -1269,6 +1293,14 @@ sealed partial class IrLowering
 					return Unsupported(construct, "a sequence or an operand with no one member to take");
 
 				build = new IrStmt.Assign(_result, Read(_members[member.Name]));
+				break;
+
+			case Construction.Join join when _options.Supplied:
+				var captures = new List<string>();
+				var shape    = Shape(join.Parts, captures);
+				var joined   = Synthetic("join " + shape, captures);
+
+				build = new IrStmt.Construct(joined, Arguments(joined), _result);
 				break;
 
 			default:
@@ -1294,7 +1326,51 @@ sealed partial class IrLowering
 	/// <summary>What a fragment is handed: each capture it names, and <c>parserText</c> as the text the rule has read so far.</summary>
 	IReadOnlyList<IrExpr> Arguments(IrFragment fragment)
 	{
-		return [.. fragment.Parameters.Select(name => name == ParserText ? new IrExpr.Text(_start ??= NewSlot("start", IrSlotKind.Position, null)) : Read(_members[name]))];
+		return [.. fragment.Parameters.Select(name => name switch
+		{
+			ParserText => new IrExpr.Text(_start ??= NewSlot("start", IrSlotKind.Position, null)),
+			SpanStart  => new IrExpr.Slot(_start ??= NewSlot("start", IrSlotKind.Position, null)),
+			SpanEnd    => IrExpr.Position.Instance,
+			_          => Read(_members[name]),
+		})];
+	}
+
+	const string SpanStart = "parserSpanStart";
+	const string SpanEnd   = "parserSpanEnd";
+
+	int _synthetic;
+
+	/// <summary>A host function for what the compiler wrote, numbered past every fragment of the grammar.</summary>
+	IrFragment Synthetic(string text, IReadOnlyList<string> parameters)
+	{
+		var fragment = new IrFragment(10_000 + _synthetic++, false, text, -1, parameters, _rule.Name);
+
+		_program.Fragments.Add(fragment);
+
+		return fragment;
+	}
+
+	/// <summary>A join's parts as the probe's host reads them: fixed text quoted, a capture as its place among the arguments, a turn bracketed.</summary>
+	static string Shape(IReadOnlyList<JoinPart> parts, List<string> captures)
+	{
+		var text = new System.Text.StringBuilder();
+
+		foreach (var part in parts)
+		{
+			if (part.Text is { } fixedText)
+				text.Append('"').Append(fixedText).Append('"');
+			else if (part.Capture is { } capture)
+			{
+				text.Append(part.Seam ? "~" : "").Append(captures.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+				captures.Add(capture);
+			}
+			else if (part.Turn is { } turn)
+				text.Append('[').Append(Shape(turn, captures)).Append(']');
+
+			text.Append(' ');
+		}
+
+		return text.ToString().TrimEnd();
 	}
 
 	const string ParserText = "parserText";
@@ -1335,6 +1411,10 @@ sealed partial class IrLowering
 		// And a fragment that reads the text the rule has read takes it last.
 		if (names.Contains(ParserText))
 			parameters.Add(ParserText);
+
+		// Where the rule began and where it is, for a fragment that names the span it read.
+		if (_options.Supplied && names.Contains("parserSpan"))
+			parameters.AddRange([SpanStart, SpanEnd]);
 
 		var namesParser = names.Any(static name => name.StartsWith("parser", StringComparison.Ordinal) || name == "context");
 

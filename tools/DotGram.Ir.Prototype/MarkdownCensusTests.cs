@@ -60,6 +60,7 @@ public sealed class MarkdownCensusTests(ITestOutputHelper output)
 		{
 			("reached from publications", Lowered(graph, everyRule: false)),
 			("every rule with a body", Lowered(graph, everyRule: true)),
+			("reached, with the probe's readings of what the tree lacks", IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true, Supplied: true))),
 		})
 		{
 			text.Append("\n## ").Append(label).Append('\n');
