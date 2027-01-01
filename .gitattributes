@@ -45,3 +45,7 @@ tests/DotGram.Tests/Web/IsEmail/** -text
 # test holds each to the SHA-256 it was taken at, which a normalized line ending would break.
 tests/Corpus/CommonMark/** -text
 tests/Corpus/Html/** -text
+
+# The GitHub Flavored Markdown specification, whose extension examples are read the same way and
+# held to their SHA-256 the same way.
+tests/Corpus/Gfm/** -text
