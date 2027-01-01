@@ -9,6 +9,9 @@
 // paragraph's and a heading's text is not read here: what comes out of them is where each of their
 // lines' text stands, which the inline phase reads.
 //
+// GitHub's tables are read too, by the parser published with them on (the end of this file); the
+// one CommonMark names is read without them.
+//
 // There are no block quotes and no lists yet. Three rules under "Lines" are what a container will
 // change — LineEnd, ShallowIndent and CodeIndent: where a line ends, and the two indentations,
 // measured from where the container's content begins — and every other rule reaches them through
@@ -20,7 +23,7 @@ trivia = none
 // definitions it begins with, and the rest of it.
 Document : @Node[] = { (Block | Paragraph)* } & eof
 
-Block : @Node? = BlankLine | Atx | Thematic | Fenced | Html | Indented
+Block : @Node? = BlankLine | Atx | Thematic | Fenced | Html | Indented | Table & when Tables is "on"
 
 // ---- Lines ------------------------------------------------------------------------------------
 
@@ -57,7 +60,7 @@ AtxWord                  = { [^ ' ' | '\t' | '\r' | '\n']+ }
 
 // ---- Thematic breaks --------------------------------------------------------------------------
 
-Thematic : @Node = ThematicLine => @(new ThematicBreak(parserSpan.Start, parserSpan.Length))
+Thematic : @Node = ThematicLine => @(NewThematicBreak(parserSpan))
 
 ThematicLine = ShallowIndent & (('*' & Std.Space*){3,} | ('-' & Std.Space*){3,} | ('_' & Std.Space*){3,}) & LineEnd
 
@@ -84,7 +87,7 @@ FenceStart = ShallowIndent & ({ '`'{3,} } & { [^ '`' | '\r' | '\n']* } & LineEnd
 // that holds their end, the first line included, and the last two before a blank line; any of
 // them may run to the end of the text. A line is looked through for an end once, from where its
 // text begins, and the line that holds it is read once more.
-Html : @Node = text: HtmlLines => @(new HtmlBlock(parserSpan.Start, parserSpan.Length, Lines(text)))
+Html : @Node = text: HtmlLines => @(NewHtmlBlock(text, parserSpan))
 
 HtmlLines = { ShallowIndent } & ( ?=HtmlRawStart        & HtmlUntil(HtmlRawEnd)
                                 | ?="<!--"              & HtmlUntil("-->")
@@ -138,11 +141,11 @@ HtmlNoLineEnd = ?!any & any
 
 // Blank lines inside the block keep what stands past its four columns; blank lines after its last
 // line are not the block's.
-Indented : @Node = text: CodeText => @(new CodeBlock(parserSpan.Start, parserSpan.Length, null, text))
+Indented : @Node = text: CodeText => @(NewIndented(text, parserSpan))
 
 CodeText      : @string = CodeLine & ({ BlankCodeLine* } & CodeLine)*
-CodeLine      : @string = CodeIndent & text: { Std.Space* & LineText } & LineEnd => @(text + "\n")
-BlankCodeLine : @string = CodeIndent & text: { Std.Space* } & LineEnd            => @(text + "\n")
+CodeLine      : @string = CodeIndent & text: { Std.Space* & LineText } & LineEnd => @(WithLineFeed(text))
+BlankCodeLine : @string = CodeIndent & text: { Std.Space* } & LineEnd            => @(WithLineFeed(text))
                         | { Std.Space* } & LineEnd                               => @("\n")
 
 // ---- Paragraphs and setext headings -----------------------------------------------------------
@@ -152,7 +155,7 @@ BlankCodeLine : @string = CodeIndent & text: { Std.Space* } & LineEnd           
 // underlines nothing: the paragraph ends before it, and the line is read as the next block, '='
 // the first line of a paragraph and '-' a thematic break where it is one.
 Paragraph : @Node[] = lines: ParagraphLines & (?=SetextUnderlineLine & when @(!OnlyDefinitions(parserText)) & level: SetextUnderline)?
-	=> @(NewParagraph(parserInput, lines, level ?? 0, parserSpan))
+	=> @(NewParagraph(parserInput, lines, level, parserSpan))
 
 ParagraphLines : @SourceSpan[] = ParagraphLine & (?!Interrupt & ?!SetextUnderlineLine & ParagraphLine)*
 ParagraphLine  : @SourceSpan   = { Std.Space* } & text: ParagraphText & LineEnd => text
@@ -160,8 +163,9 @@ ParagraphText  : @SourceSpan   = LineText
 
 // What may interrupt a paragraph so far; a list item comes with lists. A line of '-' that may be
 // either a thematic break or an underline ends the paragraph's lines, and is then read as its
-// underline.
-Interrupt = AtxStart | ThematicLine | FenceStart | HtmlStart
+// underline. A table's head interrupts it too, where tables are read: its header row is the line
+// the paragraph would have gone on with.
+Interrupt = AtxStart | ThematicLine | FenceStart | HtmlStart | TableStart & when Tables is "on"
 AtxStart  = ShallowIndent & '#'{1,6} & (Std.Space | LineEnd)
 
 SetextUnderline : @int = ShallowIndent & '='+ & { Std.Space* } & LineEnd => @(1)
@@ -169,4 +173,41 @@ SetextUnderline : @int = ShallowIndent & '='+ & { Std.Space* } & LineEnd => @(1)
 
 SetextUnderlineLine = ShallowIndent & ('='+ | '-'+) & { Std.Space* } & LineEnd
 
+// ---- Tables -----------------------------------------------------------------------------------
+
+// GitHub's extension: a header row, a delimiter row of as many cells, and the rows after them up
+// to a blank line or a line that begins another block. Every row is a line read as a paragraph's
+// line is; its cells, and the delimiter's alignments, are split out of it by the table's
+// construction (MarkdownTables.cs), which counts the two rows' cells for the head's guard as well.
+// A head is what a paragraph becomes, so it is asked for where a paragraph would begin and where
+// one would go on.
+//
+// Off unless a publication says "on": `when Tables is "on"` is answered when the parser is
+// generated, so the parser without tables has neither of the two alternatives that read them.
+Tables = "off"
+
+Table : @Node = ?=TableStart & header: ParagraphLine & delimiter: TableDelimiter & rows: TableRow*
+	=> @(NewTable(parserInput, header, delimiter, rows, parserSpan))
+
+// A header row indented as far as code is not taken, though a paragraph's line may be: the table
+// would have to begin where indented code does.
+TableStart = ?!CodeIndent & header: ParagraphLine & delimiter: TableDelimiter
+             & when @(SameWidth(parserText, parserSpan.Start, header, delimiter))
+
+// Cells of '-', each with a ':' on either side or both, between pipes. A line that is a setext
+// underline is one, whatever it is to a table, and a line that begins as a list item does will be
+// one when lists are read.
+TableDelimiter : @SourceSpan = ?!CodeIndent & ?!SetextUnderlineLine & { Std.Space* } & ?!('-' & Std.Space) & text: DelimiterText & LineEnd => text
+DelimiterText  : @SourceSpan = '|'? & DelimiterCell & ('|' & DelimiterCell)* & '|'? & { Std.Space* }
+DelimiterCell                = Std.Space* & ':'? & '-'+ & ':'? & Std.Space*
+
+// A row is any line but one that begins another block or holds no cell, a pipe alone. What
+// begins a block here is more than what interrupts a paragraph: indented code and the seventh
+// kind of HTML block do too.
+TableRow : @SourceSpan = ?!TableInterrupt & ?!EmptyRow & line: ParagraphLine => line
+
+TableInterrupt = CodeIndent | AtxStart | ThematicLine | FenceStart | HtmlStart | ShallowIndent & HtmlCompleteTag
+EmptyRow       = Std.Space* & '|' & Std.Space* & LineEnd
+
 parse Document
+parse Document with (Tables = "on") as ParseDocumentWithTables
