@@ -87,7 +87,7 @@ static class SpecExamples
 	}
 
 	/// <summary>The text of a heading line, <c>#</c> to <c>######</c> and a space before it.</summary>
-	static string? Heading(string line)
+	public static string? Heading(string line)
 	{
 		var level = 0;
 
@@ -101,7 +101,7 @@ static class SpecExamples
 	}
 
 	/// <summary>The lines of an example, each ending in a line feed, with a tab for every <c>→</c>.</summary>
-	static string Joined(List<string> lines)
+	public static string Joined(List<string> lines)
 	{
 		var text = string.Concat(lines.ConvertAll(static line => line + "\n"));
 
