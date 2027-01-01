@@ -36,6 +36,9 @@
 
 		<!-- The shipped JSON and timestamp parsers: the answers the hand-written hosts are held to. -->
 		<ProjectReference Include="..\..\src\DotGram.Web\DotGram.Web.csproj" />
+
+		<!-- A probe: the Markdown parsers, which the census of their grammars' lowering is held to. -->
+		<ProjectReference Include="..\..\src\DotGram.Markdown\DotGram.Markdown.csproj" SetTargetFramework="TargetFramework=net10.0" />
 	</ItemGroup>
 
 	<ItemGroup>
