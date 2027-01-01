@@ -474,6 +474,37 @@ public sealed class LineBlockGraphTests
 		Assert.DoesNotContain(offered, with.Message, StringComparison.Ordinal);
 	}
 
+	/// <summary>
+	/// A climbing rule is sealed only where nothing after any call of it can begin a turn of its loop. A call inside a
+	/// block is not proved, whatever follows it: here the <c>+</c> after it begins one, so the reading gives back, and the
+	/// rule stays unsealed. The same rule called only before the end of the input is sealed.
+	/// </summary>
+	[Fact]
+	public void A_climbing_rule_called_in_a_block_is_not_sealed()
+	{
+		const string expr = "Expr = Expr & '+' & Expr << 1 | Expr & '*' & Expr << 2 | ['0'..'9']\n";
+
+		var plain = GrammarNormalizer.NormalizeIn(Bound("Doc = Expr & eof\n" + expr + "parse Doc"), Language, commitClimbs: true);
+		var block = GrammarNormalizer.NormalizeIn(
+			Bound("Doc = use '>' as prefix in (Expr & '+') & eof\n" + expr + "parse Doc"), Language, commitClimbs: true);
+
+		Assert.Contains(Rule(plain, "Expr"), plain.SealedClimbs);
+		Assert.DoesNotContain(Rule(block, "Expr"), block.SealedClimbs);
+	}
+
+	/// <summary>
+	/// A capture of braces around a call of a rule that builds a value holds that value, taken inside the braces; inside a
+	/// block as outside one.
+	/// </summary>
+	[Fact]
+	public void A_capture_of_braces_at_a_valued_call_is_taken_inside_them_in_a_block()
+	{
+		var graph   = Graph("Doc = use '>' as prefix in (v: { Num }) & eof\nNum : @int = ['0'..'9'] => @(1)\nparse Doc");
+		var capture = Assert.Single(NodeWalk.Descendants(graph.Bodies[Rule(graph, "Doc")]).OfType<Node.Capture>());
+
+		Assert.IsType<Node.Call>(capture.Body);
+	}
+
 	/// <summary>Quotes, list items and paragraphs, as the design text writes them.</summary>
 	const string Markdown = """
 		Document  = Blocks & eol? & eof

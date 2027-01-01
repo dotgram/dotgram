@@ -843,7 +843,7 @@ sealed partial class Machine
 			if (verdict.ContainsKey(rule))
 				continue;
 
-			verdict[rule] = null;
+			verdict[rule] = FramedWhy(_graph, rule);
 			calls[rule]   = [];
 
 			if (!_graph.Bodies.TryGetValue(rule, out var body))
@@ -886,6 +886,17 @@ sealed partial class Machine
 		}
 
 		return verdict;
+	}
+
+	/// <summary>
+	/// Why nothing of a rule is kept by position alone for line blocks, or null: it reaches a line step or a block binding
+	/// (<see cref="LineReach"/>), wherever in it they are read, the role patterns and the synchronizations of its
+	/// recoveries included, and answers by the block frames in force as well. Asked of every rule the memo, its cells
+	/// and its units keep anything for.
+	/// </summary>
+	internal static string? FramedWhy(RecognitionGraph graph, RuleSymbol rule)
+	{
+		return LineReach.Reaches(graph, rule) ? "line blocks" : null;
 	}
 
 	/// <summary>Why one node of a rule makes its reading depend on more than where it begins, or null.</summary>
