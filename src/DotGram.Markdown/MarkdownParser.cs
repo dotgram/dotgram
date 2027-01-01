@@ -5,7 +5,8 @@ namespace DotGram.Markdown;
 /// <summary>
 /// A CommonMark text read into its tree: the block phase over the whole text, then the inline
 /// phase over each paragraph and heading. The link reference definitions stay in the tree where
-/// they were written, and are gathered by their labels into the document's table.
+/// they were written, and are gathered by their labels into the document's table before any
+/// inline is read, since a link may name a definition written after it.
 /// </summary>
 static class MarkdownParser
 {
@@ -24,14 +25,17 @@ static class MarkdownParser
 			if (block.End > text.Length)
 				block.Length = text.Length - block.Start;
 
-			if (block is LeafBlock leaf && leaf.Segments.Length > 0)
-				leaf.Content.AddRange(InlinePhase.Read(text, leaf.Segments, counters));
-
 			// A label defined twice is the first definition's.
 			if (block is LinkReferenceDefinition definition && !document.Definitions.ContainsKey(definition.Key))
 				document.Definitions.Add(definition.Key, definition);
 
 			document.Content.Add(block);
+		}
+
+		foreach (var block in document.Content)
+		{
+			if (block is LeafBlock leaf && leaf.Segments.Length > 0)
+				leaf.Content.AddRange(InlinePhase.Read(text, leaf.Segments, document.Definitions, counters));
 		}
 
 		return document;
@@ -46,6 +50,12 @@ sealed class ParseCounters
 {
 	/// <summary>The runs of <c>*</c> and <c>_</c> the emphasis pass visited.</summary>
 	public long EmphasisSteps;
+
+	/// <summary>
+	/// The tokens the bracket pass visited or passed over after a link, and the characters of the
+	/// labels it looked up.
+	/// </summary>
+	public long BracketSteps;
 
 	/// <summary>The nodes and segments the inline phase stepped over to map spans to the source.</summary>
 	public long MappingSteps;

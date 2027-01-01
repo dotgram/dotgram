@@ -29,8 +29,8 @@
 19 | Backslash escapes | pass
 20 | Backslash escapes | pass
 21 | Backslash escapes | pass
-22 | Backslash escapes | open links
-23 | Backslash escapes | open links
+22 | Backslash escapes | pass
+23 | Backslash escapes | pass
 24 | Backslash escapes | pass
 25 | Entity and numeric character references | pass
 26 | Entity and numeric character references | pass
@@ -39,8 +39,8 @@
 29 | Entity and numeric character references | pass
 30 | Entity and numeric character references | pass
 31 | Entity and numeric character references | pass
-32 | Entity and numeric character references | open links
-33 | Entity and numeric character references | open links
+32 | Entity and numeric character references | pass
+33 | Entity and numeric character references | pass
 34 | Entity and numeric character references | pass
 35 | Entity and numeric character references | pass
 36 | Entity and numeric character references | pass
@@ -199,21 +199,21 @@
 189 | HTML blocks | pass
 190 | HTML blocks | pass
 191 | HTML blocks | pass
-192 | Link reference definitions | open links
-193 | Link reference definitions | open links
-194 | Link reference definitions | open links
-195 | Link reference definitions | open links
-196 | Link reference definitions | open links
+192 | Link reference definitions | pass
+193 | Link reference definitions | pass
+194 | Link reference definitions | pass
+195 | Link reference definitions | pass
+196 | Link reference definitions | pass
 197 | Link reference definitions | pass
-198 | Link reference definitions | open links
+198 | Link reference definitions | pass
 199 | Link reference definitions | pass
-200 | Link reference definitions | open links
+200 | Link reference definitions | pass
 201 | Link reference definitions | pass
-202 | Link reference definitions | open links
-203 | Link reference definitions | open links
-204 | Link reference definitions | open links
-205 | Link reference definitions | open links
-206 | Link reference definitions | open links
+202 | Link reference definitions | pass
+203 | Link reference definitions | pass
+204 | Link reference definitions | pass
+205 | Link reference definitions | pass
+206 | Link reference definitions | pass
 207 | Link reference definitions | pass
 208 | Link reference definitions | pass
 209 | Link reference definitions | pass
@@ -222,9 +222,9 @@
 212 | Link reference definitions | pass
 213 | Link reference definitions | pass
 214 | Link reference definitions | containers
-215 | Link reference definitions | open links
-216 | Link reference definitions | open links
-217 | Link reference definitions | open links
+215 | Link reference definitions | pass
+216 | Link reference definitions | pass
+217 | Link reference definitions | pass
 218 | Link reference definitions | containers
 219 | Paragraphs | pass
 220 | Paragraphs | pass
@@ -411,7 +411,7 @@
 401 | Emphasis and strong emphasis | pass
 402 | Emphasis and strong emphasis | pass
 403 | Emphasis and strong emphasis | pass
-404 | Emphasis and strong emphasis | open links
+404 | Emphasis and strong emphasis | pass
 405 | Emphasis and strong emphasis | pass
 406 | Emphasis and strong emphasis | pass
 407 | Emphasis and strong emphasis | pass
@@ -426,10 +426,10 @@
 416 | Emphasis and strong emphasis | pass
 417 | Emphasis and strong emphasis | pass
 418 | Emphasis and strong emphasis | pass
-419 | Emphasis and strong emphasis | open links
+419 | Emphasis and strong emphasis | pass
 420 | Emphasis and strong emphasis | pass
 421 | Emphasis and strong emphasis | pass
-422 | Emphasis and strong emphasis | open links
+422 | Emphasis and strong emphasis | pass
 423 | Emphasis and strong emphasis | pass
 424 | Emphasis and strong emphasis | pass
 425 | Emphasis and strong emphasis | pass
@@ -440,7 +440,7 @@
 430 | Emphasis and strong emphasis | pass
 431 | Emphasis and strong emphasis | pass
 432 | Emphasis and strong emphasis | pass
-433 | Emphasis and strong emphasis | open links
+433 | Emphasis and strong emphasis | pass
 434 | Emphasis and strong emphasis | pass
 435 | Emphasis and strong emphasis | pass
 436 | Emphasis and strong emphasis | pass
@@ -480,8 +480,8 @@
 470 | Emphasis and strong emphasis | pass
 471 | Emphasis and strong emphasis | pass
 472 | Emphasis and strong emphasis | pass
-473 | Emphasis and strong emphasis | open links
-474 | Emphasis and strong emphasis | open links
+473 | Emphasis and strong emphasis | pass
+474 | Emphasis and strong emphasis | pass
 475 | Emphasis and strong emphasis | pass
 476 | Emphasis and strong emphasis | pass
 477 | Emphasis and strong emphasis | pass
@@ -489,118 +489,118 @@
 479 | Emphasis and strong emphasis | pass
 480 | Emphasis and strong emphasis | pass
 481 | Emphasis and strong emphasis | pass
-482 | Links | open links
-483 | Links | open links
-484 | Links | open links
-485 | Links | open links
-486 | Links | open links
-487 | Links | open links
+482 | Links | pass
+483 | Links | pass
+484 | Links | pass
+485 | Links | pass
+486 | Links | pass
+487 | Links | pass
 488 | Links | pass
-489 | Links | open links
+489 | Links | pass
 490 | Links | pass
 491 | Links | pass
-492 | Links | open links
+492 | Links | pass
 493 | Links | pass
 494 | Links | pass
-495 | Links | open links
-496 | Links | open links
+495 | Links | pass
+496 | Links | pass
 497 | Links | pass
-498 | Links | open links
-499 | Links | open links
-500 | Links | open links
-501 | Links | open links
-502 | Links | open links
-503 | Links | open links
-504 | Links | open links
-505 | Links | open links
-506 | Links | open links
-507 | Links | open links
+498 | Links | pass
+499 | Links | pass
+500 | Links | pass
+501 | Links | pass
+502 | Links | pass
+503 | Links | pass
+504 | Links | pass
+505 | Links | pass
+506 | Links | pass
+507 | Links | pass
 508 | Links | pass
-509 | Links | open links
-510 | Links | open links
+509 | Links | pass
+510 | Links | pass
 511 | Links | pass
-512 | Links | open links
+512 | Links | pass
 513 | Links | pass
-514 | Links | open links
-515 | Links | open links
-516 | Links | open links
-517 | Links | open links
-518 | Links | open links
-519 | Links | open links
-520 | Links | open links
-521 | Links | open links
-522 | Links | open links
+514 | Links | pass
+515 | Links | pass
+516 | Links | pass
+517 | Links | pass
+518 | Links | pass
+519 | Links | pass
+520 | Links | pass
+521 | Links | pass
+522 | Links | pass
 523 | Links | pass
 524 | Links | pass
 525 | Links | pass
 526 | Links | pass
-527 | Links | open links
-528 | Links | open links
-529 | Links | open links
-530 | Links | open links
-531 | Links | open links
-532 | Links | open links
-533 | Links | open links
-534 | Links | open links
-535 | Links | open links
+527 | Links | pass
+528 | Links | pass
+529 | Links | pass
+530 | Links | pass
+531 | Links | pass
+532 | Links | pass
+533 | Links | pass
+534 | Links | pass
+535 | Links | pass
 536 | Links | pass
 537 | Links | pass
 538 | Links | pass
-539 | Links | open links
-540 | Links | open links
-541 | Links | open links
-542 | Links | open links
-543 | Links | open links
-544 | Links | open links
+539 | Links | pass
+540 | Links | pass
+541 | Links | pass
+542 | Links | pass
+543 | Links | pass
+544 | Links | pass
 545 | Links | pass
 546 | Links | pass
 547 | Links | pass
 548 | Links | pass
-549 | Links | open links
-550 | Links | open links
+549 | Links | pass
+550 | Links | pass
 551 | Links | pass
 552 | Links | pass
-553 | Links | open links
-554 | Links | open links
-555 | Links | open links
-556 | Links | open links
-557 | Links | open links
-558 | Links | open links
-559 | Links | open links
-560 | Links | open links
-561 | Links | open links
-562 | Links | open links
+553 | Links | pass
+554 | Links | pass
+555 | Links | pass
+556 | Links | pass
+557 | Links | pass
+558 | Links | pass
+559 | Links | pass
+560 | Links | pass
+561 | Links | pass
+562 | Links | pass
 563 | Links | pass
-564 | Links | open links
-565 | Links | open links
-566 | Links | open links
-567 | Links | open links
-568 | Links | open links
-569 | Links | open links
-570 | Links | open links
-571 | Links | open links
-572 | Images | open images
-573 | Images | open images
-574 | Images | open images
-575 | Images | open images
-576 | Images | open images
-577 | Images | open images
-578 | Images | open images
-579 | Images | open images
-580 | Images | open images
-581 | Images | open images
-582 | Images | open images
-583 | Images | open images
-584 | Images | open images
-585 | Images | open images
-586 | Images | open images
-587 | Images | open images
-588 | Images | open images
-589 | Images | open images
+564 | Links | pass
+565 | Links | pass
+566 | Links | pass
+567 | Links | pass
+568 | Links | pass
+569 | Links | pass
+570 | Links | pass
+571 | Links | pass
+572 | Images | pass
+573 | Images | pass
+574 | Images | pass
+575 | Images | pass
+576 | Images | pass
+577 | Images | pass
+578 | Images | pass
+579 | Images | pass
+580 | Images | pass
+581 | Images | pass
+582 | Images | pass
+583 | Images | pass
+584 | Images | pass
+585 | Images | pass
+586 | Images | pass
+587 | Images | pass
+588 | Images | pass
+589 | Images | pass
 590 | Images | pass
-591 | Images | open images
+591 | Images | pass
 592 | Images | pass
-593 | Images | open images
+593 | Images | pass
 594 | Autolinks | pass
 595 | Autolinks | pass
 596 | Autolinks | pass

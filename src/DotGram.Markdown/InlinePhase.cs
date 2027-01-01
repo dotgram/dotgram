@@ -6,8 +6,9 @@ namespace DotGram.Markdown;
 
 /// <summary>
 /// The inline phase of one leaf: its segments joined into a text, the text read into tokens
-/// (<c>MarkdownInlines.gram</c>), the tokens paired into emphasis (<see cref="EmphasisPass"/>), and
-/// every node's span mapped from the joined text back to the source.
+/// (<c>MarkdownInlines.gram</c>), the tokens' brackets made into links and images and their runs
+/// paired into emphasis (<see cref="BracketPass"/>, <see cref="EmphasisPass"/>), and every node's
+/// span mapped from the joined text back to the source.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -25,12 +26,20 @@ namespace DotGram.Markdown;
 /// </remarks>
 static class InlinePhase
 {
-	/// <summary>The inline nodes of a leaf whose text is <paramref name="segments"/> of <paramref name="source"/>, spanned in <paramref name="source"/>.</summary>
-	public static List<Node> Read(string source, Segment[] segments, ParseCounters? counters)
+	/// <summary>
+	/// The inline nodes of a leaf whose text is <paramref name="segments"/> of <paramref name="source"/>,
+	/// spanned in <paramref name="source"/>; a reference is looked up in <paramref name="definitions"/>.
+	/// </summary>
+	public static List<Node> Read(
+		string                                      source,
+		Segment[]                                   segments,
+		Dictionary<string,LinkReferenceDefinition>  definitions,
+		ParseCounters?                              counters)
 	{
-		var text   = Joined(source, segments);
-		var tokens = MarkdownInlines.ParseInlines(text, new InlineContext(text, counters));
-		var nodes  = EmphasisPass.Run(text, tokens, counters);
+		var text    = Joined(source, segments);
+		var context = new InlineContext(text, counters);
+		var tokens  = MarkdownInlines.ParseInlines(text, context);
+		var nodes   = BracketPass.Run(text, tokens, context, definitions, counters);
 
 		Map(nodes, segments, counters);
 
@@ -113,6 +122,8 @@ static class InlinePhase
 
 			if (node is ParentNode parent)
 				pending.Add((parent.Content, 0));
+			else if (node is Image image)
+				pending.Add((image.Description, 0));
 		}
 
 		if (counters is not null)
