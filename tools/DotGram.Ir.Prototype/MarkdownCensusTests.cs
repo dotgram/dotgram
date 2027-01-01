@@ -90,6 +90,25 @@ public sealed class MarkdownCensusTests(ITestOutputHelper output)
 					.Append('(').Append(string.Join(",", fragment.Parameters)).Append(")\t").Append(fragment.Text.ReplaceLineEndings(" ")).Append('\n');
 		}
 
+		// How the generator reads each publication, with the carrier the grammar's class asks for.
+		var emitted = new EmitContext { Diagnostics = new List<GramDiagnostic>() };
+
+		DotGram.Grammar.Emit.CSharpEmitter.Emit(graph, new GramCompilerOptions { Carrier = file == "MarkdownInlines.gram" ? CarrierKind.Immediate : CarrierKind.Auto }, emitted);
+
+		text.Append("\n## the generator's machines\n");
+
+		// And with the immediate carrier asked, for the block grammar whose class asks none.
+		var immediate = new EmitContext { Diagnostics = new List<GramDiagnostic>() };
+
+		DotGram.Grammar.Emit.CSharpEmitter.Emit(graph, new GramCompilerOptions { Carrier = CarrierKind.Immediate }, immediate);
+
+		foreach (var machine in immediate.Plan!.Machines)
+			text.Append("  immediate asked: ").Append(machine.Strategy).Append('\t').Append(string.Join(",", machine.Publications.Select(static one => one.MethodName))).Append('\t').Append(machine.Reason ?? "").Append('\n');
+
+		foreach (var machine in emitted.Plan!.Machines)
+			text.Append("  ").Append(machine.Strategy).Append('\t').Append(string.Join(",", machine.Publications.Select(static one => one.MethodName)))
+				.Append("\twrites ").Append(machine.Writes is null ? "none" : "yes").Append("\t").Append(machine.Reason ?? "").Append('\n');
+
 		text.Append("\n## host recognizers, lifts and externals\n");
 
 		foreach (var rule in graph.Rules.Where(rule => graph.Lifted.ContainsKey(rule) || graph.Externals.ContainsKey(rule)))
@@ -114,6 +133,33 @@ public sealed class MarkdownCensusTests(ITestOutputHelper output)
 
 		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } folder)
 			File.WriteAllText(Path.Combine(folder, "census-" + Path.GetFileNameWithoutExtension(file) + ".txt"), text.ToString());
+	}
+
+	/// <summary>
+	/// A sequence of a leading operand and a repeated one, as <c>ParagraphLines</c> is: what the tree builds
+	/// without and with the probe's reading of a sequence of several operands.
+	/// </summary>
+	[Fact]
+	public void ASequenceOfTwoOperandsKeepsTheFirst()
+	{
+		const string grammar = """
+			L : @string[] = A & (',' & A)*
+			A : @string   = t: { ['a'..'z']+ } => t
+			parse L
+			""";
+
+		var graph = Graphs.Of(grammar);
+		var plain = new IrEvaluator(IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true)), new RecordingHost()).Parse("ParseL", "a,b,c");
+		var read  = new IrEvaluator(IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true, Supplied: true)), new RecordingHost()).Parse("ParseL", "a,b,c");
+
+		var said = "as the prototype lowers it: " + Twin.Canon(plain.Value) + "; with the probe's reading: " + Twin.Canon(read.Value);
+
+		output.WriteLine(said);
+
+		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } folder)
+			File.WriteAllText(Path.Combine(folder, "sequence-of-two-operands.txt"), said + "\n");
+
+		Assert.True(plain.Accepted && read.Accepted);
 	}
 
 	static IrProgram Lowered(RecognitionGraph graph, bool everyRule)
