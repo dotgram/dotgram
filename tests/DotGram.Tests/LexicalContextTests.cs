@@ -188,7 +188,7 @@ public sealed class LexicalContextTests
 						Name = { ['a'..'z'] & ['a'..'z']* & when @(context.Ok) }
 					}
 
-					Start : @string = t: Tokens.Name+ => @(t)
+					Start : @string = t: (Tokens.Name & (trivia & Tokens.Name)*) => @(t)
 
 					positional parse Start
 					""", Lexical = true, Carrier = GramCarrier.{{carrier}})]

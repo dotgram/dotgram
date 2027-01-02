@@ -100,6 +100,7 @@ public sealed class TriviaOverTokensTests
 	public void Trivia_that_is_not_one_scanner_is_read_over_characters(string name)
 	{
 		var (grammar, said) = Refused[name];
+
 		var source = grammar + "parse Start\n";
 		var tokens = GramCompiler.Compile(source, Options(lexical: true));
 

@@ -328,7 +328,8 @@ public sealed class NestedPairTests
 	/// </summary>
 	/// <remarks>
 	/// Here a pair is trivia only after a <c>#</c>, so <c>(</c> alone is a token, and so is a run
-	/// of them that never closes. Where the trivia did open one and the text ended inside it, the
+	/// of them that never closes (written without spaces: a run of one character has no seam
+	/// between its turns). Where the trivia did open one and the text ended inside it, the
 	/// tokens stop at the <c>#</c>, and the reading is refused there. A hundred thousand openings
 	/// and as many closings read in one pass, since the trivia, never opening a pair at them, is
 	/// not asked to read to the end.
@@ -345,7 +346,7 @@ public sealed class NestedPairTests
 
 		var cut = Build(grammar, CarrierKind.Auto, direct, lexical: true);
 
-		foreach (var input in new[] { "x ( y", "x ( ) y", "x (( y", "x ) ( y", "x #( ) y", "x #(()) ( y" })
+		foreach (var input in new[] { "x ( y", "x () y", "x (( y", "x )( y", "x #( ) y", "x #(()) ( y" })
 			Assert.True(EmittedCode.Match(cut, "Grammar", "TryParseStart", input).IsSuccess, input);
 
 		foreach (var (input, at) in new[] { ("x #( y", 2), ("x #(() y", 2), ("x ( #( y", 4), ("x (( #((", 5) })

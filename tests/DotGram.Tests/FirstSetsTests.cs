@@ -488,7 +488,8 @@ public sealed class FirstSetsTests
 
 		var swallows = Assert.Single(reported, one => one.Id == FirstSets.Swallows);
 
-		Assert.Contains("In 'Start', 'Text*' can take Text,", swallows.Message, StringComparison.Ordinal);
+		// Over tokens the turns of a run of one valueless thing are glued (§4.5), and the run is said as it is read.
+		Assert.Contains("In 'Start', '(~ & Text)*' can take Text,", swallows.Message, StringComparison.Ordinal);
 		Assert.DoesNotContain(swallows.Message, char.IsControl);
 	}
 

@@ -400,9 +400,15 @@ public sealed class SuccessMemoTests
 		"Rest = ('[' | '!' | Lexical.Name | '/' | ']' | '=') & Rest | '#'\n" +
 		"parse Start\n";
 
+	/// <remarks>
+	/// Written without spaces before the dots: <c>Item*</c>, <c>Skip</c> and <c>')'*</c> are runs of one valueless thing,
+	/// whose turns no seam stands between.
+	/// </remarks>
 	static string FallingMarks(int looks, int depth)
 	{
-		return string.Concat(Enumerable.Repeat("( ", looks)) + MarkedNest(depth, "") + string.Concat(Enumerable.Repeat(" )", looks)) + " . .";
+		var nest = string.Concat(Enumerable.Repeat("(", looks)) + MarkedNest(depth, "") + string.Concat(Enumerable.Repeat(")", looks));
+
+		return nest.Replace(" ", "", StringComparison.Ordinal) + " . .";
 	}
 
 	/// <summary>

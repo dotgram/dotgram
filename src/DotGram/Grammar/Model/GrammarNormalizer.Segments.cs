@@ -206,6 +206,8 @@ sealed partial class GrammarNormalizer
 		["Node.SwitchSelection.Selector"]         = "Child",
 
 		["Node.Behind.Test"]                      = "Boundary",
+		// What a glue the split placed stands in front of: the next operand of the same sequence, walked there.
+		["Node.Glue.Before"]                      = "Index",
 		["Test.Meets.Left"]                       = "Decided",
 		["Test.Meets.Right"]                      = "Decided",
 		// A split rule's body as it was written: judged by the trivia check, never read by the parser.

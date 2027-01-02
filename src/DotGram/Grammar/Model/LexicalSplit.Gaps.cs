@@ -188,7 +188,8 @@ sealed partial class LexicalSplit
 			foreach (var rule in rules)
 			{
 				var (node, _, glued) = Walk(_bodies[rule], Entry(rule), rule, blocked);
-				var walked           = glued ? Prepended(node) : node;
+
+				var walked = glued ? Prepended(node) : node;
 
 				_glued[bodies[rule]] = walked;
 				bodies[rule]         = walked;

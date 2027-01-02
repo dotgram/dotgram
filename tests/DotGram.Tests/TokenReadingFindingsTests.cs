@@ -256,7 +256,7 @@ public sealed class TokenReadingFindingsTests
 	/// <para>
 	/// The direct readers say the refusal by the rule: the <c>'a'*</c> that ran into what refused as well, which over
 	/// tokens is the token the end refused, and over characters where no space ended the run first. The engine
-	/// still words it as it did.
+	/// still words it as it did. On <c>"a a b"</c> a space ended the run over tokens too.
 	/// </para>
 	/// </remarks>
 	[Theory]
@@ -266,7 +266,7 @@ public sealed class TokenReadingFindingsTests
 	[InlineData("a b",   1,    null, "NoMatch at 2: Expected 'z' or end of input.", null, true, true)]
 	[InlineData("a b",   1,    2,    "NoMatch at 2: Expected 'z' or end of input.", null, true, true)]
 	[InlineData("a b",   0,    2,    "accepted",                                    null, false, false)]
-	[InlineData("a a b", 0,    null, "NoMatch at 2: Expected 'z' or end of input.", null, true, false)]
+	[InlineData("a a b", 0,    null, "NoMatch at 2: Expected 'z' or end of input.", null, false, false)]
 	[InlineData("a c b", 2,    null, "NoMatch at 2: Expected 'z' or end of input.", null, true, true)]
 	[InlineData("ab z",  null, null, "NoMatch at 1: Expected 'z' or end of input.", null, true, true)]
 	public void A_refusal_at_the_end_over_tokens_is_said_alike_in_every_rendering(

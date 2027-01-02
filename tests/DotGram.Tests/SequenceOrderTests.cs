@@ -197,7 +197,9 @@ public sealed class SequenceOrderTests
 	/// Each element is one token and the separator another, so the tokens commit nothing a
 	/// character reading would have reopened, and the semantics of §11 are the oracle here too.
 	/// A shape is also read with a trailing <c>';' &amp; eof</c>, which is what gives a later
-	/// failure something to send the parse back for.
+	/// failure something to send the parse back for. A shape that reaches an element past a seam on
+	/// one way and with none on another (a run of a choice after the element before it, whose turns
+	/// no seam stands between) is not cut, GRAM5004, and is read over characters all the same.
 	/// </remarks>
 	[Theory]
 	[MemberData(nameof(Shapes))]
@@ -219,7 +221,7 @@ public sealed class SequenceOrderTests
 
 			foreach (var carrier in new[] { "engine", "tape", "immediate" })
 			{
-				var host = Compile(grammar, carrier, lexical: true);
+				var host = Compile(grammar, carrier, lexical: true, cut: !NotCut.Contains(shape));
 
 				foreach (var input in Inputs(tail.Length == 0 ? "" : ";"))
 				{
@@ -503,7 +505,16 @@ public sealed class SequenceOrderTests
 		return string.Concat(((Array)items!).Cast<object>().Select(Tag));
 	}
 
-	static Type Compile(string grammar, string carrier, bool lexical = false, bool types = true, bool buffered = true)
+	/// <summary>The shapes a split refuses, in a rule marked <c>?</c> over tokens.</summary>
+	static readonly HashSet<string> NotCut = new(StringComparer.Ordinal)
+	{
+		"A & (B | C)* & A",
+		"(A & (B | C)*)+",
+		"((A | B)+ & ';')*",
+		"(A | B)* & ';' & (C | A)*",
+	};
+
+	static Type Compile(string grammar, string carrier, bool lexical = false, bool types = true, bool buffered = true, bool cut = true)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -519,7 +530,10 @@ public sealed class SequenceOrderTests
 		// cannot take gets none; the harness reads whatever forms there are.
 		Assert.DoesNotContain(
 			result.Diagnostics,
-			static one => one.Severity != GramSeverity.Info && one.Id is not (GramCompiler.CarrierCaution or GramCompiler.CarrierRefused or "GRAM4018" or "GRAM5001"));
+			one => one.Severity != GramSeverity.Info && one.Id is not (GramCompiler.CarrierCaution or GramCompiler.CarrierRefused or "GRAM4018" or "GRAM5001") &&
+				(cut || one.Id != GramCompiler.NotCut));
+
+		Assert.Equal(lexical && cut, result.UsesLexical);
 
 		return EmittedCode.Compile(
 			result.Sources[0].Text,
