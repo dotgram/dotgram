@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Reflection;
 
 using DotGram.Markdown.Tests.Gfm;
 
@@ -135,6 +136,24 @@ public sealed class TableTests
 
 		Assert.Equal("|", code.Literal);
 		Assert.Equal("`\\|`", text.Substring(code.Start, code.Length));
+	}
+
+	/// <summary>
+	/// Both publications of the block grammar, with tables and without, are read by the methods the
+	/// generator writes per rule and not by its shared automaton, which reads several times more
+	/// slowly: the automaton's entry is a method of its own, which the class has only where some
+	/// publication is read by it. A guard handed a value a rule built, in a grammar where a
+	/// construction asks for the whole input, takes the grammar off the methods.
+	/// </summary>
+	[Fact]
+	public void Both_publications_of_the_block_grammar_are_read_by_methods()
+	{
+		const BindingFlags Declared = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+		var methods = typeof(MarkdownBlocks).GetMethods(Declared).Select(static method => method.Name).ToHashSet(StringComparer.Ordinal);
+
+		Assert.Contains("RecWhole_DotGram_Document", methods);
+		Assert.DoesNotContain("Recognize_DotGram", methods);
 	}
 
 	static TableCell[] Cells(Document document)

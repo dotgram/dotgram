@@ -187,12 +187,12 @@ SetextUnderlineLine = ShallowIndent & ('='+ | '-'+) & { Std.Space* } & LineEnd
 Tables = "off"
 
 Table : @Node = ?=TableStart & header: ParagraphLine & delimiter: TableDelimiter & rows: TableRow*
-	=> @(NewTable(parserInput, header, delimiter, rows, parserSpan))
+	=> @(NewTable(parserText, parserSpan, header, delimiter, rows))
 
 // A header row indented as far as code is not taken, though a paragraph's line may be: the table
-// would have to begin where indented code does.
-TableStart = ?!CodeIndent & header: ParagraphLine & delimiter: TableDelimiter
-             & when @(SameWidth(parserText, parserSpan.Start, header, delimiter))
+// would have to begin where indented code does. The guard counts the cells of the two lines it is
+// handed as text, the header row's and the delimiter row's.
+TableStart = ?!CodeIndent & ParagraphLine & TableDelimiter & when @(SameWidth(parserText))
 
 // Cells of '-', each with or without a ':' on either side, between pipes. A line that is a setext
 // underline is one, whatever it is to a table, and a line that begins as a list item does will be
