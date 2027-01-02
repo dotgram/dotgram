@@ -29,7 +29,8 @@ static class MemoUnitGrammars
 	/// <summary>
 	/// One grammar: what the tables call it, its package, the grammar file where it has one, and its host
 	/// class; and where its sources are not the package's folder under <c>src/</c>, those sources: folders and
-	/// files, from the repository's root.
+	/// files, from the repository's root. A grammar file of <c>*.gram</c> is every one of the package's folder, for
+	/// a package whose grammars include each other.
 	/// </summary>
 	public sealed record Shipped(string Name, string Package, string? File, string Host, IReadOnlyList<string>? Sources = null);
 
@@ -97,9 +98,14 @@ static class MemoUnitGrammars
 			references,
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-		var texts = grammar.File is null
-			? []
-			: new AdditionalText[] { new InMemoryFile(Path.Combine(root, grammar.File), File.ReadAllText(Path.Combine(root, grammar.File))) };
+		var grammars = grammar.File switch
+		{
+			null     => [],
+			"*.gram" => Directory.GetFiles(root, "*.gram").OrderBy(static one => one, StringComparer.Ordinal).ToArray(),
+			_        => new[] { Path.Combine(root, grammar.File) },
+		};
+
+		var texts = grammars.Select(static one => (AdditionalText)new InMemoryFile(one, File.ReadAllText(one))).ToArray();
 
 		CSharpGeneratorDriver
 			.Create(
