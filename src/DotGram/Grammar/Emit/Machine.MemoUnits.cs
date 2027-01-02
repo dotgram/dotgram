@@ -538,10 +538,7 @@ sealed partial class Machine
 			Entry     = Deepens,
 			EntryWhy  = rule => whole ?? (refused.TryGetValue(rule, out var why) ? why : _memo.ContainsKey(rule) ? null : "the memo of failures is off"),
 			InPlace   = MeantInPlace,
-			RuleWhy   = rule => whole ?? (
-				_opens is not null && _opens.Contains(rule) ? "gives back" :
-				Reentry.Bounded(_graph, rule) ? "counted" :
-				FramedWhy(_graph, rule)),
+			RuleWhy   = rule => whole ?? UnitRuleWhy(rule),
 			NodeWhy   = MemoRefusal,
 			CalledWhy = rule => reach.TryGetValue(rule, out var why) ? why : null,
 			ReadsFold = (rule, guard) => GuardAccumulator(rule, guard) is not null,
@@ -558,6 +555,18 @@ sealed partial class Machine
 		// A strength and a ceiling share the low word of a key's second half, fifteen bits and sixteen.
 		_unitStrengths = _graph.Powers.Values.All(static power => power is >= 0 and < UnitStrengths) &&
 			_graph.Climbing.Values.All(static levels => levels.Values.All(static level => level is >= 0 and < UnitStrengths));
+	}
+
+	/// <summary>
+	/// Why no unit of a rule is kept by position, whatever the unit, or null: the rule gives back, its entries are
+	/// counted, or it reaches line blocks (<see cref="FramedWhy"/>).
+	/// </summary>
+	internal string? UnitRuleWhy(RuleSymbol rule)
+	{
+		return
+			_opens is not null && _opens.Contains(rule) ? "gives back" :
+			Reentry.Bounded(_graph, rule) ? "counted" :
+			FramedWhy(_graph, rule);
 	}
 
 	/// <summary>

@@ -506,6 +506,23 @@ public sealed class LineBlockGraphTests
 	}
 
 	/// <summary>
+	/// A block's opener is read as braces read it: between two seams, an opener that may read nothing decides by where it
+	/// stands, as <c>{ 'a'* }</c> does and a bare <c>'a'*</c> does not; one that always reads something does not.
+	/// </summary>
+	[Theory]
+	[InlineData("R = 'b' & { 'a'* } & 'c'\n", true)]
+	[InlineData("R = 'b' & 'a'* & 'c'\n", false)]
+	[InlineData("R = 'b' & use 'a'* as prefix in 'c'\n", true)]
+	[InlineData("R = 'b' & use 'a'* as prefix & 'c'\n", true)]
+	[InlineData("R = 'b' & use 'a'+ as prefix & 'c'\n", false)]
+	public void A_block_opener_is_read_as_braces_at_a_seam(string rule, bool matters)
+	{
+		var graph = Graph("trivia = ' '*\n" + rule + "parse R");
+
+		Assert.Equal(matters, SeamSplits.Matter(graph));
+	}
+
+	/// <summary>
 	/// An alternative never chosen because an earlier one cannot fail is told in a block's opener, which braces read, as
 	/// in braces themselves, and in braces around a block.
 	/// </summary>
