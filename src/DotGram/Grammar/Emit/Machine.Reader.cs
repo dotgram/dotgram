@@ -2444,6 +2444,31 @@ sealed partial class Machine
 		file.Line();
 	}
 
+	/// <summary>The number a rental is stamped with for a reading of a rule in one form: whole, from a position, or in a window.</summary>
+	/// <remarks>
+	/// What a pool tells its entries apart by: a store that a reading of one entry used is aged
+	/// by whole rounds by that entry's parses and only by their share by any other's
+	/// (CSharpEmitter.Aged). The same number wherever the form rents, so a constant at the reader's
+	/// rental and the engine's own sum of the rule it is asked for and whether it is whole agree.
+	/// A reading in a window shares the entry that reads from a position where the two share one
+	/// method; only what is cut for it before that method, the tokens, tells the window apart.
+	/// </remarks>
+	internal int EntryNumber(RuleSymbol rule, EntryForm form)
+	{
+		return EntryForms * _ruleIds[rule] + (int)form;
+	}
+
+	/// <summary>How many forms of <see cref="EntryForm"/> a rule's entry numbers leave room for.</summary>
+	internal const int EntryForms = 3;
+
+	/// <summary>The forms a publication reads a rule in, each an entry of its own to the pools (<see cref="EntryNumber"/>).</summary>
+	internal enum EntryForm
+	{
+		Whole,
+		Positional,
+		Windowed,
+	}
+
 	/// <summary>The whole input as one rule, which is what a publication asks for.</summary>
 	/// <param name="ends">
 	/// Whether the input has to be finished where the rule is: what a whole parse asks and a
@@ -2474,8 +2499,11 @@ sealed partial class Machine
 			// The tape is what the records of a parse are written on; the tables are what
 			// the walk at the end builds into. A refusal inside a lookahead is kept quiet by
 			// the failure's own count, not by the tape (EmitLookahead).
+			// Every store this entry rents is stamped with the form it reads in (EntryNumber).
+			var entry = EntryNumber(rule, ends ? EntryForm.Whole : EntryForm.Positional);
+
 			if (_readerWays)
-				file.Line($"var ways = {WaysType}.Rent();");
+				file.Line($"var ways = {WaysType}.Rent({entry});");
 
 			// The store is rented where the entry builds, and also where the reader is handed
 			// one anyway: a carrier that builds as it reads hands its reader the store in every
@@ -2499,7 +2527,7 @@ sealed partial class Machine
 			var cleanup = _readerWays || returning.Count > 0 && !late;
 
 			if (renting && !late)
-				foreach (var line in Carrier.Rent())
+				foreach (var line in Carrier.Rent(entry))
 					file.Line(line);
 
 			file.Line();
@@ -2561,7 +2589,7 @@ sealed partial class Machine
 
 					if (late)
 					{
-						foreach (var line in Carrier.Rent())
+						foreach (var line in Carrier.Rent(entry))
 							file.Line(line);
 
 						file.Line();

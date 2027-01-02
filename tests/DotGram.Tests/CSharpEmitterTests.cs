@@ -3126,7 +3126,7 @@ public sealed class CSharpEmitterTests
 	/// it, which the warning then named.
 	/// </summary>
 	[Theory]
-	[InlineData("\tstatic Tokens_DotGram Tokenize_DotGram(string input, int from, int to, bool through)", "Tokenize_DotGram")]
+	[InlineData("\tstatic Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input, int from, int to, bool through)", "Tokenize_DotGram")]
 	[InlineData("\tstatic string[] ExpectedDecoded_DotGram(int id)", "ExpectedDecoded_DotGram")]
 	public void Every_method_the_emitter_writes_is_measured_as_its_own(string line, string name)
 	{

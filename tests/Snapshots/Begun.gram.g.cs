@@ -53,7 +53,7 @@ namespace DotGram.Snapshots
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			var source = input;
-			var tokens = Tokenize_DotGram(source);
+			var tokens = Tokenize_DotGram(Rented_DotGram(3), source);
 
 			var starts  = tokens.Starts;
 			var lengths = tokens.Lengths;
@@ -125,7 +125,7 @@ namespace DotGram.Snapshots
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			var source = input;
-			var tokens = Tokenize_DotGram(source);
+			var tokens = Tokenize_DotGram(Rented_DotGram(3), source);
 
 			var starts  = tokens.Starts;
 			var lengths = tokens.Lengths;
@@ -198,7 +198,7 @@ namespace DotGram.Snapshots
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			var source = input;
-			var tokens = Tokenize_DotGram(source);
+			var tokens = Tokenize_DotGram(Rented_DotGram(3), source);
 
 			var starts  = tokens.Starts;
 			var lengths = tokens.Lengths;
@@ -241,7 +241,7 @@ namespace DotGram.Snapshots
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			var source = input;
-			var tokens = Tokenize_DotGram(source);
+			var tokens = Tokenize_DotGram(Rented_DotGram(3), source);
 
 			var starts  = tokens.Starts;
 			var lengths = tokens.Lengths;
@@ -582,7 +582,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Items(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value, string parserSource, int[] parserStarts, int[] parserLengths)
 		{
-			var ways = Ways_DotGram.Rent();
+			var ways = Ways_DotGram.Rent(3);
 
 			try
 			{
@@ -601,7 +601,7 @@ namespace DotGram.Snapshots
 					return end;
 				}
 
-				var values = DirectValues_DotGram.Rent();
+				var values = DirectValues_DotGram.Rent(3);
 
 				try
 				{
@@ -2072,7 +2072,7 @@ namespace DotGram.Snapshots
 				Parser_DotGram parser = null!;
 				RentParser_DotGram(ref parser);
 				var lent = parser != null;
-				parser ??= Recycled_DotGram();
+				parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
 
 				try
 				{
@@ -4200,6 +4200,10 @@ namespace DotGram.Snapshots
 
 			internal int    Asked;
 
+			internal int    Renter;
+
+			internal int    Owner;
+
 			internal void Room(int length)
 			{
 				Asked = length;
@@ -4249,7 +4253,7 @@ namespace DotGram.Snapshots
 		[global::System.ThreadStatic]
 		static global::System.WeakReference<Tokens_DotGram>? _spareTokensLetGo;
 
-		static Tokens_DotGram Rented_DotGram()
+		static Tokens_DotGram Rented_DotGram(int entry)
 		{
 			var spare = _spareTokens;
 
@@ -4276,7 +4280,9 @@ namespace DotGram.Snapshots
 				_spareTokensLetGo.SetTarget(null!);
 			}
 			else
-				return new Tokens_DotGram();
+				return new Tokens_DotGram { Renter = entry, Owner = entry };
+
+			spare.Renter = entry;
 
 			return spare;
 		}
@@ -4297,11 +4303,14 @@ namespace DotGram.Snapshots
 
 				// The same question the ordinary slot asks below: is the room far larger than
 				// the room this parse asked for. The bound decides which slot holds the buffer.
-				// A parse that asked for less than an eighth of the room counts only its share of a
-				// round, as every pool of the parser counts it (CSharpEmitter.Aged says why).
+				// A parse of another entry than the one that last used the room counts only its share
+				// of a round, as every pool of the parser counts it (CSharpEmitter.Aged says why).
 				if (room <= 4L * used)
+				{
 					_largeTokensIdle = 0;
-				else if ((_largeTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)
+					tokens.Owner = tokens.Renter;
+				}
+				else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
 				{
 					(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 					_largeTokens = null;
@@ -4320,8 +4329,11 @@ namespace DotGram.Snapshots
 			// from. Held against Count instead, a document of long tokens reads as idle on
 			// every parse of it, because the length of these arrays is a guess and not a count.
 			if (room <= 4L * used)
+			{
 				_spareTokensIdle = 0;
-			else if ((_spareTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)
+				tokens.Owner = tokens.Renter;
+			}
+			else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
 			{
 				(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 				_spareTokensIdle = 0;
@@ -4360,12 +4372,10 @@ namespace DotGram.Snapshots
 			return "Unexpected character '" + shown + "'.";
 		}
 
-		static Tokens_DotGram Tokenize_DotGram(string input) => Tokenize_DotGram(input, 0, input.Length, false);
+		static Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input) => Tokenize_DotGram(tokens, input, 0, input.Length, false);
 
-		static Tokens_DotGram Tokenize_DotGram(string input, int from, int to, bool through)
+		static Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input, int from, int to, bool through)
 		{
-			var tokens = Rented_DotGram();
-
 			tokens.Cut = false;
 
 			var window  = from != 0 || to != input.Length;
@@ -4655,7 +4665,11 @@ namespace DotGram.Snapshots
 
 			const int SpareIdle = 8;
 
-			internal static Ways_DotGram Rent()
+			internal int Renter;
+
+			internal int Owner;
+
+			internal static Ways_DotGram Rent(int entry)
 			{
 				var spare = _spare;
 
@@ -4682,7 +4696,8 @@ namespace DotGram.Snapshots
 					_spareLetGo.SetTarget(null!);
 				}
 				else
-					return new Ways_DotGram();
+					return new Ways_DotGram { Renter = entry, Owner = entry };
+				spare.Renter = entry;
 				spare.Count = 0;
 				spare.Cursor = 0;
 				spare.LogCount  = 0;
@@ -4720,8 +4735,11 @@ namespace DotGram.Snapshots
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
 					if (room <= 4L * used)
+					{
 						_largeIdle = 0;
-					else if ((_largeIdle += global::System.Math.Min(room, LargeIdle * (used + 1L))) >= LargeIdle * room)
+						ways.Owner = ways.Renter;
+					}
+					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_large = null;
@@ -4736,12 +4754,15 @@ namespace DotGram.Snapshots
 				}
 
 				// The ordinary slot lets go by the rule the parked one uses, counted where a parse
-				// ENDS, against what it used and by its share. Four times and not twice because a
+				// ENDS, against what it used and by which entry. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
 				if (room <= 4L * used)
+				{
 					_spareIdle = 0;
-				else if ((_spareIdle += global::System.Math.Min(room, SpareIdle * (used + 1L))) >= SpareIdle * room)
+					ways.Owner = ways.Renter;
+				}
+				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 					_spareIdle = 0;
@@ -4982,7 +5003,11 @@ namespace DotGram.Snapshots
 
 			const int SpareIdle = 8;
 
-			internal static DirectValues_DotGram Rent()
+			internal int Renter;
+
+			internal int Owner;
+
+			internal static DirectValues_DotGram Rent(int entry)
 			{
 				var spare = _spare;
 
@@ -5009,7 +5034,9 @@ namespace DotGram.Snapshots
 					_spareLetGo.SetTarget(null!);
 				}
 				else
-					return new DirectValues_DotGram();
+					return new DirectValues_DotGram { Renter = entry, Owner = entry };
+
+				spare.Renter = entry;
 
 				return spare;
 			}
@@ -5036,8 +5063,11 @@ namespace DotGram.Snapshots
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
 					if ((long)values.Live.Length <= 4L * rows)
+					{
 						_largeIdle = 0;
-					else if ((_largeIdle += global::System.Math.Min((long)values.Live.Length, LargeIdle * (rows + 1L))) >= LargeIdle * (long)values.Live.Length)
+						values.Owner = values.Renter;
+					}
+					else if ((_largeIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((long)values.Live.Length, LargeIdle * (rows + 1L)) << 24) / (long)values.Live.Length + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(values)).SetTarget(values);
 						_large = null;
@@ -5055,13 +5085,16 @@ namespace DotGram.Snapshots
 				}
 
 				// The ordinary slot lets go by the same rule as the parked one: counted where a
-				// parse ENDS, against what that parse USED, and by its share. At the rental it could
+				// parse ENDS, against what that parse USED and by which entry. At the rental it could
 				// not arrive, for the reason written above LargeIdle. And it is let go of WEAKLY, so a
 				// thread that wants the room straight back still gets it, while one that does not has
 				// stopped holding it against everybody else.
 				if ((long)values.Live.Length <= 4L * rows)
+				{
 					_spareIdle = 0;
-				else if ((_spareIdle += global::System.Math.Min((long)values.Live.Length, SpareIdle * (rows + 1L))) >= SpareIdle * (long)values.Live.Length)
+					values.Owner = values.Renter;
+				}
+				else if ((_spareIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((long)values.Live.Length, SpareIdle * (rows + 1L)) << 24) / (long)values.Live.Length + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(values)).SetTarget(values);
 					_spareIdle = 0;
@@ -5111,6 +5144,10 @@ namespace DotGram.Snapshots
 			int[] _owners = global::System.Array.Empty<int>();
 			internal int LinkedUpTo;
 			int _valuesUsed;
+
+			internal int Renter;
+
+			internal int Owner;
 
 			internal object?[] Materialization(int count)
 			{
@@ -5343,7 +5380,7 @@ namespace DotGram.Snapshots
 
 		const int SpareParserIdle_DotGram = 8;
 
-		static Parser_DotGram Recycled_DotGram()
+		static Parser_DotGram Recycled_DotGram(int entry)
 		{
 			var spare = _spareParser;
 
@@ -5370,7 +5407,10 @@ namespace DotGram.Snapshots
 				_spareParserLetGo.SetTarget(null!);
 			}
 			else
-				return new Parser_DotGram();
+				return new Parser_DotGram { Renter = entry, Owner = entry };
+
+			spare.Renter = entry;
+
 			return spare;
 		}
 
@@ -5387,8 +5427,11 @@ namespace DotGram.Snapshots
 				// The same question the ordinary slot asks below: is the room far larger than the
 				// use. The bound decides which slot holds the arena, not whether to keep it.
 				if (room <= 4L * used)
+				{
 					_largeParserIdle = 0;
-				else if ((_largeParserIdle += global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L))) >= LargeParserIdle_DotGram * room)
+					parser.Owner = parser.Renter;
+				}
+				else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= LargeParserIdle_DotGram << 24)
 				{
 					(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 					_largeParser = null;
@@ -5405,10 +5448,13 @@ namespace DotGram.Snapshots
 			// The ordinary slot lets go by the rule the parked one uses. Room and use are the
 			// list's own two numbers, which is as commensurable as it gets; four times and not
 			// twice because a list grows by doubling, so one doubling is ordinary slack. Counted by
-			// share, as the parked slot is.
+			// entry, as the parked slot is.
 			if (room <= 4L * used)
+			{
 				_spareParserIdle = 0;
-			else if ((_spareParserIdle += global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L))) >= SpareParserIdle_DotGram * room)
+				parser.Owner = parser.Renter;
+			}
+			else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= SpareParserIdle_DotGram << 24)
 			{
 				(_spareParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 				_spareParserIdle = 0;

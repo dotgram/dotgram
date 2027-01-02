@@ -2962,7 +2962,9 @@ sealed partial class Machine
 			// Whoever handed it over takes it back: a caller that pools its own gets it
 			// returned through the hook, and one that said nothing gets the default pool.
 			file.Line("var lent = parser != null;");
-			file.Line("parser ??= Recycled_DotGram();");
+			// Stamped with the entry it is rented for, the rule asked for and whether whole: the
+			// number EntryNumber gives that form (a window reads as from a position here).
+			file.Line($"parser ??= Recycled_DotGram({EntryForms} * rootRule + (whole ? {(int)EntryForm.Whole} : {(int)EntryForm.Positional}));");
 
 			// Where the text it was handed begins in the input, for the values it locates.
 			if (Places)

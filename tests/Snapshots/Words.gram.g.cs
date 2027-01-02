@@ -752,7 +752,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Statement(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent();
+			var ways = Ways_DotGram.Rent(0);
 
 			try
 			{
@@ -1201,7 +1201,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Spaced_List(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent();
+			var ways = Ways_DotGram.Rent(0);
 
 			try
 			{
@@ -1901,7 +1901,11 @@ namespace DotGram.Snapshots
 
 			const int SpareIdle = 8;
 
-			internal static Ways_DotGram Rent()
+			internal int Renter;
+
+			internal int Owner;
+
+			internal static Ways_DotGram Rent(int entry)
 			{
 				var spare = _spare;
 
@@ -1928,7 +1932,8 @@ namespace DotGram.Snapshots
 					_spareLetGo.SetTarget(null!);
 				}
 				else
-					return new Ways_DotGram();
+					return new Ways_DotGram { Renter = entry, Owner = entry };
+				spare.Renter = entry;
 				spare.Count = 0;
 				spare.Cursor = 0;
 				spare.LogCount  = 0;
@@ -1969,8 +1974,11 @@ namespace DotGram.Snapshots
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
 					if (room <= 4L * used)
+					{
 						_largeIdle = 0;
-					else if ((_largeIdle += global::System.Math.Min(room, LargeIdle * (used + 1L))) >= LargeIdle * room)
+						ways.Owner = ways.Renter;
+					}
+					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_large = null;
@@ -1985,12 +1993,15 @@ namespace DotGram.Snapshots
 				}
 
 				// The ordinary slot lets go by the rule the parked one uses, counted where a parse
-				// ENDS, against what it used and by its share. Four times and not twice because a
+				// ENDS, against what it used and by which entry. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
 				if (room <= 4L * used)
+				{
 					_spareIdle = 0;
-				else if ((_spareIdle += global::System.Math.Min(room, SpareIdle * (used + 1L))) >= SpareIdle * room)
+					ways.Owner = ways.Renter;
+				}
+				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 					_spareIdle = 0;

@@ -100,7 +100,7 @@ public sealed class ParserTableTests
 	{
 		var owner  = Owner(Lexical, true);
 		var type   = owner.GetNestedType("Parser_DotGram", Flags)!;
-		var parser = owner.GetMethod("Recycled_DotGram", Flags)!.Invoke(null, null)!;
+		var parser = owner.GetMethod("Recycled_DotGram", Flags)!.Invoke(null, [0])!;
 		var reset  = type.GetMethod("Reset", Flags)!;
 
 		var values  = type.GetField("_values", Flags)!;

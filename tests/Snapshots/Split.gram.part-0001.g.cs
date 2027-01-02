@@ -12,7 +12,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram();
+			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
 
 			try
 			{

@@ -3242,6 +3242,13 @@ static partial class CSharpEmitter
 			Answering(positional: true, windowed: true);
 		}
 
+		// The number a form's rental of the tokens is stamped with: the pool tells the entries
+		// that use its buffer apart by it (Machine.EntryNumber).
+		int Stamped(Machine.EntryForm form)
+		{
+			return compiled.Machine.EntryNumber(publication.Rule, form);
+		}
+
 		// Whether the input is the rule, and its value where it is — and nothing about why not.
 		// One reading, quiet where the machine can be, and no message: a caller that only asks
 		// yes or no pays for none of what a refusal says, not even the second reading the form
@@ -3292,10 +3299,10 @@ static partial class CSharpEmitter
 				{
 					file.Line("var source = input;");
 					file.Line(windowed
-						? $"var tokens = Tokenize_DotGram(source, at, at + length, true{cutting});"
+						? $"var tokens = Tokenize_DotGram(Rented_DotGram({Stamped(Machine.EntryForm.Windowed)}), source, at, at + length, true{cutting});"
 						: kept
 							? $"var tokens = Tokenized_DotGram(source{cutting});"
-							: $"var tokens = Tokenize_DotGram(source{cutting});");
+							: $"var tokens = Tokenize_DotGram(Rented_DotGram({Stamped(positional ? Machine.EntryForm.Positional : Machine.EntryForm.Whole)}), source{cutting});");
 					file.Line();
 					file.Line("var starts  = tokens.Starts;");
 					file.Line("var lengths = tokens.Lengths;");
@@ -3499,10 +3506,10 @@ static partial class CSharpEmitter
 				{
 					file.Line("var source = input;");
 					file.Line(windowed
-						? $"var tokens = Tokenize_DotGram(source, at, at + length, true{cutting});"
+						? $"var tokens = Tokenize_DotGram(Rented_DotGram({Stamped(Machine.EntryForm.Windowed)}), source, at, at + length, true{cutting});"
 						: kept
 							? $"var tokens = Tokenized_DotGram(source{cutting});"
-							: $"var tokens = Tokenize_DotGram(source{cutting});");
+							: $"var tokens = Tokenize_DotGram(Rented_DotGram({Stamped(positional ? Machine.EntryForm.Positional : Machine.EntryForm.Whole)}), source{cutting});");
 					file.Line();
 					file.Line("var starts  = tokens.Starts;");
 					file.Line("var lengths = tokens.Lengths;");
@@ -4117,6 +4124,12 @@ static partial class CSharpEmitter
 			file.Line("/// </remarks>");
 			file.Line("internal int    Asked;");
 			file.Line();
+			file.Line("/// <summary>The entry the parse holding this buffer was rented by (Machine.EntryNumber).</summary>");
+			file.Line("internal int    Renter;");
+			file.Line();
+			file.Line("/// <summary>The entry whose parse last used the room, or that made the buffer: its parses age it by whole rounds.</summary>");
+			file.Line("internal int    Owner;");
+			file.Line();
 			using (file.Block("internal void Room(int length)"))
 			{
 				file.Line("Asked = length;");
@@ -4166,7 +4179,7 @@ static partial class CSharpEmitter
 		file.Line("[global::System.ThreadStatic]");
 		file.Line("static Tokens_DotGram? _largeTokens;");
 		file.Line();
-		file.Line("/// <summary>Parses in a row that did not use the room, each by its share of a round (a round is the room); at eight rounds it is let go of.</summary>");
+		file.Line("/// <summary>Parses in a row that did not use the room, each by its part of a round (a round counts 2^24); at eight rounds it is let go of.</summary>");
 		file.Line("[global::System.ThreadStatic]");
 		file.Line("static long _largeTokensIdle;");
 		file.Line();
@@ -4183,7 +4196,7 @@ static partial class CSharpEmitter
 		file.Line("static global::System.WeakReference<Tokens_DotGram>? _spareTokensLetGo;");
 		file.Line();
 
-		using (file.Block("static Tokens_DotGram Rented_DotGram()"))
+		using (file.Block("static Tokens_DotGram Rented_DotGram(int entry)"))
 		{
 			file.Line("var spare = _spareTokens;");
 			file.Line();
@@ -4215,9 +4228,11 @@ static partial class CSharpEmitter
 			}
 
 			file.Line("else");
-			file.Then("return new Tokens_DotGram();");
+			file.Then("return new Tokens_DotGram { Renter = entry, Owner = entry };");
 			file.Line();
-file.Line("return spare;");
+			file.Line("spare.Renter = entry;");
+			file.Line();
+			file.Line("return spare;");
 		}
 
 		file.Line();
@@ -4238,11 +4253,14 @@ file.Line("return spare;");
 				file.Line();
 				file.Line("// The same question the ordinary slot asks below: is the room far larger than");
 				file.Line("// the room this parse asked for. The bound decides which slot holds the buffer.");
-				file.Line("// A parse that asked for less than an eighth of the room counts only its share of a");
-				file.Line("// round, as every pool of the parser counts it (CSharpEmitter.Aged says why).");
-				file.Line("if (room <= 4L * used)");
-				file.Then("_largeTokensIdle = 0;");
-				using (file.Block("else if ((_largeTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)"))
+				file.Line("// A parse of another entry than the one that last used the room counts only its share");
+				file.Line("// of a round, as every pool of the parser counts it (CSharpEmitter.Aged says why).");
+				using (file.Block("if (room <= 4L * used)"))
+				{
+					file.Line("_largeTokensIdle = 0;");
+					file.Line("tokens.Owner = tokens.Renter;");
+				}
+				using (file.Block("else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
 				{
 					file.Line("(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
 					file.Line("_largeTokens = null;");
@@ -4260,9 +4278,12 @@ file.Line("return spare;");
 			file.Line("// quantity: the room this parse asked for, which is what the arrays were sized");
 			file.Line("// from. Held against Count instead, a document of long tokens reads as idle on");
 			file.Line("// every parse of it, because the length of these arrays is a guess and not a count.");
-			file.Line("if (room <= 4L * used)");
-			file.Then("_spareTokensIdle = 0;");
-			using (file.Block("else if ((_spareTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)"))
+			using (file.Block("if (room <= 4L * used)"))
+			{
+				file.Line("_spareTokensIdle = 0;");
+				file.Line("tokens.Owner = tokens.Renter;");
+			}
+			using (file.Block("else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
 			{
 				file.Line("(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
 				file.Line("_spareTokensIdle = 0;");
@@ -4343,6 +4364,42 @@ file.Line("return spare;");
 				file.Line();
 			}
 
+			// A kept cutting is a reading of another entry to the pool's buffers, and the one that
+			// hands nothing back: so it ages them itself, by its share of a round, as another
+			// entry's reading returned would (Aged). Without it, a thread that read one huge text
+			// whole and then only parts of texts from a position would hold that text's buffer
+			// for good.
+			file.Line("/// <summary>A cutting kept for the next reading of its text ages the pool's buffers as a reading of another entry does.</summary>");
+
+			using (file.Block("static void Passed_DotGram(long used)"))
+			{
+				foreach (var (slot, idle, letGo) in new[]
+				{
+					("_largeTokens", "_largeTokensIdle", "_largeTokensLetGo"),
+					("_spareTokens", "_spareTokensIdle", "_spareTokensLetGo"),
+				})
+				{
+					if (slot != "_largeTokens")
+						file.Line();
+
+					using (file.Block($"if ({slot} is {{ }} {slot.TrimStart('_')})"))
+					{
+						var held = slot.TrimStart('_');
+
+						file.Line($"var room = (long){held}.Kinds.Length;");
+						file.Line();
+
+						using (file.Block($"if (room > 4L * used && ({idle} += (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
+						{
+							file.Line($"({letGo} ??= new global::System.WeakReference<Tokens_DotGram>({held})).SetTarget({held});");
+							file.Line($"{slot} = null;");
+							file.Line($"{idle} = 0;");
+						}
+					}
+				}
+			}
+
+			file.Line();
 			file.Line("/// <summary>The whole input as kinds, cut now or kept from the reading before this one.</summary>");
 
 			using (file.Block($"static Tokens_DotGram Tokenized_DotGram(string input{taken})"))
@@ -4380,7 +4437,13 @@ file.Line("return spare;");
 				}
 
 				file.Line();
-				file.Line($"var tokens = Tokenize_DotGram(input, 0, input.Length, true{handed});");
+				// Into a buffer of its own and not the pool's: a kept cutting is never handed back, so
+				// one rented would take out of the pool for good the buffer a whole reading grew, and
+				// the next whole reading grew another (the first reading from a position in every new
+				// text cost a whole document's tokens).
+				file.Line($"var tokens = Tokenize_DotGram(new Tokens_DotGram(), input, 0, input.Length, true{handed});");
+				file.Line();
+				file.Line("Passed_DotGram(tokens.Asked);");
 				file.Line();
 				file.Line("inputs ??= _cutInputs = new global::System.WeakReference<string>[2];");
 				file.Line("kept   ??= _cutTokens = new Tokens_DotGram?[2];");
@@ -4418,7 +4481,7 @@ file.Line("return spare;");
 
 		WriteUnexpected(file);
 
-		file.Line($"static Tokens_DotGram Tokenize_DotGram(string input{taken}) => Tokenize_DotGram(input, 0, input.Length, false{handed});");
+		file.Line($"static Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input{taken}) => Tokenize_DotGram(tokens, input, 0, input.Length, false{handed});");
 		file.Line();
 		file.Line("/// <summary>The kinds between two offsets of the input, with where each one was.</summary>");
 		file.Line("/// <remarks>");
@@ -4434,10 +4497,8 @@ file.Line("return spare;");
 		file.Line("/// the text.");
 		file.Line("/// </remarks>");
 
-		using (file.Block($"static Tokens_DotGram Tokenize_DotGram(string input, int from, int to, bool through{taken})"))
+		using (file.Block($"static Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input, int from, int to, bool through{taken})"))
 		{
-			file.Line("var tokens = Rented_DotGram();");
-			file.Line();
 			file.Line("tokens.Cut = false;");
 			file.Line();
 			// A quarter of the characters is a fair first guess at how many tokens there

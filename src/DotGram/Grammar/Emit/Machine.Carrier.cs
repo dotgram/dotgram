@@ -1393,8 +1393,8 @@ sealed partial class Machine
 		/// </returns>
 		public abstract string? Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text);
 
-		/// <summary>What an entry rents before reading, beside the ways.</summary>
-		public abstract IEnumerable<string> Rent();
+		/// <summary>What an entry rents before reading, beside the ways, stamped with the entry's number (<see cref="Machine.EntryNumber"/>).</summary>
+		public abstract IEnumerable<string> Rent(int entry);
 
 		/// <summary>And returns after.</summary>
 		public abstract IEnumerable<string> Return();
@@ -1781,9 +1781,9 @@ sealed partial class Machine
 			return null;
 		}
 
-		public override IEnumerable<string> Rent()
+		public override IEnumerable<string> Rent(int entry)
 		{
-			yield return "var values = DirectValues_DotGram.Rent();";
+			yield return $"var values = DirectValues_DotGram.Rent({entry});";
 		}
 
 		public override IEnumerable<string> Return()
