@@ -2005,13 +2005,13 @@ namespace DotGram.Snapshots
 		static Tokens_DotGram? _largeTokens;
 
 		[global::System.ThreadStatic]
-		static int _largeTokensIdle;
+		static long _largeTokensIdle;
 
 		[global::System.ThreadStatic]
 		static global::System.WeakReference<Tokens_DotGram>? _largeTokensLetGo;
 
 		[global::System.ThreadStatic]
-		static int _spareTokensIdle;
+		static long _spareTokensIdle;
 
 		[global::System.ThreadStatic]
 		static global::System.WeakReference<Tokens_DotGram>? _spareTokensLetGo;
@@ -2054,16 +2054,21 @@ namespace DotGram.Snapshots
 			// bound: a document one token over rebuilt it on every parse. It goes to a slot
 			// of its own, held while the work keeps wanting it and let go of afterwards.
 			// Its three arrays hold numbers, so what the slot pins is numbers.
-			if ((long)tokens.Kinds.Length + tokens.Starts.Length + tokens.Lengths.Length > 1048576)
+			var room = (long)tokens.Kinds.Length;
+			var used = (long)tokens.Asked;
+
+			if (room + tokens.Starts.Length + tokens.Lengths.Length > 1048576)
 			{
 				if (_largeTokens != null && !ReferenceEquals(_largeTokens, tokens))
 					(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(_largeTokens)).SetTarget(_largeTokens);
 
 				// The same question the ordinary slot asks below: is the room far larger than
 				// the room this parse asked for. The bound decides which slot holds the buffer.
-				if ((long)tokens.Kinds.Length <= 4L * tokens.Asked)
+				// A parse that asked for less than an eighth of the room counts only its share of a
+				// round, as every pool of the parser counts it (CSharpEmitter.Aged says why).
+				if (room <= 4L * used)
 					_largeTokensIdle = 0;
-				else if (++_largeTokensIdle >= 8)
+				else if ((_largeTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)
 				{
 					(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 					_largeTokens = null;
@@ -2081,9 +2086,9 @@ namespace DotGram.Snapshots
 			// quantity: the room this parse asked for, which is what the arrays were sized
 			// from. Held against Count instead, a document of long tokens reads as idle on
 			// every parse of it, because the length of these arrays is a guess and not a count.
-			if ((long)tokens.Kinds.Length <= 4L * tokens.Asked)
+			if (room <= 4L * used)
 				_spareTokensIdle = 0;
-			else if (++_spareTokensIdle >= 8)
+			else if ((_spareTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)
 			{
 				(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 				_spareTokensIdle = 0;
@@ -2346,13 +2351,13 @@ namespace DotGram.Snapshots
 			static Ways_DotGram? _large;
 
 			[global::System.ThreadStatic]
-			static int _largeIdle;
+			static long _largeIdle;
 
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<Ways_DotGram>? _largeLetGo;
 
 			[global::System.ThreadStatic]
-			static int _spareIdle;
+			static long _spareIdle;
 
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<Ways_DotGram>? _spareLetGo;
@@ -2402,6 +2407,12 @@ namespace DotGram.Snapshots
 
 			internal static void Return(Ways_DotGram ways)
 			{
+				// The room the tape holds and what this parse used of it, in one unit: every array
+				// here is indexed by the same thing, so the bound's capacities and the release's
+				// counts are the same quantity twice.
+				var room = (long)ways.Items.Length + ways.Log.Length + ways.Refs.Length;
+				var used = ways.Count * 2L + ways.LogCount + ways.RefsCount;
+
 				// Bound retained capacity, including an earlier parse's high-water size. Past it
 				// the tape is not thrown away — that was a cliff rather than a bound: one entry
 				// over and the next parse of a document that size grew everything again from
@@ -2412,17 +2423,16 @@ namespace DotGram.Snapshots
 				// pool's largest kept array is 2^20 elements, the very number this bound is
 				// written in, so it would decline exactly these arrays and "pool it" would mean
 				// "drop it" in more words.
-				if ((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length > 1048576)
+				if (room > 1048576)
 				{
 					if (_large != null && !ReferenceEquals(_large, ways))
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(_large)).SetTarget(_large);
 
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
-					if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length
-						> 4L * (ways.Count * 2L + ways.LogCount + ways.RefsCount)))
+					if (room <= 4L * used)
 						_largeIdle = 0;
-					else if (++_largeIdle >= LargeIdle)
+					else if ((_largeIdle += global::System.Math.Min(room, LargeIdle * (used + 1L))) >= LargeIdle * room)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_large = null;
@@ -2437,15 +2447,12 @@ namespace DotGram.Snapshots
 				}
 
 				// The ordinary slot lets go by the rule the parked one uses, counted where a parse
-				// ENDS and against what it used. Room and use are the two sums already written above:
-				// every array here is indexed by the same thing, so the bound's capacities and the
-				// release's counts are the same quantity twice. Four times and not twice because a
+				// ENDS, against what it used and by its share. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
-				if (!((long)ways.Items.Length + ways.Log.Length + ways.Refs.Length
-					> 4L * (ways.Count * 2L + ways.LogCount + ways.RefsCount)))
+				if (room <= 4L * used)
 					_spareIdle = 0;
-				else if (++_spareIdle >= SpareIdle)
+				else if ((_spareIdle += global::System.Math.Min(room, SpareIdle * (used + 1L))) >= SpareIdle * room)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 					_spareIdle = 0;
@@ -2722,13 +2729,13 @@ namespace DotGram.Snapshots
 			static ImmediateValues_DotGram? _large;
 
 			[global::System.ThreadStatic]
-			static int _largeIdle;
+			static long _largeIdle;
 
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<ImmediateValues_DotGram>? _largeLetGo;
 
 			[global::System.ThreadStatic]
-			static int _spareIdle;
+			static long _spareIdle;
 
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<ImmediateValues_DotGram>? _spareLetGo;
@@ -2797,9 +2804,9 @@ namespace DotGram.Snapshots
 					// room counts three hundred value tables and the use counted only records, so
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
-					if (!(0L + values.Room > 4L * used))
+					if ((0L + values.Room) <= 4L * used)
 						_largeIdle = 0;
-					else if (++_largeIdle >= LargeIdle)
+					else if ((_largeIdle += global::System.Math.Min((0L + values.Room), LargeIdle * (used + 1L))) >= LargeIdle * (0L + values.Room))
 					{
 						(_largeLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
 						_large = null;
@@ -2817,13 +2824,13 @@ namespace DotGram.Snapshots
 				}
 
 				// The ordinary slot lets go by the same rule as the parked one: counted where a
-				// parse ENDS, against what that parse USED. At the rental it could not arrive,
-				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
-				// wants the room straight back still gets it, while one that does not has stopped
-				// holding it against everybody else.
-				if (!(0L + values.Room > 4L * used))
+				// parse ENDS, against what that parse USED, and by its share. At the rental it could
+				// not arrive, for the reason written above LargeIdle. And it is let go of WEAKLY, so a
+				// thread that wants the room straight back still gets it, while one that does not has
+				// stopped holding it against everybody else.
+				if ((0L + values.Room) <= 4L * used)
 					_spareIdle = 0;
-				else if (++_spareIdle >= SpareIdle)
+				else if ((_spareIdle += global::System.Math.Min((0L + values.Room), SpareIdle * (used + 1L))) >= SpareIdle * (0L + values.Room))
 				{
 					(_spareLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
 					_spareIdle = 0;

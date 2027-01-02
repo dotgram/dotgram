@@ -153,7 +153,9 @@ public sealed class PoolRetentionTests
 	}
 
 	/// <summary>
-	/// Every pool lets go of a kept store after eight parses that did not use the room.
+	/// Every pool lets go of a kept store after eight parses that did not use the room, each counted
+	/// by its share of a round: a whole one for a parse that used an eighth of the room or more, and
+	/// its use against that eighth for a smaller one.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -166,11 +168,22 @@ public sealed class PoolRetentionTests
 	/// </para>
 	/// <para>
 	/// What is asserted is the policy and not its implementation. A return whose parse used the
-	/// room resets the count; a return whose parse did not advances it; at eight the store stops
-	/// being held strongly and is reachable only through the weak reference. The count is read
-	/// from the field on every step rather than inferred from the end state, because this counter
-	/// has now been written wrong twice — once reading rentals, which every rental reset, and once
-	/// proposed against capacity, which never shrinks and so would have reset just as reliably.
+	/// room resets the count; a return whose parse did not advances it, by a whole round (the room)
+	/// where the parse used an eighth of the room or more and by its share of one where it used
+	/// less; at eight rounds the store stops being held strongly and is reachable only through the
+	/// weak reference. The count is read from the field on every step rather than inferred from the
+	/// end state, because this counter has been written wrong twice — once reading rentals, which
+	/// every rental reset, and once proposed against capacity, which never shrinks and so would have
+	/// reset just as reliably.
+	/// </para>
+	/// <para>
+	/// The share is the third way it was wrong. Every parse that left the room unused counted a
+	/// whole round until 2027-01, so a host that read a text whole and then parts of it from a
+	/// position had the store handed to the collector by the eighth part, and the next whole reading
+	/// built it again whenever a collection had come between (<c>StoreThroughSmallReadsTests</c>).
+	/// Parses of a sixty-fourth of the room now let it go at the sixty-fourth, and parses that used
+	/// nothing do not let it go in a thousand; a parse of an eighth still counts whole, so a
+	/// workload that has merely shrunk is let go of as soon as before.
 	/// </para>
 	/// </remarks>
 	[Theory]
@@ -179,10 +192,9 @@ public sealed class PoolRetentionTests
 	[InlineData(CarrierKind.Immediate, "ImmediateValues_DotGram")]
 	[InlineData(CarrierKind.Deferred, "Tokens_DotGram")]
 	[InlineData(CarrierKind.Deferred, "Parser_DotGram")]
-	public void A_kept_store_is_let_go_after_eight_parses_that_did_not_use_the_room(CarrierKind carrier, string name)
+	public void A_kept_store_is_let_go_after_eight_rounds_of_parses_that_did_not_use_the_room(CarrierKind carrier, string name)
 	{
 		const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-		const int Budget = 1048576;
 
 		// Two of the five exist only under their own conditions, so the grammar is the one
 		// that produces the pool being asked about rather than one grammar bent to fit all.
@@ -190,7 +202,7 @@ public sealed class PoolRetentionTests
 		// engine is emitted for, and `find` is the cheapest thing that asks for it — but `find`
 		// hunts through characters, so it is refused over tokens (GRAM5004) and the two cannot
 		// be the same grammar. What is held to one policy is the pools, not the grammar.
-		var engine  = name == "Parser_DotGram";
+		var engine   = name == "Parser_DotGram";
 		var compiled = GramCompiler.Compile($$"""
 			trivia = { ' '* }
 			Start : @int = items: Item+ => @(items.Length)
@@ -202,111 +214,165 @@ public sealed class PoolRetentionTests
 			ClassName = "Grammar", Lexical = !engine, Carrier = carrier,
 			CSharpScanner = RoslynCSharpScanner.Instance,
 		});
+
 		Assert.DoesNotContain(compiled.Diagnostics, one => one.Severity != GramSeverity.Info);
+
 		var assembly = EmittedCode.Compile(Assert.Single(compiled.Sources).Text);
-		var owner = assembly.GetType("Grammar")!;
-		var type = owner.GetNestedType(name, Flags)!;
-		var rent = type.GetMethod("Rent", Flags)
+		var owner    = assembly.GetType("Grammar")!;
+		var type     = owner.GetNestedType(name, Flags)!;
+		var rent     = type.GetMethod("Rent", Flags)
 			?? owner.GetMethod("Rented_DotGram", Flags) ?? owner.GetMethod("Recycled_DotGram", Flags);
-		var release = type.GetMethod("Return", Flags)
+		var release  = type.GetMethod("Return", Flags)
 			?? Recycler(owner, "Tokens_DotGram");
 
 		// The arena keeps its own rental on the host and names it differently again; the point
 		// of this test is that none of those spellings is allowed to mean a different policy.
-		if (name == "Parser_DotGram")
+		if (engine)
 		{
-			rent = owner.GetMethod("Recycled_DotGram", Flags);
+			rent    = owner.GetMethod("Recycled_DotGram", Flags);
 			release = Recycler(owner, "Parser_DotGram");
 		}
 
 		// The slot, its count and where it goes afterwards, found by what they hold rather than
 		// by name: each pool spells them differently and the policy is the same.
-		var slot = new[] { type, owner }
+		var slot  = new[] { type, owner }
 			.SelectMany(where => where.GetFields(Flags))
 			.Single(field => field.IsStatic && field.FieldType == type
 				&& field.Name.StartsWith("_large", StringComparison.Ordinal));
-		var held = slot.DeclaringType!;
-		var idle = held.GetField(slot.Name + "Idle", Flags)!;
+		var held  = slot.DeclaringType!;
+		var idle  = held.GetField(slot.Name + "Idle", Flags)!;
 		var letGo = held.GetField(slot.Name + "LetGo", Flags)!;
 
-		var store = rent!.Invoke(null, null)!;
+		var store  = rent!.Invoke(null, null)!;
 		var arrays = type.GetFields(Flags).Where(field => !field.IsStatic && field.FieldType.IsArray).ToArray();
-		var counts = type.GetFields(Flags).Where(field => !field.IsStatic && field.FieldType == typeof(int)).ToArray();
 
-		// Past the bound in capacity, so every return below takes the branch that keeps it.
-		// The arena is one level down: a Parser holds an arena, and the arena holds the room.
+		// Past the bound in capacity, so every return below takes the branch that keeps it, and a
+		// power of two, so that an eighth and a sixty-fourth of it are whole numbers. The arena is
+		// one level down: a Parser holds an arena, and the arena holds the room.
 		var arena = type.GetFields(Flags).FirstOrDefault(field => field.Name == "Entries")?.GetValue(store);
-		var room  = arena?.GetType().GetFields(Flags).Single(field => field.FieldType.IsArray);
-		// The use the pool reads is what the arena held when Reset cleared it, not its live count,
-		// which Reset has always put back to nought by the time the parser is returned.
-		var count = arena?.GetType().GetField("Used", Flags);
+		var room  = arena is not null ? 1 << 17 : 1 << 21;
 
 		if (arena is not null)
-			room!.SetValue(arena, Array.CreateInstance(room.FieldType.GetElementType()!, 65_537));
+		{
+			var entries = arena.GetType().GetFields(Flags).Single(field => field.FieldType.IsArray);
+
+			entries.SetValue(arena, Array.CreateInstance(entries.FieldType.GetElementType()!, room));
+		}
 		else
 		{
-			// The room goes in the array the pool' own release reads, which for the direct store
+			// The room goes in the array the pool's own release reads, which for the direct store
 			// is Live and not whichever array happens to be declared first: since 2026-09-21 both
 			// slots ask whether the room is far larger than the use, so a test that puts the room
 			// somewhere the rule does not look asks nothing at all.
-			var sized = arrays.FirstOrDefault(field => field.Name == (name == "DirectValues_DotGram" ? "Live" : "Kinds")) ?? arrays[0];
+			var sized = arrays.Single(field => field.Name == name switch
+			{
+				"DirectValues_DotGram" => "Live",
+				"Ways_DotGram"         => "Items",
+				"Tokens_DotGram"       => "Kinds",
+				_                      => arrays[0].Name,
+			});
 
 			foreach (var field in arrays)
 				field.SetValue(store, Array.CreateInstance(field.FieldType.GetElementType()!, 0));
 
-			sized.SetValue(store, Array.CreateInstance(sized.FieldType.GetElementType()!, Budget + 1));
-			Carried(type, store, Budget + 1);
+			sized.SetValue(store, Array.CreateInstance(sized.FieldType.GetElementType()!, room));
+			Carried(type, store, room);
 		}
 
-		void Used(int howMuch)
+		// The one number each pool reads its use from, and nothing else of the store's: the use is
+		// then exactly what this test says it is. The use the arena is read by is what it held when
+		// Reset cleared it, not its live count, which Reset has put back to nought by then.
+		var counted = arena is not null
+			? arena.GetType().GetField("Used", Flags)!
+			: type.GetField(name switch
+			{
+				"Ways_DotGram"   => "LogCount",
+				"Tokens_DotGram" => "Asked",
+				_                => "_used",
+			}, Flags)!;
+		var counter = arena ?? store;
+
+		void Parsed(int used)
 		{
-			if (arena is not null)
-				count!.SetValue(arena, howMuch);
-			else
-				foreach (var field in counts)
-					field.SetValue(store, howMuch);
+			counted.SetValue(counter, used);
+			release!.Invoke(null, [store]);
+		}
+
+		long Count()
+		{
+			return (long)idle.GetValue(null)!;
+		}
+
+		void HeldWith(long count)
+		{
+			Assert.Same(store, slot.GetValue(null));
+			Assert.Equal(count, Count());
+		}
+
+		void LetGo()
+		{
+			Assert.Null(slot.GetValue(null));
+			Assert.Equal(0L, Count());
+
+			var weak = letGo.GetValue(null);
+
+			Assert.NotNull(weak);
+
+			object?[] arguments = [null];
+
+			Assert.True((bool)weak!.GetType().GetMethod("TryGetTarget")!.Invoke(weak, arguments)!);
+			Assert.Same(store, arguments[0]);
 		}
 
 		// A parse that used the room: kept, and the count starts again.
-		Used(arena is not null ? 65_537 : Budget + 1);
-		release!.Invoke(null, [store]);
-		Assert.Same(store, slot.GetValue(null));
-		Assert.Equal(0, idle.GetValue(null));
+		Parsed(room);
+		HeldWith(0);
 
-		// Seven that did not: still kept, and the count is read at every step rather than at
-		// the end — a counter that never advances and one that advances and is reset look the
-		// same from the far side, and this one has been written wrong in both of those ways.
+		// Seven that used an eighth of it: each a whole round, still kept, and the count is read at
+		// every step rather than at the end — a counter that never advances and one that advances
+		// and is reset look the same from the far side, and this one has been written wrong in both
+		// of those ways.
 		for (var parse = 1; parse <= 7; parse++)
 		{
-			Used(0);
-			release!.Invoke(null, [store]);
-
-			Assert.Same(store, slot.GetValue(null));
-			Assert.Equal(parse, idle.GetValue(null));
+			Parsed(room / 8);
+			HeldWith(parse * (long)room);
 		}
 
 		// A parse that used the room again puts the count back to nothing: the store is wanted.
-		Used(arena is not null ? 65_537 : Budget + 1);
-		release!.Invoke(null, [store]);
-		Assert.Same(store, slot.GetValue(null));
-		Assert.Equal(0, idle.GetValue(null));
+		Parsed(room);
+		HeldWith(0);
 
-		// And eight in a row that did not let it go: the slot is empty and what was in it is
-		// reachable only weakly, which is the whole of the policy.
+		// And eight in a row that did not: the slot is empty and what was in it is reachable only
+		// weakly, which is the whole of the policy.
 		for (var parse = 1; parse <= 8; parse++)
+			Parsed(room / 8);
+
+		LetGo();
+
+		// Back in the slot by a parse that wants it; then parses of a sixty-fourth of the room, one
+		// less than the value that would make it an eighth of a round each: sixty-three of them keep
+		// it, and the sixty-fourth lets it go.
+		Parsed(room);
+		HeldWith(0);
+
+		for (var parse = 1; parse <= 63; parse++)
 		{
-			Used(0);
-			release!.Invoke(null, [store]);
+			Parsed(room / 64 - 1);
+			HeldWith(parse * (long)room / 8);
 		}
 
-		Assert.Null(slot.GetValue(null));
+		Parsed(room / 64 - 1);
+		LetGo();
 
-		var weak = letGo.GetValue(null);
-		Assert.NotNull(weak);
-		var target = weak!.GetType().GetMethod("TryGetTarget")!;
-		object?[] arguments = [null];
-		Assert.True((bool)target.Invoke(weak, arguments)!);
-		Assert.Same(store, arguments[0]);
+		// And parses that used nothing count for one value each, against a room of millions: a
+		// thousand of them, the reads a host makes of a text's parts between two whole readings,
+		// leave the store where the next whole reading finds it.
+		Parsed(room);
+
+		for (var parse = 1; parse <= 1000; parse++)
+			Parsed(0);
+
+		HeldWith(8000);
 	}
 
 	/// <summary>
@@ -441,10 +507,13 @@ public sealed class PoolRetentionTests
 		Used(16);
 		back!.Invoke(null, [store]);
 		Assert.Same(store, slot.GetValue(null));
-		Assert.Equal(0, idle.GetValue(null));
+		Assert.Equal(0L, idle.GetValue(null));
 
-		// Eight of sixty-four is two doublings out. Seven such parses and the store is held
-		// still, with the count read from the field after each one.
+		// Eight of sixty-four is two doublings out, and more than an eighth, so each such parse is
+		// a whole round: the room, in whatever unit the pool counts it. Seven such parses and the
+		// store is held still, with the count read from the field after each one.
+		var round = 0L;
+
 		for (var parse = 1; parse <= 7; parse++)
 		{
 			Assert.Same(store, rent.Invoke(null, null));
@@ -452,8 +521,12 @@ public sealed class PoolRetentionTests
 			Used(8);
 			back.Invoke(null, [store]);
 
+			if (parse == 1)
+				round = (long)idle.GetValue(null)!;
+
+			Assert.True(round > 0);
 			Assert.Same(store, slot.GetValue(null));
-			Assert.Equal(parse, idle.GetValue(null));
+			Assert.Equal(parse * round, idle.GetValue(null));
 		}
 
 		// One parse that wants the room puts the count back to nothing.
@@ -461,7 +534,7 @@ public sealed class PoolRetentionTests
 		Used(16);
 		back.Invoke(null, [store]);
 		Assert.Same(store, slot.GetValue(null));
-		Assert.Equal(0, idle.GetValue(null));
+		Assert.Equal(0L, idle.GetValue(null));
 
 		// And eight in a row that do not: the slot is empty and the store is reachable only
 		// weakly, which is the whole of the policy — it stops competing for the memory, and it
@@ -547,7 +620,7 @@ public sealed class PoolRetentionTests
 			back.Invoke(null, [tokens]);
 
 			Assert.Same(first, slot.GetValue(null));
-			Assert.Equal(0, idle.GetValue(null));
+			Assert.Equal(0L, idle.GetValue(null));
 		}
 	}
 
@@ -601,23 +674,31 @@ public sealed class PoolRetentionTests
 		}
 
 		// Forty documents of the same small shape: every reading uses about the room it has, so the
-		// count of unused readings never reaches eight and the spare is never handed off.
+		// count of unused readings never comes to eight rounds and the spare is never handed off.
 		for (var document = 0; document < 40; document++)
 		{
 			Assert.True(Parses("\"ab\" \"c\\\"d\""));
-			Assert.True((int)idle.GetValue(null)! < 8, $"document {document}: {idle.GetValue(null)} unused readings in a row");
+			Assert.True(letGo.GetValue(null) is null, $"document {document}: the spare was handed off, the count at {idle.GetValue(null)}");
 		}
 
-		Assert.Null(letGo.GetValue(null));
-
 		// One token of two thousand escapes grows the arena far past what a small token uses, and
-		// the small readings after it leave that room unused: eight of them hand the spare off.
+		// the small readings after it leave that room unused. Each counts only its share of a round,
+		// its use against an eighth of the room, so eight of them do not hand the spare off: it goes
+		// once they have used, between them, as much room as the arena holds, and no later.
 		Assert.True(Parses("\"" + string.Concat(Enumerable.Repeat("\\a", 2000)) + "\""));
 
-		for (var document = 0; document < 8; document++)
-			Assert.True(Parses("\"ab\""));
+		var spare   = owner.GetField("_spareParser", Flags)!.GetValue(null)!;
+		var entries = spare.GetType().GetField("Entries", Flags)!.GetValue(spare)!;
+		var room    = (int)entries.GetType().GetProperty("Capacity", Flags)!.GetValue(entries)!;
+		var small   = 0;
 
-		Assert.NotNull(letGo.GetValue(null));
+		while (letGo.GetValue(null) is null)
+		{
+			Assert.True(Parses("\"ab\""));
+			Assert.True(++small <= room, $"{small} small readings against an arena of {room} entries, and the spare still held");
+		}
+
+		Assert.True(small > 8, $"the spare was handed off after {small} small readings");
 	}
 
 	/// <summary>
@@ -660,7 +741,7 @@ public sealed class PoolRetentionTests
 			var match = parse.Invoke(null, [text])!;
 
 			Assert.Equal(!refused, (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
-			Assert.Equal(0, idle.GetValue(null));
+			Assert.Equal(0L, idle.GetValue(null));
 		}
 
 		Assert.Null(letGo.GetValue(null));
