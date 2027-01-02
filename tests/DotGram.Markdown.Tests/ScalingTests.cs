@@ -220,13 +220,15 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	/// that carry the generator's mark (<see cref="GeneratedMark"/>) in their name or in their type's, which no
 	/// name of this library's own can. Rule entries, the characters a run or a scan the engine called went over,
 	/// and what the engines and the inline phase's walks stepped, searched, passed over and visited: all of them,
-	/// so that a rescan that shows in one kind of work alone is not left out of the sum.
+	/// so that a rescan that shows in one kind of work alone is not left out of the sum. Not the pools'
+	/// own counts, which are thread-static where every counter of work is not: how long a pool has held
+	/// a store is no work of a reading's.
 	/// </summary>
 	static readonly Lazy<List<FieldInfo>> CounterFields = new(static () =>
 	{
 		var counters = typeof(MarkdownParser).Assembly.GetTypes()
 			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
-			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral &&
+			.Where(static field => field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral && !field.IsDefined(typeof(ThreadStaticAttribute)) &&
 				(field.Name.Contains(GeneratedMark, StringComparison.Ordinal) || field.DeclaringType!.Name.Contains(GeneratedMark, StringComparison.Ordinal)))
 			.ToList();
 
