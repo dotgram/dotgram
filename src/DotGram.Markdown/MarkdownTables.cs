@@ -23,34 +23,53 @@ namespace DotGram.Markdown;
 static partial class MarkdownBlocks
 {
 	/// <summary>
-	/// Whether the header row and the delimiter row, spans of <paramref name="text"/>, which begins at
-	/// <paramref name="start"/>, have as many cells, which a table's head must.
+	/// Whether the two lines of <paramref name="text"/>, a header row and a delimiter row, have as
+	/// many cells, which a table's head must.
 	/// </summary>
-	static bool SameWidth(string text, int start, SourceSpan header, SourceSpan delimiter)
+	static bool SameWidth(string text)
 	{
-		var cells = Cells(text, header.Start - start, header.End - start, null);
+		var end = text.IndexOfAny(['\r', '\n']);
 
-		return cells > 0 && cells == Cells(text, delimiter.Start - start, delimiter.End - start, null);
+		var delimiter = end + 1 < text.Length && text[end] == '\r' && text[end + 1] == '\n' ? end + 2 : end + 1;
+		var last      = text.Length;
+
+		while (last > delimiter && text[last - 1] is '\r' or '\n')
+			last--;
+
+		var cells = Cells(text, Indented(text, 0), end, null);
+
+		return cells > 0 && cells == Cells(text, Indented(text, delimiter), last, null);
+	}
+
+	/// <summary>Past the spaces and tabs at <paramref name="position"/>.</summary>
+	static int Indented(string text, int position)
+	{
+		while (position < text.Length && text[position] is ' ' or '\t')
+			position++;
+
+		return position;
 	}
 
 	/// <summary>
-	/// A table: the header row in its head, every other row in its body, each with as many cells as
-	/// the header row, those past it left out and those it lacks empty, and each column aligned as
-	/// its cell of the delimiter row says.
+	/// A table, <paramref name="text"/> read where <paramref name="span"/> says: the header row in
+	/// its head, every other row in its body, each with as many cells as the header row, those past
+	/// it left out and those it lacks empty, and each column aligned as its cell of the delimiter row
+	/// says.
 	/// </summary>
-	static Node NewTable(string input, SourceSpan header, SourceSpan delimiter, SourceSpan[] rows, SourceSpan span)
+	static Node NewTable(string text, SourceSpan span, SourceSpan header, SourceSpan delimiter, SourceSpan[] rows)
 	{
+		var origin     = span.Start;
 		var cells      = new List<(int Start, int End)>();
 		var table      = new Table(span.Start, span.Length);
 		var head       = new TableHead(header.Start, header.Length);
-		var alignments = new TableAlignment[Cells(input, delimiter.Start, delimiter.End, cells)];
+		var alignments = new TableAlignment[Cells(text, delimiter.Start - origin, delimiter.End - origin, cells)];
 
 		for (var index = 0; index < alignments.Length; index++)
 		{
 			var (start, end) = cells[index];
 
-			var left  = input[start] == ':';
-			var right = input[end - 1] == ':';
+			var left  = text[start] == ':';
+			var right = text[end - 1] == ':';
 
 			alignments[index] = left && right ? TableAlignment.Center
 				: left  ? TableAlignment.Left
@@ -58,7 +77,7 @@ static partial class MarkdownBlocks
 				: TableAlignment.None;
 		}
 
-		head.Content.Add(NewRow(input, header, true, alignments, cells));
+		head.Content.Add(NewRow(text, origin, header, true, alignments, cells));
 		table.Content.Add(head);
 
 		if (rows.Length > 0)
@@ -66,7 +85,7 @@ static partial class MarkdownBlocks
 			var body = new TableBody(rows[0].Start, rows[^1].End - rows[0].Start);
 
 			foreach (var row in rows)
-				body.Content.Add(NewRow(input, row, false, alignments, cells));
+				body.Content.Add(NewRow(text, origin, row, false, alignments, cells));
 
 			table.Content.Add(body);
 		}
@@ -74,15 +93,20 @@ static partial class MarkdownBlocks
 		return table;
 	}
 
-	/// <summary>A row of <paramref name="alignments"/>' width, <paramref name="cells"/> the list its cells are split into.</summary>
-	static TableRow NewRow(string input, SourceSpan span, bool header, TableAlignment[] alignments, List<(int Start, int End)> cells)
+	/// <summary>
+	/// A row of <paramref name="alignments"/>' width, at <paramref name="span"/> of the source, which
+	/// <paramref name="text"/> holds from <paramref name="origin"/> on; <paramref name="cells"/> is the
+	/// list its cells are split into.
+	/// </summary>
+	static TableRow NewRow(string text, int origin, SourceSpan span, bool header, TableAlignment[] alignments, List<(int Start, int End)> cells)
 	{
 		var row   = new TableRow(span.Start, span.Length);
-		var count = Math.Min(Cells(input, span.Start, span.End, cells), alignments.Length);
+		var count = Math.Min(Cells(text, span.Start - origin, span.End - origin, cells), alignments.Length);
 
 		for (var index = 0; index < count; index++)
 		{
-			var (start, end) = cells[index];
+			var start = cells[index].Start + origin;
+			var end   = cells[index].End + origin;
 
 			Segment[] segments = end > start ? [new Segment(start, end - start)] : [];
 
