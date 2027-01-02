@@ -658,7 +658,7 @@ public sealed class CarrierTests
 		var grammar = "Start : @string = t: Letter+ => @(t)\n" + leaf + "\nparse Start";
 		var (source, assembly) = Compiled(grammar, CarrierKind.Auto);
 
-		Assert.DoesNotContain("Ways_DotGram.Rent()", source, StringComparison.Ordinal);
+		Assert.DoesNotContain("Ways_DotGram.Rent(", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("ImmediateValues_DotGram", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("DirectValues_DotGram", source, StringComparison.Ordinal);
 
@@ -782,9 +782,9 @@ public sealed class CarrierTests
 
 		var (source, assembly) = Compiled(Grammar, carrier);
 
-		Assert.DoesNotContain("Ways_DotGram.Rent()", source, StringComparison.Ordinal);
+		Assert.DoesNotContain("Ways_DotGram.Rent(", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("readonly Ways_DotGram ways", source, StringComparison.Ordinal);
-		Assert.DoesNotContain("ImmediateValues_DotGram.Rent()", source, StringComparison.Ordinal);
+		Assert.DoesNotContain("ImmediateValues_DotGram.Rent(", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("ImmediateValues_DotGram.Return(", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("ImmediateValues_DotGram values", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("static ImmediateValues_DotGram? _spare", source, StringComparison.Ordinal);
@@ -814,7 +814,7 @@ public sealed class CarrierTests
 		var (source, assembly) = Compiled(Grammar, CarrierKind.Immediate);
 
 		// Only Words and its positional entry rent the shared store.
-		Assert.Equal(2, source.Split("var values = ImmediateValues_DotGram.Rent();", StringSplitOptions.None).Length - 1);
+		Assert.Equal(2, source.Split("var values = ImmediateValues_DotGram.Rent(", StringSplitOptions.None).Length - 1);
 		Assert.Contains("internal string[] Stack", source, StringComparison.Ordinal);
 
 		for (var pass = 0; pass < 3; pass++)
@@ -860,7 +860,7 @@ public sealed class CarrierTests
 
 		var (source, assembly) = Compiled(Grammar, CarrierKind.Immediate);
 
-		Assert.Equal(2, source.Split("var ways = Ways_DotGram.Rent();", StringSplitOptions.None).Length - 1);
+		Assert.Equal(2, source.Split("var ways = Ways_DotGram.Rent(", StringSplitOptions.None).Length - 1);
 
 		for (var pass = 0; pass < 3; pass++)
 		{
@@ -883,7 +883,7 @@ public sealed class CarrierTests
 		var (source, immediate) = Compiled(grammar, CarrierKind.Immediate);
 		var (_, tape) = Compiled(grammar, CarrierKind.Deferred);
 
-		Assert.Equal(needsWays, source.Contains("Ways_DotGram.Rent()", StringComparison.Ordinal));
+		Assert.Equal(needsWays, source.Contains("Ways_DotGram.Rent(", StringComparison.Ordinal));
 
 		foreach (var input in new[] { "", "a", "aaa", "  a  ", "( a )", " (( a )) ", "(a)", "((a))", "(a", "a!", " b " })
 		{
