@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 
 using Xunit;
 
@@ -169,6 +170,9 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("many unmatched ]")]
 	[InlineData("long reference labels")]
 	[InlineData("links whose tails are read again")]
+	[InlineData("nested images")]
+	[InlineData("emphasis inside and around links")]
+	[InlineData("titles never closed in link tails")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(what, Shape(what, Size));
@@ -180,18 +184,60 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// The link rows whose bytes are not yet a measure of the bracket pass: each reads a whole leaf
-	/// with the generated parser and then a link tail's parts from many positions, and the small
-	/// reads release the store the whole leaf's read keeps, so whether the next read builds it again
-	/// depends on whether a collection came between the two.
+	/// A document costs the same whether or not a collection came before it.
 	/// </summary>
-	[Theory(Skip = "The generated parser lets the whole leaf's store go after eight small reads of link tails, so the bytes depend on when the collector runs.")]
-	[InlineData("nested images")]
-	[InlineData("emphasis inside and around links")]
-	[InlineData("titles never closed in link tails")]
-	public void The_parse_allocates_in_proportion_to_the_input_where_tails_are_read_apart(string what)
+	/// <remarks>
+	/// A leaf is read whole by the generated parser and then its link tails a part at a time from
+	/// their positions, and the two rent the same stores. Each tail used to count as a parse that
+	/// left the whole leaf's store unused, so a leaf of eight links or more left it held only weakly
+	/// at the end of its own reading, and the next document built it again whenever a collection had
+	/// come between: 54 MB without one, 66 MB with one, for the same text. Bytes on this thread, the
+	/// least of three readings each way: a collection the process makes on its own can only raise a
+	/// reading, and with a store held strongly no collection changes it.
+	/// </remarks>
+	[Fact]
+	public void A_document_costs_the_same_after_a_collection()
 	{
-		The_parse_allocates_in_proportion_to_the_input(what);
+		var text      = Repeated("[a](b)c *d* ", 20_000);
+		var quiet     = long.MaxValue;
+		var collected = long.MaxValue;
+
+		long Spent()
+		{
+			var before = GC.GetAllocatedBytesForCurrentThread();
+
+			Read("links", text, null);
+
+			return GC.GetAllocatedBytesForCurrentThread() - before;
+		}
+
+		var thread = new Thread(
+			() =>
+			{
+				Spent();
+				Spent();
+
+				for (var reading = 0; reading < 3; reading++)
+				{
+					quiet = Math.Min(quiet, Spent());
+
+					GC.Collect();
+					GC.WaitForPendingFinalizers();
+					GC.Collect();
+
+					collected = Math.Min(collected, Spent());
+				}
+			},
+			16 * 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		output.WriteLine($"a document: {quiet} bytes, after a collection {collected}");
+
+		Assert.True(
+			Math.Abs(collected - quiet) <= 0.05 * quiet,
+			$"A document allocated {collected} bytes after a collection and {quiet} without one.");
 	}
 
 	[Theory]
