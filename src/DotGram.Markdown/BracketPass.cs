@@ -347,7 +347,7 @@ static class BracketPass
 		{
 			made.First = open.Next;
 
-			items[open.Next].Previous             = -1;
+			items[open.Next].Previous          = -1;
 			items[items[closer].Previous].Next = -1;
 		}
 

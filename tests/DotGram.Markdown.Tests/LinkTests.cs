@@ -122,10 +122,29 @@ public sealed class LinkTests
 	/// A label of nothing but whitespace is no label, so <c>[ ]</c> after a link's text is no full
 	/// reference and no collapsed one: the text is a shortcut, and the brackets after it are text.
 	/// </summary>
+	/// <remarks>
+	/// This is the specification's wording read literally. The reference implementations read this
+	/// input otherwise, and not alike: one takes the blank brackets as part of the link, another
+	/// makes no link at all.
+	/// </remarks>
 	[Fact]
 	public void A_blank_label_after_a_link_text_leaves_it_a_shortcut()
 	{
 		Assert.Equal("<p><a href=\"/u\">a</a>[ ]</p>\n", Rendered("[a][ ]\n\n[a]: /u"));
+	}
+
+	/// <summary>
+	/// U+0000 is the replacement character before anything reads it: a destination holds it as any
+	/// other character and writes its UTF-8, and a label of it is the label of the replacement.
+	/// </summary>
+	[Theory]
+	[InlineData("[a](#\0)",                  "<p><a href=\"#%EF%BF%BD\">a</a></p>\n")]
+	[InlineData("[a]\n\n[a]: #\0",            "<p><a href=\"#%EF%BF%BD\">a</a></p>\n")]
+	[InlineData("[\uFFFD]\n\n[\0]: /u",        "<p><a href=\"/u\">\uFFFD</a></p>\n")]
+	[InlineData("a\0b",                      "<p>a\uFFFDb</p>\n")]
+	public void U0000_is_read_as_the_replacement_character(string markdown, string html)
+	{
+		Assert.Equal(html, Rendered(markdown));
 	}
 
 	[Theory]

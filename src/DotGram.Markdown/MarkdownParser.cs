@@ -11,8 +11,16 @@ namespace DotGram.Markdown;
 static class MarkdownParser
 {
 	/// <summary>The tree of <paramref name="text"/>, every span in it a span of the text as given.</summary>
+	/// <remarks>
+	/// U+0000 is read as U+FFFD, the replacement character, as the specification asks of the input
+	/// before anything else reads it: a block, a link destination or a label sees the replacement,
+	/// never the control character. One UTF-16 unit stands for one, so no span moves, and a text
+	/// without U+0000 is not copied.
+	/// </remarks>
 	public static Document Parse(string text, ParseCounters? counters = null)
 	{
+		text = text.Replace('\0', '\uFFFD');
+
 		var document = new Document(0, text.Length);
 
 		// Every line the block phase reads ends in a line ending. One added after the last line
