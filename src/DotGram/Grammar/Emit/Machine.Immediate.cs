@@ -1551,10 +1551,10 @@ sealed partial class Machine
 			return text ? null : stack;
 		}
 
-		public override IEnumerable<string> Rent()
+		public override IEnumerable<string> Rent(int entry)
 		{
 			if (NeedsStorage)
-				yield return "var values = ImmediateValues_DotGram.Rent();";
+				yield return $"var values = ImmediateValues_DotGram.Rent({entry});";
 		}
 
 		public override IEnumerable<string> Return()

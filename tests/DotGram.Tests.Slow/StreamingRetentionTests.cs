@@ -197,16 +197,9 @@ public sealed class StreamingRetentionTests
 	/// nobody chose. <b>Kept</b>: the store the large parse grew is still live after it, which is
 	/// what makes a loop of large parses reuse it deterministically rather than when a collection
 	/// happens not to have intervened. <b>Let go</b>: it is a bound and not hoarding, so once
-	/// <see cref="LetGoAfter"/> rounds of parses in a row have not wanted it, it is handed to the
-	/// collector and a full collection reclaims it. A test that checked only the first would pass
-	/// over a parser that never let go of anything.
-	/// </para>
-	/// <para>
-	/// A parse counts a whole round only where it used an eighth of the room or more, and its share
-	/// of one where it used less. The small parse here is an eighth of the large one, and the room
-	/// the large one left may be up to twice what it used (a store grows by doubling), so a small
-	/// parse is between half a round and a whole one: the store goes within twice
-	/// <see cref="LetGoAfter"/> of them.
+	/// <see cref="LetGoAfter"/> parses in a row have not wanted it, it is handed to the collector
+	/// and a full collection reclaims it. A test that checked only the first would pass over a
+	/// parser that never let go of anything.
 	/// </para>
 	/// <para>
 	/// What is NOT relaxed is the buffer: it is rented from the shared pool, which keeps what it
@@ -250,23 +243,16 @@ public sealed class StreamingRetentionTests
 		// the collector could actually have them and not merely whether a field was cleared.
 		var watched = held.Select(slot => (Name: Named(slot), Reference: new WeakReference(slot.GetValue(null)))).ToList();
 
-		// Parses that do not want the room it grew, until every slot has let its store go or there
-		// have been as many as the count may need.
-		var small = 0;
-
-		while (small < 2 * LetGoAfter && slots.Any(slot => slot.GetValue(null) is not null))
-		{
+		// Parses that do not want the room it grew. Each is a rental, and the slot counts rentals.
+		for (var idle = 0; idle < LetGoAfter; idle++)
 			Run(host, form, Small);
-
-			small++;
-		}
 
 		// LET GO, in both senses. The slot is empty...
 		var kept = slots.Where(slot => slot.GetValue(null) is not null).Select(Named).ToList();
 
 		Assert.True(
 			kept.Count == 0,
-			$"{form}: after {small} parses of {Small} records that did not want the room, " +
+			$"{form}: after {LetGoAfter} parses of {Small} records that did not want the room, " +
 			$"{string.Join(", ", kept)} still holds a store. A store nobody has wanted for that many " +
 			"parses is handed to the collector.");
 
@@ -321,7 +307,7 @@ public sealed class StreamingRetentionTests
 		return slots;
 	}
 
-	/// <summary>Rounds of parses in a row that do not want the room before an oversized store is let go of.</summary>
+	/// <summary>Parses in a row that do not want the room before an oversized store is let go of.</summary>
 	/// <remarks>
 	/// <c>LargeIdle</c> and <c>LargeParserIdle</c> in <c>Support.cs</c>, both 8. It is written
 	/// here as the generator's number rather than derived, because there is nothing in the

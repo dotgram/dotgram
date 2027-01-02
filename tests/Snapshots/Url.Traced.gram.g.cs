@@ -476,7 +476,7 @@ namespace DotGram.Snapshots
 				Parser_DotGram parser = null!;
 				RentParser_DotGram(ref parser);
 				var lent = parser != null;
-				parser ??= Recycled_DotGram();
+				parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
 
 				try
 				{
@@ -7739,6 +7739,10 @@ namespace DotGram.Snapshots
 				internal int LinkedUpTo;
 				int _valuesUsed;
 
+				internal int Renter;
+
+				internal int Owner;
+
 				internal object?[] Materialization(int count)
 				{
 					// Doubled, not sized to fit exactly: a `when` guard calls this once per
@@ -7974,7 +7978,7 @@ namespace DotGram.Snapshots
 
 			const int SpareParserIdle_DotGram = 8;
 
-			static Parser_DotGram Recycled_DotGram()
+			static Parser_DotGram Recycled_DotGram(int entry)
 			{
 				var spare = _spareParser;
 
@@ -8001,7 +8005,10 @@ namespace DotGram.Snapshots
 					_spareParserLetGo.SetTarget(null!);
 				}
 				else
-					return new Parser_DotGram();
+					return new Parser_DotGram { Renter = entry, Owner = entry };
+
+				spare.Renter = entry;
+
 				return spare;
 			}
 
@@ -8018,8 +8025,11 @@ namespace DotGram.Snapshots
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the arena, not whether to keep it.
 					if (room <= 4L * used)
+					{
 						_largeParserIdle = 0;
-					else if ((_largeParserIdle += global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L))) >= LargeParserIdle_DotGram * room)
+						parser.Owner = parser.Renter;
+					}
+					else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= LargeParserIdle_DotGram << 24)
 					{
 						(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 						_largeParser = null;
@@ -8036,10 +8046,13 @@ namespace DotGram.Snapshots
 				// The ordinary slot lets go by the rule the parked one uses. Room and use are the
 				// list's own two numbers, which is as commensurable as it gets; four times and not
 				// twice because a list grows by doubling, so one doubling is ordinary slack. Counted by
-				// share, as the parked slot is.
+				// entry, as the parked slot is.
 				if (room <= 4L * used)
+				{
 					_spareParserIdle = 0;
-				else if ((_spareParserIdle += global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L))) >= SpareParserIdle_DotGram * room)
+					parser.Owner = parser.Renter;
+				}
+				else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= SpareParserIdle_DotGram << 24)
 				{
 					(_spareParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 					_spareParserIdle = 0;
