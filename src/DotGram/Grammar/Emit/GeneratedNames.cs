@@ -83,6 +83,10 @@ static partial class CSharpEmitter
 		// A machine's store of where its recursive calls ended, within one reading (Machine.CallEnds.cs).
 		"CallEnds{v}",
 
+		// A machine's table of the file's number of each rule it numbers, where the two numberings differ:
+		// the entry its engine's arena is rented by (Machine.Reader.cs).
+		"EntryRules{v}",
+
 		// Helpers of one each: the call a located factory hands the author's C# to, which records where it was
 		// written; and a machine's, with its variant: what a lexeme's call is said by where it is refused inside
 		// it, and the trivia a joined string reads between two tokens.
