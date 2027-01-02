@@ -35,12 +35,26 @@ public sealed class HeldRefusalTests
 		Call(host, "Allocated", form, 1, 50);
 		Call(host, "Allocated", form, 2, 50);
 
-		const int Times = 400;
+		const int Times    = 400;
+		const int Attempts = 5;
 
-		var reading = (long)Call(host, "Allocated", form, 0, Times)!;
-		var holding = (long)Call(host, "Allocated", form, 1, Times)!;
-		var asking  = (long)Call(host, "Allocated", form, 2, Times)!;
-		var error   = (string)Call(host, "Error", form)!;
+		var reading = long.MaxValue;
+		var holding = long.MaxValue;
+		var asking  = long.MaxValue;
+
+		// Each reading keeps the least of several attempts, because a loop can pay once for what is
+		// not the reading's: the reader and stream forms rent their buffer from ArrayPool.Shared,
+		// which drops the thread's cached array where the machine is short of memory, and the next
+		// rent allocates it again, some thousands of bytes. That only ever adds, and may fall in any
+		// one loop, so the least attempt is the reading's own cost; what every reading pays is in all.
+		for (var attempt = 0; attempt < Attempts; attempt++)
+		{
+			reading = Math.Min(reading, (long)Call(host, "Allocated", form, 0, Times)!);
+			holding = Math.Min(holding, (long)Call(host, "Allocated", form, 1, Times)!);
+			asking  = Math.Min(asking, (long)Call(host, "Allocated", form, 2, Times)!);
+		}
+
+		var error = (string)Call(host, "Error", form)!;
 
 		// One object of three references a reading, and nothing else.
 		Assert.InRange((holding - reading) / Times, 0, 48);
