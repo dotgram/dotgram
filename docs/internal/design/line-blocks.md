@@ -301,7 +301,9 @@ whatever follows the scope reads that break.
 
 X as a prefix (`as prefix`, read again at every line step) and P (read only there) are **prefix recognizers**:
 
-- of bounded reach, except for runs of one class (`' '+`, `'>'+`, a line comment's `[^ '\r' | '\n']*`);
+- of bounded reach, except for a run of one class written in place — a class or a single-character literal
+  (`' '+`, `'>'+`, `[^ '\r' | '\n']*`); a run of a rule call or of a choice is refused even where it reads one
+  character, so write the class inline: `['>' | '<']+`, not `('>' | '<')+` or `Mark+`;
 - with no capture, guard, host call or binding inside, and not reaching `blockline`, `lazyline`, a binding or
   themselves;
 - reading no line break; a look within the line is allowed in P (`?=IgnoredLine(C)`), and stops at the line's end.
@@ -470,7 +472,7 @@ neither catalogued nor listed in `diagnostics.md` — and every text below is a 
 | A binding where an operand stands: under a quantifier, a capture, `with`, `recover`, a look-ahead, either side of `~`; `use X as prefix ~ Y` | Error | a binding is not an operand, with the fix for the case: `(use … in Line)*`, `q: (use … & Blocks)`, `use … in (A ~ B)` |
 | A short binding that governs nothing: last in its sequence, alone in a group or a rule | Error | write `use … in Body`, put it in the sequence it governs, or use a rule with a grammar parameter |
 | `recover` on X, or anywhere a binding's scope reaches | Error | a limit of this version, said as one |
-| X or P holds what a prefix may not: a capture, guard, host call, binding or back-reference; reaches itself, a line step or a binding; a look that can pass the line's end; an unbounded reach other than a run of one class. Reported at the call site for a specialised library rule | Error | what a prefix may hold, and which part of this one is not |
+| X or P holds what a prefix may not: a capture, guard, host call, binding or back-reference; reaches itself, a line step or a binding; a look that can pass the line's end; an unbounded reach other than a run of one class written in place. Reported at the call site for a specialised library rule | Error | what a prefix may hold, and which part of this one is not |
 | `indent` used wrongly inside `as (P)`: not alone or last in P's choice; a rule or a parameter named `indent` in view, which the width would hide (outside `as (P)` the word is an ordinary name) | Error | per case |
 | `blockline` or `lazyline` inside `trivia` | Error | a line step is the grammar's, not trivia's |
 | A grammar with a binding asked to be read over tokens, asked for a streamed form, or asked to be lowered flat on the engine | Error | a limit of this version, with the reason |
