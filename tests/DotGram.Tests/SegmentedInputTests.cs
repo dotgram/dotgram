@@ -483,8 +483,6 @@ public sealed class SegmentedInputTests
 	[InlineData("Start : @int[] = items: Item* recover (';' & when @(parserText.Length > 0)) => @(0) & eof => @(items)\nItem : @int = 'a' & eos => @(1)\nparse Start")]
 	[InlineData("Start : @int[] = items: Item* recover (t: (any* & eos) & ';') => @(0) & eof => @(items)\nItem : @int = 'a' & eos => @(1)\nparse Start")]
 	[InlineData("Start : @int[] = items: Item* recover (Item* recover (';' & when @(parserText.Length > 0)) => @(0)) => @(0) & eof => @(items)\nItem : @int = 'a' & eos => @(1)\nparse Start")]
-	[InlineData("Start : @int[] = items: Item* recover Sync => @(0) & eof => @(items)\nItem : @int = 'a' & eos => @(1)\nSync = when @(parserText.Length > 0) & eos\nparse Start")]
-	[InlineData("Start : @int = 'a' & eos & Sub & eos => @(0)\nSub = when @(parserText.Length > 0) & 'b'\nparse Start")]
 	[InlineData("Root : @string = v: E & eos => @(v)\nE : @string = left: E & 'a' => @(parserText)\n | eos => @(\"seed\")\nparse Root")]
 	[InlineData("Root : @string = v: E & eos => @(v)\nE : @string = left: E & eos & 'a' => @(parserText)\n | 'b' => @(\"seed\")\nparse Root")]
 	[InlineData("Root : @string = v: E & eos => @(v)\nE : @string = left: E & 'a' & when @(parserText.Length > 0) => @(left)\n | eos => @(\"seed\")\nparse Root")]
@@ -697,6 +695,20 @@ public sealed class SegmentedInputTests
 	{
 		Assert.DoesNotContain(Compile(grammar).Diagnostics, one => one.Id == GrammarNormalizer.TextAcrossSegments);
 		Assert.Equal("abc", TryParse(Build(grammar), "TryParseStart", ["abc"]).Value);
+	}
+
+	/// <summary>
+	/// A guard in a rule that builds no value reads that rule's own text, wherever the rule is compiled (§4.1):
+	/// what its caller read before the call, an <c>eos</c> included, is none of it.
+	/// </summary>
+	[Theory]
+	[InlineData("Start : @int = 'a' & eos & Sub & eos => @(0)\nSub = when @(parserText.Length == 0) & 'b'\nparse Start", new[] { "a", "b" })]
+	[InlineData("Start : @int = 'a' & eos & Sub & eos => @(0)\nSub = 'b' & when @(parserText == \"b\")\nparse Start", new[] { "a", "b" })]
+	[InlineData("Start : @int[] = items: Item* recover Sync => @(0) & eof => @(items)\nItem : @int = 'a' & eos => @(1)\nSync = when @(parserText.Length == 0) & eos\nparse Start", new[] { "a", "b", "a" })]
+	public void A_guard_of_a_rule_that_builds_no_value_reads_its_own_text(string grammar, string[] segments)
+	{
+		Assert.DoesNotContain(Compile(grammar).Diagnostics, one => one.Id == GrammarNormalizer.TextAcrossSegments);
+		Assert.True(TryParse(Build(grammar), "TryParseStart", segments).Success);
 	}
 
 	/// <summary>

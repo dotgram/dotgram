@@ -285,7 +285,7 @@ sealed partial class GrammarNormalizer
 							"built from them (docs/syntax.md §3.1.1).",
 							declared.At);
 
-				CheckSuppliedText(tree, after, rule, declared.At, reaching, []);
+				CheckSuppliedText(tree, after, rule, declared.At, reaching);
 			}
 		}
 
@@ -442,19 +442,15 @@ sealed partial class GrammarNormalizer
 	/// Whether what the rule read before <paramref name="node"/> may hold an <c>eos</c>: a guard's
 	/// <c>parserText</c> is what its rule has matched so far.
 	/// </param>
-	/// <param name="inPlace">
-	/// The rules read in place so far, with what stood before them, so that a rule called from
-	/// many places, or from itself, is read once for each.
-	/// </param>
 	void CheckSuppliedText(
-		Node node, bool before, RuleSymbol rule, Location at, HashSet<RuleSymbol> reaching, HashSet<(RuleSymbol, bool)> inPlace)
+		Node node, bool before, RuleSymbol rule, Location at, HashSet<RuleSymbol> reaching)
 	{
-		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		// A body nests as deep as the grammar writes it (DeepStack).
 		if (DeepStack.Low)
 		{
 			DeepStack.Run(() =>
 			{
-				CheckSuppliedText(node, before, rule, at, reaching, inPlace);
+				CheckSuppliedText(node, before, rule, at, reaching);
 
 				return true;
 			});
@@ -472,7 +468,7 @@ sealed partial class GrammarNormalizer
 			// began, and a left recursion's step is read after its seed and the steps before it
 			// (§4.3): what stood before the construction is in that text as well.
 			case Node.Construct(var body, var how):
-				CheckSuppliedText(body, before, rule, at, reaching, inPlace);
+				CheckSuppliedText(body, before, rule, at, reaching);
 
 				if (how is Construction.Expression(var built, _))
 					Supplied(built, before || ReachesEndOfSegment(body, reaching), "a '=>'");
@@ -480,7 +476,7 @@ sealed partial class GrammarNormalizer
 				return;
 
 			case Node.Marked(var body, var state):
-				CheckSuppliedText(body, before, rule, at, reaching, inPlace);
+				CheckSuppliedText(body, before, rule, at, reaching);
 				Supplied(state, before || ReachesEndOfSegment(body, reaching), "a 'with state'");
 				return;
 
@@ -490,7 +486,7 @@ sealed partial class GrammarNormalizer
 
 				foreach (var part in parts)
 				{
-					CheckSuppliedText(part, read, rule, at, reaching, inPlace);
+					CheckSuppliedText(part, read, rule, at, reaching);
 					read = read || ReachesEndOfSegment(part, reaching);
 				}
 
@@ -507,41 +503,32 @@ sealed partial class GrammarNormalizer
 			// reads after what stood before the repetition and nothing else, recovery or not —
 			// what a recovery steps over comes after the turn that broke.
 			case Node.Repeat(var body, _, 1):
-				CheckSuppliedText(body, before, rule, at, reaching, inPlace);
+				CheckSuppliedText(body, before, rule, at, reaching);
 				return;
 
 			case Node.Counted(var body, _, CountBound.Items { Count: 1 }):
-				CheckSuppliedText(body, before, rule, at, reaching, inPlace);
+				CheckSuppliedText(body, before, rule, at, reaching);
 				return;
 
 			case Node.Repeat(var body, _, _):
-				CheckSuppliedText(body, before || ReachesEndOfSegment(node, reaching), rule, at, reaching, inPlace);
+				CheckSuppliedText(body, before || ReachesEndOfSegment(node, reaching), rule, at, reaching);
 				return;
 
 			case Node.Counted(var body, _, _):
-				CheckSuppliedText(body, before || ReachesEndOfSegment(node, reaching), rule, at, reaching, inPlace);
+				CheckSuppliedText(body, before || ReachesEndOfSegment(node, reaching), rule, at, reaching);
 				return;
 
-			// Another rule's guards and constructions stand over that rule's own text; what is
-			// handed to it is read there, after whatever that rule read first.
-			//
-			// A rule that builds no value may be compiled where it is called (ExecutionPlan), and
-			// a guard in it then reads the text of the rule it is written into, from where that
-			// one began: it is read here as well, after what stood before the call.
-			case Node.Call(var called, var arguments):
+			// Another rule's guards and constructions stand over that rule's own text, wherever it
+			// is compiled (§4.1); what is handed to it is read there, after whatever that rule read first.
+			case Node.Call(_, var arguments):
 				foreach (var argument in arguments)
-					CheckSuppliedText(argument, true, rule, at, reaching, inPlace);
-
-				if (!called.IsBuiltIn && !BuildsValue(called) && _bodies.TryGetValue(called, out var inner) &&
-					!NodeWalk.Descendants(inner).Any(static one => one is Node.Construct or Node.Bind) &&
-					inPlace.Add((called, before)))
-					CheckSuppliedText(inner, before, rule, at, reaching, inPlace);
+					CheckSuppliedText(argument, true, rule, at, reaching);
 
 				return;
 
 			case Node.Choice or Node.Atomic or Node.Capture or Node.Bind or Node.Lookahead:
 				foreach (var child in node.Children)
-					CheckSuppliedText(child, before, rule, at, reaching, inPlace);
+					CheckSuppliedText(child, before, rule, at, reaching);
 
 				return;
 
