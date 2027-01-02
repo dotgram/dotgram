@@ -2452,11 +2452,58 @@ sealed partial class Machine
 	/// rental and the engine's own sum of the rule it is asked for and whether it is whole agree.
 	/// A reading in a window shares the entry that reads from a position where the two share one
 	/// method; only what is cut for it before that method, the tokens, tells the window apart.
+	/// The rule is numbered by its place among the file's rules and not by the machine's own
+	/// numbering: the pools are the file's, every machine of it rents them, and two machines
+	/// number their own first rules alike (a Markdown file's whole inline reading and its link
+	/// destination's were one entry to them).
 	/// </remarks>
 	internal int EntryNumber(RuleSymbol rule, EntryForm form)
 	{
-		return EntryForms * _ruleIds[rule] + (int)form;
+		return EntryForms * FileRuleNumber(rule) + (int)form;
 	}
+
+	/// <summary>The place of <paramref name="rule"/> among the rules of the file, the same in every machine of it.</summary>
+	int FileRuleNumber(RuleSymbol rule)
+	{
+		_fileRuleNumbers ??= _graph.Rules.Select(static (one, at) => (one, at)).ToDictionary(static pair => pair.one, static pair => pair.at);
+
+		return _fileRuleNumbers[rule];
+	}
+
+	/// <summary>
+	/// What the engine stamps its arena with, as C#, from <c>rootRule</c>, the machine's own number
+	/// of the rule it is asked for: that number where the machine numbers its rules as the file does,
+	/// and otherwise the file's number read from a table of the machine's rules (a negative number,
+	/// no rule's, as it is).
+	/// </summary>
+	string EngineEntryRule()
+	{
+		if (_engineEntryRule is not null)
+			return _engineEntryRule;
+
+		var numbers = _rules.Select(FileRuleNumber).ToArray();
+
+		if (numbers.Select(static (number, at) => number == at).All(static same => same))
+			return _engineEntryRule = "rootRule";
+
+		var table  = Tag.Named("EntryRules");
+		var helper = new Writer(0);
+
+		helper.Line("/// <summary>The file's number of each rule this machine numbers, for the entry its arena is rented by.</summary>");
+		helper.Line($"static readonly int[] {table} = new int[] {{ {string.Join(", ", numbers)} }};");
+
+		_extra.Add(helper.ToString());
+
+		// A reading asked for no rule of its own (a part of another, a lookahead) passes a negative
+		// number, which no table holds, and is stamped with it as it is.
+		return _engineEntryRule = $"(rootRule < 0 ? rootRule : {table}[rootRule])";
+	}
+
+	/// <summary>The file's numbering of its rules, taken once (<see cref="FileRuleNumber"/>).</summary>
+	Dictionary<RuleSymbol, int>? _fileRuleNumbers;
+
+	/// <summary>What <see cref="EngineEntryRule"/> said, and wrote, the first time.</summary>
+	string? _engineEntryRule;
 
 	/// <summary>How many forms of <see cref="EntryForm"/> a rule's entry numbers leave room for.</summary>
 	internal const int EntryForms = 3;

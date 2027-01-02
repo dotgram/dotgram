@@ -2964,7 +2964,7 @@ sealed partial class Machine
 			file.Line("var lent = parser != null;");
 			// Stamped with the entry it is rented for, the rule asked for and whether whole: the
 			// number EntryNumber gives that form (a window reads as from a position here).
-			file.Line($"parser ??= Recycled_DotGram({EntryForms} * rootRule + (whole ? {(int)EntryForm.Whole} : {(int)EntryForm.Positional}));");
+			file.Line($"parser ??= Recycled_DotGram({EntryForms} * {EngineEntryRule()} + (whole ? {(int)EntryForm.Whole} : {(int)EntryForm.Positional}));");
 
 			// Where the text it was handed begins in the input, for the values it locates.
 			if (Places)

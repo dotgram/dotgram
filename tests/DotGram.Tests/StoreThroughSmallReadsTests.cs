@@ -144,6 +144,57 @@ public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
+	/// The same document read eight times in a row, once with a collection between every two readings
+	/// and once without: where a collection lands between documents, as a server's do, it costs no
+	/// document a rebuild, which is to say that no document ends with a store held only weakly.
+	/// </summary>
+	[Theory]
+	[InlineData("engine", 20_000)]
+	[InlineData("tokens", 20_000)]
+	[InlineData("tokens", 400_000)]
+	public void A_document_read_again_after_every_collection_costs_no_rebuild(string reading, int words)
+	{
+		var (whole, small) = Readings(reading, words);
+
+		void Document()
+		{
+			whole();
+			small(words / 4);
+		}
+
+		long Eight(bool collected)
+		{
+			var spent = 0L;
+
+			for (var document = 0; document < 8; document++)
+			{
+				if (collected && document > 0)
+					Collect();
+
+				spent += Spent(Document);
+			}
+
+			return spent;
+		}
+
+		OnItsOwnThread(() =>
+		{
+			Warmed(whole, small);
+			Document();
+
+			var quiet     = Eight(collected: false);
+			var collected = Eight(collected: true);
+
+			output.WriteLine($"{reading}, {words} words: eight documents {quiet / 1e6:F2} MB, with a collection between every two {collected / 1e6:F2} MB");
+
+			Assert.True(
+				collected <= (1 + Within) * quiet,
+				$"{reading}, {words} words: eight documents with a collection between every two allocated {collected / 1e6:F2} MB " +
+				$"against {quiet / 1e6:F2} MB without.");
+		});
+	}
+
+	/// <summary>
 	/// The same rule of the same publication read from a position, eight times over a short text,
 	/// between two whole readings of a long one: a form of its own, so its readings do not cost the
 	/// whole reading's store either.

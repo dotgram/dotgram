@@ -1158,7 +1158,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Feed(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(3);
 
 			try
 			{
@@ -1185,7 +1185,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRules_DotGram_Record[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -2059,7 +2059,7 @@ namespace DotGram.Snapshots
 
 		static int RecWholeBuf_DotGram_Feed_DotGram_ParseFeed(BufferedText_DotGram text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(3);
 
 			try
 			{
@@ -2588,7 +2588,7 @@ namespace DotGram.Snapshots
 
 		static int RecWholeBufBytes_DotGram_Feed_DotGram_ParseFeed(BufferedBytes_DotGram text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(3);
 
 			try
 			{
@@ -2618,7 +2618,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRulesBuf_DotGram_FindRecord[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -2986,7 +2986,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRulesBufBytes_DotGram_FindRecord[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -3411,6 +3411,8 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
+		static readonly int[] EntryRules_DotGram_Record = new int[] { 2, 9, 6, 3, 4, 5 };
+
 		static void RecognizeTied_DotGram_Record(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
 		{
 			if (lookahead >= 0 || at < failure.Doors)
@@ -3536,6 +3538,8 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
+		static readonly int[] EntryRulesBuf_DotGram_FindRecord = new int[] { 2, 9, 6, 3, 4, 5 };
+
 		static void RecognizeTiedBuf_DotGram_FindRecord(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
 		{
 			if (lookahead >= 0 || at < failure.Doors)
@@ -3576,6 +3580,8 @@ namespace DotGram.Snapshots
 
 			return moves ? reach : p;
 		}
+
+		static readonly int[] EntryRulesBufBytes_DotGram_FindRecord = new int[] { 2, 9, 6, 3, 4, 5 };
 
 		static void RecognizeTiedBufBytes_DotGram_FindRecord(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
 		{

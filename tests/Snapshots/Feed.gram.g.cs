@@ -1799,7 +1799,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRules_DotGram_Name[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -1988,7 +1988,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRules_DotGram_Row[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -2718,6 +2718,8 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
+		static readonly int[] EntryRules_DotGram_Name = new int[] { 9 };
+
 		static int RecognizeAgreeing_DotGram_Row(global::System.ReadOnlySpan<char> text, int p, string value, bool fold)
 		{
 			var i = 0;
@@ -2839,6 +2841,8 @@ namespace DotGram.Snapshots
 				}
 			}
 		}
+
+		static readonly int[] EntryRules_DotGram_Row = new int[] { 2, 11, 8, 5, 4, 9 };
 
 		static void RecognizeTied_DotGram_Row(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
 		{

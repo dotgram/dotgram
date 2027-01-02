@@ -6364,7 +6364,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Sum(global::System.ReadOnlySpan<char> text, int pos, int power, ref Failure failure, out int value, global::System.ReadOnlyMemory<char> parserWhole)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(48);
 
 			try
 			{
@@ -6397,7 +6397,7 @@ namespace DotGram.Snapshots
 
 		static int Rec_DotGram_Sum(global::System.ReadOnlySpan<char> text, int pos, int power, ref Failure failure, out int value, global::System.ReadOnlyMemory<char> parserWhole)
 		{
-			var ways = Ways_DotGram.Rent(1);
+			var ways = Ways_DotGram.Rent(49);
 
 			try
 			{
@@ -6809,7 +6809,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRules_DotGram_Sheet[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -7773,7 +7773,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRules_DotGram_Item[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -8990,6 +8990,8 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		static readonly int[] EntryRules_DotGram_Sheet = new int[] { 23, 29, 22, 21 };
+
 		static readonly string[] RecognizeUnrecorded_DotGram_Sheet = new string[0];
 
 			static string[] Lexeme_DotGram_Sheet(int which)
@@ -9126,6 +9128,8 @@ namespace DotGram.Snapshots
 				}
 			}
 		}
+
+		static readonly int[] EntryRules_DotGram_Item = new int[] { 21 };
 
 		static readonly string[] RecognizeUnrecorded_DotGram_Item = new string[0];
 
