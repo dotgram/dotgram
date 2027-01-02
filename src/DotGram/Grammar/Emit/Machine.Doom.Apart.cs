@@ -468,7 +468,18 @@ sealed partial class Machine
 			for (var i = 0; i < count; i++)
 			{
 				var part = parts[i];
-				var own  = Of(part);
+
+				// An optional that begins with the run the next part is, told with it as one part
+				// (SharedRun): apart, they overlap on that run and say nothing.
+				var shared = i + 1 < count ? SharedRun(part, parts[i + 1]) : null;
+				var own    = shared ?? Of(part);
+				var begins = shared is null
+					? Begins(part)
+					: FollowSets.Precedes(part, Begins(parts[i + 1]), _graph, _seam);
+				var empty  = FirstSets.Nullable(part, _graph) && (shared is null || FirstSets.Nullable(parts[i + 1], _graph));
+
+				if (shared is not null)
+					i++;
 
 				if (!own.Apart)
 					return Ends.Together;
@@ -480,12 +491,12 @@ sealed partial class Machine
 					continue;
 				}
 
-				var (plainly, pastSeam) = Parted(ends, Begins(part));
+				var (plainly, pastSeam) = Parted(ends, begins);
 
 				if (!plainly && !pastSeam)
 					return Ends.Together;
 
-				if (!FirstSets.Nullable(part, _graph))
+				if (!empty)
 				{
 					ends = own;
 
@@ -494,13 +505,122 @@ sealed partial class Machine
 
 				// Kept out plainly, the shorter reading ends where it did. Kept out only past the seam,
 				// it may have read the trivia first: the seam itself always has, anything else may have.
-				var seam = part is Node.Call(var called, _) && ReferenceEquals(called, _seam);
+				var seam = shared is null && part is Node.Call(var called, _) && ReferenceEquals(called, _seam);
 				var kept = plainly ? ends : ends with { Plain = seam ? ends.After! : ends.Plain.Or(ends.After!) };
 
 				ends = Join(kept, own);
 			}
 
 			return ends;
+		}
+
+		/// <summary>
+		/// An optional that begins with a run, followed by a run of the same characters: the two as
+		/// one part, or null where they are not that.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <b>The shape.</b> <c>(R* &amp; C)? &amp; Y</c>, where <c>R</c> is one character of a set,
+		/// <c>Y</c> is a run of the same set in braces (<c>{ R+ }</c>, <c>{ R* }</c>), <c>C</c> must
+		/// read something and begins with no character of the set, and what <c>C</c> reads depends on
+		/// the text alone. Folding whitespace is written so: <c>(Wsp* &amp; Crlf)? &amp; { Wsp+ }</c>,
+		/// spaces before a line break and spaces after it, or spaces alone. Told part by part, the
+		/// optional may end where the run after it can begin, and nothing is said.
+		/// </para>
+		/// <para>
+		/// <b>Why its readings end apart.</b> From a position, the reading that leaves the optional out
+		/// reads the run in braces, which keeps its first reading and so takes every character of the
+		/// set there is: it ends at the first character that is not of the set. A reading that takes
+		/// the optional reads characters of the set and then <c>C</c>, which begins with a character
+		/// that is not of the set: so the run inside it stops at that same first character, and
+		/// <c>C</c> is read from exactly there and reads it. The one that leaves the optional out is
+		/// the shorter, and where it ends stands a character <c>C</c> begins with. Two readings that
+		/// take it read the same run to the same place and differ only in <c>C</c> and the run after
+		/// it, which is a sequence and told as one.
+		/// </para>
+		/// <para>
+		/// <b>A take that fails leaves nothing open.</b> The reading that leaves the optional out is
+		/// answered once only if a take that failed left no way behind it that a retry could take:
+		/// such a retry would read the take again, fail it again, and leave the optional out a second
+		/// time at the same place, as an alternative tried in order does (<see cref="_handsOn"/>). A
+		/// take is a turn of the optional, and a turn is not a choice tried in order. A shorter run
+		/// inside it puts <c>C</c> at a character of the set, where it fails at once, so that run is
+		/// one the reader need not give back (<see cref="Determinism.NeverGivesBack"/>); and whatever
+		/// way the turn did open, a turn that opens one is asked again from its own start for every
+		/// reading it has before it is given up, so each of them is spent by then. Where the optional
+		/// writes a way of its own, giving the turn up moves that way on to reading nothing and drops
+		/// everything the turn decided (<c>Ways_DotGram.Next</c>). No way a failed take opened is left
+		/// to be taken.
+		/// </para>
+		/// <para>
+		/// <b>What is asked for that.</b> No recovery on the optional or on either run, which would
+		/// read what they were not written to. No seam among the parts: trivia read between them would
+		/// stand between the run and <c>C</c>. Nothing in <c>C</c> that asks the host, a value or a
+		/// count. Where <c>C</c> may read nothing, a take reads the run and nothing more and ends
+		/// where the reading without it does; where <c>C</c> may begin with a character of the set,
+		/// the run inside the optional may stop short of the end of the run; and a run after it that
+		/// is not in braces gives characters back and has readings of its own to end together.
+		/// </para>
+		/// </remarks>
+		Ends? SharedRun(Node optional, Node run)
+		{
+			if (Bare(optional) is not Node.Repeat(var taken, 0, 1) once || _graph.Recoveries.ContainsKey(once) ||
+				Bare(taken) is not Node.Sequence(var parts) || parts.Count < 2 ||
+				Bare(parts[0]) is not Node.Repeat(var turn, _, null) leading || _graph.Recoveries.ContainsKey(leading) ||
+				Bare(run) is not Node.Atomic(var kept) ||
+				Bare(kept) is not Node.Repeat(var again, _, null) whole || _graph.Recoveries.ContainsKey(whole) ||
+				OneCharacter(turn, []) is not { } set || OneCharacter(again, []) is not { } same || !FirstSets.Same(set, same))
+			{
+				return null;
+			}
+
+			var begins = FollowSets.Continuation.None;
+			var reads  = false;
+
+			for (var i = parts.Count - 1; i >= 1; i--)
+			{
+				if (parts[i] is Node.Call(var called, _) && ReferenceEquals(called, _seam) || !ByTextAlone(parts[i], []))
+					return null;
+
+				begins = FollowSets.Precedes(parts[i], begins, _graph, _seam);
+				reads |= !FirstSets.Nullable(parts[i], _graph);
+			}
+
+			if (!reads || begins.Plain.Anything || begins.Plain.Overlaps(set))
+				return null;
+
+			// Where the readings that take it are not told apart, the parts are told one by one as before.
+			var taking = OfSequence([.. parts, run], parts.Count + 1);
+
+			return taking.Apart ? Join(taking, new Ends(true, begins.Plain, null)) : null;
+		}
+
+		/// <summary>
+		/// The characters a node reads as one character, whatever the text around it, or null: a
+		/// character of a set, a literal of one, or a rule that is one, through any chain of calls.
+		/// </summary>
+		FirstSets.First? OneCharacter(Node node, HashSet<RuleSymbol> inside)
+		{
+			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(static state => state.Walk.OneCharacter(state.Node, state.Inside), (Walk: this, Node: node, Inside: inside));
+
+			switch (Bare(node))
+			{
+				case Node.Element element when FirstSets.OfElement(element) is { IsKnown: true, Ends: false } one:
+					return one;
+
+				case Node.Literal { Text.Length: 1 } literal:
+					return literal.IgnoreCase
+						? FirstSets.First.Chars(CaseFold.Ranges(literal.Text[0]))
+						: FirstSets.First.Chars([new CharRange(literal.Text[0], literal.Text[0])]);
+
+				case Node.Call(var called, { Count: 0 }) when inside.Add(called) && _graph.Bodies.TryGetValue(called, out var body):
+					return OneCharacter(body, inside);
+
+				default:
+					return null;
+			}
 		}
 
 		/// <summary>

@@ -50,10 +50,6 @@ public sealed class DoomPlaceTests
 			"Argument, Body, Captured, Glued, Guard, GuardBody, Marking, Namespace, OneTest, Operand, Prefixed, Primary, " +
 			"Quantified, QuantifiedCore, QuantifiedCore_Settled, Rebinding_Settled, Rebindings, Recovery, RefOrCall, " +
 			"Reference_Settled, Sequence, TestLeft, TestRight, Type, TypeArgs, Value, With",
-		"DotGram.Web.Rfc5322: ParseStrictAddrSpec [whole]: 2: Ccontent_With1, Comment_With1",
-		"DotGram.Web.Rfc5322: ParseStrictAddressList [whole]: 2: Ccontent_With4, Comment_With4",
-		"DotGram.Web.Rfc5322: ParseStrictMailbox [whole]: 2: Ccontent_With2, Comment_With2",
-		"DotGram.Web.Rfc5322: ParseStrictMailboxList [whole]: 2: Ccontent_With3, Comment_With3",
 	];
 
 	/// <summary>
