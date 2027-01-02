@@ -55,7 +55,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentNullException(nameof(input));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source);
+				var tokens = Tokenize_DotGram(Rented_DotGram(0), source);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -127,7 +127,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentNullException(nameof(input));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source);
+				var tokens = Tokenize_DotGram(Rented_DotGram(0), source);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -200,7 +200,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentNullException(nameof(input));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source);
+				var tokens = Tokenize_DotGram(Rented_DotGram(0), source);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -243,7 +243,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentNullException(nameof(input));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source);
+				var tokens = Tokenize_DotGram(Rented_DotGram(0), source);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -552,7 +552,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source, at, at + length, true);
+				var tokens = Tokenize_DotGram(Rented_DotGram(2), source, at, at + length, true);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -629,7 +629,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source, at, at + length, true);
+				var tokens = Tokenize_DotGram(Rented_DotGram(2), source, at, at + length, true);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -711,7 +711,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source, at, at + length, true);
+				var tokens = Tokenize_DotGram(Rented_DotGram(2), source, at, at + length, true);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -762,7 +762,7 @@ namespace DotGram.Snapshots
 					throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 				var source = input;
-				var tokens = Tokenize_DotGram(source, at, at + length, true);
+				var tokens = Tokenize_DotGram(Rented_DotGram(2), source, at, at + length, true);
 
 				var starts  = tokens.Starts;
 				var lengths = tokens.Lengths;
@@ -1083,7 +1083,7 @@ namespace DotGram.Snapshots
 
 			static int RecWhole_DotGram_Program(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string[] value, string parserSource, int[] parserStarts, int[] parserLengths)
 			{
-				var values = ImmediateValues_DotGram.Rent();
+				var values = ImmediateValues_DotGram.Rent(0);
 
 				try
 				{
@@ -1115,7 +1115,7 @@ namespace DotGram.Snapshots
 
 			static int Rec_DotGram_Program(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string[] value, string parserSource, int[] parserStarts, int[] parserLengths)
 			{
-				var values = ImmediateValues_DotGram.Rent();
+				var values = ImmediateValues_DotGram.Rent(1);
 
 				try
 				{
@@ -1975,6 +1975,10 @@ namespace DotGram.Snapshots
 
 				internal int    Asked;
 
+				internal int    Renter;
+
+				internal int    Owner;
+
 				internal void Room(int length)
 				{
 					Asked = length;
@@ -2024,7 +2028,7 @@ namespace DotGram.Snapshots
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<Tokens_DotGram>? _spareTokensLetGo;
 
-			static Tokens_DotGram Rented_DotGram()
+			static Tokens_DotGram Rented_DotGram(int entry)
 			{
 				var spare = _spareTokens;
 
@@ -2051,7 +2055,9 @@ namespace DotGram.Snapshots
 					_spareTokensLetGo.SetTarget(null!);
 				}
 				else
-					return new Tokens_DotGram();
+					return new Tokens_DotGram { Renter = entry, Owner = entry };
+
+				spare.Renter = entry;
 
 				return spare;
 			}
@@ -2072,11 +2078,14 @@ namespace DotGram.Snapshots
 
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the room this parse asked for. The bound decides which slot holds the buffer.
-					// A parse that asked for less than an eighth of the room counts only its share of a
-					// round, as every pool of the parser counts it (CSharpEmitter.Aged says why).
+					// A parse of another entry than the one that last used the room counts only its share
+					// of a round, as every pool of the parser counts it (CSharpEmitter.Aged says why).
 					if (room <= 4L * used)
+					{
 						_largeTokensIdle = 0;
-					else if ((_largeTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)
+						tokens.Owner = tokens.Renter;
+					}
+					else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
 					{
 						(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 						_largeTokens = null;
@@ -2095,8 +2104,11 @@ namespace DotGram.Snapshots
 				// from. Held against Count instead, a document of long tokens reads as idle on
 				// every parse of it, because the length of these arrays is a guess and not a count.
 				if (room <= 4L * used)
+				{
 					_spareTokensIdle = 0;
-				else if ((_spareTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)
+					tokens.Owner = tokens.Renter;
+				}
+				else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
 				{
 					(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 					_spareTokensIdle = 0;
@@ -2119,6 +2131,33 @@ namespace DotGram.Snapshots
 
 			[global::System.ThreadStatic]
 			static int _cutNext;
+
+			static void Passed_DotGram(long used)
+			{
+				if (_largeTokens is { } largeTokens)
+				{
+					var room = (long)largeTokens.Kinds.Length;
+
+					if (room > 4L * used && (_largeTokensIdle += (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
+					{
+						(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(largeTokens)).SetTarget(largeTokens);
+						_largeTokens = null;
+						_largeTokensIdle = 0;
+					}
+				}
+
+				if (_spareTokens is { } spareTokens)
+				{
+					var room = (long)spareTokens.Kinds.Length;
+
+					if (room > 4L * used && (_spareTokensIdle += (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
+					{
+						(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(spareTokens)).SetTarget(spareTokens);
+						_spareTokens = null;
+						_spareTokensIdle = 0;
+					}
+				}
+			}
 
 			static Tokens_DotGram Tokenized_DotGram(string input)
 			{
@@ -2149,7 +2188,9 @@ namespace DotGram.Snapshots
 					}
 				}
 
-				var tokens = Tokenize_DotGram(input, 0, input.Length, true);
+				var tokens = Tokenize_DotGram(new Tokens_DotGram(), input, 0, input.Length, true);
+
+				Passed_DotGram(tokens.Asked);
 
 				inputs ??= _cutInputs = new global::System.WeakReference<string>[2];
 				kept   ??= _cutTokens = new Tokens_DotGram?[2];
@@ -2191,12 +2232,10 @@ namespace DotGram.Snapshots
 				return "Unexpected character '" + shown + "'.";
 			}
 
-			static Tokens_DotGram Tokenize_DotGram(string input) => Tokenize_DotGram(input, 0, input.Length, false);
+			static Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input) => Tokenize_DotGram(tokens, input, 0, input.Length, false);
 
-			static Tokens_DotGram Tokenize_DotGram(string input, int from, int to, bool through)
+			static Tokens_DotGram Tokenize_DotGram(Tokens_DotGram tokens, string input, int from, int to, bool through)
 			{
-				var tokens = Rented_DotGram();
-
 				tokens.Cut = false;
 
 				var window  = from != 0 || to != input.Length;
@@ -2374,7 +2413,11 @@ namespace DotGram.Snapshots
 
 				const int SpareIdle = 8;
 
-				internal static Ways_DotGram Rent()
+				internal int Renter;
+
+				internal int Owner;
+
+				internal static Ways_DotGram Rent(int entry)
 				{
 					var spare = _spare;
 
@@ -2401,7 +2444,8 @@ namespace DotGram.Snapshots
 						_spareLetGo.SetTarget(null!);
 					}
 					else
-						return new Ways_DotGram();
+						return new Ways_DotGram { Renter = entry, Owner = entry };
+					spare.Renter = entry;
 					spare.Count = 0;
 					spare.Cursor = 0;
 					spare.LogCount  = 0;
@@ -2439,8 +2483,11 @@ namespace DotGram.Snapshots
 						// The same question the ordinary slot asks below: is the room far larger than the
 						// use. The bound decides which slot holds the tape, not whether to keep it.
 						if (room <= 4L * used)
+						{
 							_largeIdle = 0;
-						else if ((_largeIdle += global::System.Math.Min(room, LargeIdle * (used + 1L))) >= LargeIdle * room)
+							ways.Owner = ways.Renter;
+						}
+						else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
 						{
 							(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 							_large = null;
@@ -2455,12 +2502,15 @@ namespace DotGram.Snapshots
 					}
 
 					// The ordinary slot lets go by the rule the parked one uses, counted where a parse
-					// ENDS, against what it used and by its share. Four times and not twice because a
+					// ENDS, against what it used and by which entry. Four times and not twice because a
 					// table grows to at least double: one doubling is the slack a steady workload leaves,
 					// and two is a workload that has shrunk.
 					if (room <= 4L * used)
+					{
 						_spareIdle = 0;
-					else if ((_spareIdle += global::System.Math.Min(room, SpareIdle * (used + 1L))) >= SpareIdle * room)
+						ways.Owner = ways.Renter;
+					}
+					else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
 					{
 						(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_spareIdle = 0;
@@ -2752,7 +2802,11 @@ namespace DotGram.Snapshots
 
 				const int SpareIdle = 8;
 
-				internal static ImmediateValues_DotGram Rent()
+				internal int Renter;
+
+				internal int Owner;
+
+				internal static ImmediateValues_DotGram Rent(int entry)
 				{
 					var spare = _spare;
 
@@ -2779,7 +2833,9 @@ namespace DotGram.Snapshots
 						_spareLetGo.SetTarget(null!);
 					}
 					else
-						return new ImmediateValues_DotGram();
+						return new ImmediateValues_DotGram { Renter = entry, Owner = entry };
+
+					spare.Renter = entry;
 
 					return spare;
 				}
@@ -2813,8 +2869,11 @@ namespace DotGram.Snapshots
 						// a parse that had just filled a seventeen-megabyte store read as idle and the
 						// eighth STEADY parse of the same document threw the store away and rebuilt it.
 						if ((0L + values.Room) <= 4L * used)
+						{
 							_largeIdle = 0;
-						else if ((_largeIdle += global::System.Math.Min((0L + values.Room), LargeIdle * (used + 1L))) >= LargeIdle * (0L + values.Room))
+							values.Owner = values.Renter;
+						}
+						else if ((_largeIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((0L + values.Room), LargeIdle * (used + 1L)) << 24) / (0L + values.Room) + 1L) >= LargeIdle << 24)
 						{
 							(_largeLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
 							_large = null;
@@ -2832,13 +2891,16 @@ namespace DotGram.Snapshots
 					}
 
 					// The ordinary slot lets go by the same rule as the parked one: counted where a
-					// parse ENDS, against what that parse USED, and by its share. At the rental it could
+					// parse ENDS, against what that parse USED and by which entry. At the rental it could
 					// not arrive, for the reason written above LargeIdle. And it is let go of WEAKLY, so a
 					// thread that wants the room straight back still gets it, while one that does not has
 					// stopped holding it against everybody else.
 					if ((0L + values.Room) <= 4L * used)
+					{
 						_spareIdle = 0;
-					else if ((_spareIdle += global::System.Math.Min((0L + values.Room), SpareIdle * (used + 1L))) >= SpareIdle * (0L + values.Room))
+						values.Owner = values.Renter;
+					}
+					else if ((_spareIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((0L + values.Room), SpareIdle * (used + 1L)) << 24) / (0L + values.Room) + 1L) >= SpareIdle << 24)
 					{
 						(_spareLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
 						_spareIdle = 0;

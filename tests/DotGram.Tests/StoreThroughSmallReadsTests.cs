@@ -39,7 +39,7 @@ public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 		trivia = { ' '* }
 		Start : @int[] = Item* & eof
 		Item  : @int   = "ab" => @(2) | "cd" => @(3)
-		parse Start
+		positional parse Start
 		positional parse Item
 		""";
 
@@ -48,7 +48,7 @@ public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 		trivia = none
 		Start : @int[] = Item* & eof
 		Item  : @int   = w: { ['a'..'z']+ } => @(w.Length) | { ' '+ } => @(0)
-		parse Start
+		positional parse Start
 		positional parse Item
 		""";
 
@@ -143,11 +143,166 @@ public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
+	/// The same rule of the same publication read from a position, eight times over a short text,
+	/// between two whole readings of a long one: a form of its own, so its readings do not cost the
+	/// whole reading's store either.
+	/// </summary>
+	[Theory]
+	[InlineData("engine", 20_000)]
+	[InlineData("tokens", 400_000)]
+	public void The_same_rule_read_from_a_position_does_not_cost_the_whole_readings_store(string reading, int words)
+	{
+		var grammar = Compiled(reading);
+		var text    = Text(words);
+		var said    = new StringBuilder();
+
+		OnItsOwnThread(() =>
+		{
+			grammar.Whole(text);
+			grammar.Whole(text);
+
+			var alone = Spent(() => grammar.Whole(text));
+
+			foreach (var collected in new[] { false, true })
+			{
+				for (var read = 0; read < 8; read++)
+					grammar.PlacedStart("ab cd", 0);
+
+				if (collected)
+					Collect();
+
+				var spent = Spent(() => grammar.Whole(text));
+
+				said.Append($"{reading}, {words} words: {alone / 1e6:F2} MB alone, {spent / 1e6:F2} MB after eight from a position{(collected ? " and a collection" : "")}; ");
+
+				Assert.True(
+					Math.Abs(spent - alone) <= Within * alone,
+					$"{reading}, {words} words: the whole reading after eight of the same rule from a position" +
+					(collected ? " and a collection" : "") +
+					$" allocated {spent / 1e6:F2} MB against {alone / 1e6:F2} MB.");
+			}
+		});
+
+		output.WriteLine(said.ToString());
+	}
+
+	/// <summary>
+	/// The SAME entry's small readings still let the store go at the eighth: a store grown once by a
+	/// huge reading is not kept through a run of small ones of that reading, which is what a thread
+	/// whose work has shrunk for good looks like.
+	/// </summary>
+	[Theory]
+	[InlineData("engine", 20_000)]
+	[InlineData("tokens", 400_000)]
+	public void The_same_entrys_small_readings_let_the_store_go_at_the_eighth(string reading, int words)
+	{
+		var grammar = Compiled(reading);
+		var text    = Text(words);
+		var said    = new StringBuilder();
+
+		OnItsOwnThread(() =>
+		{
+			grammar.Whole(text);
+			grammar.Whole(text);
+
+			var alone = Spent(() => grammar.Whole(text));
+
+			for (var read = 0; read < 8; read++)
+				grammar.Whole("ab cd");
+
+			Collect();
+
+			var spent = Spent(() => grammar.Whole(text));
+
+			said.Append($"{reading}, {words} words: {alone / 1e6:F2} MB alone, {spent / 1e6:F2} MB after eight small whole readings and a collection");
+
+			Assert.True(
+				spent > 4 * alone,
+				$"{reading}, {words} words: the whole reading after eight small ones of its own and a collection " +
+				$"allocated {spent / 1e6:F2} MB against {alone / 1e6:F2} MB: the store was kept.");
+		});
+
+		output.WriteLine(said.ToString());
+	}
+
+	/// <summary>
+	/// The first reading from a position in a text cuts the whole text into tokens and keeps them for
+	/// the next such reading: into a buffer of its own, and not the one the whole reading grew, which
+	/// it would keep out of the pool for good. Each round is a new text, so what is measured is not a
+	/// first time.
+	/// </summary>
+	[Fact]
+	public void The_first_reading_from_a_position_takes_nothing_from_the_whole_readings_store()
+	{
+		var grammar = Compiled("tokens");
+		var said    = new StringBuilder();
+		var worse   = 0;
+
+		OnItsOwnThread(() =>
+		{
+			for (var round = 1; round <= 3; round++)
+			{
+				var text = Text(400_000);
+
+				grammar.Whole(text);
+				grammar.Whole(text);
+
+				var alone = Spent(() => grammar.Whole(text));
+
+				grammar.Placed(text, 0);
+
+				var spent = Spent(() => grammar.Whole(text));
+
+				said.Append($"round {round}: {alone / 1e6:F2} MB alone, {spent / 1e6:F2} MB after the first reading from a position; ");
+
+				if (Math.Abs(spent - alone) > Within * alone)
+					worse++;
+			}
+		});
+
+		output.WriteLine(said.ToString());
+
+		// Every round is read before the verdict, so that a failure says whether it was a first time.
+		Assert.True(worse == 0, said.ToString());
+	}
+
+	/// <summary>
 	/// The grammar compiled for <paramref name="reading"/>, and its two readings over a text of
 	/// <paramref name="words"/> words: the whole text, and a given number of single words read from
 	/// a position, walking along it.
 	/// </summary>
 	static (Action Whole, Action<int> Small) Readings(string reading, int words)
+	{
+		var grammar = Compiled(reading);
+		var text    = Text(words);
+		var next    = 0;
+
+		void Whole()
+		{
+			grammar.Whole(text);
+		}
+
+		void Small(int count)
+		{
+			for (var read = 0; read < count; read++)
+			{
+				grammar.Placed(text, 3 * next);
+
+				next = (next + 1) % words;
+			}
+		}
+
+		return (Whole, Small);
+	}
+
+	/// <summary>A text of <paramref name="words"/> words, a new string each time.</summary>
+	static string Text(int words)
+	{
+		return string.Concat(Enumerable.Repeat("ab ", words));
+	}
+
+	/// <summary>The grammar compiled for <paramref name="reading"/>, read whole, and from a position as an item or as the start.</summary>
+	static (Action<string> Whole, Action<string, int> Placed, Action<string, int> PlacedStart) Compiled(string reading)
 	{
 		var tokens   = reading == "tokens";
 		var compiled = GramCompiler.Compile(tokens ? Tokens : Characters, new GramCompilerOptions
@@ -163,26 +318,25 @@ public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 
 		var owner  = EmittedCode.Compile(Assert.Single(compiled.Sources).Text).GetType("Grammar")!;
 		var whole  = owner.GetMethod("TryParseStart", [typeof(string)])!;
+		var start  = owner.GetMethod("TryParseStart", [typeof(string), typeof(int)])!;
 		var placed = owner.GetMethod("TryParseItem", [typeof(string), typeof(int)])!;
-		var text   = string.Concat(Enumerable.Repeat("ab ", words));
-		var next   = 0;
 
-		void Whole()
+		void Whole(string text)
 		{
 			Assert.True(Succeeded(whole.Invoke(null, [text])!));
 		}
 
-		void Small(int count)
+		void Placed(string text, int at)
 		{
-			for (var read = 0; read < count; read++)
-			{
-				Assert.True(Succeeded(placed.Invoke(null, [text, 3 * next])!));
-
-				next = (next + 1) % words;
-			}
+			Assert.True(Succeeded(placed.Invoke(null, [text, at])!));
 		}
 
-		return (Whole, Small);
+		void PlacedStart(string text, int at)
+		{
+			Assert.True(Succeeded(start.Invoke(null, [text, at])!));
+		}
+
+		return (Whole, Placed, PlacedStart);
 	}
 
 	static bool Succeeded(object match)

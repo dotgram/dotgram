@@ -2321,6 +2321,12 @@ static partial class CSharpEmitter
 			internal int LinkedUpTo;
 			int _valuesUsed;
 
+			/// <summary>The entry the parse holding this arena was rented by: the rule asked for and whether whole (Machine.EntryNumber).</summary>
+			internal int Renter;
+
+			/// <summary>The entry whose parse last used the room, or that made the arena: its parses age it by whole rounds.</summary>
+			internal int Owner;
+
 			internal object?[] Materialization(int count)
 			{
 				// Doubled, not sized to fit exactly: a `when` guard calls this once per
@@ -2653,7 +2659,7 @@ static partial class CSharpEmitter
 		[global::System.ThreadStatic]
 		static Parser_DotGram? _largeParser;
 
-		/// <summary>Parses in a row that did not use the room, each by its share of a round (a round is the room); at <see cref="LargeParserIdle_DotGram"/> rounds it is let go of.</summary>
+		/// <summary>Parses in a row that did not use the room, each by its part of a round (a round counts 2^24); at <see cref="LargeParserIdle_DotGram"/> rounds it is let go of.</summary>
 		[global::System.ThreadStatic]
 		static long _largeParserIdle;
 
@@ -2675,13 +2681,11 @@ static partial class CSharpEmitter
 		/// it either. Carrying it through a few small parses costs the memory this thread held
 		/// a moment ago anyway; carrying it through a hundred would be hoarding.
 		/// <para>
-		/// A parse that used less than an eighth of the room counts only its share of a round: its
-		/// use against that eighth, and at least one entry's worth. The small parses of the same
-		/// class, an entry read from a position inside a text whose whole reading grew the arena,
-		/// could never have wanted it, and counted whole, eight of them handed it to the collector
-		/// and the next whole reading grew it again whenever a collection came between. By share
-		/// they let it go once together they have used as much room as it holds, when growing it
-		/// again costs no more than they did.
+		/// Counted against the entry whose parse last used the room: a parse of that entry counts
+		/// a whole round, and a parse of another entry - a part of a text read from a position after
+		/// the whole of it - counts only its use against an eighth of the room, and at least one
+		/// entry's worth, so such parses let the arena go once together they have used as much room
+		/// as it holds (CSharpEmitter.Aged).
 		/// </para>
 		/// </summary>
 		const int LargeParserIdle_DotGram = 8;
@@ -2689,7 +2693,7 @@ static partial class CSharpEmitter
 		/// <summary>The same count for the ordinary slot, read the same way.</summary>
 		const int SpareParserIdle_DotGram = 8;
 
-		static Parser_DotGram Recycled_DotGram()
+		static Parser_DotGram Recycled_DotGram(int entry)
 		{
 			var spare = _spareParser;
 
@@ -2716,7 +2720,10 @@ static partial class CSharpEmitter
 				_spareParserLetGo.SetTarget(null!);
 			}
 			else
-				return new Parser_DotGram();
+				return new Parser_DotGram { Renter = entry, Owner = entry };
+
+			spare.Renter = entry;
+
 			return spare;
 		}
 
@@ -2733,8 +2740,11 @@ static partial class CSharpEmitter
 				// The same question the ordinary slot asks below: is the room far larger than the
 				// use. The bound decides which slot holds the arena, not whether to keep it.
 				if (room <= 4L * used)
+				{
 					_largeParserIdle = 0;
-				else if ((_largeParserIdle += global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L))) >= LargeParserIdle_DotGram * room)
+					parser.Owner = parser.Renter;
+				}
+				else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= LargeParserIdle_DotGram << 24)
 				{
 					(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 					_largeParser = null;
@@ -2751,10 +2761,13 @@ static partial class CSharpEmitter
 			// The ordinary slot lets go by the rule the parked one uses. Room and use are the
 			// list's own two numbers, which is as commensurable as it gets; four times and not
 			// twice because a list grows by doubling, so one doubling is ordinary slack. Counted by
-			// share, as the parked slot is.
+			// entry, as the parked slot is.
 			if (room <= 4L * used)
+			{
 				_spareParserIdle = 0;
-			else if ((_spareParserIdle += global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L))) >= SpareParserIdle_DotGram * room)
+				parser.Owner = parser.Renter;
+			}
+			else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= SpareParserIdle_DotGram << 24)
 			{
 				(_spareParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 				_spareParserIdle = 0;
@@ -3019,7 +3032,7 @@ static partial class CSharpEmitter
 		text.Append("\t[global::System.ThreadStatic]\n\tstatic ").Append(type).Append("? _large;\n\n");
 		if (releases)
 		{
-			text.Append("\t/// <summary>Parses in a row that did not use the room, each by its share of a round (a round is the room); at <c>LargeIdle</c> rounds it is let go of.</summary>\n");
+			text.Append("\t/// <summary>Parses in a row that did not use the room, each by its part of a round (a round counts 2^24); at <c>LargeIdle</c> rounds it is let go of.</summary>\n");
 			text.Append("\t[global::System.ThreadStatic]\n\tstatic long _largeIdle;\n\n");
 		}
 		text.Append("\t/// <summary>And where it goes then: reachable until the memory is wanted elsewhere.</summary>\n");
@@ -3044,14 +3057,13 @@ static partial class CSharpEmitter
 		text.Append("\t/// takes it. Against CAPACITY it could never arrive either: a store comes back\n");
 		text.Append("\t/// as large as it was grown, whatever the document was.\n");
 		text.Append("\t///\n");
-		text.Append("\t/// And counted by SHARE: a parse that used less than an eighth of the room counts\n");
-		text.Append("\t/// only its use against that eighth, and at least one value's worth. Counted whole,\n");
-		text.Append("\t/// the small parses of the same class - an entry read from a position inside a\n");
-		text.Append("\t/// text whose whole reading grew the store - aged a store they could never have\n");
-		text.Append("\t/// wanted: eight of them between two whole readings, or after one, left it to the\n");
-		text.Append("\t/// collector, and the next whole reading built it again whenever a collection had\n");
-		text.Append("\t/// come between. By share they let it go only once together they have used as much\n");
-		text.Append("\t/// room as it holds, when building it again costs no more than they did.\n");
+		text.Append("\t/// And counted against the entry whose parse last used the room: a parse of THAT\n");
+		text.Append("\t/// entry counts a whole round, so the same reading shrunk for good lets the store go\n");
+		text.Append("\t/// at the eighth, and a parse of ANOTHER entry counts only its share of one (Aged).\n");
+		text.Append("\t/// Counted whole, the readings of another entry - the parts of a text read from a\n");
+		text.Append("\t/// position after the whole of it, the way a Markdown leaf's link tails are - aged a\n");
+		text.Append("\t/// store they could never have wanted, and the next whole reading built it again\n");
+		text.Append("\t/// whenever a collection had come between.\n");
 		text.Append("\t/// </summary>\n");
 		if (releases)
 			text.Append("\tconst int LargeIdle = 8;\n\n");
@@ -3060,7 +3072,11 @@ static partial class CSharpEmitter
 			text.Append("\t/// <summary>The same count for the ordinary slot, read the same way.</summary>\n");
 			text.Append("\tconst int SpareIdle = 8;\n\n");
 		}
-		text.Append("\tinternal static ").Append(type).Append(" Rent()\n\t{\n\t\tvar spare = _spare;\n\n");
+		text.Append("\t/// <summary>The entry the parse holding this store was rented by: a number of the form it was read in (Machine.EntryNumber).</summary>\n");
+		text.Append("\tinternal int Renter;\n\n");
+		text.Append("\t/// <summary>The entry whose parse last used the room, or that made the store: its parses age it by whole rounds.</summary>\n");
+		text.Append("\tinternal int Owner;\n\n");
+		text.Append("\tinternal static ").Append(type).Append(" Rent(int entry)\n\t{\n\t\tvar spare = _spare;\n\n");
 		text.Append("\t\tif (spare != null)\n\t\t\t_spare = null;\n");
 		text.Append("\t\telse if (_deeperCount > 0)\n\t\t{\n\t\t\tspare = _deeper![--_deeperCount]!;\n\t\t\t_deeper![_deeperCount] = null;\n\t\t}\n");
 		text.Append("\t\telse if (_large != null)\n\t\t{\n\t\t\tspare = _large;\n\t\t\t_large = null;\n\t\t}\n");
@@ -3071,8 +3087,9 @@ static partial class CSharpEmitter
 			text.Append("\t\telse if (_spareLetGo != null && _spareLetGo.TryGetTarget(out var letGoSpare))\n\t\t{\n");
 			text.Append("\t\t\tspare = letGoSpare;\n\t\t\t_spareLetGo.SetTarget(null!);\n\t\t}\n");
 		}
-		text.Append("\t\telse\n\t\t\treturn new ").Append(type).Append("();\n\n");
-				text.Append("\t\treturn spare;\n\t}\n\n");
+		text.Append("\t\telse\n\t\t\treturn new ").Append(type).Append(" { Renter = entry, Owner = entry };\n\n");
+		text.Append("\t\tspare.Renter = entry;\n\n");
+		text.Append("\t\treturn spare;\n\t}\n\n");
 	}
 
 	/// <summary>
@@ -3101,7 +3118,7 @@ static partial class CSharpEmitter
 		text.Append("\t\t\t// room counts three hundred value tables and the use counted only records, so\n");
 		text.Append("\t\t\t// a parse that had just filled a seventeen-megabyte store read as idle and the\n");
 		text.Append("\t\t\t// eighth STEADY parse of the same document threw the store away and rebuilt it.\n");
-			Aged(text, "\t\t\t", "_largeIdle", "LargeIdle", room, used);
+			Aged(text, "\t\t\t", "_largeIdle", "LargeIdle", store, room, used);
 			text.Append("\t\t\t{\n");
 			text.Append("\t\t\t\t(_largeLetGo ??= new global::System.WeakReference<").Append(type).Append(">(").Append(store).Append(")).SetTarget(").Append(store).Append(");\n");
 			text.Append("\t\t\t\t_large = null;\n\t\t\t\t_largeIdle = 0;\n\n");
@@ -3130,11 +3147,11 @@ static partial class CSharpEmitter
 		if (room is not null && used is not null)
 		{
 			text.Append("\t\t// The ordinary slot lets go by the same rule as the parked one: counted where a\n");
-			text.Append("\t\t// parse ENDS, against what that parse USED, and by its share. At the rental it could\n");
+			text.Append("\t\t// parse ENDS, against what that parse USED and by which entry. At the rental it could\n");
 			text.Append("\t\t// not arrive, for the reason written above LargeIdle. And it is let go of WEAKLY, so a\n");
 			text.Append("\t\t// thread that wants the room straight back still gets it, while one that does not has\n");
 			text.Append("\t\t// stopped holding it against everybody else.\n");
-			Aged(text, "\t\t", "_spareIdle", "SpareIdle", room, used);
+			Aged(text, "\t\t", "_spareIdle", "SpareIdle", store, room, used);
 			text.Append("\t\t{\n");
 			text.Append("\t\t\t(_spareLetGo ??= new global::System.WeakReference<").Append(type).Append(">(").Append(store).Append(")).SetTarget(").Append(store).Append(");\n");
 			text.Append("\t\t\t_spareIdle = 0;\n\n\t\t\treturn;\n\t\t}\n\n");
@@ -3147,37 +3164,50 @@ static partial class CSharpEmitter
 
 	/// <summary>
 	/// The test a slot's count is kept by, as far as the <c>if</c> whose branch lets the store go:
-	/// a parse that used a quarter of the room or more starts the count again; one that used less
-	/// adds a round to it, or its share of one; at <paramref name="limit"/> rounds the branch is taken.
+	/// a parse that used a quarter of the room or more starts the count again and makes its entry
+	/// the store's owner; one that used less adds a round to it, or its share of one; at
+	/// <paramref name="limit"/> rounds the branch is taken.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A round is the room itself, and a parse adds the whole of it only where it used an eighth of
-	/// the room or more. Below that it adds its use against that eighth (the use and one more, times
-	/// the limit), so a count of parses far smaller than the store lets it go only once they have
-	/// used, between them, as much room as it holds. Counting every such parse as a round, as the
-	/// pools did until 2027-01, aged the store by parses that could never have wanted it: a host
-	/// reading a text whole and then parts of it from a position (a positional entry, the way a
-	/// Markdown leaf's link tails are read after the leaf) had its store handed to the collector
-	/// by the eighth part, and the next whole reading built it again whenever a collection had come
-	/// between - the same reading cost 1.6 MB or 39 MB.
+	/// A round counts 2^24, whatever the store: the count is the slot's and the stores returned to
+	/// it differ in size. A parse of the entry that owns the store adds a whole round, so a workload
+	/// that has shrunk for good lets the store go at the <paramref name="limit"/>th parse, and a
+	/// store grown once by a huge reading is not kept through a run of small ones of the same
+	/// reading. A parse of ANOTHER entry adds its part of one: its use against an eighth of the room
+	/// (the use and one more, times the limit, never more than the room), and one count more, so that
+	/// no parse adds nothing. A run of such parses lets the store go only once they have used,
+	/// between them, about as much room as it holds, when building it again costs no more than they
+	/// did. Counted whole, as the pools did until 2027-01, those
+	/// aged the store by parses that could never have wanted it: a host reading a text whole and
+	/// then parts of it from a position (a positional entry, the way a Markdown leaf's link tails
+	/// are read after the leaf) had its store handed to the collector by the eighth part, and the
+	/// next whole reading built it again whenever a collection had come between - the same reading
+	/// cost 1.6 MB or 39 MB.
+	/// </para>
+	/// <para>
+	/// The owner is the entry of the last parse that used the room (the branch that starts the
+	/// count again), and the one that made the store before any has; the renter is stamped at the
+	/// rental, so a store handed back somewhere other than where its entry ends - a cutting kept
+	/// for the next reading, an arena returned in a <c>finally</c> - is still counted by who
+	/// rented it. An entry is a number of the form a reading took (Machine.EntryNumber), written
+	/// into the rental as a constant.
 	/// </para>
 	/// <para>
 	/// <paramref name="room"/> and <paramref name="used"/> are of type <see langword="long"/> and
 	/// each reads as one operand: a local, a cast or a parenthesised sum.
 	/// </para>
-	/// <para>
-	/// Hoarding stays bounded, and by what it would cost to be wrong: a store is kept through at
-	/// most as much work as building it again would be, and a workload that has shrunk to between
-	/// an eighth and a quarter of the room still lets it go at the eighth parse, as before.
-	/// </para>
 	/// </remarks>
-	internal static void Aged(StringBuilder text, string indent, string count, string limit, string room, string used)
+	internal static void Aged(StringBuilder text, string indent, string count, string limit, string store, string room, string used)
 	{
 		text.Append(indent).Append("if (").Append(room).Append(" <= 4L * ").Append(used).Append(")\n");
+		text.Append(indent).Append("{\n");
 		text.Append(indent).Append('\t').Append(count).Append(" = 0;\n");
-		text.Append(indent).Append("else if ((").Append(count).Append(" += global::System.Math.Min(").Append(room).Append(", ")
-			.Append(limit).Append(" * (").Append(used).Append(" + 1L))) >= ").Append(limit).Append(" * ").Append(room).Append(")\n");
+		text.Append(indent).Append('\t').Append(store).Append(".Owner = ").Append(store).Append(".Renter;\n");
+		text.Append(indent).Append("}\n");
+		text.Append(indent).Append("else if ((").Append(count).Append(" += ").Append(store).Append(".Renter == ").Append(store).Append(".Owner ? 1L << 24 : (global::System.Math.Min(")
+			.Append(room).Append(", ").Append(limit).Append(" * (").Append(used).Append(" + 1L)) << 24) / ").Append(room).Append(" + 1L) >= ")
+			.Append(limit).Append(" << 24)\n");
 	}
 
 	/// <summary>How a store whose walk keeps an index grows it: the index is carried over, the pending list need not be.</summary>
@@ -4307,7 +4337,7 @@ static partial class CSharpEmitter
 			[global::System.ThreadStatic]
 			static Ways_DotGram? _large;
 
-			/// <summary>Parses in a row that did not use the room, each by its share of a round (a round is the room); at <c>LargeIdle</c> rounds it is let go of.</summary>
+			/// <summary>Parses in a row that did not use the room, each by its part of a round (a round counts 2^24); at <c>LargeIdle</c> rounds it is let go of.</summary>
 			[global::System.ThreadStatic]
 			static long _largeIdle;
 
@@ -4329,20 +4359,24 @@ static partial class CSharpEmitter
 			/// either. Holding it through a few small parses costs the memory we were holding a
 			/// moment ago anyway; holding it through a hundred would be hoarding.
 			///
-			/// A parse that used less than an eighth of the room counts only its share of a round:
-			/// its use against that eighth, and at least one value's worth. The small parses of the
-			/// same class, an entry read from a position inside a text whose whole reading grew the
-			/// tape, could never have wanted it, and counted whole, eight of them handed it to the
-			/// collector and the next whole reading grew it again whenever a collection came between.
-			/// By share they let it go once together they have used as much room as it holds, when
-			/// growing it again costs no more than they did (CSharpEmitter.Aged).
+			/// Counted against the entry whose parse last used the room: a parse of that entry counts
+			/// a whole round, and a parse of another entry - a part of a text read from a position
+			/// after the whole of it - counts only its use against an eighth of the room, and at least
+			/// one value's worth, so such parses let the tape go once together they have used as much
+			/// room as it holds (CSharpEmitter.Aged).
 			/// </summary>
 			const int LargeIdle = 8;
 
 			/// <summary>The same count for the ordinary slot, read the same way.</summary>
 			const int SpareIdle = 8;
 
-			internal static Ways_DotGram Rent()
+			/// <summary>The entry the parse holding this tape was rented by (Machine.EntryNumber).</summary>
+			internal int Renter;
+
+			/// <summary>The entry whose parse last used the room, or that made the tape: its parses age it by whole rounds.</summary>
+			internal int Owner;
+
+			internal static Ways_DotGram Rent(int entry)
 			{
 				var spare = _spare;
 
@@ -4369,7 +4403,8 @@ static partial class CSharpEmitter
 					_spareLetGo.SetTarget(null!);
 				}
 				else
-					return new Ways_DotGram();
+					return new Ways_DotGram { Renter = entry, Owner = entry };
+				spare.Renter = entry;
 				spare.Count = 0;
 				spare.Cursor = 0;
 				spare.LogCount  = 0;
@@ -4442,8 +4477,11 @@ static partial class CSharpEmitter
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the tape, not whether to keep it.
 					if (room <= 4L * used)
+					{
 						_largeIdle = 0;
-					else if ((_largeIdle += global::System.Math.Min(room, LargeIdle * (used + 1L))) >= LargeIdle * room)
+						ways.Owner = ways.Renter;
+					}
+					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_large = null;
@@ -4458,12 +4496,15 @@ static partial class CSharpEmitter
 				}
 
 				// The ordinary slot lets go by the rule the parked one uses, counted where a parse
-				// ENDS, against what it used and by its share. Four times and not twice because a
+				// ENDS, against what it used and by which entry. Four times and not twice because a
 				// table grows to at least double: one doubling is the slack a steady workload leaves,
 				// and two is a workload that has shrunk.
 				if (room <= 4L * used)
+				{
 					_spareIdle = 0;
-				else if ((_spareIdle += global::System.Math.Min(room, SpareIdle * (used + 1L))) >= SpareIdle * room)
+					ways.Owner = ways.Renter;
+				}
+				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 					_spareIdle = 0;

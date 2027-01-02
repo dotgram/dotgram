@@ -81,7 +81,7 @@ public sealed class ListedImmediateStoreTests
 			Assert.True(match.IsSuccess, input);
 
 			// A parse has just returned its store: the next rental is that one, and it is as a new one is.
-			var values = rent.Invoke(null, null)!;
+			var values = rent.Invoke(null, [0])!;
 			var room   = 0L;
 
 			foreach (var field in store.GetFields(Flags).Where(static field => !field.IsStatic))
