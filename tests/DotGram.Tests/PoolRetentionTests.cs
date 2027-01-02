@@ -387,15 +387,28 @@ public sealed class PoolRetentionTests
 		Parsed(room / 64 - 1, Other);
 		LetGo();
 
-		// And another entry's parses that used nothing count for one value each (and a count), against
-		// a room of millions: a thousand of them, the reads a host makes of a text's parts between two whole
-		// readings, leave the store where the next whole reading finds it.
+		// And another entry's parses that used nothing: against a room of millions their share is less
+		// than the floor, so each counts 1/512 of a round (and a count). A thousand of them, the reads a
+		// host makes of a text's parts between two whole readings, leave the store where the next whole
+		// reading finds it; 4,095 still do, and the 4,096th lets it go, however large the store.
+		const long Floor = Round / 512 + 1;
+
+		Assert.True(8 * Round / room + 1 < Floor, $"a room of {room} is too small to read the floor by");
+
 		Parsed(room);
 
 		for (var parse = 1; parse <= 1000; parse++)
 			Parsed(0, Other);
 
-		HeldWith(1000 * (8 * Round / room + 1));
+		HeldWith(1000 * Floor);
+
+		for (var parse = 1001; parse <= 4095; parse++)
+			Parsed(0, Other);
+
+		HeldWith(4095 * Floor);
+
+		Parsed(0, Other);
+		LetGo();
 
 		// An entry that uses the room takes the store over: the one before it now counts by its
 		// share, and the new owner's own small parses by whole rounds.
@@ -403,12 +416,12 @@ public sealed class PoolRetentionTests
 		HeldWith(0);
 
 		Parsed(0, Own);
-		HeldWith(8 * Round / room + 1);
+		HeldWith(Floor);
 
 		for (var parse = 1; parse <= 7; parse++)
 		{
 			Parsed(0, Other);
-			HeldWith(8 * Round / room + 1 + parse * Round);
+			HeldWith(Floor + parse * Round);
 		}
 
 		Parsed(0, Other);

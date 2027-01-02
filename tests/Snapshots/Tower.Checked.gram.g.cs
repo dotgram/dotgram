@@ -4369,7 +4369,7 @@ namespace DotGram.Snapshots
 							_largeIdle = 0;
 							ways.Owner = ways.Renter;
 						}
-						else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
+						else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= LargeIdle << 24)
 						{
 							(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 							_large = null;
@@ -4392,7 +4392,7 @@ namespace DotGram.Snapshots
 						_spareIdle = 0;
 						ways.Owner = ways.Renter;
 					}
-					else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
+					else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= SpareIdle << 24)
 					{
 						(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_spareIdle = 0;
@@ -4700,7 +4700,7 @@ namespace DotGram.Snapshots
 							_largeIdle = 0;
 							values.Owner = values.Renter;
 						}
-						else if ((_largeIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((long)values.Live.Length, LargeIdle * (rows + 1L)) << 24) / (long)values.Live.Length + 1L) >= LargeIdle << 24)
+						else if ((_largeIdle += values.Renter == values.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min((long)values.Live.Length, LargeIdle * (rows + 1L)) << 24) / (long)values.Live.Length, 1L << 15) + 1L) >= LargeIdle << 24)
 						{
 							(_largeLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(values)).SetTarget(values);
 							_large = null;
@@ -4727,7 +4727,7 @@ namespace DotGram.Snapshots
 						_spareIdle = 0;
 						values.Owner = values.Renter;
 					}
-					else if ((_spareIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((long)values.Live.Length, SpareIdle * (rows + 1L)) << 24) / (long)values.Live.Length + 1L) >= SpareIdle << 24)
+					else if ((_spareIdle += values.Renter == values.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min((long)values.Live.Length, SpareIdle * (rows + 1L)) << 24) / (long)values.Live.Length, 1L << 15) + 1L) >= SpareIdle << 24)
 					{
 						(_spareLetGo ??= new global::System.WeakReference<DirectValues_DotGram>(values)).SetTarget(values);
 						_spareIdle = 0;

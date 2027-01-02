@@ -4254,14 +4254,15 @@ static partial class CSharpEmitter
 				file.Line("// The same question the ordinary slot asks below: is the room far larger than");
 				file.Line("// the room this parse asked for. The bound decides which slot holds the buffer.");
 				file.Line("// A parse of another entry than the one that last used the room counts only its share");
-				file.Line("// of a round, as every pool of the parser counts it (CSharpEmitter.Aged says why).");
+				file.Line("// of a round, and never less than 1/512 of one, as every pool of the parser counts it");
+				file.Line("// (CSharpEmitter.Aged says why).");
 				using (file.Block("if (room <= 4L * used)"))
 				{
 					file.Line("_largeTokensIdle = 0;");
 					file.Line("tokens.Owner = tokens.Renter;");
 				}
 
-				using (file.Block("else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
+				using (file.Block("else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)"))
 				{
 					file.Line("(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
 					file.Line("_largeTokens = null;");
@@ -4285,7 +4286,7 @@ static partial class CSharpEmitter
 				file.Line("tokens.Owner = tokens.Renter;");
 			}
 
-			using (file.Block("else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
+			using (file.Block("else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)"))
 			{
 				file.Line("(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
 				file.Line("_spareTokensIdle = 0;");
@@ -4370,7 +4371,7 @@ static partial class CSharpEmitter
 			// hands nothing back: so it ages them itself, by its share of a round, as another
 			// entry's reading returned would (Aged). Without it, a thread that read one huge text
 			// whole and then only parts of texts from a position would hold that text's buffer
-			// for good.
+			// for good. A reading served from a kept cutting ages them too (Tokenized_DotGram).
 			file.Line("/// <summary>A cutting kept for the next reading of its text ages the pool's buffers as a reading of another entry does.</summary>");
 
 			using (file.Block("static void Passed_DotGram(long used)"))
@@ -4391,7 +4392,7 @@ static partial class CSharpEmitter
 						file.Line($"var room = (long){held}.Kinds.Length;");
 						file.Line();
 
-						using (file.Block($"if (room > 4L * used && ({idle} += (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
+						using (file.Block($"if (room > 4L * used && ({idle} += global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)"))
 						{
 							file.Line($"({letGo} ??= new global::System.WeakReference<Tokens_DotGram>({held})).SetTarget({held});");
 							file.Line($"{slot} = null;");
@@ -4434,8 +4435,23 @@ static partial class CSharpEmitter
 					}
 
 					file.Line();
-					file.Line(byReading ? "if (ReferenceEquals(was, input) && cutAs[slot] == parserReading)" : "if (ReferenceEquals(was, input))");
-					file.Then("return kept[slot]!;");
+
+					using (file.Block(byReading ? "if (ReferenceEquals(was, input) && cutAs[slot] == parserReading)" : "if (ReferenceEquals(was, input))"))
+					{
+						file.Line("var cut = kept[slot]!;");
+						file.Line();
+						// A reading served from the kept cutting is as foreign to the pool's buffers
+						// as the one that cut it: aged the same way, or a thread that read one
+						// small text from a position over and over would hold for good the buffer
+						// a huge whole reading grew. Not aged when the buffer is within four times
+						// the kept text (Passed_DotGram): then the pool's buffer is a second copy
+						// of that size, idle while the text is read from positions, and used again
+						// by the next whole reading of it. The cutting itself is not touched: it is
+						// its own buffer, not the pool's, and lives as long as its text.
+						file.Line("Passed_DotGram(cut.Asked);");
+						file.Line();
+						file.Line("return cut;");
+					}
 				}
 
 				file.Line();
