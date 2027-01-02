@@ -428,7 +428,7 @@ sealed partial class Machine
 				switch (node)
 				{
 					case Node.Guard guard when unit.Kind != UnitKind.Rule:
-						if (CSharpEmitter.Uses(graph, guard.Text, "parserText") || CSharpEmitter.Uses(graph, guard.Text, "parserSpan"))
+						if (CSharpEmitter.UsesExtent(graph, guard.Text))
 							Hand(unit, "the rule's text so far");
 
 						if (facts.ReadsFold(rule, guard))

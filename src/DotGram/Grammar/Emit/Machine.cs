@@ -1434,8 +1434,7 @@ sealed partial class Machine
 			return false;
 
 		foreach (var node in NodeWalk.Descendants(_graph.Bodies[rule]))
-			if (node is Node.Guard { Text: var condition } &&
-				(CSharpEmitter.Uses(_graph, condition, "parserText") || CSharpEmitter.Uses(_graph, condition, "parserSpan")))
+			if (node is Node.Guard { Text: var condition } && CSharpEmitter.UsesExtent(_graph, condition))
 				return true;
 
 		return false;
@@ -1460,8 +1459,7 @@ sealed partial class Machine
 				_                                                                   => null,
 			};
 
-			if (text is not null &&
-				(CSharpEmitter.Uses(_graph, text, "parserText") || CSharpEmitter.Uses(_graph, text, "parserSpan")))
+			if (text is not null && CSharpEmitter.UsesExtent(_graph, text))
 				return true;
 		}
 
@@ -3064,6 +3062,10 @@ sealed partial class Machine
 					if (UsesBound(slot))
 						file.Line($"var bound{slot} = -1;");
 
+				foreach (var id in _ruleIds.Values.OrderBy(static id => id))
+					if (_marksStarts && UsesBegan(id))
+						file.Line($"var began{id} = -1;");
+
 				file.Line();
 				// The reading's own first entry is the root's call, and says the root's `on fail` where
 				// it is popped open (SaidOnFail): which root, by the state the reading begins at. Popped
@@ -3503,15 +3505,16 @@ sealed partial class Machine
 					TurnsUnwound(file);
 
 					if (_captures > 0 || _constructs.Count > 0 || _recoveries.Count > 0 || _usesDead ||
-						_marks.Count > 0)
+						_marks.Count > 0 || _marksStarts)
 					{
 						var ignored =
 							"entry.Kind == ParserEntry.Capture || entry.Kind == ParserEntry.Construct || " +
 							"entry.Kind == ParserEntry.RuleCapture";
 
 						// An opening is a mark and not a way back, and taking it away again
-						// is the whole of what unwinding owes it.
-						if (_nestedCaptures.Count > 0)
+						// is the whole of what unwinding owes it; so is where a rule written in
+						// place began (MarkStart).
+						if (_nestedCaptures.Count > 0 || _marksStarts)
 							ignored += " || entry.Kind == ParserEntry.CaptureOpen";
 
 						// The same: a mark is a record and not a way back, and popping it is
@@ -4718,13 +4721,24 @@ sealed partial class Machine
 
 					_seam = FollowSets.SeamOf(rule, _graph);
 
+					// A guard of the rule that reads its own extent reads where this copy began (GuardsOwnExtent).
+					var marked = !_lowering && GuardsOwnExtent(rule);
+
+					if (marked)
+						_markedInPlace.Add(rule);
+
 					var inlined = NamesAtItsDoor(node, rule)
 						? CompileNaming(node, rule, () => Compile(Expanded(rule), next, handed))
 						: Compile(Expanded(rule), next, handed);
 
 					_seam = outerSeam;
 
-					return inlined;
+					if (!marked)
+						return inlined;
+
+					_markedInPlace.Remove(rule);
+
+					return MarkStart(rule, inlined);
 				}
 
 				var state = Reserve(out var writer);
@@ -4972,7 +4986,39 @@ sealed partial class Machine
 				var state = Reserve(out var writer);
 
 				writer.Line("global::System.Diagnostics.Debug.Assert(call >= 0 && call < entries.Count);");
-				writer.Line("var ruleStart = entries[call].Position;");
+
+				// Where the guard's rule began (§4.1): where it is written in place of its call, here if it
+				// has read nothing yet, else the mark this copy of it wrote (GuardsOwnExtent); else its frame's.
+				if (_plan.WrittenInPlace.Contains(own) && AtRuleStart(_graph.Bodies[own], (Node.Guard)node))
+				{
+					writer.Line("var ruleStart = p;");
+				}
+				else if (_markedInPlace.Contains(own))
+				{
+					var began = $"began{_ruleIds[own]}";
+					var mark  = $"ParserEntry.CaptureOpen && entries[guardBegan].State == {StartMark(own)} && entries[guardBegan].CallIndex == call";
+
+					writer.Line($"var guardBegan = {began};");
+					writer.Line();
+
+					using (writer.Block($"if ((uint)guardBegan >= (uint)entries.Count || !(entries[guardBegan].Kind == {mark}))"))
+					{
+						using (writer.Block("for (guardBegan = entries.Count - 1; guardBegan > call; guardBegan--)"))
+						using (writer.Block($"if (entries[guardBegan].Kind == {mark})"))
+							writer.Line("break;");
+
+						writer.Line();
+						writer.Line($"{began} = guardBegan;");
+					}
+
+					writer.Line();
+					writer.Line("global::System.Diagnostics.Debug.Assert(guardBegan > call);");
+					writer.Line("var ruleStart = entries[guardBegan].Position;");
+				}
+				else
+				{
+					writer.Line("var ruleStart = entries[call].Position;");
+				}
 
 				// A fold's step is handed what it captured itself (§4.3): everything its rule
 				// captured before is earlier steps', each of which ended in the construction
@@ -5705,6 +5751,189 @@ sealed partial class Machine
 	bool CanInline(RuleSymbol rule)
 	{
 		return _plan.WrittenInPlace.Contains(rule) && (_lowering && !_planningLowered || SaysOf(rule) is null);
+	}
+
+	/// <summary>
+	/// The rules of <see cref="ExecutionPlan.WrittenInPlace"/> with a guard that reads its own extent,
+	/// <c>parserText</c> or <c>parserSpan</c>, after something the rule read; found the first time it is asked.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Both are cut from where the guard's rule began (§4.1), and the engine takes that from the frame the
+	/// guard stands in. Written in place of its call, the frame is the caller's, and the guard was handed the
+	/// caller's text from the caller's start: it refused what a reader by methods accepted, and at every turn
+	/// of a repetition around the call it cut a longer string. So where such a rule is written in place, its
+	/// body begins by marking where it began (<see cref="MarkStart"/>), and its guards read the mark.
+	/// </para>
+	/// <para>
+	/// A guard before anything its rule reads (<see cref="AtRuleStart"/>) is where its rule began, and is
+	/// handed that without a mark: the rules that open with a test of what they may read, one character or a
+	/// block of them, are the ones a reading calls most often.
+	/// </para>
+	/// <para>
+	/// Over what the rule reads (<see cref="NodeWalk.Reading(Node, RecognitionGraph)"/>), its recoveries'
+	/// synchronizations included, as a guard there is compiled with the body.
+	/// </para>
+	/// </remarks>
+	HashSet<RuleSymbol>? _guardsOwnExtent;
+
+	bool GuardsOwnExtent(RuleSymbol rule)
+	{
+		if (_guardsOwnExtent is null)
+		{
+			_guardsOwnExtent = [];
+
+			foreach (var written in _plan.WrittenInPlace)
+			{
+				var body = _graph.Bodies[written];
+
+				foreach (var node in NodeWalk.Reading(body, _graph))
+					if (node is Node.Guard { Text: var condition } guard &&
+						CSharpEmitter.UsesExtent(_graph, condition) &&
+						!AtRuleStart(body, guard))
+					{
+						_guardsOwnExtent.Add(written);
+
+						break;
+					}
+			}
+		}
+
+		return _guardsOwnExtent.Contains(rule);
+	}
+
+	/// <summary>
+	/// Whether <paramref name="guard"/> stands where <paramref name="body"/> begins, with nothing read before
+	/// it: only looks, guards and nothing stand before it, in the alternative it is in, and no repetition that
+	/// may turn more than once holds it.
+	/// </summary>
+	static bool AtRuleStart(Node body, Node.Guard guard)
+	{
+		var node = body;
+
+		while (true)
+		{
+			switch (node)
+			{
+				case Node.Guard when ReferenceEquals(node, guard):
+					return true;
+
+				case Node.Sequence(var parts):
+				{
+					Node? holding = null;
+
+					foreach (var part in parts)
+					{
+						if (NodeWalk.Descendants(part).Any(one => ReferenceEquals(one, guard)))
+						{
+							holding = part;
+
+							break;
+						}
+
+						if (part is not (Node.Empty or Node.Guard or Node.Lookahead or Node.Behind))
+							return false;
+					}
+
+					if (holding is null)
+						return false;
+
+					node = holding;
+
+					break;
+				}
+
+				case Node.Choice(var alternatives):
+				{
+					var holding = alternatives.FirstOrDefault(one => NodeWalk.Descendants(one).Any(inner => ReferenceEquals(inner, guard)));
+
+					if (holding is null)
+						return false;
+
+					node = holding;
+
+					break;
+				}
+
+				case Node.Lookahead(_, var looked):
+					node = looked;
+
+					break;
+
+				case Node.Atomic(var inside):
+					node = inside;
+
+					break;
+
+				case Node.Marked(var inside, _):
+					node = inside;
+
+					break;
+
+				case Node.Repeat(var repeated, _, var most) when most == 1:
+					node = repeated;
+
+					break;
+
+				default:
+					return false;
+			}
+		}
+	}
+
+	/// <summary>
+	/// The rules whose bodies are being compiled in place of a call with a mark of where they began
+	/// (<see cref="MarkStart"/>), which a guard of theirs reads instead of the frame.
+	/// </summary>
+	/// <remarks>
+	/// A set and not a stack: a rule written in place reaches no call of itself.
+	/// </remarks>
+	readonly HashSet<RuleSymbol> _markedInPlace = [];
+
+	/// <summary>Whether a written state puts a start mark in the arena, which unwinding then passes over.</summary>
+	bool _marksStarts;
+
+	/// <summary>
+	/// The mark's <c>State</c>: a <c>ParserEntry</c> of kind <c>CaptureOpen</c> that no capture's
+	/// slot can be, so that a capture's bracket count passes it over.
+	/// </summary>
+	int StartMark(RuleSymbol rule)
+	{
+		return -2 - _ruleIds[rule];
+	}
+
+	/// <summary>
+	/// The state that marks where <paramref name="rule"/>'s body, written in place, began, and goes on to it.
+	/// </summary>
+	/// <remarks>
+	/// An entry in the arena rather than a local, so that a way back into the body finds the mark its own
+	/// reading of the rule wrote, whatever was read since: the mark is given back with what it began, as a
+	/// capture's opening is. The local beside it is only a hint of where the latest mark stands, which a
+	/// guard checks and searches behind when it no longer holds (<see cref="CloseOpened"/>'s protocol).
+	/// </remarks>
+	int MarkStart(RuleSymbol rule, int body)
+	{
+		var marking = Reserve(out var atMark);
+		var id      = _ruleIds[rule];
+
+		_marksStarts = true;
+
+		atMark.Line($"began{id} = entries.Count;");
+		atMark.Line($"entries.Add(new ParserEntry(ParserEntry.CaptureOpen, {StartMark(rule)}, p, call, atomic, repeat, lookahead, 0));");
+		atMark.Line($"goto {Label(atMark, body)};");
+
+		return marking;
+	}
+
+	/// <summary>Whether any written state touches the local a start mark is hinted in (<see cref="MarkStart"/>).</summary>
+	bool UsesBegan(int id)
+	{
+		foreach (var index in _order)
+			if (_bodies[index].Contains($"began{id} ", StringComparison.Ordinal) ||
+				_bodies[index].Contains($"began{id};", StringComparison.Ordinal))
+				return true;
+
+		return false;
 	}
 
 	/// <summary>

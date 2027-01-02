@@ -6731,6 +6731,15 @@ file.Line("return spare;");
 	}
 
 	/// <summary>
+	/// Whether an embedded expression asks for the extent it stands over: <c>parserText</c> or <c>parserSpan</c>,
+	/// the two a guard and a construction are handed of what their rule read (§4.1).
+	/// </summary>
+	internal static bool UsesExtent(RecognitionGraph? graph, string text)
+	{
+		return Uses(graph, text, "parserText") || Uses(graph, text, "parserSpan");
+	}
+
+	/// <summary>
 	/// Whether a value of this type can be null: a string, any array, or a class the host said is
 	/// one. Not knowing is answered as a struct.
 	/// </summary>
