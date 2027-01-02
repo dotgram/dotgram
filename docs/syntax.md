@@ -2032,11 +2032,13 @@ long it is. The same grammar reads the same language either way, which is the po
 Where what follows the `~` can read nothing, the question is asked only of a token it could
 begin with: over characters such an item meets the trivia, reads nothing, and leaves what
 stands after the space to what follows, so `Std.Digits ~ ('.' ~ Std.Digits)?` before `';'`
-reads `1 ;` in both halves. One case still differs: a token apart that the item could begin
-with is refused over tokens, where over characters the item reads nothing and leaves it to
-what follows — `Point = { Std.Digits ~ ('.' ~ Std.Digits)? }` followed by `'.' & Std.Digits`
-reads `1 .7` over characters only. An item that looks at the text without reading it, a
-lookahead say, sees the trivia over characters, and is asked of every token apart.
+reads `1 ;` in both halves. So does a token apart that the item could begin with: the item
+reads nothing, and the token is left to what follows, so `Point = { Std.Digits ~ ('.' ~
+Std.Digits)? }` followed by `'.' & Std.Digits` reads `1 .7` in both. An item that looks at the
+text without reading it, a lookahead say, is asked about the token after it as a token that
+touches the one before: `"a" ~ ?!'x' & 'y'` reads `a y` in both halves. A look at the trivia
+itself is the one that differs: over characters `"a" ~ ?=' '` sees the space, and over tokens
+there is no space to see, so `"a" ~ ?=' ' & "b"` reads `a b` over characters only.
 
 The question is asked wherever the reading over characters crosses no seam between two
 tokens, and not only where a `~` is written: between the turns of a run of one valueless
@@ -2054,6 +2056,17 @@ written out in front of the others, and a run that recovers is not.
 
 **Inside a lexical namespace it says nothing**, and is allowed for that reason rather than
 refused: `trivia = none` there means there was never a seam to withhold.
+
+**Where the two readings of a split grammar differ about trivia.** A grammar read over tokens
+skips trivia before it makes a token, so trivia is not something a rule reads there. Three
+things follow. A look at the trivia after a `~` sees it over characters and nothing over tokens,
+as above. Where a rule ends in operands that read nothing (an optional that is absent, `eof`, a
+run of no turns), the trivia before them is part of the rule's extent over characters and not
+over tokens: `"a" & "b"?` read whole from `a  ` is `a  ` there and `a` here, and so are
+`parserText`, `parserSpan`, a captured `t: (…)`, what a guard sees, and the `Length` of a
+reading from a position. And a position or a window that holds nothing but trivia gives the
+tokens nothing to read, so the reading from a position answers `Incomplete` where over
+characters an empty repetition succeeds; the whole forms accept.
 
 ### 4.6 Keyword boundaries
 
