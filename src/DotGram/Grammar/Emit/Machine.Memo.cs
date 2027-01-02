@@ -830,7 +830,7 @@ sealed partial class Machine
 	/// For every rule the reader reaches, why its reading could depend on more than where it
 	/// begins, or nothing where it could not: its own body, and everything it calls, to a fixpoint.
 	/// </summary>
-	Dictionary<RuleSymbol, string?> MemoReach(IReadOnlyList<RuleSymbol> rules)
+	internal Dictionary<RuleSymbol, string?> MemoReach(IReadOnlyList<RuleSymbol> rules)
 	{
 		var verdict = new Dictionary<RuleSymbol, string?>();
 		var calls   = new Dictionary<RuleSymbol, List<RuleSymbol>>();
