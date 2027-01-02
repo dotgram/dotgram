@@ -2071,13 +2071,14 @@ namespace DotGram.Snapshots
 				// The same question the ordinary slot asks below: is the room far larger than
 				// the room this parse asked for. The bound decides which slot holds the buffer.
 				// A parse of another entry than the one that last used the room counts only its share
-				// of a round, as every pool of the parser counts it (CSharpEmitter.Aged says why).
+				// of a round, and never less than 1/512 of one, as every pool of the parser counts it
+				// (CSharpEmitter.Aged says why).
 				if (room <= 4L * used)
 				{
 					_largeTokensIdle = 0;
 					tokens.Owner = tokens.Renter;
 				}
-				else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
+				else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)
 				{
 					(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 					_largeTokens = null;
@@ -2100,7 +2101,7 @@ namespace DotGram.Snapshots
 				_spareTokensIdle = 0;
 				tokens.Owner = tokens.Renter;
 			}
-			else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
+			else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)
 			{
 				(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);
 				_spareTokensIdle = 0;
@@ -2130,7 +2131,7 @@ namespace DotGram.Snapshots
 			{
 				var room = (long)largeTokens.Kinds.Length;
 
-				if (room > 4L * used && (_largeTokensIdle += (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
+				if (room > 4L * used && (_largeTokensIdle += global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)
 				{
 					(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(largeTokens)).SetTarget(largeTokens);
 					_largeTokens = null;
@@ -2142,7 +2143,7 @@ namespace DotGram.Snapshots
 			{
 				var room = (long)spareTokens.Kinds.Length;
 
-				if (room > 4L * used && (_spareTokensIdle += (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)
+				if (room > 4L * used && (_spareTokensIdle += global::System.Math.Max((global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= 8L << 24)
 				{
 					(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(spareTokens)).SetTarget(spareTokens);
 					_spareTokens = null;
@@ -2176,7 +2177,13 @@ namespace DotGram.Snapshots
 					}
 
 					if (ReferenceEquals(was, input))
-						return kept[slot]!;
+					{
+						var cut = kept[slot]!;
+
+						Passed_DotGram(cut.Asked);
+
+						return cut;
+					}
 				}
 			}
 
@@ -2479,7 +2486,7 @@ namespace DotGram.Snapshots
 						_largeIdle = 0;
 						ways.Owner = ways.Renter;
 					}
-					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
+					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_large = null;
@@ -2502,7 +2509,7 @@ namespace DotGram.Snapshots
 					_spareIdle = 0;
 					ways.Owner = ways.Renter;
 				}
-				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
+				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 					_spareIdle = 0;
@@ -2865,7 +2872,7 @@ namespace DotGram.Snapshots
 						_largeIdle = 0;
 						values.Owner = values.Renter;
 					}
-					else if ((_largeIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((0L + values.Room), LargeIdle * (used + 1L)) << 24) / (0L + values.Room) + 1L) >= LargeIdle << 24)
+					else if ((_largeIdle += values.Renter == values.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min((0L + values.Room), LargeIdle * (used + 1L)) << 24) / (0L + values.Room), 1L << 15) + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
 						_large = null;
@@ -2892,7 +2899,7 @@ namespace DotGram.Snapshots
 					_spareIdle = 0;
 					values.Owner = values.Renter;
 				}
-				else if ((_spareIdle += values.Renter == values.Owner ? 1L << 24 : (global::System.Math.Min((0L + values.Room), SpareIdle * (used + 1L)) << 24) / (0L + values.Room) + 1L) >= SpareIdle << 24)
+				else if ((_spareIdle += values.Renter == values.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min((0L + values.Room), SpareIdle * (used + 1L)) << 24) / (0L + values.Room), 1L << 15) + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
 					_spareIdle = 0;
