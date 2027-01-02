@@ -240,6 +240,76 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			$"A document allocated {collected} bytes after a collection and {quiet} without one.");
 	}
 
+	/// <summary>
+	/// A document of one leaf of many links read eight times in a row, once with a collection between
+	/// every two readings and once without: the collection costs no reading a rebuild.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The link tails are read from positions inside the leaf, as other entries than the one that
+	/// reads a leaf whole, and there are forty thousand such readings in the document, two a link:
+	/// each ages the whole reading's store by 1/512 of a round, so it is let go to the weak slot nine
+	/// times in the middle of the document and taken back by the very next reading each time. Where a
+	/// collection lands between documents, as a server's do, it finds the store held.
+	/// </para>
+	/// <para>
+	/// Short leaves after the long one are not read here: they are the whole reading's own small
+	/// readings, a round each, and every eighth of them lets a store go by the rule that a reading
+	/// shrunk for good lets its store go at the eighth, so whether a document ends with a store held
+	/// only weakly then depends on how many it has.
+	/// </para>
+	/// </remarks>
+	[Fact]
+	public void A_document_read_again_after_every_collection_costs_no_rebuild()
+	{
+		var text      = Repeated("[a](b)c *d* ", 20_000);
+		var quiet     = 0L;
+		var collected = 0L;
+
+		long Eight(bool collect)
+		{
+			var spent = 0L;
+
+			for (var reading = 0; reading < 8; reading++)
+			{
+				if (collect && reading > 0)
+				{
+					GC.Collect();
+					GC.WaitForPendingFinalizers();
+					GC.Collect();
+				}
+
+				var before = GC.GetAllocatedBytesForCurrentThread();
+
+				Read("links", text, null);
+
+				spent += GC.GetAllocatedBytesForCurrentThread() - before;
+			}
+
+			return spent;
+		}
+
+		var thread = new Thread(
+			() =>
+			{
+				Read("links", text, null);
+				Read("links", text, null);
+
+				quiet     = Eight(collect: false);
+				collected = Eight(collect: true);
+			},
+			16 * 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		output.WriteLine($"eight documents: {quiet} bytes, with a collection between every two {collected}");
+
+		Assert.True(
+			collected <= 1.05 * quiet,
+			$"Eight documents allocated {collected} bytes with a collection between every two and {quiet} without.");
+	}
+
 	[Theory]
 	[InlineData("nested emphasis")]
 	[InlineData("many openers without closers")]
