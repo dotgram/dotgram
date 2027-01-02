@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 
 using Xunit;
 
@@ -164,6 +165,14 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a line that is an open tag of many attributes")]
 	[InlineData("many [")]
 	[InlineData("many unmatched ]")]
+	[InlineData(Destinations)]
+	[InlineData("nested brackets")]
+	[InlineData("nested images")]
+	[InlineData("[a]( repeated")]
+	[InlineData("long reference labels")]
+	[InlineData("links whose tails are read again")]
+	[InlineData("emphasis inside and around links")]
+	[InlineData("titles never closed in link tails")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(what, Shape(what, Size));
@@ -175,23 +184,130 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// The link rows whose bytes are not yet a measure of the bracket pass: each reads a whole leaf
-	/// with the generated parser and then a link tail's parts from many positions, and the small
-	/// reads release the store the whole leaf's read keeps, so whether the next read builds it again
-	/// depends on whether a collection came between the two.
+	/// A document costs the same whether or not a collection came before it.
 	/// </summary>
-	[Theory(Skip = "The generated parser lets the whole leaf's store go after eight small reads of link tails, so the bytes depend on when the collector runs.")]
-	[InlineData(Destinations)]
-	[InlineData("nested brackets")]
-	[InlineData("nested images")]
-	[InlineData("[a]( repeated")]
-	[InlineData("long reference labels")]
-	[InlineData("links whose tails are read again")]
-	[InlineData("emphasis inside and around links")]
-	[InlineData("titles never closed in link tails")]
-	public void The_parse_allocates_in_proportion_to_the_input_where_tails_are_read_apart(string what)
+	/// <remarks>
+	/// A leaf is read whole by the generated parser and then its link tails a part at a time from
+	/// their positions, and the two rent the same stores. Each tail used to count as a parse that
+	/// left the whole leaf's store unused, so a leaf of eight links or more left it held only weakly
+	/// at the end of its own reading, and the next document built it again whenever a collection had
+	/// come between: 54 MB without one, 66 MB with one, for the same text. Bytes on this thread, the
+	/// least of three readings each way: a collection the process makes on its own can only raise a
+	/// reading, and with a store held strongly no collection changes it.
+	/// </remarks>
+	[Fact]
+	public void A_document_costs_the_same_after_a_collection()
 	{
-		The_parse_allocates_in_proportion_to_the_input(what);
+		var text      = Repeated("[a](b)c *d* ", 20_000);
+		var quiet     = long.MaxValue;
+		var collected = long.MaxValue;
+
+		long Spent()
+		{
+			var before = GC.GetAllocatedBytesForCurrentThread();
+
+			Read("links", text, null);
+
+			return GC.GetAllocatedBytesForCurrentThread() - before;
+		}
+
+		var thread = new Thread(
+			() =>
+			{
+				Spent();
+				Spent();
+
+				for (var reading = 0; reading < 3; reading++)
+				{
+					quiet = Math.Min(quiet, Spent());
+
+					GC.Collect();
+					GC.WaitForPendingFinalizers();
+					GC.Collect();
+
+					collected = Math.Min(collected, Spent());
+				}
+			},
+			16 * 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		output.WriteLine($"a document: {quiet} bytes, after a collection {collected}");
+
+		Assert.True(
+			Math.Abs(collected - quiet) <= 0.05 * quiet,
+			$"A document allocated {collected} bytes after a collection and {quiet} without one.");
+	}
+
+	/// <summary>
+	/// A document of one leaf of many links read eight times in a row, once with a collection between
+	/// every two readings and once without: the collection costs no reading a rebuild.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The link tails are read from positions inside the leaf, as other entries than the one that
+	/// reads a leaf whole, and there are forty thousand such readings in the document, two a link:
+	/// each ages the whole reading's store by 1/512 of a round, so it is let go to the weak slot nine
+	/// times in the middle of the document and taken back by the very next reading each time. Where a
+	/// collection lands between documents, as a server's do, it finds the store held.
+	/// </para>
+	/// <para>
+	/// Short leaves after the long one are not read here: they are the whole reading's own small
+	/// readings, a round each, and every eighth of them lets a store go by the rule that a reading
+	/// shrunk for good lets its store go at the eighth, so whether a document ends with a store held
+	/// only weakly then depends on how many it has.
+	/// </para>
+	/// </remarks>
+	[Fact]
+	public void A_document_read_again_after_every_collection_costs_no_rebuild()
+	{
+		var text      = Repeated("[a](b)c *d* ", 20_000);
+		var quiet     = 0L;
+		var collected = 0L;
+
+		long Eight(bool collect)
+		{
+			var spent = 0L;
+
+			for (var reading = 0; reading < 8; reading++)
+			{
+				if (collect && reading > 0)
+				{
+					GC.Collect();
+					GC.WaitForPendingFinalizers();
+					GC.Collect();
+				}
+
+				var before = GC.GetAllocatedBytesForCurrentThread();
+
+				Read("links", text, null);
+
+				spent += GC.GetAllocatedBytesForCurrentThread() - before;
+			}
+
+			return spent;
+		}
+
+		var thread = new Thread(
+			() =>
+			{
+				Read("links", text, null);
+				Read("links", text, null);
+
+				quiet     = Eight(collect: false);
+				collected = Eight(collect: true);
+			},
+			16 * 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		output.WriteLine($"eight documents: {quiet} bytes, with a collection between every two {collected}");
+
+		Assert.True(
+			collected <= 1.05 * quiet,
+			$"Eight documents allocated {collected} bytes with a collection between every two and {quiet} without.");
 	}
 
 	[Theory]
