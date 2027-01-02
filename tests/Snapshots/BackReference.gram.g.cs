@@ -1319,7 +1319,7 @@ namespace DotGram.Snapshots
 			Parser_DotGram parser = null!;
 			RentParser_DotGram(ref parser);
 			var lent = parser != null;
-			parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+			parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRules_DotGram_RawString[rootRule]) + (whole ? 0 : 1));
 
 			try
 			{
@@ -2707,7 +2707,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Heading(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(18);
 
 			try
 			{
@@ -2922,7 +2922,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Between(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(24);
 
 			try
 			{
@@ -3675,7 +3675,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Element(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, global::System.ReadOnlyMemory<char> parserWhole)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(27);
 
 			try
 			{
@@ -3898,6 +3898,8 @@ namespace DotGram.Snapshots
 			return (uint)(at + length) <= (uint)text.Length &&
 				global::System.MemoryExtensions.SequenceEqual(text.Slice(at, length), text.Slice(from, length));
 		}
+
+		static readonly int[] EntryRules_DotGram_RawString = new int[] { 0, 12 };
 
 		static bool Same_DotGram_LongString(global::System.ReadOnlySpan<char> text, int at, int from, int to)
 		{

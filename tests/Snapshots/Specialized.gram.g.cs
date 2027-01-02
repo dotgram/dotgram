@@ -665,7 +665,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_List(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value)
 		{
-			var values = ImmediateValues_DotGram.Rent(0);
+			var values = ImmediateValues_DotGram.Rent(9);
 
 			try
 			{
@@ -860,7 +860,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_List_With1(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value)
 		{
-			var values = ImmediateValues_DotGram.Rent(0);
+			var values = ImmediateValues_DotGram.Rent(21);
 
 			try
 			{
@@ -1062,7 +1062,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_List_With2(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value)
 		{
-			var values = ImmediateValues_DotGram.Rent(0);
+			var values = ImmediateValues_DotGram.Rent(27);
 
 			try
 			{

@@ -2316,8 +2316,8 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_List_With1(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
-			var ways = Ways_DotGram.Rent(0);
-			var values = ImmediateValues_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(36);
+			var values = ImmediateValues_DotGram.Rent(36);
 
 			try
 			{
@@ -2894,8 +2894,8 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_List(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
-			var ways = Ways_DotGram.Rent(0);
-			var values = ImmediateValues_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(15);
+			var values = ImmediateValues_DotGram.Rent(15);
 
 			try
 			{
@@ -3357,7 +3357,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Small(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value, int parserReading)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(18);
 
 			try
 			{
@@ -3754,7 +3754,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Primary(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(6);
 
 			try
 			{
