@@ -77,6 +77,9 @@
 		                  Aliases="tape" />
 		<ProjectReference Include="..\..\src\DotGram.Web\DotGram.Web.csproj" />
 		<ProjectReference Include="..\..\examples\DotGram.Examples\DotGram.Examples.csproj" />
+		<!-- The FIX 4.4 grammar the package is held against: not what ships, but the one FIX reading whose data rules
+		     are guards over their own extent, which the Fix44Raw rows read (Stand.cs). -->
+		<ProjectReference Include="..\..\tests\DotGram.Finance.Fix44\DotGram.Finance.Fix44.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

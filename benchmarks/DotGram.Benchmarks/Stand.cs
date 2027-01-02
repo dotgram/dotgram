@@ -364,6 +364,12 @@ static partial class Stand
 			// first one — the recovery rule catches it mid-message, past what already read.
 			.. Fix("OrderMalformed", orderMalformed, 11, 1),
 
+			// An order carrying RawData, read by the grammar the package is held against (tests/DotGram.Finance.Fix44):
+			// its data rules are guards over their own extent, written into the field that reads them, at every block
+			// and every octet of the data. The package's own reader reads data otherwise, so only this row holds them.
+			.. Fix44GrammarForms("Fix44Raw10", FixRawOrder(10)),
+			.. Fix44GrammarForms("Fix44Raw1000", FixRawOrder(1000)),
+
 			// D13 (Igor, 2026-09-18): the same field repeated N times, string form only, so a
 			// least-squares fit over these six points separates a parse's fixed cost from what
 			// one more field adds — "initialization against a field" (performance-3f).
@@ -525,6 +531,32 @@ static partial class Stand
 	static string FixSlopeText(int fields)
 	{
 		return string.Concat(Enumerable.Repeat("55=ABC\u0001", fields));
+	}
+
+	/// <summary>
+	/// A NewOrderSingle whose RawData (95, 96) is <paramref name="size"/> bytes, with a body length and a checksum
+	/// that hold.
+	/// </summary>
+	static string FixRawOrder(int size)
+	{
+		var data = new string(Enumerable.Range(0, size).Select(static i => (char)('A' + i % 26)).ToArray());
+		var body = "35=D\u000149=SENDER\u000156=TARGET\u000134=12\u000152=20260101-12:00:00.000\u000111=ORD-1\u000121=1\u000155=MSFT\u0001" +
+			"54=1\u000160=20260101-12:00:00\u000138=100\u000140=2\u000144=412.25\u000159=0\u0001" +
+			$"95={size}\u000196={data}\u0001" +
+			"58=some free text here\u0001";
+		var all  = $"8=FIX.4.4\u00019={body.Length}\u0001" + body;
+		var sum  = Encoding.Latin1.GetBytes(all).Sum(static one => one) % 256;
+
+		return all + $"10={sum:D3}\u0001";
+	}
+
+	/// <summary>One FIX input read by the FIX 4.4 grammar the package is held against, as a string and as bytes.</summary>
+	static IEnumerable<Workload> Fix44GrammarForms(string name, string text)
+	{
+		var bytes = Encoding.Latin1.GetBytes(text);
+
+		yield return FixForm(name + ".text", () => HandFixParser.Parse(text), () => Fix44Parser.Parse(text));
+		yield return FixForm(name + ".bytes", () => HandFixParser.Parse(bytes), () => Fix44Parser.Parse(bytes));
 	}
 
 	/// <summary>
@@ -843,6 +875,8 @@ static partial class Stand
 		readonly Type? _fix42Context;
 		readonly Type? _fix50;
 		readonly Type? _fix50Context;
+		// The FIX 4.4 grammar the package is held against (tests/DotGram.Finance.Fix44), where the side carries it.
+		readonly Type? _fix44Grammar;
 		readonly Type? _stock;
 		readonly Type? _uri;
 		readonly Type _tsql;
@@ -861,6 +895,9 @@ static partial class Stand
 
 		/// <summary>Whether the side has a unified FixParser to read at all (v0.1.0 had 93 per-message parsers instead, and none).</summary>
 		public bool HasFix => _fix is not null;
+
+		/// <summary>Whether the side carries the FIX 4.4 grammar the package is held against: sides built before it was referenced do not.</summary>
+		public bool HasFix44Grammar => _fix44Grammar is not null;
 
 		/// <summary>The unified FIX door; throws where <see cref="HasFix"/> was not asked first.</summary>
 		Type Fix => _fix ?? throw new InvalidOperationException("this side has no FIX reader, and HasFix was not asked");
@@ -976,6 +1013,10 @@ static partial class Stand
 				_fix50        = finance.GetType("DotGram.Finance.Fix.Fix50.FixParser");
 				_fix50Context = finance.GetType("DotGram.Finance.Fix.Fix50.Fix50Context");
 			}
+
+			_fix44Grammar = File.Exists(Path.Combine(directory, "DotGram.Finance.Fix44.dll"))
+				? Find("DotGram.Finance.Fix44", "DotGram.Finance.Fix.Fix44.Fix44Parser")
+				: null;
 
 			// Only a side that was given DotGram.Web has URLs and JSON to read.
 			// A side without this file loses every web row and says nothing: `--only web/` then matches no
@@ -1749,6 +1790,24 @@ static partial class Stand
 			return FixCount(FixCall("Parse", [typeof(byte[]), FixOptions], [bytes, null]));
 		}
 
+		/// <summary>Fix44Parser.Parse(string) of the FIX 4.4 grammar on this side: the fields' tags summed.</summary>
+		public Func<int> Fix44GrammarText(string text)
+		{
+			var parse = Fix44GrammarParser.GetMethod("Parse", [typeof(string)]) ?? throw new InvalidOperationException("Fix44Parser.Parse(string) not found");
+
+			return FixCount(() => parse.Invoke(null, [text])!);
+		}
+
+		/// <summary>Fix44Parser.Parse(byte[]) of the FIX 4.4 grammar on this side: the fields' tags summed.</summary>
+		public Func<int> Fix44GrammarBytes(byte[] bytes)
+		{
+			var parse = Fix44GrammarParser.GetMethod("Parse", [typeof(byte[])]) ?? throw new InvalidOperationException("Fix44Parser.Parse(byte[]) not found");
+
+			return FixCount(() => parse.Invoke(null, [bytes])!);
+		}
+
+		Type Fix44GrammarParser => _fix44Grammar ?? throw new InvalidOperationException("this side has no FIX 4.4 grammar, and HasFix44Grammar was not asked");
+
 		/// <summary>FixParser.Parse(TextReader) of this side, the yield form over a reader: the fields' tags summed.</summary>
 		public IEnumerable<object> FixYieldReaderFields(TextReader input, int? maxRetained = null)
 		{
@@ -1925,6 +1984,10 @@ static partial class Stand
 
 			.. hasFix ? PairedFixMessages(before, after) : [],
 
+			// The FIX 4.4 grammar's data rules, on a side that carries the grammar (Fix44GrammarForms).
+			.. before.HasFix44Grammar && after.HasFix44Grammar ? PairedFix44Grammar("Fix44Raw10", FixRawOrder(10), before, after) : [],
+			.. before.HasFix44Grammar && after.HasFix44Grammar ? PairedFix44Grammar("Fix44Raw1000", FixRawOrder(1000), before, after) : [],
+
 			// The largest size of each linearity series, held before and after like any row: a change that makes a parser
 			// superlinear shows here, in the pair of the commit that does it, and not a day later in `linearity`.
 			// (The FIX rows of this family are skipped inside PairedSweeps itself where either side has no FixParser.)
@@ -2046,6 +2109,14 @@ static partial class Stand
 					? null
 					: $"  tape {(t ? "accepted" : "refused")}, before {(b ? "accepted" : "refused")}, after {(a ? "accepted" : "refused")}";
 			});
+	}
+
+	static IEnumerable<Workload> PairedFix44Grammar(string name, string text, PairedSide before, PairedSide after)
+	{
+		var bytes = Encoding.Latin1.GetBytes(text);
+
+		yield return PairedFixForm(name + ".text", () => HandFixParser.Parse(text), before.Fix44GrammarText(text), after.Fix44GrammarText(text));
+		yield return PairedFixForm(name + ".bytes", () => HandFixParser.Parse(bytes), before.Fix44GrammarBytes(bytes), after.Fix44GrammarBytes(bytes));
 	}
 
 	static IEnumerable<Workload> PairedFix(string name, string text, PairedSide before, PairedSide after)
