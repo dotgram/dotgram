@@ -5701,10 +5701,45 @@ sealed partial class Machine
 	/// a ceiling of its own. No grammar of the repository's reaches the ceiling with a call a reader
 	/// tests as one character.
 	/// </para>
+	/// <para>
+	/// Nor, on the engine, a rule with a guard that reads its own extent, <c>parserText</c> or
+	/// <c>parserSpan</c> (<see cref="_guardsOwnExtent"/>): both are cut from where the frame the guard
+	/// stands in began, and written in place that frame is the caller's. The guard was handed the caller's
+	/// text from the caller's start, so it refused what a reader by methods accepted, and at every turn of
+	/// a repetition around the call it cut a longer string. Entered, the rule's frame is its own.
+	/// </para>
 	/// </remarks>
 	bool CanInline(RuleSymbol rule)
 	{
-		return _plan.WrittenInPlace.Contains(rule) && (_lowering && !_planningLowered || SaysOf(rule) is null);
+		return _plan.WrittenInPlace.Contains(rule) &&
+			(_lowering && !_planningLowered || SaysOf(rule) is null && !GuardsOwnExtent(rule));
+	}
+
+	/// <summary>
+	/// The rules of <see cref="ExecutionPlan.WrittenInPlace"/> with a guard that reads <c>parserText</c> or
+	/// <c>parserSpan</c>, which the engine enters rather than writes in place (<see cref="CanInline"/>);
+	/// found the first time it is asked.
+	/// </summary>
+	HashSet<RuleSymbol>? _guardsOwnExtent;
+
+	bool GuardsOwnExtent(RuleSymbol rule)
+	{
+		if (_guardsOwnExtent is null)
+		{
+			_guardsOwnExtent = [];
+
+			foreach (var written in _plan.WrittenInPlace)
+				foreach (var node in NodeWalk.Descendants(_graph.Bodies[written]))
+					if (node is Node.Guard { Text: var condition } &&
+						(CSharpEmitter.Uses(_graph, condition, "parserText") || CSharpEmitter.Uses(_graph, condition, "parserSpan")))
+					{
+						_guardsOwnExtent.Add(written);
+
+						break;
+					}
+		}
+
+		return _guardsOwnExtent.Contains(rule);
 	}
 
 	/// <summary>

@@ -109,7 +109,8 @@ public sealed class GuardOwnTextTests
 
 	/// <summary>
 	/// A look at every turn of a repetition: what the guard is handed is one character, not everything before it,
-	/// so twice the turns allocate about twice as much.
+	/// so twice the turns allocate about twice as much. The condition holds of the caller's text as well, so the
+	/// reading the engine made of it accepted, and allocated the square of the turns.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Machines))]
@@ -118,8 +119,8 @@ public sealed class GuardOwnTextTests
 		var assembly = Compile(
 			$"""
 			{Word}
-			Start = "x" & when @(parserText == "x")
-			Doc   : @string = w: Word & (' ' & when @(w.Length > 0) & ?=Start & "x")* => @(parserInput)
+			Start = "x" & when @(parserText.EndsWith("x"))
+			Doc  : @string = w: Word & (' ' & when @(w.Length > 0) & ?=Start & "x")* => @(parserInput)
 			""", machine);
 
 		var method = assembly.GetType("Grammar")!.GetMethod("TryParseDoc", [typeof(string)])!;
