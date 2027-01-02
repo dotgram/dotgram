@@ -1460,7 +1460,7 @@ namespace DotGram.Snapshots
 					_largeParserIdle = 0;
 					parser.Owner = parser.Renter;
 				}
-				else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= LargeParserIdle_DotGram << 24)
+				else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= LargeParserIdle_DotGram << 24)
 				{
 					(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 					_largeParser = null;
@@ -1483,7 +1483,7 @@ namespace DotGram.Snapshots
 				_spareParserIdle = 0;
 				parser.Owner = parser.Renter;
 			}
-			else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= SpareParserIdle_DotGram << 24)
+			else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= SpareParserIdle_DotGram << 24)
 			{
 				(_spareParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 				_spareParserIdle = 0;

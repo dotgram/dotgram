@@ -2685,7 +2685,8 @@ static partial class CSharpEmitter
 		/// a whole round, and a parse of another entry - a part of a text read from a position after
 		/// the whole of it - counts only its use against an eighth of the room, and at least one
 		/// entry's worth, so such parses let the arena go once together they have used as much room
-		/// as it holds (CSharpEmitter.Aged).
+		/// as it holds. Each counts at least 1/512 of a round, so no more than 4,096 of them, however
+		/// small, hold an arena however large (CSharpEmitter.Aged).
 		/// </para>
 		/// </summary>
 		const int LargeParserIdle_DotGram = 8;
@@ -2744,7 +2745,7 @@ static partial class CSharpEmitter
 					_largeParserIdle = 0;
 					parser.Owner = parser.Renter;
 				}
-				else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= LargeParserIdle_DotGram << 24)
+				else if ((_largeParserIdle += parser.Renter == parser.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= LargeParserIdle_DotGram << 24)
 				{
 					(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 					_largeParser = null;
@@ -2767,7 +2768,7 @@ static partial class CSharpEmitter
 				_spareParserIdle = 0;
 				parser.Owner = parser.Renter;
 			}
-			else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room + 1L) >= SpareParserIdle_DotGram << 24)
+			else if ((_spareParserIdle += parser.Renter == parser.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= SpareParserIdle_DotGram << 24)
 			{
 				(_spareParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 				_spareParserIdle = 0;
@@ -3059,7 +3060,8 @@ static partial class CSharpEmitter
 		text.Append("\t///\n");
 		text.Append("\t/// And counted against the entry whose parse last used the room: a parse of THAT\n");
 		text.Append("\t/// entry counts a whole round, so the same reading shrunk for good lets the store go\n");
-		text.Append("\t/// at the eighth, and a parse of ANOTHER entry counts only its share of one (Aged).\n");
+		text.Append("\t/// at the eighth, and a parse of ANOTHER entry counts only its share of one, and\n");
+		text.Append("\t/// never less than 1/512 of one: no more than 4,096 such parses hold a store (Aged).\n");
 		text.Append("\t/// Counted whole, the readings of another entry - the parts of a text read from a\n");
 		text.Append("\t/// position after the whole of it, the way a Markdown leaf's link tails are - aged a\n");
 		text.Append("\t/// store they could never have wanted, and the next whole reading built it again\n");
@@ -3178,7 +3180,12 @@ static partial class CSharpEmitter
 	/// (the use and one more, times the limit, never more than the room), and one count more, so that
 	/// no parse adds nothing. A run of such parses lets the store go only once they have used,
 	/// between them, about as much room as it holds, when building it again costs no more than they
-	/// did. Counted whole, as the pools did until 2027-01, those
+	/// did - or once there have been 4,096 of them, whichever comes first: a part is never less than
+	/// 1/512 of a round (2^15 of the count). Without that floor the tiniest readings after a huge one
+	/// held its store through millions of parses (a tape of half a million tokens through nearly three
+	/// million readings of <c>x + 1</c>), memory no reading of the thread used; with it, a store is
+	/// built again at most once in 4,096 foreign parses, when a collection has come between, which
+	/// costs each of them a 512th of the store. Counted whole, as the pools did until 2027-01, those
 	/// aged the store by parses that could never have wanted it: a host reading a text whole and
 	/// then parts of it from a position (a positional entry, the way a Markdown leaf's link tails
 	/// are read after the leaf) had its store handed to the collector by the eighth part, and the
@@ -3205,8 +3212,8 @@ static partial class CSharpEmitter
 		text.Append(indent).Append('\t').Append(count).Append(" = 0;\n");
 		text.Append(indent).Append('\t').Append(store).Append(".Owner = ").Append(store).Append(".Renter;\n");
 		text.Append(indent).Append("}\n");
-		text.Append(indent).Append("else if ((").Append(count).Append(" += ").Append(store).Append(".Renter == ").Append(store).Append(".Owner ? 1L << 24 : (global::System.Math.Min(")
-			.Append(room).Append(", ").Append(limit).Append(" * (").Append(used).Append(" + 1L)) << 24) / ").Append(room).Append(" + 1L) >= ")
+		text.Append(indent).Append("else if ((").Append(count).Append(" += ").Append(store).Append(".Renter == ").Append(store).Append(".Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(")
+			.Append(room).Append(", ").Append(limit).Append(" * (").Append(used).Append(" + 1L)) << 24) / ").Append(room).Append(", 1L << 15) + 1L) >= ")
 			.Append(limit).Append(" << 24)\n");
 	}
 
@@ -4363,7 +4370,8 @@ static partial class CSharpEmitter
 			/// a whole round, and a parse of another entry - a part of a text read from a position
 			/// after the whole of it - counts only its use against an eighth of the room, and at least
 			/// one value's worth, so such parses let the tape go once together they have used as much
-			/// room as it holds (CSharpEmitter.Aged).
+			/// room as it holds. Each counts at least 1/512 of a round, so no more than 4,096 of them,
+			/// however small, hold a tape however large (CSharpEmitter.Aged).
 			/// </summary>
 			const int LargeIdle = 8;
 
@@ -4481,7 +4489,7 @@ static partial class CSharpEmitter
 						_largeIdle = 0;
 						ways.Owner = ways.Renter;
 					}
-					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room + 1L) >= LargeIdle << 24)
+					else if ((_largeIdle += ways.Renter == ways.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, LargeIdle * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= LargeIdle << 24)
 					{
 						(_largeLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 						_large = null;
@@ -4504,7 +4512,7 @@ static partial class CSharpEmitter
 					_spareIdle = 0;
 					ways.Owner = ways.Renter;
 				}
-				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : (global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room + 1L) >= SpareIdle << 24)
+				else if ((_spareIdle += ways.Renter == ways.Owner ? 1L << 24 : global::System.Math.Max((global::System.Math.Min(room, SpareIdle * (used + 1L)) << 24) / room, 1L << 15) + 1L) >= SpareIdle << 24)
 				{
 					(_spareLetGo ??= new global::System.WeakReference<Ways_DotGram>(ways)).SetTarget(ways);
 					_spareIdle = 0;
