@@ -4166,17 +4166,17 @@ static partial class CSharpEmitter
 		file.Line("[global::System.ThreadStatic]");
 		file.Line("static Tokens_DotGram? _largeTokens;");
 		file.Line();
-		file.Line("/// <summary>Parses in a row that did not use the room; at eight it is let go of.</summary>");
+		file.Line("/// <summary>Parses in a row that did not use the room, each by its share of a round (a round is the room); at eight rounds it is let go of.</summary>");
 		file.Line("[global::System.ThreadStatic]");
-		file.Line("static int _largeTokensIdle;");
+		file.Line("static long _largeTokensIdle;");
 		file.Line();
 		file.Line("/// <summary>And where it goes then: reachable until the memory is wanted elsewhere.</summary>");
 		file.Line("[global::System.ThreadStatic]");
 		file.Line("static global::System.WeakReference<Tokens_DotGram>? _largeTokensLetGo;");
 		file.Line();
-		file.Line("/// <summary>Parses in a row that left most of the ordinary spare's room unused.</summary>");
+		file.Line("/// <summary>Parses in a row that left most of the ordinary spare's room unused, counted the same way.</summary>");
 		file.Line("[global::System.ThreadStatic]");
-		file.Line("static int _spareTokensIdle;");
+		file.Line("static long _spareTokensIdle;");
 		file.Line();
 		file.Line("/// <summary>And where the ordinary spare goes when it has been too big for too long.</summary>");
 		file.Line("[global::System.ThreadStatic]");
@@ -4228,16 +4228,21 @@ file.Line("return spare;");
 			file.Line("// bound: a document one token over rebuilt it on every parse. It goes to a slot");
 			file.Line("// of its own, held while the work keeps wanting it and let go of afterwards.");
 			file.Line("// Its three arrays hold numbers, so what the slot pins is numbers.");
-			using (file.Block("if ((long)tokens.Kinds.Length + tokens.Starts.Length + tokens.Lengths.Length > 1048576)"))
+			file.Line("var room = (long)tokens.Kinds.Length;");
+			file.Line("var used = (long)tokens.Asked;");
+			file.Line();
+			using (file.Block("if (room + tokens.Starts.Length + tokens.Lengths.Length > 1048576)"))
 			{
 				file.Line("if (_largeTokens != null && !ReferenceEquals(_largeTokens, tokens))");
 				file.Then("(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(_largeTokens)).SetTarget(_largeTokens);");
 				file.Line();
 				file.Line("// The same question the ordinary slot asks below: is the room far larger than");
 				file.Line("// the room this parse asked for. The bound decides which slot holds the buffer.");
-				file.Line("if ((long)tokens.Kinds.Length <= 4L * tokens.Asked)");
+				file.Line("// A parse that asked for less than an eighth of the room counts only its share of a");
+				file.Line("// round, as every pool of the parser counts it (CSharpEmitter.Aged says why).");
+				file.Line("if (room <= 4L * used)");
 				file.Then("_largeTokensIdle = 0;");
-				using (file.Block("else if (++_largeTokensIdle >= 8)"))
+				using (file.Block("else if ((_largeTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)"))
 				{
 					file.Line("(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
 					file.Line("_largeTokens = null;");
@@ -4255,9 +4260,9 @@ file.Line("return spare;");
 			file.Line("// quantity: the room this parse asked for, which is what the arrays were sized");
 			file.Line("// from. Held against Count instead, a document of long tokens reads as idle on");
 			file.Line("// every parse of it, because the length of these arrays is a guess and not a count.");
-			file.Line("if ((long)tokens.Kinds.Length <= 4L * tokens.Asked)");
+			file.Line("if (room <= 4L * used)");
 			file.Then("_spareTokensIdle = 0;");
-			using (file.Block("else if (++_spareTokensIdle >= 8)"))
+			using (file.Block("else if ((_spareTokensIdle += global::System.Math.Min(room, 8L * (used + 1L))) >= 8L * room)"))
 			{
 				file.Line("(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
 				file.Line("_spareTokensIdle = 0;");

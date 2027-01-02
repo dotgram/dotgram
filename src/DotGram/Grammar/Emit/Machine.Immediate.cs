@@ -179,7 +179,7 @@ sealed partial class Machine
 			if (stateType is not null && markPositions)
 				capacities.Add("values.MarkAt.Length");
 
-			var roomy = written.Count == 0 ? null : "0L + " + string.Join(" + ", capacities) + " > 4L * used";
+			var room = written.Count == 0 ? null : "(0L + " + string.Join(" + ", capacities) + ")";
 
 			text.Append("\n\t\t// Past the bound the store is not thrown away - that was a cliff\n");
 			text.Append("\t\t// and not a bound - it is kept while the work keeps wanting it, and handed\n");
@@ -187,7 +187,7 @@ sealed partial class Machine
 			text.Append("\t\t// first, above: what is kept is the room, never what was built in it.\n");
 			text.Append("\t\tif (0L + ").Append(string.Join(" + ", capacities)).Append(" > 1048576)\n");
 
-			CSharpEmitter.Outsized(text, "ImmediateValues_DotGram", "values", roomy);
+			CSharpEmitter.Outsized(text, "ImmediateValues_DotGram", "values", room, "used");
 
 			// Room against use, and here the two are the same quantity: every capacity summed
 			// above is a stack length, and every term of `used` is that stack's high-water mark.
@@ -195,7 +195,7 @@ sealed partial class Machine
 			// slot is written without a release at all, rather than with one that cannot fire.
 			// Four and not two for the reason written beside the direct store: one doubling of
 			// room is what a steady workload leaves behind, and two is a workload that changed.
-			CSharpEmitter.Spared(text, "ImmediateValues_DotGram", "values", roomy);
+			CSharpEmitter.Spared(text, "ImmediateValues_DotGram", "values", room, "used");
 			text.Append("\t}\n\n");
 		}
 

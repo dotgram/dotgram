@@ -5958,13 +5958,13 @@ namespace DotGram.Snapshots
 			static Parser_DotGram? _largeParser;
 
 			[global::System.ThreadStatic]
-			static int _largeParserIdle;
+			static long _largeParserIdle;
 
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<Parser_DotGram>? _largeParserLetGo;
 
 			[global::System.ThreadStatic]
-			static int _spareParserIdle;
+			static long _spareParserIdle;
 
 			[global::System.ThreadStatic]
 			static global::System.WeakReference<Parser_DotGram>? _spareParserLetGo;
@@ -6006,16 +6006,19 @@ namespace DotGram.Snapshots
 
 			static void Recycle_DotGram(Parser_DotGram parser)
 			{
-				if (parser.Entries.Capacity > KeptEntries_DotGram)
+				var room = (long)parser.Entries.Capacity;
+				var used = (long)parser.Entries.Used;
+
+				if (room > KeptEntries_DotGram)
 				{
 					if (_largeParser != null && !ReferenceEquals(_largeParser, parser))
 						(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(_largeParser)).SetTarget(_largeParser);
 
 					// The same question the ordinary slot asks below: is the room far larger than the
 					// use. The bound decides which slot holds the arena, not whether to keep it.
-					if (parser.Entries.Capacity <= 4 * parser.Entries.Used)
+					if (room <= 4L * used)
 						_largeParserIdle = 0;
-					else if (++_largeParserIdle >= LargeParserIdle_DotGram)
+					else if ((_largeParserIdle += global::System.Math.Min(room, LargeParserIdle_DotGram * (used + 1L))) >= LargeParserIdle_DotGram * room)
 					{
 						(_largeParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 						_largeParser = null;
@@ -6031,10 +6034,11 @@ namespace DotGram.Snapshots
 
 				// The ordinary slot lets go by the rule the parked one uses. Room and use are the
 				// list's own two numbers, which is as commensurable as it gets; four times and not
-				// twice because a list grows by doubling, so one doubling is ordinary slack.
-				if (parser.Entries.Capacity <= 4 * parser.Entries.Used)
+				// twice because a list grows by doubling, so one doubling is ordinary slack. Counted by
+				// share, as the parked slot is.
+				if (room <= 4L * used)
 					_spareParserIdle = 0;
-				else if (++_spareParserIdle >= SpareParserIdle_DotGram)
+				else if ((_spareParserIdle += global::System.Math.Min(room, SpareParserIdle_DotGram * (used + 1L))) >= SpareParserIdle_DotGram * room)
 				{
 					(_spareParserLetGo ??= new global::System.WeakReference<Parser_DotGram>(parser)).SetTarget(parser);
 					_spareParserIdle = 0;

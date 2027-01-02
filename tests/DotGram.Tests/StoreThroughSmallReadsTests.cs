@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Text;
 using System.Threading;
 
 using DotGram.Generation;
@@ -31,7 +32,7 @@ namespace DotGram.Tests;
 /// reading's own thread, not time: the question is whether the store was built again.
 /// </para>
 /// </remarks>
-public sealed class StoreThroughSmallReadsTests
+public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 {
 	/// <summary>Read over tokens: the lexer's buffer, the tape and the direct value store.</summary>
 	const string Tokens = """
@@ -68,12 +69,15 @@ public sealed class StoreThroughSmallReadsTests
 	public void Small_readings_between_whole_ones_do_not_cost_the_store(string reading, int words)
 	{
 		var (whole, small) = Readings(reading, words);
+		var said           = new StringBuilder();
 
 		OnItsOwnThread(() =>
 		{
 			Warmed(whole, small);
 
 			var alone = Spent(whole);
+
+			said.Append($"{reading}, {words} words: {alone / 1e6:F2} MB after none");
 
 			foreach (var between in new[] { 0, 8, 64, words / 4 })
 				foreach (var collected in new[] { false, true })
@@ -85,6 +89,8 @@ public sealed class StoreThroughSmallReadsTests
 
 					var spent = Spent(whole);
 
+					said.Append($", {spent / 1e6:F2} after {between}{(collected ? " and a collection" : "")}");
+
 					Assert.True(
 						Math.Abs(spent - alone) <= Within * alone,
 						$"{reading}, {words} words: the whole reading after {between} small ones" +
@@ -92,6 +98,8 @@ public sealed class StoreThroughSmallReadsTests
 						$" allocated {spent / 1e6:F2} MB against {alone / 1e6:F2} MB after none.");
 				}
 		});
+
+		output.WriteLine(said.ToString());
 	}
 
 	/// <summary>
@@ -124,6 +132,8 @@ public sealed class StoreThroughSmallReadsTests
 			Collect();
 
 			var collected = Spent(Document);
+
+			output.WriteLine($"{reading}, {words} words: a document {quiet / 1e6:F2} MB, after a collection {collected / 1e6:F2} MB");
 
 			Assert.True(
 				Math.Abs(collected - quiet) <= Within * quiet,
