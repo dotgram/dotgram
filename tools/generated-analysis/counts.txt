@@ -16,7 +16,7 @@ ExpressionLanguage	IDE0059	189
 ExpressionLanguage	IDE0060	121
 ExpressionLanguage	IDE0051	0
 ExpressionLanguage	IDE0052	0
-ExpressionLanguage	IDE0004	5
+ExpressionLanguage	IDE0004	3
 Finance	IDE0035	0
 Finance	IDE0059	72
 Finance	IDE0060	6
@@ -28,13 +28,13 @@ QueryLanguage	IDE0059	60
 QueryLanguage	IDE0060	15
 QueryLanguage	IDE0051	10
 QueryLanguage	IDE0052	2
-QueryLanguage	IDE0004	3
+QueryLanguage	IDE0004	1
 Sql	IDE0035	0
 Sql	IDE0059	5629
 Sql	IDE0060	2145
 Sql	IDE0051	1936
 Sql	IDE0052	29
-Sql	IDE0004	28
+Sql	IDE0004	18
 Web	IDE0035	0
 Web	IDE0059	659
 Web	IDE0060	64

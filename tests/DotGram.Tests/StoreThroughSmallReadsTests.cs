@@ -69,7 +69,8 @@ public sealed class StoreThroughSmallReadsTests(ITestOutputHelper output)
 	public void Small_readings_between_whole_ones_do_not_cost_the_store(string reading, int words)
 	{
 		var (whole, small) = Readings(reading, words);
-		var said           = new StringBuilder();
+
+		var said = new StringBuilder();
 
 		OnItsOwnThread(() =>
 		{

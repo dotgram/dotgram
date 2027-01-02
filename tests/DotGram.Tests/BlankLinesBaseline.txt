@@ -11,6 +11,7 @@ src/DotGram.Finance/Fix/FixDictionary.cs short-if-group 4
 src/DotGram.Finance/Fix/FixValidator.Load.cs short-if-group 1
 src/DotGram.Finance/Fix/generate.cs control 1
 src/DotGram.LanguageServer/FolderWorkspace.cs control 3
+src/DotGram.Sql/SqlScriptReader.cs declarations 1
 src/DotGram.Sql/SqlWriter.Queries.cs control 1
 src/DotGram.Sql/SqlWriter.Queries.cs declarations 1
 src/DotGram.Sql/SqlWriter.Statements.cs declarations 1
@@ -18,7 +19,6 @@ src/DotGram.Sql/SqlWriter.TransactSql.Procedural.cs control 1
 src/DotGram.Sql/SqlWriter.TransactSql.Routines.cs declarations 1
 src/DotGram.Sql/SqlWriter.TransactSql.Routines.cs short-if-group 1
 src/DotGram.Sql/SqlWriter.TransactSql.Tables.cs control 1
-src/DotGram.Sql/SqlScriptReader.cs declarations 1
 src/DotGram.Sql/TransactSql/Building/Build.Built.cs declarations 1
 src/DotGram.Sql/TransactSql/Building/Build.Queries.cs declarations 17
 src/DotGram.Sql/TransactSql/Building/Build.Security.cs declarations 5
@@ -307,7 +307,7 @@ tests/DotGram.Tests/MaterializationPartitionTests.cs declarations 6
 tests/DotGram.Tests/MaterializationTablesTests.cs control 2
 tests/DotGram.Tests/MaterializationTablesTests.cs declarations 5
 tests/DotGram.Tests/PoolRetentionTests.cs control 1
-tests/DotGram.Tests/PoolRetentionTests.cs declarations 13
+tests/DotGram.Tests/PoolRetentionTests.cs declarations 8
 tests/DotGram.Tests/PoolRetentionTests.cs short-if-group 1
 tests/DotGram.Tests/PositionalFollowTests.cs declarations 3
 tests/DotGram.Tests/PositionalPublicationTests.cs declarations 2
