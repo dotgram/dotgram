@@ -39,7 +39,7 @@ sealed partial class GrammarNormalizer
 		foreach (var rule in _rules)
 		{
 			if (IsStandardLibrary(rule) || !_bodies.TryGetValue(rule, out var body) ||
-				!NodeWalk.Descendants(body).Any(static node => node is Node.Atomic))
+				!NodeWalk.Descendants(body).Any(static node => node is Node.Atomic or Node.Block))
 				continue;
 
 			unfailing ??= UnfailingRules();
@@ -120,6 +120,18 @@ sealed partial class GrammarNormalizer
 			case Node.Capture or Node.Marked or Node.Construct or Node.Bind when tail is not null:
 				foreach (var child in node.Children)
 					Kept(child, tail, rule, unfailing);
+
+				break;
+
+			// An opener is read as braces read it, and so is a role pattern at each line step; the body goes on as the rest
+			// of the sequence the block stands in.
+			case Node.Block block:
+				Kept(block.Opener, true, rule, unfailing);
+
+				if (block.RolePattern is { } pattern)
+					Kept(pattern, true, rule, unfailing);
+
+				Kept(block.Body, tail, rule, unfailing);
 
 				break;
 

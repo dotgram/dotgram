@@ -505,6 +505,21 @@ public sealed class LineBlockGraphTests
 		Assert.IsType<Node.Call>(capture.Body);
 	}
 
+	/// <summary>
+	/// An alternative never chosen because an earlier one cannot fail is told in a block's opener, which braces read, as
+	/// in braces themselves, and in braces around a block.
+	/// </summary>
+	[Theory]
+	[InlineData("R = { '>'? | '<' } & 'a'\n")]
+	[InlineData("R = use ('>'? | '<') as prefix & 'a'\n")]
+	[InlineData("R = { use '>' as prefix in ('x'? | 'y') }\n")]
+	public void An_alternative_kept_from_in_a_block_is_told(string rule)
+	{
+		var graph = Graph(rule + "parse R");
+
+		Assert.Contains(graph.Diagnostics, static one => one.Id == GrammarNormalizer.KeptAlternative);
+	}
+
 	/// <summary>Quotes, list items and paragraphs, as the design text writes them.</summary>
 	const string Markdown = """
 		Document  = Blocks & eol? & eof
