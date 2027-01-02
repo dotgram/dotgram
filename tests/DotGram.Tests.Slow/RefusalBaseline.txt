@@ -11,6 +11,7 @@
 # Four series added 2026-10-26, a run of spaces inside a MediaType, an Accept, a Forwarded and a Link field before a control character, once OWS read to its end in Rfc9110, Rfc7239 and Rfc8288. Before it three were cubic (2.6 s, 2.9 s and 0.7 s refusing 1,600 spaces) and the Accept one about n^1.8.
 # Two series added 2026-10-26, a long token and a long key before a control character in the Structured Field readers, once Rfc9651 read both to their end. Quadratic before it (25 ms at 6,400 characters).
 # Eight series added 2026-12-23 over the readers that a generation reports places for (the rules a refusal could read again from the same continuation): nested comments in the strict address list, nested elements in the XML example, nested parentheses in the calculator and in the filter, each closed and then refused and each never closed. Same procedure (worst of three runs in the process that reads it), taken on a shared machine under load (load average about 80), so the classes are the loosest of the readings: the strict list's closed nest read 1.04, 1.19 and 1.27 here and 0.92, 0.90, 1.02 in another process, and is held at Superlinear for that reason. None was explosive.
+# Two series added 2027-01-02 over the same strict list, each level of the nest `(`, a space, CRLF and a space, so that the folding whitespace of the strict readings, the one rule there with two readings (a run of spaces, or a run ended by a line break and then spaces), is read at every level: closed and then refused, and never closed. Worst of three runs, in a process that ran only these series (not the test process), on a shared machine, on the cores of the second CCD: 1.03-1.05 closed and 0.91-1.03 unclosed. Neither was explosive.
 
 UriTemplate | a literal run, then an unclosed { = Linear
 UriTemplate | literals and expressions, then an unclosed { = Linear
@@ -131,6 +132,8 @@ GramGrammar.TryParseFile | C# guards with a message, then a bad tail = Quadratic
 GramGrammar.TryParseFile | conditions joined by and, then a bad tail = Quadratic
 EmailAddress.TryParseStrictList | comments nested, closed, then a bad tail = Superlinear
 EmailAddress.TryParseStrictList | comments nested and unclosed = Linear
+EmailAddress.TryParseStrictList | comments nested with a folded space, closed, then a bad tail = Linear
+EmailAddress.TryParseStrictList | comments nested with a folded space and unclosed = Linear
 XmlParser.TryParseXml | elements nested, closed, then a bad tail = Linear
 XmlParser.TryParseXml | elements nested and never closed = Linear
 Calculator.TryEvaluateInt | parentheses nested, closed, then a bad tail = Linear

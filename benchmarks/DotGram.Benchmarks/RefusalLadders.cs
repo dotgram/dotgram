@@ -210,6 +210,8 @@ internal static class RefusalLadders
 		// ── the grammars whose rules a refusal can read again from the same place (the places a generation reports): a nest, closed and then refused, and a nest never closed ──
 		yield return R("EmailAddress.TryParseStrictList", "comments nested, closed, then a bad tail", "levels", 512, n => new string('(', n) + new string(')', n) + "a@@", static t => EmailAddress.TryParseStrictList(t, out _));
 		yield return R("EmailAddress.TryParseStrictList", "comments nested and unclosed", "levels", 512, n => new string('(', n) + "a@b", static t => EmailAddress.TryParseStrictList(t, out _));
+		yield return R("EmailAddress.TryParseStrictList", "comments nested with a folded space, closed, then a bad tail", "levels", 512, n => Copies("( \r\n ", n) + new string(')', n) + "a@@", static t => EmailAddress.TryParseStrictList(t, out _));
+		yield return R("EmailAddress.TryParseStrictList", "comments nested with a folded space and unclosed", "levels", 512, n => Copies("( \r\n ", n) + "a@b", static t => EmailAddress.TryParseStrictList(t, out _));
 		yield return R("XmlParser.TryParseXml", "elements nested, closed, then a bad tail", "levels", 300, n => Copies("<a>", n) + Copies("</a>", n) + "!", static t => DotGram.Examples.Formats.XmlParser.TryParseXml(t).IsSuccess);
 		yield return R("XmlParser.TryParseXml", "elements nested and never closed", "levels", 300, n => Copies("<a>", n) + "!", static t => DotGram.Examples.Formats.XmlParser.TryParseXml(t).IsSuccess);
 		yield return R("Calculator.TryEvaluateInt", "parentheses nested, closed, then a bad tail", "levels", 300, n => new string('(', n) + "1" + new string(')', n) + " )", static t => DotGram.Examples.Expressions.Calculator.TryEvaluateInt(t).IsSuccess);
