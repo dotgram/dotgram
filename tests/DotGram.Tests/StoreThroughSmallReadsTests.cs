@@ -1,0 +1,235 @@
+﻿using System;
+using System.Linq;
+using System.Threading;
+
+using DotGram.Generation;
+using DotGram.Grammar;
+using DotGram.Language;
+
+using Xunit;
+
+namespace DotGram.Tests;
+
+/// <summary>
+/// A store grown by a whole reading is still there for the next one, however many small readings
+/// of the same class come between them, and whether or not a collection does.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A host that reads a whole text and then parts of it from a position (a positional entry, the way
+/// a Markdown leaf is read whole and its link tails one at a time) rents the same pools for both. The
+/// pools used to count every reading that left a store mostly unused as one idle round, and let the
+/// store go weakly at the eighth: so eight small readings between two whole ones, or a whole reading
+/// followed by eight small ones of its own, left the store to the collector, and what the next whole
+/// reading allocated depended on whether a collection had come in between. It cost 1.6 MB or 39 MB
+/// for the same reading of four hundred thousand tokens, and 0.8 MB or 25 MB for twenty thousand
+/// words read by the engine.
+/// </para>
+/// <para>
+/// So each reading is measured here after the same history twice, once with a forced collection
+/// just before it and once without, and after none, eight or many small readings. Bytes on the
+/// reading's own thread, not time: the question is whether the store was built again.
+/// </para>
+/// </remarks>
+public sealed class StoreThroughSmallReadsTests
+{
+	/// <summary>Read over tokens: the lexer's buffer, the tape and the direct value store.</summary>
+	const string Tokens = """
+		trivia = { ' '* }
+		Start : @int[] = Item* & eof
+		Item  : @int   = "ab" => @(2) | "cd" => @(3)
+		parse Start
+		positional parse Item
+		""";
+
+	/// <summary>Read over characters by the engine: its arena.</summary>
+	const string Characters = """
+		trivia = none
+		Start : @int[] = Item* & eof
+		Item  : @int   = w: { ['a'..'z']+ } => @(w.Length) | { ' '+ } => @(0)
+		parse Start
+		positional parse Item
+		""";
+
+	/// <summary>
+	/// Within five per cent: the reading builds the same result every time, and what differs is only
+	/// whether a store was built again, which costs a multiple and not a few per cent.
+	/// </summary>
+	const double Within = 0.05;
+
+	/// <summary>
+	/// Small readings between whole ones: none, eight and many, with and without a collection just
+	/// before the whole reading that is measured.
+	/// </summary>
+	[Theory]
+	[InlineData("engine", 20_000)]
+	[InlineData("tokens", 20_000)]
+	[InlineData("tokens", 400_000)]
+	public void Small_readings_between_whole_ones_do_not_cost_the_store(string reading, int words)
+	{
+		var (whole, small) = Readings(reading, words);
+
+		OnItsOwnThread(() =>
+		{
+			Warmed(whole, small);
+
+			var alone = Spent(whole);
+
+			foreach (var between in new[] { 0, 8, 64, words / 4 })
+				foreach (var collected in new[] { false, true })
+				{
+					small(between);
+
+					if (collected)
+						Collect();
+
+					var spent = Spent(whole);
+
+					Assert.True(
+						Math.Abs(spent - alone) <= Within * alone,
+						$"{reading}, {words} words: the whole reading after {between} small ones" +
+						(collected ? " and a collection" : "") +
+						$" allocated {spent / 1e6:F2} MB against {alone / 1e6:F2} MB after none.");
+				}
+		});
+	}
+
+	/// <summary>
+	/// A document read as a host reads one: the whole text, then a small reading at every fourth word.
+	/// The small readings are the document's own, so no count of them may let the store go that the
+	/// next document's whole reading wants.
+	/// </summary>
+	[Theory]
+	[InlineData("engine", 20_000)]
+	[InlineData("tokens", 20_000)]
+	[InlineData("tokens", 400_000)]
+	public void A_document_read_whole_and_in_parts_costs_the_same_after_a_collection(string reading, int words)
+	{
+		var (whole, small) = Readings(reading, words);
+
+		void Document()
+		{
+			whole();
+			small(words / 4);
+		}
+
+		OnItsOwnThread(() =>
+		{
+			Warmed(whole, small);
+			Document();
+			Document();
+
+			var quiet = Spent(Document);
+
+			Collect();
+
+			var collected = Spent(Document);
+
+			Assert.True(
+				Math.Abs(collected - quiet) <= Within * quiet,
+				$"{reading}, {words} words: a document after a collection allocated {collected / 1e6:F2} MB " +
+				$"against {quiet / 1e6:F2} MB without one.");
+		});
+	}
+
+	/// <summary>
+	/// The grammar compiled for <paramref name="reading"/>, and its two readings over a text of
+	/// <paramref name="words"/> words: the whole text, and a given number of single words read from
+	/// a position, walking along it.
+	/// </summary>
+	static (Action Whole, Action<int> Small) Readings(string reading, int words)
+	{
+		var tokens   = reading == "tokens";
+		var compiled = GramCompiler.Compile(tokens ? Tokens : Characters, new GramCompilerOptions
+		{
+			ClassName     = "Grammar",
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			Carrier       = CarrierKind.Deferred,
+			Direct        = tokens,
+			Lexical       = tokens,
+		});
+
+		Assert.DoesNotContain(compiled.Diagnostics, one => one.Severity != GramSeverity.Info);
+
+		var owner  = EmittedCode.Compile(Assert.Single(compiled.Sources).Text).GetType("Grammar")!;
+		var whole  = owner.GetMethod("TryParseStart", [typeof(string)])!;
+		var placed = owner.GetMethod("TryParseItem", [typeof(string), typeof(int)])!;
+		var text   = string.Concat(Enumerable.Repeat("ab ", words));
+		var next   = 0;
+
+		void Whole()
+		{
+			Assert.True(Succeeded(whole.Invoke(null, [text])!));
+		}
+
+		void Small(int count)
+		{
+			for (var read = 0; read < count; read++)
+			{
+				Assert.True(Succeeded(placed.Invoke(null, [text, 3 * next])!));
+
+				next = (next + 1) % words;
+			}
+		}
+
+		return (Whole, Small);
+	}
+
+	static bool Succeeded(object match)
+	{
+		return (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!;
+	}
+
+	/// <summary>
+	/// Every store grown and every table published, and the small readings' first time behind: the
+	/// first small reading of a text costs what it costs once, and that is not the question here.
+	/// </summary>
+	static void Warmed(Action whole, Action<int> small)
+	{
+		whole();
+		small(8);
+		whole();
+		whole();
+	}
+
+	static long Spent(Action what)
+	{
+		var before = GC.GetAllocatedBytesForCurrentThread();
+
+		what();
+
+		return GC.GetAllocatedBytesForCurrentThread() - before;
+	}
+
+	static void Collect()
+	{
+		GC.Collect();
+		GC.WaitForPendingFinalizers();
+		GC.Collect();
+	}
+
+	/// <summary>A thread of its own: the pools are the thread's, and the measure is of one thread.</summary>
+	static void OnItsOwnThread(Action what)
+	{
+		Exception? failed = null;
+		var thread = new Thread(
+			() =>
+			{
+				try
+				{
+					what();
+				}
+				catch (Exception error)
+				{
+					failed = error;
+				}
+			},
+			16 * 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		if (failed is not null)
+			throw failed;
+	}
+}
