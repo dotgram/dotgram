@@ -136,7 +136,7 @@ public sealed class SpanTests
 	}
 
 	/// <summary>Every node inside the text and its parent, after its elder sibling, and on the characters it says.</summary>
-	static void Check(string text, Node root)
+	internal static void Check(string text, Node root)
 	{
 		var pending = new List<Node> { root };
 

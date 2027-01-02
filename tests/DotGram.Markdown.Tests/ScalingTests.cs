@@ -71,6 +71,10 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	/// </summary>
 	const string Destinations = "link destinations with open parentheses";
 
+	/// <summary>The rows read with GitHub's tables on: every other row is read without them.</summary>
+	static readonly string[] Tables =
+		["a wide table", "many table rows", "many pipes without a table", "a long delimiter row", "delimiter rows of the wrong width"];
+
 	[Theory]
 	[InlineData("nested emphasis")]
 	[InlineData("many openers without closers")]
@@ -100,6 +104,11 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
+	[InlineData("a wide table")]
+	[InlineData("many table rows")]
+	[InlineData("many pipes without a table")]
+	[InlineData("a long delimiter row")]
+	[InlineData("delimiter rows of the wrong width")]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
 	{
 		var shorter = Counted(what, Shape(what, Size));
@@ -144,6 +153,11 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
+	[InlineData("a wide table")]
+	[InlineData("many table rows")]
+	[InlineData("many pipes without a table")]
+	[InlineData("a long delimiter row")]
+	[InlineData("delimiter rows of the wrong width")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(what, Shape(what, Size));
@@ -183,6 +197,11 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
+	[InlineData("a wide table")]
+	[InlineData("many table rows")]
+	[InlineData("many pipes without a table")]
+	[InlineData("a long delimiter row")]
+	[InlineData("delimiter rows of the wrong width")]
 	public void The_generated_parsers_enter_and_scan_in_proportion_to_the_input(string what)
 	{
 		var shorter = Entered(what, Shape(what, Size));
@@ -268,6 +287,11 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);
 			case "a line that is an open tag of many attributes": return "<x" + Repeated(" k='v'", count);
+			case "a wide table":                      return "|" + Repeated(" a |", count) + "\n|" + Repeated("-|", count) + "\n|" + Repeated(" b |", count) + "\n";
+			case "many table rows":                   return "| a | b |\n| - | - |\n" + Repeated("| c\\| | `d` |\n", count);
+			case "many pipes without a table":        return Repeated("| a | b\\| |\n", count);
+			case "a long delimiter row":              return "| a |\n| :" + new string('-', 8 * count) + ": |\n";
+			case "delimiter rows of the wrong width": return Repeated("a | b\n|-|\n", count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}
@@ -295,7 +319,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 
 	static void Read(string what, string text, ParseCounters? counters)
 	{
-		HtmlRenderer.Render(MarkdownParser.Parse(text, counters), counters);
+		HtmlRenderer.Render(MarkdownParser.Parse(text, counters, Tables.Contains(what)), counters);
 
 		if (what != Destinations)
 			return;
