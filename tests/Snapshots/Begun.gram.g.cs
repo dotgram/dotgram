@@ -2044,6 +2044,8 @@ namespace DotGram.Snapshots
 				}
 			}
 
+			static readonly int[] EntryRulesValue_DotGram = new int[] { 7, 10, 14, 13, 9, 8, 6, 12, 4 };
+
 			static readonly string[] RecognizeUnrecordedValue_DotGram = new string[0];
 
 			static void RecognizeTiedValue_DotGram(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
@@ -2072,7 +2074,7 @@ namespace DotGram.Snapshots
 				Parser_DotGram parser = null!;
 				RentParser_DotGram(ref parser);
 				var lent = parser != null;
-				parser ??= Recycled_DotGram(3 * rootRule + (whole ? 0 : 1));
+				parser ??= Recycled_DotGram(3 * (rootRule < 0 ? rootRule : EntryRulesValue_DotGram[rootRule]) + (whole ? 0 : 1));
 
 				try
 				{

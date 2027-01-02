@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 using Xunit;
@@ -130,6 +131,87 @@ public sealed class StoreThroughForeignReadingsTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
+	/// A collection in the middle of a run of tiny readings of another entry, and then the huge reading
+	/// of the entry that grew the stores. At the reading that lets them go, the stores are held only
+	/// weakly until the next rental, so a collection there costs the huge reading one rebuild, and no
+	/// more; before it they are held, and it costs nothing and the huge reading gets the same tape.
+	/// Before the first let-go and not after it: a reading of another text cuts its tokens into a
+	/// buffer of its own and never rents the pool's, so once the lexer's buffer is let go it stays
+	/// weak until the huge reading comes, while the tape and the value store are rented again by the
+	/// next tiny reading. One rebuild is measured here too: a huge reading on a thread whose pools are
+	/// empty, less the same reading again.
+	/// </summary>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void A_collection_among_tiny_readings_of_another_entry_costs_one_rebuild_at_most(bool atTheLetGo)
+	{
+		var tape = new Tape();
+		var huge = Tape.Huge;
+		var cold = 0L;
+		var warm = 0L;
+
+		OnItsOwnThread(() =>
+		{
+			cold = Spent(() => tape.Whole(huge));
+			warm = Spent(() => tape.Whole(huge));
+		});
+
+		var rebuild    = cold - warm;
+		var spent      = 0L;
+		var generation = -1;
+		var kept       = false;
+
+		OnItsOwnThread(() =>
+		{
+			tape.Whole(huge);
+			tape.Whole(huge);
+
+			// Weakly, or the test itself would keep the tape through the collection.
+			var before    = Weakly(tape, "Ways_DotGram._large");
+			var collectAt = atTheLetGo ? Bound : Bound / 2;
+
+			for (var read = 1; read <= 3 * Bound; read++)
+			{
+				tape.Hole(new string("1 + 1".AsSpan()), 0);
+
+				if (read != collectAt)
+					continue;
+
+				if (atTheLetGo)
+				{
+					Assert.False(tape.HeldLarge().ContainsKey("Ways_DotGram._large"), $"the tape is still held after {Bound} tiny readings");
+
+					generation = GenerationOfLetGo(tape, "Ways_DotGram._large");
+				}
+
+				Collect();
+			}
+
+			spent = Spent(() => tape.Whole(huge));
+			kept  = before.Target is { } was && ReferenceEquals(was, tape.HeldLarge().GetValueOrDefault("Ways_DotGram._large")?.GetValue(null));
+		});
+
+		var extra = spent - warm;
+		var said  = $"one rebuild {rebuild / 1e6:F2} MB ({cold / 1e6:F2} cold, {warm / 1e6:F2} warm); " +
+			$"a collection {(atTheLetGo ? $"at the let-go (the tape in generation {generation} then)" : "in the middle of a run")} " +
+			$"cost the huge reading {extra / 1e6:F2} MB more{(kept ? ", and it got the same tape" : "")}";
+
+		output.WriteLine(said);
+
+		if (atTheLetGo)
+		{
+			Assert.True(extra <= 1.1 * rebuild, said);
+			Assert.True(extra >= rebuild / 2, "nothing was rebuilt: " + said);
+		}
+		else
+		{
+			Assert.True(extra <= 0.05 * warm, said);
+			Assert.True(kept, said);
+		}
+	}
+
+	/// <summary>
 	/// After how many readings each of <paramref name="slots"/> was emptied, reading one more each time
 	/// while any is held and at most one past the bound; 0 where a slot was empty to begin with, and -1
 	/// where it was still held at the end.
@@ -199,6 +281,21 @@ public sealed class StoreThroughForeignReadingsTests(ITestOutputHelper output)
 				.ToDictionary(field => field.DeclaringType!.Name + "." + field.Name);
 		}
 
+		/// <summary>What the weak slot beside the slot named <paramref name="name"/> holds, or null.</summary>
+		public object? LetGo(string name)
+		{
+			var slot = name[(name.IndexOf('.') + 1)..];
+			var type = new[] { _tape }.Concat(_tape.GetNestedTypes(Flags)).Single(one => one.Name == name[..name.IndexOf('.')]);
+			var weak = type.GetField(slot + "LetGo", Flags)!.GetValue(null);
+
+			if (weak is null)
+				return null;
+
+			object?[] target = [null];
+
+			return (bool)weak.GetType().GetMethod("TryGetTarget")!.Invoke(weak, target)! ? target[0] : null;
+		}
+
 		/// <summary>The cutting kept for <paramref name="text"/>, or null.</summary>
 		public object? KeptCutting(string text)
 		{
@@ -228,6 +325,39 @@ public sealed class StoreThroughForeignReadingsTests(ITestOutputHelper output)
 		{
 			return (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!;
 		}
+	}
+
+	/// <summary>
+	/// A weak reference to what the slot named <paramref name="name"/> holds, taken in a frame of its
+	/// own: a reference left on the test's own frame would hold the store through the collection.
+	/// </summary>
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static WeakReference Weakly(Tape tape, string name)
+	{
+		return new WeakReference(tape.HeldLarge()[name].GetValue(null));
+	}
+
+	/// <summary>The generation of what the weak slot beside <paramref name="name"/> holds, read in a frame of its own.</summary>
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static int GenerationOfLetGo(Tape tape, string name)
+	{
+		return GC.GetGeneration(tape.LetGo(name)!);
+	}
+
+	static long Spent(Action what)
+	{
+		var before = GC.GetAllocatedBytesForCurrentThread();
+
+		what();
+
+		return GC.GetAllocatedBytesForCurrentThread() - before;
+	}
+
+	static void Collect()
+	{
+		GC.Collect();
+		GC.WaitForPendingFinalizers();
+		GC.Collect();
 	}
 
 	/// <summary>A thread of its own: the pools are the thread's.</summary>

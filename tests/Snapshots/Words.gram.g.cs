@@ -752,7 +752,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Statement(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(6);
 
 			try
 			{
@@ -1201,7 +1201,7 @@ namespace DotGram.Snapshots
 
 		static int RecWhole_DotGram_Spaced_List(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
-			var ways = Ways_DotGram.Rent(0);
+			var ways = Ways_DotGram.Rent(18);
 
 			try
 			{
