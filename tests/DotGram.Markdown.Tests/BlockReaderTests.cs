@@ -7,7 +7,7 @@ namespace DotGram.Markdown.Tests;
 
 /// <summary>
 /// The block grammar is read by methods, a method a rule, and not by the jump machine, which reads
-/// it several times slower: every entry of <c>MarkdownBlocks</c> goes through the generated reader.
+/// it slower: every entry of <c>MarkdownBlocks</c> goes through the generated reader.
 /// </summary>
 /// <remarks>
 /// Told by the reader's own count of entries into <c>Document</c>, which the generated parsers keep
