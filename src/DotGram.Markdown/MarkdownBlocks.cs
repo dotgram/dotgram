@@ -11,9 +11,16 @@ namespace DotGram.Markdown;
 /// A paragraph or a heading comes out with its content as <see cref="Segment"/>s, where the text of
 /// each of its lines stands in the original; its inlines are read from them afterwards
 /// (<see cref="InlinePhase"/>).
+/// <para>
+/// The grammar is read by methods, on the immediate carrier, which is named so that the build says
+/// so if the grammar ever stops being one it can carry; a test holds the methods
+/// (<c>BlockReaderTests</c>). A guard handed a value the grammar built, where a construction asks
+/// for the input, would put the grammar back on the jump machine: the paragraph's guard is handed
+/// its text alone (<see cref="OnlyDefinitions"/>).
+/// </para>
 /// </remarks>
 [GramInclude(typeof(MarkdownHtml), Alias = "Html")]
-[Gram]
+[Gram(Carrier = GramCarrier.Immediate)]
 static partial class MarkdownBlocks
 {
 	/// <summary>
@@ -90,21 +97,39 @@ static partial class MarkdownBlocks
 
 	/// <summary>
 	/// Whether a paragraph's lines are link reference definitions and nothing else, given the
-	/// paragraph's <paramref name="text"/> so far, which begins at <paramref name="start"/>.
+	/// paragraph's <paramref name="text"/> so far: its lines, each with its indentation and its line
+	/// ending.
 	/// </summary>
-	static bool OnlyDefinitions(string text, int start, SourceSpan[] lines)
+	/// <remarks>
+	/// The lines are found again in the text rather than handed over as the paragraph read them: a
+	/// guard handed a value the grammar built would keep the grammar from being read by methods.
+	/// </remarks>
+	static bool OnlyDefinitions(string text)
 	{
-		if (text[lines[0].Start - start] != '[')
+		var lines = new List<SourceSpan>();
+		var index = 0;
+
+		while (index < text.Length)
+		{
+			while (text[index] is ' ' or '\t')
+				index++;
+
+			var start = index;
+
+			while (text[index] is not '\n' and not '\r')
+				index++;
+
+			lines.Add(new SourceSpan(start, index - start));
+
+			index += text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n' ? 2 : 1;
+		}
+
+		if (text[lines[0].Start] != '[')
 			return false;
 
-		var shifted = new SourceSpan[lines.Length];
+		Definitions(text, Segments(text, [.. lines]), out var rest);
 
-		for (var index = 0; index < lines.Length; index++)
-			shifted[index] = new SourceSpan(lines[index].Start - start, lines[index].Length);
-
-		Definitions(text, Segments(text, shifted), out var rest);
-
-		return rest == lines.Length;
+		return rest == lines.Count;
 	}
 
 	/// <summary>

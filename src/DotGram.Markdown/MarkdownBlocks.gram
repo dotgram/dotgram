@@ -151,7 +151,7 @@ BlankCodeLine : @string = CodeIndent & text: { Std.Space* } & LineEnd           
 // its lines makes it a heading. An underline after lines that are only link reference definitions
 // underlines nothing: the paragraph ends before it, and the line is read as the next block, '='
 // the first line of a paragraph and '-' a thematic break where it is one.
-Paragraph : @Node[] = lines: ParagraphLines & (?=SetextUnderlineLine & when @(!OnlyDefinitions(parserText, parserSpan.Start, lines)) & level: SetextUnderline)?
+Paragraph : @Node[] = lines: ParagraphLines & (?=SetextUnderlineLine & when @(!OnlyDefinitions(parserText)) & level: SetextUnderline)?
 	=> @(NewParagraph(parserInput, lines, level ?? 0, parserSpan))
 
 ParagraphLines : @SourceSpan[] = ParagraphLine & (?!Interrupt & ?!SetextUnderlineLine & ParagraphLine)*
