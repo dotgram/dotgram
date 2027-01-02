@@ -4260,6 +4260,7 @@ static partial class CSharpEmitter
 					file.Line("_largeTokensIdle = 0;");
 					file.Line("tokens.Owner = tokens.Renter;");
 				}
+
 				using (file.Block("else if ((_largeTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
 				{
 					file.Line("(_largeTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
@@ -4283,6 +4284,7 @@ static partial class CSharpEmitter
 				file.Line("_spareTokensIdle = 0;");
 				file.Line("tokens.Owner = tokens.Renter;");
 			}
+
 			using (file.Block("else if ((_spareTokensIdle += tokens.Renter == tokens.Owner ? 1L << 24 : (global::System.Math.Min(room, 8L * (used + 1L)) << 24) / room + 1L) >= 8L << 24)"))
 			{
 				file.Line("(_spareTokensLetGo ??= new global::System.WeakReference<Tokens_DotGram>(tokens)).SetTarget(tokens);");
