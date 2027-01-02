@@ -34,6 +34,8 @@ public sealed class DoomPlaceTests
 		new("Calculators",   "DotGram.Tests",         null,               "StrengthCalculator", ["tests/DotGram.Tests/Calculators"]),
 		new("Compatibility", "DotGram.Compatibility", null,               "Settings",           ["tests/DotGram.Compatibility"]),
 		new("Benchmarks",    "DotGram.Benchmarks",    null,               "Climbing",           ["benchmarks/DotGram.Benchmarks/Ladders.cs"]),
+		new("Markdown",      "DotGram.Markdown",      "*.gram",           "MarkdownBlocks"),
+		new("Finance",       "DotGram.Finance",       null,               "FixGrammar"),
 	];
 
 	/// <summary>
@@ -83,6 +85,7 @@ public sealed class DoomPlaceTests
 	static readonly string[] Working =
 	[
 		".Json", ".JsonParser", ".Rfc8259", ".CommandLine", ".MarkdownParser", ".Markdown",
+		".MarkdownBlocks", ".MarkdownInlines", ".MarkdownHtml", ".FixGrammar",
 	];
 
 	[Fact]
