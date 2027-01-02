@@ -213,34 +213,68 @@ public sealed class LineBlockLimitsTests
 
 	/// <summary>
 	/// What the memo keeps by position — the failures and successes of the recursion's entries, the cells of a look, the
-	/// units — is kept for no rule that reaches a line step or a block binding: the reason the machine asks of every rule
-	/// it keeps anything for, and the units the analysis finds under it. A rule beside them that reaches neither is kept
-	/// as it would be anywhere.
+	/// units — is kept for no rule that reaches a line step or a block binding: the reasons a machine over kinds gives of
+	/// every rule it could keep anything for, and the units the analysis finds under them. A rule beside them that reaches
+	/// neither is kept as it would be anywhere. Asked of the machine's own reasons, not of the graph: the machine reads no
+	/// block yet, so it is built and asked without being settled.
 	/// </summary>
 	[Fact]
 	public void The_memo_keeps_nothing_by_position_for_a_rule_that_reaches_line_blocks()
 	{
-		var graph  = Graph(MemoGrammar);
-		var framed = new[] { "Doc", "Item", "Para" }.Select(name => Rule(graph, name)).ToList();
-		var plain  = Rule(graph, "Plain");
+		var graph   = Graph(MemoGrammar);
+		var framed  = new[] { "Doc", "Item", "Para" }.Select(name => Rule(graph, name)).ToList();
+		var plain   = Rule(graph, "Plain");
+		var machine = KeepingAll(graph);
+		var reach   = machine.MemoReach(graph.Rules);
 
-		Assert.All(framed, rule => Assert.Equal("line blocks", Machine.FramedWhy(graph, rule)));
-		Assert.Null(Machine.FramedWhy(graph, plain));
+		Assert.All(framed, rule => Assert.Equal("line blocks", reach[rule]));
+		Assert.All(framed, rule => Assert.Equal("line blocks", machine.UnitRuleWhy(rule)));
+		Assert.Null(reach[plain]);
+		Assert.Null(machine.UnitRuleWhy(plain));
 
 		var units = Machine.MemoUnits.Analyse(graph, graph.Rules, new Machine.MemoUnits.Facts
 		{
 			Entry     = static rule => rule.Name is "Item" or "Plain",
-			EntryWhy  = rule => Machine.FramedWhy(graph, rule),
+			EntryWhy  = rule => reach[rule],
 			InPlace   = static _ => false,
-			RuleWhy   = rule => Machine.FramedWhy(graph, rule),
+			RuleWhy   = machine.UnitRuleWhy,
 			NodeWhy   = static (_, _) => null,
-			CalledWhy = rule => Machine.FramedWhy(graph, rule),
+			CalledWhy = rule => reach[rule],
 			ReadsFold = static (_, _) => false,
 		});
 
 		Assert.Contains(units, unit => framed.Contains(unit.Rule) && unit.Kind != Machine.UnitKind.Entry);
 		Assert.All(units.Where(unit => framed.Contains(unit.Rule)), static unit => Assert.Equal((Machine.UnitKey.None, "line blocks"), (unit.Key, unit.Why)));
 		Assert.Contains(units, unit => ReferenceEquals(unit.Rule, plain) && unit.Kind != Machine.UnitKind.Entry && unit.Key == Machine.UnitKey.Plain);
+	}
+
+	/// <summary>
+	/// A rule whose only block stands in what its recovery skips to reaches line blocks too: the memo's reach says so of
+	/// it, though no node of its body reads a frame.
+	/// </summary>
+	[Fact]
+	public void The_memo_reach_takes_a_block_in_a_recovery_synchronization()
+	{
+		var graph = Graph("R = ('a' & ';')* recover (use '>' as prefix in ';')\nparse R");
+
+		Assert.Equal("line blocks", KeepingAll(graph).MemoReach(graph.Rules)[Rule(graph, "R")]);
+	}
+
+	/// <summary>
+	/// A machine over kinds that keeps every answer it can, built and not compiled: its rules are not read until it is
+	/// settled, and it reads no block yet.
+	/// </summary>
+	static Machine KeepingAll(RecognitionGraph graph)
+	{
+		return new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings
+		{
+			OverKinds            = true,
+			MemoisesFailures     = true,
+			MemoisesSuccesses    = true,
+			MemoisesWhileLooking = true,
+			UnitBudget           = 0,
+			DeferCompilation     = true,
+		});
 	}
 
 	/// <summary>
@@ -251,14 +285,7 @@ public sealed class LineBlockLimitsTests
 	public void A_machine_keeps_nothing_by_position_for_a_rule_that_reaches_line_blocks()
 	{
 		var graph   = Graph(MemoGrammar);
-		var machine = new Machine(graph, new ResultTypes(graph, "Grammar", null), new MachineSettings
-		{
-			OverKinds            = true,
-			MemoisesFailures     = true,
-			MemoisesSuccesses    = true,
-			MemoisesWhileLooking = true,
-			UnitBudget           = 0,
-		});
+		var machine = KeepingAll(graph);
 
 		machine.Settle(graph.Publications);
 
