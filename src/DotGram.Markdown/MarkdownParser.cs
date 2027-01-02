@@ -9,8 +9,11 @@ namespace DotGram.Markdown;
 /// </summary>
 static class MarkdownParser
 {
-	/// <summary>The tree of <paramref name="text"/>, every span in it a span of the text as given.</summary>
-	public static Document Parse(string text, ParseCounters? counters = null)
+	/// <summary>
+	/// The tree of <paramref name="text"/>, every span in it a span of the text as given; with
+	/// GitHub's tables where <paramref name="tables"/> says so.
+	/// </summary>
+	public static Document Parse(string text, ParseCounters? counters = null, bool tables = false)
 	{
 		var document = new Document(0, text.Length);
 
@@ -19,13 +22,18 @@ static class MarkdownParser
 		// last block's, which is cut back to the end of the text.
 		var lines = text.Length == 0 || text[^1] is '\n' or '\r' ? text : text + "\n";
 
-		foreach (var block in MarkdownBlocks.ParseDocument(lines))
+		var blocks = tables ? MarkdownBlocks.ParseDocumentWithTables(lines) : MarkdownBlocks.ParseDocument(lines);
+
+		foreach (var block in blocks)
 		{
 			if (block.End > text.Length)
 				block.Length = text.Length - block.Start;
 
 			if (block is LeafBlock leaf && leaf.Segments.Length > 0)
 				leaf.Content.AddRange(InlinePhase.Read(text, leaf.Segments, counters));
+
+			if (block is Table table)
+				MarkdownBlocks.ReadCells(text, table, counters);
 
 			// A label defined twice is the first definition's.
 			if (block is LinkReferenceDefinition definition && !document.Definitions.ContainsKey(definition.Key))

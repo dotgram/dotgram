@@ -1,0 +1,33 @@
+# The examples of GitHub's extensions in tests/Corpus/Gfm/spec.txt, read with every extension the
+# parser has on, one line each: number | section | state. The numbers are the specification's own,
+# counted over all its examples; its core examples are CommonMark's (../CommonMark/status.txt), and
+# the two it tags disabled are left out, as the reference implementation's runner leaves them out.
+#
+#   pass                            must pass
+#   containers                      the expected HTML holds a block quote or a list; must fail
+#   open <extension>                not read yet, for want of the extension named; must fail
+#
+# Written by GfmStatusTests: DOTGRAM_WRITE_MARKDOWN_STATUS=1 dotnet test --project tests/DotGram.Markdown.Tests
+# -c Release --filter-class DotGram.Markdown.Tests.Gfm.GfmStatusTests.
+198 | Tables (extension) | pass
+199 | Tables (extension) | pass
+200 | Tables (extension) | pass
+201 | Tables (extension) | containers
+202 | Tables (extension) | pass
+203 | Tables (extension) | pass
+204 | Tables (extension) | pass
+205 | Tables (extension) | pass
+491 | Strikethrough (extension) | open strikethrough
+492 | Strikethrough (extension) | pass
+621 | Autolinks (extension) | open autolink
+622 | Autolinks (extension) | open autolink
+623 | Autolinks (extension) | open autolink
+624 | Autolinks (extension) | open autolink
+625 | Autolinks (extension) | open autolink
+626 | Autolinks (extension) | open autolink
+627 | Autolinks (extension) | open autolink
+628 | Autolinks (extension) | open autolink
+629 | Autolinks (extension) | open autolink
+630 | Autolinks (extension) | open autolink
+631 | Autolinks (extension) | open autolink
+652 | Disallowed Raw HTML (extension) | containers

@@ -62,6 +62,11 @@ static class HtmlRenderer
 			case HtmlInline inline:    html.Append(inline.Literal);                  break;
 			case SoftBreak:            WriteSoftBreak(html);                         break;
 			case LineBreak:            WriteLineBreak(html);                         break;
+			case Table:                WriteBlockTag(html, "table", entering);       break;
+			case TableHead:            WriteBlockTag(html, "thead", entering);       break;
+			case TableBody:            WriteBlockTag(html, "tbody", entering);       break;
+			case TableRow:             WriteBlockTag(html, "tr", entering);          break;
+			case TableCell cell:       WriteTableCell(html, cell, entering);         break;
 
 			// A definition writes nothing; the links that name it will write what it says.
 			case LinkReferenceDefinition: break;
@@ -147,6 +152,36 @@ static class HtmlRenderer
 	static void WriteLineBreak(StringBuilder html)
 	{
 		html.Append("<br />\n");
+	}
+
+	/// <summary>A tag of a table's that stands on a line of its own, opening or closing.</summary>
+	static void WriteBlockTag(StringBuilder html, string name, bool entering)
+	{
+		html.Append(entering ? "<" : "</").Append(name).Append(">\n");
+	}
+
+	/// <summary>A cell of a table, aligned by an attribute where its column is.</summary>
+	static void WriteTableCell(StringBuilder html, TableCell cell, bool entering)
+	{
+		var name = cell.Header ? "th" : "td";
+
+		if (!entering)
+		{
+			html.Append("</").Append(name).Append(">\n");
+
+			return;
+		}
+
+		html.Append('<').Append(name);
+
+		switch (cell.Alignment)
+		{
+			case TableAlignment.Left:   html.Append(" align=\"left\"");   break;
+			case TableAlignment.Center: html.Append(" align=\"center\""); break;
+			case TableAlignment.Right:  html.Append(" align=\"right\"");  break;
+		}
+
+		html.Append('>');
 	}
 
 	/// <summary>

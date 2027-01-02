@@ -25,6 +25,11 @@ enum NodeKind
 	HtmlInline,
 	SoftBreak,
 	LineBreak,
+	Table,
+	TableHead,
+	TableBody,
+	TableRow,
+	TableCell,
 }
 
 /// <summary>
@@ -207,3 +212,42 @@ sealed class HtmlInline(int start, int length, string literal) : Node(NodeKind.H
 sealed class SoftBreak(int start, int length) : Node(NodeKind.SoftBreak, start, length);
 
 sealed class LineBreak(int start, int length) : Node(NodeKind.LineBreak, start, length);
+
+/// <summary>
+/// A table, GitHub's extension: its head, the header row, and its body, where it has rows after
+/// the delimiter row, the two parts HTML writes it in.
+/// </summary>
+sealed class Table(int start, int length) : ParentNode(NodeKind.Table, start, length);
+
+sealed class TableHead(int start, int length) : ParentNode(NodeKind.TableHead, start, length);
+
+sealed class TableBody(int start, int length) : ParentNode(NodeKind.TableBody, start, length);
+
+/// <summary>A row of a table, from its first character to its last: as many cells as the header row has.</summary>
+sealed class TableRow(int start, int length) : ParentNode(NodeKind.TableRow, start, length);
+
+/// <summary>How a column's cells are aligned, as its cell of the delimiter row says with its colons.</summary>
+enum TableAlignment
+{
+	None,
+	Left,
+	Center,
+	Right,
+}
+
+/// <summary>
+/// A cell of a table: its text without the spaces around it, read into inlines as a paragraph's
+/// is; a cell its row had too few for is empty, where the row ends.
+/// </summary>
+/// <remarks>
+/// A pipe in the text is a cell's own where a backslash stands before it, and the inlines are
+/// read with that backslash left out, in code spans as everywhere else.
+/// </remarks>
+sealed class TableCell(int start, int length, bool header, TableAlignment alignment, Segment[] segments)
+	: LeafBlock(NodeKind.TableCell, start, length, segments)
+{
+	/// <summary>Whether the cell is the header row's.</summary>
+	public bool Header { get; } = header;
+
+	public TableAlignment Alignment { get; } = alignment;
+}
