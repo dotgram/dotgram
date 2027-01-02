@@ -564,6 +564,10 @@ sealed partial class Machine
 		/// </remarks>
 		Ends? SharedRun(Node optional, Node run)
 		{
+			// Tells the parts inside the optional as a sequence, so as deep as a body is nested (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(static state => state.Walk.SharedRun(state.Optional, state.Run), (Walk: this, Optional: optional, Run: run));
+
 			if (Bare(optional) is not Node.Repeat(var taken, 0, 1) once || _graph.Recoveries.ContainsKey(once) ||
 				Bare(taken) is not Node.Sequence(var parts) || parts.Count < 2 ||
 				Bare(parts[0]) is not Node.Repeat(var turn, _, null) leading || _graph.Recoveries.ContainsKey(leading) ||
