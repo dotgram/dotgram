@@ -13,6 +13,11 @@
 
 		<RootNamespace>DotGram.Markdown</RootNamespace>
 
+		<!-- The version, authors, repository and MIT licence expression come from Directory.Build.props. -->
+		<Description>A CommonMark parser that reads Markdown into a tree and writes safe HTML or plain text from it, with GitHub extensions to switch on.</Description>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageTags>markdown;commonmark;gfm;parser;html;dotgram</PackageTags>
+
 		<!-- Not a package yet: everything here is internal, and the tests are its only caller. -->
 		<IsPackable>false</IsPackable>
 
@@ -39,6 +44,18 @@
 		<Compile Remove="Entities.generate.cs" />
 
 		<InternalsVisibleTo Include="DotGram.Markdown.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="\" />
+
+		<!-- The notices of the third-party data compiled into the library: comments in the sources do not
+		     reach the assembly. -->
+		<None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+
+		<!-- The skill, where agents look for one in a package: skills/<name>/SKILL.md, its name the folder's.
+		     The README points to it for an agent reading the restored package. -->
+		<None Include="skills/dotgram-markdown/SKILL.md" Pack="true" PackagePath="skills/dotgram-markdown/" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
