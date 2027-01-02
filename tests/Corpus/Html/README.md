@@ -8,6 +8,9 @@ one and the file has no version of its own: the SHA-256 is its pin.
 
 Copyright (c) WHATWG (Apple, Google, Mozilla, Microsoft). Licensed under the Creative Commons
 Attribution 4.0 International licence (CC BY 4.0): <https://creativecommons.org/licenses/by/4.0/>.
+To the extent portions of it are incorporated into source code, as in the generated table, they
+are licensed under the BSD 3-Clause License instead (full text in the header of
+`src/DotGram.Markdown/Entities.Table.cs`).
 
 The file is included unmodified, as test data and as the source of a generated table. It is
 not covered by this repository's licence, and it is not packed into any package.
